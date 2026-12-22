@@ -35,3 +35,15 @@ export const anselinLine = (free: number, visits: number): string => (free > 0 ?
 export const liseLine = (won: number): string => pick(LISE, won);
 export const tobinLine = (visits: number): string => pick(TOBIN, visits % TOBIN.length);
 export const WELCOME = 'Vous arrivez à temps. La montagne a sonné cette nuit, et ce qui en descend n’a plus de visage. Faites le tour du village si vous voulez ; quand vous serez prêt, le portail mène à la Porte des Soufflets.';
+
+export const MARBLES_LOST = (left: number): string => (left >= 5 ? 'J’en avais cinq, en verre de Murgne. Elles ont roulé partout quand la cloche a sonné. Si tu les trouves, je te montre ce que papa cachait.' : `Encore ${left > 1 ? `${left} billes` : 'une bille'} ! Regarde près des murs, elles aiment les coins.`);
+export const MARBLES_DONE = 'Toutes ! Tu les as toutes ! Alors voilà : papa gardait un coffre, chez le père Anselin. Il est à toi. Il aurait dit pareil.';
+
+export interface Topic { ask: string; answer: string }
+/** Sujets de Lise ; ils s'ouvrent avec l'avancée. */
+export const liseTopics = (won: number): Topic[] => {
+  const t: Topic[] = [{ ask: 'Qui sont les Sourds ?', answer: 'Des mineurs. Trente ans à frapper la roche, puis la cloche les a pris. Ils n’entendent plus qu’elle. Criez si vous voulez, ça soulage, mais c’est tout.' }];
+  t.push(won >= 3 ? { ask: 'Parlez-moi de Vorgar', answer: 'Contremaître. Il sonnait la relève. Un soir il a sonné sans s’arrêter. Quand il lève la cloche, frappez-le : c’est elle qui le tient debout.' }
+    : { ask: 'Comment survivre là-haut ?', answer: 'Buvez, réchauffez-vous, passez à l’enclume de Maud. Ça ne fait pas une armée, mais ça fait une nuit. Et lisez le tableau : le village paie ses promesses.' });
+  return t;
+};

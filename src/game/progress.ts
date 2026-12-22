@@ -3,6 +3,7 @@ import { Arsenal } from './arsenal';
 import { BANISHES, GOLD_BY_KIND, HERO_BASE, NIGHT_COUNT, REROLLS, nightBonus, xpToNext } from './balance';
 import { applyCard, drawCards, readyUniques, RECIPES, type CardKey } from './cards';
 import { chestCost, DUPLICATE_GOLD, EVENT_COST, EVENT_DISCOUNT, EVENT_IDS, EVENTS, rollGear, shopItems, sumBonus } from './economy';
+import { BOONS, CONTRACTS, DOOR_GIFT, doorLine, edgeBoon, giftDoor, MARBLES, posted, type BoonId, type ContractId } from './errands';
 import { browserStore, defaultProfile, defaultVillage, loadSave, writeSave, type Store, type VillageMemory } from './profile';
 import { defeatHint, NightWatch } from './report';
 import { arsenalPower, computeStats } from './stats';
@@ -16,6 +17,20 @@ export interface GameProgress extends Progress {
   /** Tire éventuellement un événement au retour au village. */
   rollVillageEvent(): void;
   setHero(h: HeroId): void;
+  /** Préparatif du village ; false s'il a déjà servi depuis le dernier retour. */
+  prepare(what: 'puits' | 'foyer'): boolean;
+  /** Fin du passage à l'enclume : coups bien placés, de 0 à 3. */
+  sharpen(hits: number): BoonId | null;
+  contracts(): ContractId[];
+  accept(id: ContractId | null): void;
+  /** Ramasse une bille ; rend le nombre de billes retrouvées. */
+  marble(i: number): number;
+  /** Les billes sont toutes là : Tobin tient parole, une seule fois. */
+  payMarbles(): boolean;
+  /** Frappe à une porte. `gold` : pièces glissées par l'entrebâillement. */
+  knock(i: number): { name: string; line: string; gold: number };
+  /** Ce qui attend la prochaine nuit, en clair. */
+  ready(): string[];
   resetProfile(): void;
   /** Retire les objets de l'arsenal de la scène. */
   clearArsenal(): void;
@@ -34,6 +49,7 @@ export class ProgressImpl implements GameProgress {
   private readonly banned = new Set<CardKey>();
   private hand: Card[] = [];
   private blessed = false;
+  private boons: BoonId[] = [];
   private xpFrac = 0;
   private goldFrac = 0;
   private xpMul = 1;
@@ -66,6 +82,7 @@ export class ProgressImpl implements GameProgress {
     this.run.banishes = BANISHES;
     this.banned.clear(); this.hand = []; this.xpFrac = 0; this.goldFrac = 0;
     this.blessed = this.village.blessed; this.village.blessed = false;
+    this.boons = this.village.boons; this.village.boons = [];
     this.watch.reset();
     this.inRun = true;
     this.recompute();
@@ -84,8 +101,17 @@ export class ProgressImpl implements GameProgress {
       if (record) p.best[night] = r.time;
       if (won) p.nightsWon = Math.min(NIGHT_COUNT, Math.max(p.nightsWon, night));
       this.village.discount = false;
+      const v = this.village;
+      if (v.contract) {
+        const c = CONTRACTS[v.contract], done = won && c.done(this.watch.log, r);
+        report.contract = { text: `${c.title} : ${c.text}`, done, gold: c.gold };
+        if (done) p.gold += c.gold;
+        // Un avis manqué reste au clou tant que la nuit n'est pas tenue.
+        if (won) v.contract = null;
+      }
+      v.used = []; v.turn++;
     }
-    this.inRun = false; this.blessed = false; this.hand = [];
+    this.inRun = false; this.blessed = false; this.boons = []; this.hand = [];
     this.arsenal.clear();
     this.recompute();
     this.save();
@@ -95,6 +121,7 @@ export class ProgressImpl implements GameProgress {
   update(dt: number, time: number): void {
     if (!this.inRun) return;
     this.run.time += dt;
+    this.watch.log.low = Math.min(this.watch.log.low, this.ctx.player().hp / this.cached.maxHp);
     this.arsenal.update(dt, time);
   }
 
@@ -165,7 +192,7 @@ export class ProgressImpl implements GameProgress {
   stats(): HeroStats { return this.cached; }
 
   private recompute(): void {
-    const input = { hero: this.hero, run: this.run, upgrades: this.profile.upgrades, gear: this.profile.gear, blessed: this.blessed };
+    const input = { hero: this.hero, run: this.run, upgrades: this.profile.upgrades, gear: this.profile.gear, blessed: this.blessed, boons: this.boons };
     computeStats(this.cached, input);
     const p = arsenalPower(input);
     this.arsenal.setPower(p.damage, p.area);
@@ -239,6 +266,50 @@ export class ProgressImpl implements GameProgress {
     v.last = id; v.event = null;
     this.save();
     return text;
+  }
+
+  private once(what: string): boolean {
+    if (this.village.used.includes(what)) return false;
+    this.village.used.push(what);
+    return true;
+  }
+  prepare(what: 'puits' | 'foyer'): boolean {
+    if (!this.once(what)) return false;
+    this.village.boons.push(what === 'puits' ? 'eau' : 'chaleur');
+    this.save();
+    return true;
+  }
+  sharpen(hits: number): BoonId | null {
+    if (!this.once('enclume')) return null;
+    const b = edgeBoon(hits);
+    if (b) this.village.boons.push(b);
+    this.save();
+    return b;
+  }
+  contracts(): ContractId[] { return posted(this.village.turn); }
+  accept(id: ContractId | null): void { this.village.contract = id; this.save(); }
+  marble(i: number): number {
+    const m = this.village.marbles;
+    if (i >= 0 && i < MARBLES && !m.includes(i)) { m.push(i); m.sort((a, b) => a - b); this.save(); }
+    return m.length;
+  }
+  payMarbles(): boolean {
+    const v = this.village;
+    if (v.marblesPaid || v.marbles.length < MARBLES) return false;
+    v.marblesPaid = true; v.freeChests++;
+    this.save();
+    return true;
+  }
+  knock(i: number): { name: string; line: string; gold: number } {
+    const gold = i === giftDoor(this.village.turn) && this.profile.nightsWon > 0 && this.once('cadeau') ? DOOR_GIFT : 0;
+    if (gold) { this.profile.gold += gold; this.save(); }
+    return { ...doorLine(i, this.profile.nightsWon), gold };
+  }
+  ready(): string[] {
+    const v = this.village, out = v.boons.map((b) => `${BOONS[b].name}, ${BOONS[b].text}`);
+    if (v.blessed) out.push('Cotte du blessé, PV +15, dégâts +8 %');
+    if (v.contract) out.push(`Avis : ${CONTRACTS[v.contract].text}, ${CONTRACTS[v.contract].gold} or`);
+    return out;
   }
 
   resetProfile(): void {

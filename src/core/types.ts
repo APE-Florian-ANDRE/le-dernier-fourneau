@@ -26,6 +26,8 @@ export type ModelId =
 export type ArmsClip = 'Idle' | 'Run' | 'Swing_Left' | 'Swing_Right' | 'Swing_Up' | 'Swing_Down' | 'Thrust' | 'Block' | 'Parry' | 'Stagger' | 'Bow_Draw' | 'Bow_Release' | 'Skill';
 /** Clips des Sourds. Attack_A = coup normal, Attack_B = coup spécial (slam, bond, tir, circulaire). */
 export type FoeClip = 'Idle' | 'Walk' | 'Run' | 'Attack_A' | 'Attack_B' | 'Hit' | 'Stagger' | 'Death';
+/** Gestes à mains nues, au village. `forge` : marteau prêt, jusqu'au geste suivant. */
+export type HeroGesture = 'reach' | 'warm' | 'drink' | 'forge' | 'strike' | 'rest';
 export type NpcClip = 'Idle' | 'Talk';
 
 export interface ModelInstance {
@@ -46,6 +48,8 @@ export interface Assets {
 
 export interface Settings {
   volume: number; music: number; sensitivity: number; fov: number;
+  /** Balancement de la vue à la marche et à la course ; coupé par défaut, il donne la nausée à certains. */
+  sway: boolean;
   shake: 0 | 0.5 | 1; blood: 'full' | 'reduced' | 'off'; quality: 'low' | 'medium' | 'high';
   damageNumbers: boolean; safeColors: boolean; swapMouse: boolean;
 }
@@ -74,7 +78,10 @@ export interface Level {
   update(dt: number, time: number): void;
   dispose(): void;
 }
-export interface Interactable { id: NpcId | 'portail'; label: string; position: THREE.Vector3; radius: number }
+/** Choses du village avec lesquelles on interagit ; les suffixes numérotent les maisons, bancs et billes du plan. */
+export type VillageSpot = 'portail' | 'puits' | 'foyer' | 'tableau' | 'enclume' | `banc:${number}` | `porte:${number}` | `bille:${number}`;
+/** `prop` : objet à cacher une fois ramassé. */
+export interface Interactable { id: NpcId | VillageSpot; label: string; position: THREE.Vector3; radius: number; prop?: THREE.Object3D; /** Place assise : où se poser et vers où regarder. */ seat?: { at: THREE.Vector3; yaw: number } }
 
 /** Valeurs finales du héros, recalculées par la progression ; lues par le joueur. */
 export interface HeroStats {
@@ -96,6 +103,8 @@ export interface PlayerSystem {
   hp: number; stamina: number; alive: boolean;
   guard: { up: boolean; dir: Dir; since: number }; exhausted: boolean;
   skill: { cooldown: number; active: number };
+  /** Tension de l'arc, de 0 à 1 ; 0 quand il n'est pas bandé. */
+  readonly draw: number;
   receiveHit(hit: IncomingHit): HitResult;
   heal(n: number): void;
   /** false : menus, cartes, dialogue. */
@@ -103,6 +112,8 @@ export interface PlayerSystem {
   setCombat(on: boolean): void;
   setHero(id: HeroId): void;
   teleport(p: THREE.Vector3, yaw: number): void;
+  /** Poursuit la seule marche pendant un arrêt sur image, pour que la vue ne saccade pas. */
+  coast(dt: number): void;
   update(dt: number, time: number): void;
   dispose(): void;
 }
@@ -149,9 +160,10 @@ export interface Profile { version: 1; gold: number; hero: HeroId; nightsWon: nu
 export interface ShopItem { id: string; name: string; text: string; price: number; level: number; max: number }
 export interface ChestLoot { id: string; name: string; text: string; rarity: 'commun' | 'rare' | 'précieux' }
 export interface VillageEvent { id: VillageEventId; speaker: string; text: string; choices: string[] }
-export interface NightReport { won: boolean; night: number; time: number; kills: number; level: number; gold: number; record: boolean; hint?: string }
+export interface NightReport { won: boolean; night: number; time: number; kills: number; level: number; gold: number; record: boolean; hint?: string;
+  /** Avis du tableau accepté avant la nuit. */ contract?: { text: string; done: boolean; gold: number } }
 
-export type Screen = 'title' | 'hero' | 'nights' | 'play' | 'pause' | 'cards' | 'report' | 'settings' | 'dialog' | 'shop' | 'chest';
+export type Screen = 'title' | 'hero' | 'nights' | 'play' | 'pause' | 'cards' | 'report' | 'settings' | 'dialog' | 'shop' | 'chest' | 'anvil';
 /** Tout ce que l'interface peut demander au jeu. */
 export interface GameActions {
   newGame(): void; chooseHero(h: HeroId): void; startNight(n: number): void; toVillage(): void; toTitle(): void;

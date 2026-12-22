@@ -77,7 +77,7 @@ const FRAG_NORMAL = `
     #endif
     mapN.xy *= normalScale * (1.0 - gSnow * 0.88);
     #ifdef GROUND
-      mapN.xy += (texture2D(uSnowNormal, vWp.xz * 0.167).xy * 2.0 - 1.0) * gSnow * 1.1;
+      mapN.xy += (texture2D(uSnowNormal, vWp.xz * vec2(0.167, -0.167)).xy * 2.0 - 1.0) * gSnow * 1.1;
     #endif
     normal = normalize(tbn * mapN);
   #endif
@@ -88,7 +88,7 @@ const FRAG_GLOW = `
 `;
 
 export class Materials {
-  readonly shared: Shared; private made = new Map<string, THREE.MeshStandardMaterial>();
+  readonly shared: Shared; private made = new Map<string, THREE.Material>();
   constructor(private tex: Record<SurfaceId, SurfaceTex>, glow: THREE.Texture, glowBox: THREE.Vector3, roof: THREE.Vector4, roofTop: number) {
     this.shared = {
       uNoise: { value: noiseTexture() }, uSnowMap: { value: tex.neige.map }, uSnowNormal: { value: tex.neige.normalMap },
@@ -115,7 +115,9 @@ export class Materials {
     m.customProgramCacheKey = () => 'fourneau' + flags;
     this.made.set(key, m); return m;
   }
-  get(key: string): THREE.MeshStandardMaterial {
+  /** Matériau étranger (émissif, métal en fusion) rangé sous une clé. */
+  add<T extends THREE.Material>(key: string, m: T): T { m.name = key; this.made.set(key, m); return m; }
+  get(key: string): THREE.Material {
     const m = this.made.get(key); if (!m) throw new Error(`matériau inconnu : ${key}`);
     return m;
   }

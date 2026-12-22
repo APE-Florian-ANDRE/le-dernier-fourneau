@@ -2,7 +2,9 @@
 import type { Card, ChestLoot, Ctx, GameActions, NightReport, Progress, Screen } from '../core/types';
 
 export interface CardsData { cards: Card[] }
-export interface NightsData { nights?: { index: number; name: string; intro?: string }[] }
+export interface NightsData { nights?: { index: number; name: string; intro?: string }[]; /** Préparatifs en cours, une ligne chacun. */ ready?: string[] }
+/** Fin du passage à l'enclume : nombre de coups bien placés ; rend la phrase de conclusion. */
+export interface AnvilData { onDone(hits: number): string }
 export interface DialogData { speaker: string; text: string; choices?: string[]; onChoice?: (index: number) => void }
 export interface ShopData { note?: string }
 export interface ChestData { loot?: ChestLoot; note?: string }

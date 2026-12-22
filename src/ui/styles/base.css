@@ -3,6 +3,8 @@
 :root { font-size: clamp(14px, min(1.25vw, 2.222vh), 40px); }
 body { margin: 0; overflow: hidden; background: radial-gradient(90% 70% at 78% 108%, #54200c 0, #22100a 42%, #0c0907 78%) #0c0907; }
 
+#app { position: fixed; inset: 0; }
+
 .lf {
   --iron-0: #0d0b0a; --iron-1: #181513; --iron-2: #26211e; --iron-3: #4a413a; --iron-4: #8d7f72;
   --bone: #efe4cf; --ash: #c2b4a0;

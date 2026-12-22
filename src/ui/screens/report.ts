@@ -21,7 +21,8 @@ export function reportScreen(env: ScreenEnv, data: unknown): ScreenView {
         row(r.won ? 'Durée de la nuit' : 'Temps tenu', clock(r.time), r.record ? 'meilleur temps' : undefined),
         row('Sourds abattus', num(r.kills)),
         row('Niveau atteint', String(r.level)),
-        row('Or rapporté', num(r.gold))),
+        row('Or rapporté', num(r.gold)),
+        r.contract ? row(`Avis, ${r.contract.text}`, r.contract.done ? 'Tenu' : 'Manqué', r.contract.done ? `+${num(r.contract.gold)} or` : undefined) : null),
       r.hint ? h('p', { class: 'hint' }, r.hint) : null,
       h('div', { class: 'stamp', 'aria-hidden': 'true' }, r.won ? 'Tenue' : 'Perdue'),
       h('footer', { class: 'page-f' }, r.won ? home : again, r.won ? null : home)));

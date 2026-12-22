@@ -32,6 +32,7 @@ export function choose(u: FoeUnit, dist: number): AttackSpec {
     case 'enclume': return rng() < 0.65 ? a.bloc : a.chaine;
     case 'sonneur':
       if (u.pendingBell || u.bellIn <= 0) return a.cloche;
+      if (u.phase >= 1 && u.chargeIn <= 0 && dist > a.charge.min) return a.charge;
       return u.ringIn <= 0 ? a.cercle : a.battant;
   }
 }
@@ -61,7 +62,7 @@ export function begin(u: FoeUnit, a: AttackSpec, forced?: Dir): void {
   a0.subVectors(hero.position, u.position).setY(0);
   if (dist > 0.05) a0.divideScalar(dist); else a0.set(Math.sin(u.heading), 0, Math.cos(u.heading));
   if (a.shape === 'slam') {
-    u.aim.copy(u.position).addScaledVector(a0, clamp(dist, 1.3, 3));
+    u.aim.copy(u.position).addScaledVector(a0, clamp(dist, 1.3, boss ? 4 : 3));
     u.aim.y = u.pack.ctx.level().heightAt(u.aim.x, u.aim.z);
     bus.emit('telegraph', { shape: 'circle', at: u.aim.clone(), radius: a.reach, time, ownerId: u.id });
   } else if (a.shape === 'ring' || a.shape === 'bell') {
@@ -77,13 +78,15 @@ export function begin(u: FoeUnit, a: AttackSpec, forced?: Dir): void {
     bus.emit('telegraph', { shape: 'line', at: u.position.clone(), dir: flat, length: clearLength(u, flat, 20), width: 0.22, time, ownerId: u.id });
   } else if (a.shape === 'leap') {
     u.aim.copy(a0);
-    bus.emit('telegraph', { shape: 'charge', at: u.position.clone(), dir: a0.clone(), length: a.reach, width: 1, time, ownerId: u.id });
+    bus.emit('telegraph', { shape: 'charge', at: u.position.clone(), dir: a0.clone(), length: a.reach, width: boss ? BOSS.chargeWidth : 1, time, ownerId: u.id });
   }
   if (a.shape === 'bell') {
+    bus.emit('boss:bell', { foe: u, k: 0, left: time });
     u.bellDamage = 0; u.bellIn = BOSS.bellEvery[u.phase];
     if (u.pendingBell) { u.pendingBell = false; u.pack.call(u, BOSS.called); }
     bus.emit('foe:voice', { foe: u, what: 'bell' });
   } else if (boss || u.pack.ctx.rng() < 0.6) bus.emit('foe:voice', { foe: u, what: 'attack' });
+  if (a === u.spec.attacks.charge) u.chargeIn = BOSS.chargeEvery[u.phase];
   if (a.shape === 'ring') u.ringIn = BOSS.ringEvery[u.phase];
   bus.emit('foe:windup', { foe: u, kind: a.kind, dir, time });
 }
@@ -138,7 +141,8 @@ function impact(u: FoeUnit, a: AttackSpec): void {
       break;
     case 'leap':
       u.leapFrom.copy(u.position); u.struck = false;
-      u.enter('leap', LEAP_TIME);
+      u.enter('leap', u.kind === 'sonneur' ? BOSS.chargeTime : LEAP_TIME);
+      if (u.kind === 'sonneur') { u.body.loop('Run', 1.6, 0.08); shake(u, 0.3, 14); }
       return;
   }
   if (stateOf(u) !== 'windup' || !u.alive) return;
@@ -149,10 +153,13 @@ function impact(u: FoeUnit, a: AttackSpec): void {
 /** Un coup dans le vide coûte plus cher : c'est l'ouverture du héros. */
 function recover(u: FoeUnit, a: AttackSpec, missed: boolean): void {
   u.enter('recover', a.recover * (missed ? 1.3 : 1));
+  // Un grand coup évité laisse le chef à découvert, sauf s'il enchaîne sur la masse.
+  if (missed && a.unblockable && a.shape !== 'bell' && !(a.shape === 'ring' && u.phase >= 2)) u.expose(u.span, 'miss');
 }
 
 /** Coup enchaîné, si le héros est resté à portée. */
 function follow(u: FoeUnit, a: AttackSpec, dist: number): boolean {
+  if (u.kind === 'sonneur' && u.phase >= 2 && a.shape === 'ring' && u.pack.ctx.player().alive && dist < 8) { begin(u, u.spec.attacks.masse); return true; }
   if (u.combo <= 0 || a.shape !== 'melee' || !u.pack.ctx.player().alive) return false;
   const n = u.kind === 'piocheur' ? u.spec.attacks.reprise : u.spec.attacks.battant;
   if (!n || dist > n.range) return false;
@@ -196,11 +203,11 @@ export function advance(u: FoeUnit, dt: number): void {
     u.body.pose(rise * (2 - rise) * (1 - swing), swing, u.attackDir);
     if (u.t >= u.span) { u.body.spin = 0; impact(u, a); }
   } else if (u.state === 'leap') {
-    const k = Math.min(1, u.t / u.span), v = a.reach / LEAP_TIME;
+    const k = Math.min(1, u.t / u.span), chief = u.kind === 'sonneur', v = a.reach / u.span;
     u.position.x += u.aim.x * v * dt; u.position.z += u.aim.z * v * dt;
-    u.body.lift = Math.sin(k * Math.PI) * 0.75;
+    u.body.lift = chief ? 0 : Math.sin(k * Math.PI) * 0.75;
     u.body.pose(0, 1 - k * 0.5, u.attackDir);
-    if (!u.struck && distXZ(u.position, h) < 0.95 && Math.abs(h.y - u.position.y) < 1.6) {
+    if (!u.struck && distXZ(u.position, h) < (chief ? BOSS.chargeHit : 0.95) && Math.abs(h.y - u.position.y) < 1.6) {
       u.struck = true;
       const r = strike(u, a, a.damage);
       if (stateOf(u) !== 'leap') return;

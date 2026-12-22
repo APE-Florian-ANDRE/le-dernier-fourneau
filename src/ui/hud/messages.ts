@@ -45,13 +45,18 @@ export class Announcer {
 /** Bandeau de chef, avec les deux seuils où il sonne l'appel (66 % et 33 %). */
 export class BossBar {
   readonly el: HTMLElement;
+  private state: TextCell; private gauge: ScaleCell; private mode: FlagCell; private open: FlagCell;
+  private left = 0; private span = 1; private broken = 0; private exposed = false;
   private name: TextCell; private hp: ScaleCell; private trail: ScaleCell; private on: FlagCell;
   private foe: Foe | null = null; private shown = 1; private gone = 0;
   constructor(ctx: Ctx) {
-    const n = h('strong', null), f = h('i', { class: 'fill' }), t = h('i', { class: 'trail' });
-    this.el = h('div', { class: 'boss' }, n, h('div', { class: 'bar' }, t, f, h('i', { class: 'notch', style: 'left:33%' }), h('i', { class: 'notch', style: 'left:66%' })));
+    const n = h('strong', null), f = h('i', { class: 'fill' }), t = h('i', { class: 'trail' }), s = h('span', null), g = h('i', null);
+    this.el = h('div', { class: 'boss' }, n, h('div', { class: 'bar' }, t, f, h('i', { class: 'notch', style: 'left:33%' }), h('i', { class: 'notch', style: 'left:66%' })), h('div', { class: 'boss-s' }, s, h('div', { class: 'gauge' }, g)));
+    this.state = new TextCell(s); this.gauge = new ScaleCell(g); this.mode = new FlagCell(this.el, 'tell'); this.open = new FlagCell(this.el, 'open');
     this.name = new TextCell(n); this.hp = new ScaleCell(f); this.trail = new ScaleCell(t); this.on = new FlagCell(this.el, 'on');
-    ctx.bus.on('boss:start', (e) => { this.foe = e.foe; this.shown = 1; this.gone = 0; this.name.set(e.name); });
+    ctx.bus.on('boss:start', (e) => { this.foe = e.foe; this.shown = 1; this.gone = 0; this.name.set(e.name); this.left = 0; });
+    ctx.bus.on('boss:bell', (e) => { this.state.set('Brisez la cloche'); this.exposed = false; this.broken = e.k; this.left = e.left; });
+    ctx.bus.on('boss:open', (e) => { this.state.set('À découvert'); this.exposed = true; this.left = this.span = Math.max(0.1, e.time); });
   }
   clear(): void { this.foe = null; this.on.set(false); }
   update(dt: number): void {
@@ -61,6 +66,9 @@ export class BossBar {
     this.hp.set(k);
     this.shown = Math.max(k, this.shown - dt * 0.25);
     this.trail.set(this.shown);
+    this.left = f.alive ? this.left - dt : 0;
+    this.mode.set(this.left > 0); this.open.set(this.exposed && this.left > 0);
+    if (this.left > 0) this.gauge.set(this.exposed ? this.left / this.span : this.broken);
     if (!f.alive) this.gone += dt;
     this.on.set(this.gone < 1.6);
     if (this.gone >= 1.6) this.foe = null;

@@ -24,7 +24,7 @@ import { VillageTalk } from './village';
 export type Phase = 'loading' | 'title' | 'village' | 'night' | 'report';
 type Mood = Parameters<Audio['setMood']>[0];
 /** Écrans derrière lesquels le village continue de vivre. */
-const LIVE_PANELS: ReadonlySet<string> = new Set(['play', 'dialog', 'shop', 'chest', 'nights']);
+const LIVE_PANELS: ReadonlySet<string> = new Set(['play', 'dialog', 'shop', 'chest', 'nights', 'anvil']);
 
 export class Game {
   phase: Phase = 'loading';
@@ -83,7 +83,7 @@ export class Game {
     this.lock = new PointerLock(app, () => { if (this.ui.screen === 'play') this.pause(); });
     this.overlay = new Overlay(app, () => this.lock.insist());
     this.ui = createUi(uiRoot, ctx, this.progress, this.actions());
-    this.talk = new VillageTalk(this.progress, this.ui, () => this.lock.release());
+    this.talk = new VillageTalk(ctx, this.progress, this.ui, () => this.lock.release(), (at, yaw) => this.sitDown(at, yaw));
     this.listen();
   }
 
@@ -201,6 +201,7 @@ export class Game {
     if (this.progress.inRun && this.night) this.progress.endRun(false, this.night.index);
     if (!(await this.travel('village'))) return;
     if (back) this.progress.rollVillageEvent();
+    this.talk.tidy();
     this.place(false);
     this.phase = 'village';
     this.ui.show('play');
@@ -232,12 +233,26 @@ export class Game {
     this.player.heal(1e4);
   }
 
+  /** S'asseoir passe par un bref fondu : la caméra n'est jamais tournée de force sous les yeux du joueur. */
+  private sitDown(at: THREE.Vector3, yaw: number): void {
+    this.overlay.fade(true);
+    this.timers.after(0.32, () => {
+      if (this.phase !== 'village') return;
+      this.player.teleport(at, yaw); this.ctx.bus.emit('hero:sit', {});
+      this.overlay.fade(false);
+    });
+  }
+
   /* ---------- événements ---------- */
   private listen(): void {
     const b = this.ctx.bus;
     b.on('hitstop', (e) => this.warp.hitstop(e.ms));
     b.on('level:up', () => { this.levelUps++; this.cardDelay = Math.max(this.cardDelay, FLOW.cardDelay); });
-    b.on('foe:death', (e) => { if (e.foe.kind === 'sonneur') this.warp.slow(FLOW.bossSlow, FLOW.bossHold, FLOW.bossEase); });
+    b.on('foe:death', (e) => { if (e.foe.kind !== 'sonneur') return;
+      // La nuit est gagnée : aucune carte ne doit couper sa chute.
+      if (this.player.alive) { this.settled = true; this.levelUps = 0; }
+      this.warp.slow(FLOW.bossSlow, FLOW.bossHold, FLOW.bossEase);
+    });
     b.on('player:death', () => this.onDeath());
     b.on('wave:end', () => this.pickups.callAll());
     b.on('night:dawn', () => { this.settled = true; this.levelUps = 0; this.pickups.callAll(); });
@@ -354,6 +369,7 @@ export class Game {
     if (this.busy) return;
     const dt = this.warp.step(real); const n = stepsFor(dt, FLOW.maxStep);
     for (let i = 0; i < n; i++) this.step(dt / n);
+    if (this.warp.stolen > 0) this.player.coast(this.warp.stolen);
     if (this.levelUps > 0 && this.phase === 'night' && !this.settled && this.player.alive && (this.cardDelay -= real) <= 0) this.offerCards();
   }
 

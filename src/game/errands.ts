@@ -1,0 +1,63 @@
+/** Ce qu'on peut faire à Val-Tison entre deux nuits : petits préparatifs, avis du tableau, billes de Tobin, portes. Données et fonctions pures. */
+import type { HeroStats, RunState } from '../core/types';
+import type { NightLog } from './report';
+
+/* ---------- préparatifs : une fois par retour, valables la nuit suivante ---------- */
+export type BoonId = 'eau' | 'chaleur' | 'fil1' | 'fil2' | 'fil3';
+interface Boon { name: string; text: string; apply(s: HeroStats): void }
+const edge = (k: number) => (s: HeroStats): void => { s.damage *= 1 + k; };
+export const BOONS: Readonly<Record<BoonId, Boon>> = {
+  eau: { name: 'Eau du puits', text: 'endurance +8', apply: (s) => { s.maxStamina += 8; } },
+  chaleur: { name: 'Chaleur du foyer', text: 'PV +6', apply: (s) => { s.maxHp += 6; } },
+  fil1: { name: 'Fil redressé', text: 'dégâts +2 %', apply: edge(0.02) },
+  fil2: { name: 'Fil repris', text: 'dégâts +3 %', apply: edge(0.03) },
+  fil3: { name: 'Fil parfait', text: 'dégâts +5 %', apply: edge(0.05) },
+};
+export const BOON_IDS = Object.keys(BOONS) as BoonId[];
+export const isBoon = (v: unknown): v is BoonId => BOON_IDS.includes(v as BoonId);
+export const edgeBoon = (hits: number): BoonId | null => (hits >= 3 ? 'fil3' : hits === 2 ? 'fil2' : hits === 1 ? 'fil1' : null);
+
+/* ---------- avis du tableau : une promesse pour la nuit suivante ---------- */
+export type ContractId = 'parades' | 'sans_faiblir' | 'souffle' | 'talent' | 'esquives';
+interface Contract { title: string; text: string; gold: number; done(l: NightLog, r: RunState): boolean }
+export const CONTRACTS: Readonly<Record<ContractId, Contract>> = {
+  parades: { title: 'Rendre les coups', text: 'parer 5 attaques', gold: 30, done: (l) => l.parried >= 5 },
+  sans_faiblir: { title: 'Rester debout', text: 'ne jamais passer sous le tiers de ses PV', gold: 40, done: (l) => l.low >= 1 / 3 },
+  souffle: { title: 'Garder son souffle', text: 'ne pas tomber à bout de souffle plus d’une fois', gold: 25, done: (l) => l.exhausted <= 1 },
+  talent: { title: 'Ne rien garder pour soi', text: 'employer sa compétence 4 fois', gold: 20, done: (l) => l.skills >= 4 },
+  esquives: { title: 'Pieds légers', text: 'esquiver 8 fois', gold: 20, done: (l) => l.dodged >= 8 },
+};
+export const CONTRACT_IDS = Object.keys(CONTRACTS) as ContractId[];
+export const CONTRACTS_SHOWN = 3;
+/** Trois avis affichés, qui tournent à chaque retour. */
+export const posted = (turn: number): ContractId[] => Array.from({ length: CONTRACTS_SHOWN }, (_, i) => CONTRACT_IDS[(turn * 2 + i) % CONTRACT_IDS.length]!);
+
+/* ---------- les billes de Tobin ---------- */
+export const MARBLES = 5;
+
+/* ---------- portes ---------- */
+export const DOOR_GIFT = 8;
+interface Door { name: string; lines: readonly [string, string, string] }
+/** Dans l'ordre des maisons du plan. Répliques : au début, à mi-chemin, une fois la cloche tue. */
+export const DOORS: readonly Door[] = [
+  { name: 'Odile, la boulangère', lines: ['Je pétris la nuit, ça couvre la cloche. Repassez au matin.', 'Mon four n’a pas refroidi depuis que vous êtes là-haut.', 'J’ai dormi. J’ai laissé brûler la fournée, et j’ai ri.'] },
+  { name: 'Une voix d’homme', lines: ['On n’ouvre pas. Rien contre vous.', 'C’est encore vous ? Bon. Bonne nuit, alors.', 'Entrez, entrez ! Ah, non, attendez, je range.'] },
+  { name: 'Le vieux Brémond', lines: ['J’étais mineur. J’ai posé la pioche le jour où la pierre a répondu.', 'Celui qui porte l’enclume, je connais sa démarche. Faites vite, pour lui.', 'Ils sont remontés se coucher, alors. C’est bien.'] },
+  { name: 'Jeanne et les petits', lines: ['Chut. Ils viennent juste de s’endormir.', 'Le petit vous dessine. Vous avez trois bras, c’est un compliment.', 'Ils jouent dehors. Vous entendez ? Moi, je n’y croyais plus.'] },
+  { name: 'Hughes, le charretier', lines: ['La route du col est coupée. Je reste, quoi.', 'J’ai ferré la mule à l’envers, pour qu’on ne me suive pas. Elle non plus n’a pas suivi.', 'Demain je passe le col. Je dirai votre nom en bas.'] },
+  { name: 'Personne ne répond', lines: ['La neige n’a pas été balayée devant ce seuil.', 'Quelqu’un a déposé une bougie sur le seuil.', 'La porte est ouverte. On a remis du bois dans l’âtre.'] },
+  { name: 'La rebouteuse', lines: ['Montrez vos mains. Bon, elles tiennent. Revenez quand elles ne tiendront plus.', 'Vous dormez mal. Moi aussi. Buvez au puits, elle est bonne.', 'Je n’ai plus personne à recoudre. Je vais apprendre à broder.'] },
+];
+export const doorLine = (i: number, won: number): { name: string; line: string } => {
+  const d = DOORS[i % DOORS.length]!;
+  return { name: d.name, line: d.lines[won >= 5 ? 2 : won >= 2 ? 1 : 0] };
+};
+/** La maison qui glisse quelques pièces à ce retour ; celle où personne ne répond n'en donne jamais. */
+export const giftDoor = (turn: number): number => { const i = (turn * 3 + 2) % DOORS.length; return i === 5 ? 0 : i; };
+
+export const BENCH_LINES: readonly string[] = [
+  'Le bois craque. Quelqu’un, derrière un volet, fredonne sans connaître la fin.',
+  'De la forge vient un coup, puis un silence, puis un coup. Maud ne compte pas.',
+  'La montagne n’a pas de bruit, d’ici. C’est ce qui rend la cloche si longue.',
+  'La neige fond en rond autour du foyer. Le rond s’élargit un peu chaque jour.',
+];

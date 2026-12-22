@@ -1,12 +1,13 @@
 /** Machine à états du coup et arc balayé par le tranchant. Pur. */
 import type { Dir } from '../core/types';
-import { AIM, type WeaponTuning } from './tuning';
+import { AIM, RECOVERY, type WeaponTuning } from './tuning';
 import { wrap } from './guard';
 
 export type SwingKind = 'cut' | 'thrust';
 export type SwingPhase = 'idle' | 'windup' | 'active' | 'recover';
 
-const ease = (k: number) => k * k * (3 - 2 * k);
+/** Départ retenu puis accélération : la lame est au plus vite après le milieu de l'arc. */
+const ease = (k: number) => { const q = Math.pow(k, 1.35); return q * q * (3 - 2 * q); };
 
 export class SwingMachine {
   phase: SwingPhase = 'idle';
@@ -21,6 +22,11 @@ export class SwingMachine {
   committed = false;
   private tWindup = 0.18;
   private tActive = 0.16;
+  private bitten = 0;
+  private biteRate = 1;
+  private landed = false;
+  /** Vitesse du geste à cette image : l'animation des bras suit la lame quand elle mord. */
+  rate = 1;
 
   get busy(): boolean { return this.phase !== 'idle'; }
   /** Avancement linéaire dans la phase courante, pour l'animation. */
@@ -37,25 +43,36 @@ export class SwingMachine {
     this.tWindup = duration * w.windup; this.tActive = duration * w.active;
     this.chain = chained ? this.chain + 1 : 0;
     this.time = 0; this.from = 0; this.to = 0; this.committed = false;
+    this.bitten = 0; this.landed = false; this.rate = 1;
     this.phase = 'windup';
   }
   /** Tant que le coup n'est pas engagé, la souris peut encore corriger sa direction. */
   redirect(dir: Dir): void { if (!this.committed) this.dir = dir; }
+  /** La lame rencontre un corps : elle ralentit dedans. */
+  bite(seconds: number, rate: number): void {
+    this.landed = true;
+    if (seconds > this.bitten) { this.bitten = seconds; this.biteRate = rate; }
+  }
   /** Avance ; renvoie vrai à l'image où le coup s'engage (dépense, son). */
   advance(dt: number): boolean {
     if (this.phase === 'idle') return false;
-    this.time += dt;
+    const slow = Math.min(this.bitten, dt), step = slow * this.biteRate + (dt - slow);
+    this.bitten -= slow; this.rate = dt > 0 ? step / dt : 1;
+    this.time += step;
     const engaged = !this.committed && this.time >= AIM.afterClick;
     if (engaged) this.committed = true;
     this.from = this.to;
     this.to = ease(Math.min(1, Math.max(0, (this.time - this.tWindup) / this.tActive)));
     if (this.time >= this.duration) this.phase = 'idle';
-    else if (this.time >= this.tWindup + this.tActive) this.phase = 'recover';
+    else if (this.time >= this.tWindup + this.tActive) {
+      if (this.phase !== 'recover') this.duration = this.tWindup + this.tActive + (this.duration - this.tWindup - this.tActive) * (this.landed ? RECOVERY.hit : RECOVERY.miss);
+      this.phase = 'recover';
+    }
     else if (this.time >= this.tWindup) this.phase = 'active';
     return engaged;
   }
   get sweeping(): boolean { return this.to > this.from; }
-  cancel(): void { this.phase = 'idle'; this.from = this.to = 0; this.committed = false; this.chain = 0; }
+  cancel(): void { this.phase = 'idle'; this.bitten = 0; this.rate = 1; this.from = this.to = 0; this.committed = false; this.chain = 0; }
 }
 
 /** Ce que le tranchant balaie pendant une image, dans le repère du regard. */

@@ -7,6 +7,7 @@ import { NIGHT_TEXTS } from '../names';
 export function nightsScreen(env: ScreenEnv, data: unknown): ScreenView {
   const p = env.progress.profile;
   const given = isObj(data) ? (data as NightsData).nights : undefined;
+  const ready = isObj(data) ? ((data as NightsData).ready ?? []) : [];
   const open = (n: number) => n <= p.nightsWon + 1;
   const start = (n: number) => { if (open(n)) env.actions.startNight(n); };
   const rows = NIGHT_TEXTS.map((t) => {
@@ -23,6 +24,7 @@ export function nightsScreen(env: ScreenEnv, data: unknown): ScreenView {
     h('div', { class: 'page' },
       h('header', { class: 'page-h' }, h('h1', null, 'Registre des nuits'), h('p', null, 'Tenir jusqu’à l’aube ouvre la page suivante.')),
       h('div', { class: 'nights' }, ...rows),
+      ready.length ? h('p', { class: 'ready' }, h('strong', null, 'Prêt pour cette nuit : '), ready.join(' ; '), '.') : null,
       h('footer', { class: 'page-f' }, h('button', { class: 'ink', type: 'button', onclick: () => env.actions.closePanel() }, 'Refermer le registre', key('Échap')))));
   return {
     el, focus: rows[Math.min(rows.length - 1, p.nightsWon)],

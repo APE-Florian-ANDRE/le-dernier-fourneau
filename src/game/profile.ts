@@ -2,23 +2,29 @@
 import type { HeroId, Profile, Settings, VillageEventId } from '../core/types';
 import { HERO_IDS, NIGHT_COUNT } from './balance';
 import { EVENT_IDS, GEAR, UPGRADES } from './economy';
+import { CONTRACT_IDS, isBoon, MARBLES, type BoonId, type ContractId } from './errands';
 
 export const SAVE_KEY = 'fourneau.v1';
 export const BROKEN_KEY = 'fourneau.v1.abime';
 export type Store = Pick<Storage, 'getItem' | 'setItem'>;
 
 /** Ce que le contrat Profile ne prévoit pas, rangé à côté dans la même sauvegarde. */
-export interface VillageMemory { event: VillageEventId | null; last: VillageEventId | null; discount: boolean; blessed: boolean; freeChests: number }
+export interface VillageMemory { event: VillageEventId | null; last: VillageEventId | null; discount: boolean; blessed: boolean; freeChests: number;
+  /** Retours au village : fait tourner les avis et la maison généreuse. */ turn: number;
+  /** Préparatifs déjà faits ou cadeaux déjà reçus depuis le dernier retour. */ used: string[];
+  boons: BoonId[]; contract: ContractId | null;
+  /** Billes de Tobin retrouvées. */ marbles: number[]; marblesPaid: boolean }
+export const USABLE = ['puits', 'foyer', 'enclume', 'cadeau'] as const;
 export interface SaveData { profile: Profile; village: VillageMemory }
 
 export const defaultSettings = (): Settings => ({
-  volume: 0.8, music: 0.6, sensitivity: 1, fov: 80, shake: 1, blood: 'full', quality: 'high',
+  volume: 0.8, music: 0.6, sensitivity: 1, fov: 80, sway: false, shake: 0.5, blood: 'full', quality: 'high',
   damageNumbers: false, safeColors: false, swapMouse: false,
 });
 export const defaultProfile = (settings: Settings = defaultSettings()): Profile => ({
   version: 1, gold: 0, hero: 'brenna', nightsWon: 0, best: {}, upgrades: {}, gear: [], seenGuide: false, settings,
 });
-export const defaultVillage = (): VillageMemory => ({ event: null, last: null, discount: false, blessed: false, freeChests: 0 });
+export const defaultVillage = (): VillageMemory => ({ event: null, last: null, discount: false, blessed: false, freeChests: 0, turn: 0, used: [], boons: [], contract: null, marbles: [], marblesPaid: false });
 
 type Raw = Record<string, unknown>;
 const isObj = (v: unknown): v is Raw => typeof v === 'object' && v !== null && !Array.isArray(v);
@@ -33,6 +39,7 @@ export function cleanSettings(v: unknown): Settings {
   return {
     volume: num(v.volume, d.volume, 0, 1), music: num(v.music, d.music, 0, 1),
     sensitivity: num(v.sensitivity, d.sensitivity, 0.05, 10), fov: num(v.fov, d.fov, 55, 115),
+    sway: bool(v.sway, d.sway),
     shake: oneOf<Settings['shake']>(v.shake, [0, 0.5, 1], d.shake),
     blood: oneOf<Settings['blood']>(v.blood, ['full', 'reduced', 'off'], d.blood),
     quality: oneOf<Settings['quality']>(v.quality, ['low', 'medium', 'high'], d.quality),
@@ -63,6 +70,16 @@ export function cleanSave(v: unknown): SaveData {
     village.last = oneOf<VillageEventId | null>(m.last, EVENT_IDS, null);
     village.discount = bool(m.discount, false); village.blessed = bool(m.blessed, false);
     village.freeChests = int(m.freeChests, 0, 0, 9);
+    village.turn = int(m.turn, 0, 0, 1e6);
+    if (Array.isArray(m.used)) for (const u of USABLE) if (m.used.includes(u)) village.used.push(u);
+    if (Array.isArray(m.boons)) {
+      village.boons = [...new Set(m.boons.filter(isBoon))];
+      // Un seul affûtage à la fois : le premier fait foi.
+      const edge = village.boons.find((b) => b.startsWith('fil')); village.boons = village.boons.filter((b) => !b.startsWith('fil') || b === edge);
+    }
+    village.contract = oneOf<ContractId | null>(m.contract, CONTRACT_IDS, null);
+    if (Array.isArray(m.marbles)) for (let i = 0; i < MARBLES; i++) if (m.marbles.includes(i)) village.marbles.push(i);
+    village.marblesPaid = bool(m.marblesPaid, false);
   }
   return { profile, village };
 }

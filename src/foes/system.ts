@@ -165,7 +165,8 @@ export class Foes implements FoeSystem, Pack {
       if (u.alive) continue;
       this.units.splice(i, 1);
       this.tokens.release(u.id);
-      if (u.kind === 'sonneur') this.tokens.setBoss(-1);
+      // Les renforts encore en route n'ont plus de cloche à suivre.
+      if (u.kind === 'sonneur') { this.tokens.setBoss(-1); this.queue.length = 0; }
       if (u.gone) this.pool.give(u.body); else this.corpses.push(u);
     }
     for (let i = this.corpses.length - 1; i >= 0; i--) {

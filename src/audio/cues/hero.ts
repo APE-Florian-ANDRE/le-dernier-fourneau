@@ -22,7 +22,7 @@ export function heroCues(k: Kit): { update(dt: number): void; dispose(): void } 
   const { ctx, voices, mix, later } = k, { bus } = ctx, off: (() => void)[] = [];
   const hero = (): HeroId => { try { return ctx.stats().hero; } catch { return 'brenna'; } };
   const tone = () => HERO[hero()];
-  let breath = 0, inhale = true, heart = 0, fovBefore = 0, drawing: Voice | null = null, taut = false;
+  let breath = 0, inhale = true, heart = 0, drawing: Voice | null = null, taut = 0;
   const say = (n: SoundName, gain = 1, delay = 0) => voices.play(n, { rate: tone().voice, gain, delay, spread: 0.05, gap: 0.12, send: 0.12, prio: 3 });
   const loose = () => {
     if (drawing) { voices.stop(drawing, 0.03); drawing = null; }
@@ -79,19 +79,15 @@ export function heroCues(k: Kit): { update(dt: number): void; dispose(): void } 
     else if (h === 'oric') { say('ralliement', 1); voices.play('whoosh_marteau', { rate: 0.8, rateTo: 0.7, gain: 1.3, delay: 0.12, prio: 3 }); }
     else voices.play('arc_bande', { rate: 1.35, gain: 1.2, prio: 3 });
   }));
+  off.push(bus.on('player:draw', () => { taut = 0.05; drawing = voices.play('arc_bande', { prio: 3, spread: 0.04, pan: 0.2, send: 0.05 }); }));
   off.push(bus.on('projectile', (e) => { if (e.kind === 'arrow') loose(); }));
 
   return {
     update(dt) {
       const p = playerOrNull(ctx);
       if (!p || !p.alive) return;
-      // Le contrat n'a pas d'événement « arc bandé » : le resserrement du champ de vision le trahit.
-      const fov = ctx.camera.fov - ctx.settings.fov, slope = fov - fovBefore;
-      fovBefore = fov;
-      if (hero() !== 'sifa' || slope > 0.02) {
-        taut = false;
-        if (drawing) { voices.stop(drawing, 0.08); drawing = null; }
-      } else if (!taut && fov < -0.3 && slope < -0.02) { taut = true; drawing = voices.play('arc_bande', { prio: 3, spread: 0.04, pan: 0.2, send: 0.05 }); }
+      // Corde relâchée sans tir : garde, esquive, coup reçu.
+      if (drawing && !(p.draw > 0) && (taut -= dt) <= 0) { voices.stop(drawing, 0.08); drawing = null; }
 
       // Souffle court : cadence et force suivent l'épuisement.
       const low = p.exhausted ? 1 : p.stamina < 25 ? 0.55 : 0;

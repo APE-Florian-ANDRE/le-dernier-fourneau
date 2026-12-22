@@ -36,7 +36,9 @@ export class FoeUnit implements Foe {
   /* afflictions */
   burn = 0; private burnTick = 0; private poiseLeft: number; private steady = 0;
   /* chef */
-  phase = 0; ringIn = 6; bellIn = Infinity; calls = 0; pendingBell = false; bellDamage = 0;
+  phase = 0; ringIn = 6; bellIn = Infinity; calls = 0; pendingBell = false; bellDamage = 0; chargeIn = 3;
+  /** Ouverture en cours : les coups portent davantage. */
+  open = false; private staggerIn = 0; private fallen = false;
   /* blocage */
   stuck = 0; readonly anchor = new THREE.Vector3();
   gone = false; private groundY = 0;
@@ -77,7 +79,13 @@ export class FoeUnit implements Foe {
     this.rest = Math.max(this.rest, rest);
   }
 
-  stagger(seconds: number): void {
+  /** Le chef est à découvert jusqu'à la fin de l'état en cours. */
+  expose(time: number, why: 'parry' | 'bell' | 'miss' | 'slam'): void {
+    if (this.kind !== 'sonneur') return;
+    this.open = true;
+    this.pack.ctx.bus.emit('boss:open', { foe: this, time, why });
+  }
+  stagger(seconds: number, why: 'parry' | 'bell' | 'slam' = 'parry'): void {
     if (!this.alive || this.state === 'rout') return;
     const s = seconds * this.spec.staggerK;
     if (s <= 0) return;
@@ -86,35 +94,43 @@ export class FoeUnit implements Foe {
     this.enter('stagger', s);
     this.poiseLeft = this.spec.poise * this.hardness;
     this.body.act('Stagger', Math.max(0.6, s));
+    this.expose(s, why);
   }
 
-  private flinch(): void {
+  private flinch(heavy: boolean): void {
     if (this.state === 'stagger' || this.state === 'rout' || this.state === 'leap') return;
     this.drop(0.35);
-    this.enter('flinch', 0.34);
-    this.body.act('Hit', 0.42, 0.05);
+    this.enter('flinch', heavy ? 0.52 : 0.36);
+    this.body.act('Hit', heavy ? 0.62 : 0.44, 0.03);
   }
 
   takeHit(h: OutgoingHit): number {
     if (!this.alive) return 0;
-    const dealt = Math.min(this.hp, Math.max(0, h.amount));
+    const dealt = Math.min(this.hp, Math.max(0, h.amount) * (this.open ? BOSS.openDamage : 1));
     this.hp -= dealt;
     const killed = this.hp <= 0.001;
     const m = this.spec.mass;
-    this.knock.x += h.push.x / m; this.knock.z += h.push.z / m;
+    // Le coup fatal emporte le corps.
+    const carry = (killed && h.source === 'hero' ? 1.7 : 1) / m;
+    this.knock.x += h.push.x * carry; this.knock.z += h.push.z * carry;
     const kl = Math.hypot(this.knock.x, this.knock.z);
     if (kl > 10) { this.knock.x *= 10 / kl; this.knock.z *= 10 / kl; }
-    this.jolt(h.push, Math.min(4.5, 1.6 + dealt * 0.09) / Math.sqrt(m));
+    const turned = h.source !== 'hero' || h.kind === 'thrust' || h.kind === 'arrow' ? 0 : h.dir === 'left' ? -1 : h.dir === 'right' ? 1 : 0;
+    this.jolt(h.push, Math.min(6.5, 2.6 + dealt * 0.11) / Math.sqrt(m), turned);
 
     const bus = this.pack.ctx.bus;
-    bus.emit('foe:hit', { foe: this, amount: dealt, point: h.point, push: h.push, dir: h.dir, kind: h.kind, crit: h.crit ?? false, killed, source: h.source });
+    bus.emit('foe:hit', { foe: this, amount: dealt, point: h.point, push: h.push, dir: h.dir, kind: h.kind, crit: (h.crit ?? false) || (this.open && h.source === 'hero'), killed, source: h.source });
     if (killed) { this.die(h.point); return dealt; }
     if (h.burn) this.burn = Math.max(this.burn, h.burn);
     if (this.attack?.shape === 'bell' && this.state === 'windup') {
-      this.bellDamage += dealt;
-      if (this.bellDamage >= BOSS.bellBreak * this.hardness) { this.stagger(BOSS.bellBreakStagger / this.spec.staggerK); return dealt; }
+      this.bellDamage += dealt * (h.source === 'hero' ? 1 : BOSS.bellArsenal);
+      bus.emit('boss:bell', { foe: this, k: Math.min(1, this.bellDamage / (BOSS.bellBreak * this.hardness)), left: this.span - this.t });
+      if (this.bellDamage >= BOSS.bellBreak * this.hardness) { this.stagger(BOSS.bellBreakStagger / this.spec.staggerK, 'bell'); return dealt; }
     }
-    if (h.stagger) this.stagger(h.stagger);
+    if (this.kind === 'sonneur') {
+      // Sinon chaque coup lourd et chaque trait l'arrêteraient : il ne jouerait jamais.
+      if (h.stagger && h.kind === 'slam' && h.source === 'hero' && this.staggerIn <= 0) { this.staggerIn = BOSS.staggerEvery; this.stagger(Math.max(1.2, h.stagger), 'slam'); }
+    } else if (h.stagger) this.stagger(h.stagger);
     if (h.fear && this.spec.fearK > 0) this.scare(h.fear * this.spec.fearK);
     if (!h.stagger && !h.fear) this.absorb(dealt, h.kind, h.source === 'hero');
     if (this.pack.ctx.rng() < 0.45) bus.emit('foe:voice', { foe: this, what: 'pain' });
@@ -129,7 +145,7 @@ export class FoeUnit implements Foe {
     if (this.poiseLeft > 0) return;
     this.poiseLeft = this.spec.poise * this.hardness;
     this.steady = 1.8;
-    this.flinch();
+    this.flinch(kind === 'heavy' || kind === 'slam');
   }
 
   private scare(s: number): void {
@@ -139,17 +155,18 @@ export class FoeUnit implements Foe {
     this.wishSpeed = this.spec.run; this.thinkIn = 0;
   }
 
-  private jolt(push: THREE.Vector3, power: number): void {
+  private jolt(push: THREE.Vector3, power: number, twist: number): void {
     const l = Math.hypot(push.x, push.z);
     if (l < 1e-4) return;
     const c = Math.cos(this.heading), s = Math.sin(this.heading), x = push.x / l, z = push.z / l;
-    this.body.recoil(x * c - z * s, x * s + z * c, power);
+    this.body.recoil(x * c - z * s, x * s + z * c, power, twist);
   }
 
   private die(point: THREE.Vector3): void {
     this.hp = 0; this.alive = false;
     this.drop();
-    this.enter('dead', PACK.corpseTime);
+    this.open = false;
+    this.enter('dead', this.kind === 'sonneur' ? BOSS.corpse : PACK.corpseTime);
     this.burn = Math.min(this.burn, 1.2);
     this.body.act('Death', 0, 0.06);
     this.body.pose(0, 0, 'up');
@@ -178,7 +195,11 @@ export class FoeUnit implements Foe {
   /** Avance l'état, le corps et la physique. Le cerveau et l'attaque ont déjà parlé. */
   step(dt: number, time: number, heroDist: number, mix: boolean): void {
     this.t += dt;
-    this.rest -= dt; this.steady -= dt;
+    this.rest -= dt; this.steady -= dt; this.staggerIn -= dt;
+    // Ici et non dans le cerveau, qui se tait pendant les coups.
+    this.ringIn -= dt; this.bellIn -= dt; this.chargeIn -= dt;
+    if (this.open && this.state !== 'stagger' && this.state !== 'recover') this.open = false;
+    if (this.kind === 'sonneur' && !this.alive && !this.fallen && this.t >= BOSS.fallAt) { this.fallen = true; this.pack.ctx.bus.emit('boss:fall', { foe: this }); }
     this.burnStep(dt);
     const level = this.pack.ctx.level(), p = this.position;
 

@@ -64,6 +64,8 @@ export function foeCues(k: Kit): { update(dt: number): void; dispose(): void } {
     }
     const heavy = kind === 'heavy' || kind === 'slam', pointy = kind === 'thrust' || kind === 'arrow';
     voices.play(heavy ? 'chair_masse' : pointy ? 'chair_pointe' : 'chair_lame', { at: point, prio: 4, gain: e.crit ? 1.35 : 1.1, rate: foe.kind === 'enclume' || foe.kind === 'sonneur' ? 0.86 : 1, send: 0.25, gap: 0.02, spread: 0.09 });
+    // Le choc lui-même, sans position : plus grave et plus fort quand le coup est lourd ou fatal.
+    voices.play('choc', { gain: (heavy ? 1.25 : pointy ? 0.65 : 0.9) * (e.killed ? 1.2 : 1), rate: heavy ? 0.82 : pointy ? 1.25 : 1, prio: 4, gap: 0.03, max: 2, send: 0.05 });
     // Le bois du fer dans la main : une couche proche et sèche, sans position.
     if (heavy) voices.play('manche', { gain: 0.35, prio: 2, send: 0.1 });
     if (foe.kind === 'sonneur') voices.play('cloche_choc', { at: at(foe, 0.95), gain: voices.range(0.6, 1), prio: 3, gap: 0.15, send: 0.7 });
@@ -78,7 +80,6 @@ export function foeCues(k: Kit): { update(dt: number): void; dispose(): void } {
     if (foe.kind === 'sonneur') {
       cry(foe, 'sourd_mort', 1.4, 4);
       voices.play('cloche', { at: at(foe, 1), rate: 0.8, rateTo: 0.86, reach: 9, gain: 1.4, prio: 4, delay: 0.5, gap: 0, send: 1 });
-      voices.play('masse', { at: at(foe, 0), delay: 0.95, prio: 4, rate: 0.85 });
       mix.duck(0.05, 3.2, 3.5);
       return;
     }

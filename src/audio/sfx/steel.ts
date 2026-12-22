@@ -78,6 +78,17 @@ export const STEEL = recipes({
       return finish(drive(finish(o, sr, 1), 1.6), sr);
     },
   },
+  /** Choc ressenti dans les bras du héros : claquement bref puis poussée grave. */
+  choc: {
+    n: 5, make: (sr, r) => {
+      const o = buf(sr, 0.34), f = span(r, 50, 60);
+      thump(o, sr, 0, f * 3.2, f, 0.2, 1.6);
+      thump(o, sr, 0.004, 240, 110, 0.06, 0.9);
+      burst(o, sr, r, { dur: 0.014, type: 'bp', f: [2600, 1700, 1000], q: 0.8, gain: 1.4, attack: 0.0005 });
+      burst(o, sr, r, { dur: 0.06, type: 'lp', f: [700, 380, 180], gain: 1.1, attack: 0.001 });
+      return finish(drive(finish(o, sr, 1), 2), sr);
+    },
+  },
   chair_lame: { n: 6, make: (sr, r) => flesh(sr, r, { low: 62, cloth: 1.1, wet: 0.8, bone: 0.12, dur: 0.38 }) },
   chair_masse: { n: 5, make: (sr, r) => flesh(sr, r, { low: 44, cloth: 0.55, wet: 0.6, bone: 0.75, dur: 0.42 }) },
   chair_pointe: { n: 4, make: (sr, r) => flesh(sr, r, { low: 82, cloth: 0.9, wet: 0.45, bone: 0.25, dur: 0.24 }) },

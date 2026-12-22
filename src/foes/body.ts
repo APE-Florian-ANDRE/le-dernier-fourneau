@@ -21,9 +21,13 @@ export class FoeBody {
   private lean = 0;
   /** Ressort de recul : inclinaison avant et latérale. */
   private rx = 0; private rz = 0; private vx = 0; private vz = 0;
+  /** Torsion du buste sous un coup latéral. */
+  private ry = 0; private vy = 0;
   private wind = 0; private hit = 0; private side = 0; private rise = 0;
   private sway = 0; private fall = 0; private flash = 0;
   sink = 0; lift = 0; spin = 0;
+  /** Chaleur permanente du métal (0-1) : phases du chef. */
+  heat = 0;
 
   constructor(readonly kind: FoeKind, assets: Assets) {
     this.spec = SPECS[kind];
@@ -52,8 +56,8 @@ export class FoeBody {
   }
 
   reset(): void {
-    this.rx = this.rz = this.vx = this.vz = this.wind = this.hit = this.side = this.rise = 0;
-    this.sway = this.fall = this.flash = this.sink = this.lift = this.spin = this.lean = this.pending = 0;
+    this.ry = this.vy = this.rx = this.rz = this.vx = this.vz = this.wind = this.hit = this.side = this.rise = 0;
+    this.sway = this.fall = this.flash = this.sink = this.lift = this.spin = this.lean = this.pending = this.heat = 0;
     this.stride = 0; this.rate = 1; this.clip = '';
     this.model.mixer.stopAllAction();
     this.setGlow(0, PALE);
@@ -83,9 +87,10 @@ export class FoeBody {
   }
 
   /** Recul du buste. dx, dz : direction de poussée dans le repère du Sourd. */
-  recoil(dx: number, dz: number, power: number): void {
-    this.vx = clamp(this.vx + dz * power, -7, 7);
-    this.vz = clamp(this.vz - dx * power, -7, 7);
+  recoil(dx: number, dz: number, power: number, twist = 0): void {
+    this.vx = clamp(this.vx + dz * power, -9, 9);
+    this.vz = clamp(this.vz - dx * power, -9, 9);
+    this.vy = clamp(this.vy + twist * power * 1.5, -12, 12);
     this.flash = 1;
   }
 
@@ -119,9 +124,11 @@ export class FoeBody {
       const h = Math.min(left, 0.02);
       this.vx += (-150 * this.rx - 15 * this.vx) * h; this.rx += this.vx * h;
       this.vz += (-150 * this.rz - 15 * this.vz) * h; this.rz += this.vz * h;
+      this.vy += (-110 * this.ry - 13 * this.vy) * h; this.ry += this.vy * h;
     }
     this.flash = Math.max(0, this.flash - dt * 9);
-    if (burning) this.setGlow(0.65 + 0.35 * Math.sin(time * 21 + pos.x), HOT); else this.setGlow(this.flash * 0.7, PALE);
+    if (burning) this.setGlow(0.65 + 0.35 * Math.sin(time * 21 + pos.x), HOT); else if (this.heat > 0) this.setGlow(this.heat * (0.8 + 0.2 * Math.sin(time * 2.4)), HOT);
+    else this.setGlow(this.flash * 0.22, PALE);
 
     const box = this.model.placeholder, k = box ? 1 : 0.42;
     const w = this.wind, s = this.hit;
@@ -145,7 +152,7 @@ export class FoeBody {
     }
     if (dead && box) { this.fall = Math.min(1, this.fall + dt * 2.2); pitch -= this.fall * this.fall * 1.5; y += this.fall * 0.2; }
     const r = this.root;
-    r.rotation.set(pitch, heading + twist + this.spin, roll);
+    r.rotation.set(pitch, heading + twist + this.spin + this.ry, roll);
     r.position.set(pos.x + Math.sin(heading) * ahead, pos.y + y + this.lift - this.sink, pos.z + Math.cos(heading) * ahead);
   }
 }

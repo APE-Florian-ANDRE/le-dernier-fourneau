@@ -1,0 +1,75 @@
+/** Accessoires p_* : instanciés à partir du modèle, ou construits par code tant que le modèle manque. */
+import * as THREE from 'three';
+import type { Assets, ModelId, ModelInstance } from '../../core/types';
+import { boxGeo, cylGeo, Kit, place } from './kit';
+import type { Materials } from './materials';
+
+export type PropId = Extract<ModelId, `p_${string}`>;
+export interface PropAt { x: number; y: number; z: number; ry?: number; scale?: number }
+/** Taille visée : [axe mesuré, mètres]. Le modèle garde ses proportions. */
+const FIT: Record<PropId, ['x' | 'y' | 'z', number]> = { p_enclume: ['y', 0.95], p_coffre: ['x', 1.1], p_brasero: ['y', 1.15], p_soufflet: ['y', 1.25], p_tonneau: ['y', 1.0], p_charrette: ['y', 1.5] };
+
+function fallback(id: PropId, kit: Kit): void {
+  const ring = (r: number, y: number, t = 0.03) => { const g = new THREE.TorusGeometry(r, t, 6, 20); kit.add('fer', g, place(0, y, 0, 0, Math.PI / 2)); };
+  switch (id) {
+    case 'p_tonneau': {
+      const g = new THREE.LatheGeometry([[0, 0], [0.31, 0], [0.38, 0.28], [0.4, 0.5], [0.38, 0.72], [0.31, 1], [0.29, 0.95], [0, 0.95]].map(([x, y]) => new THREE.Vector2(x, y)), 18), uv = g.attributes.uv as THREE.BufferAttribute;
+      for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * 2.4, uv.getY(i));
+      kit.add('bois', g); ring(0.375, 0.24, 0.018); ring(0.4, 0.42, 0.018); ring(0.4, 0.6, 0.018); ring(0.36, 0.8, 0.018); break;
+    }
+    case 'p_brasero': {
+      for (let i = 0; i < 3; i++) { const a = (i / 3) * Math.PI * 2; kit.beam('fer', [Math.cos(a) * 0.42, 0, Math.sin(a) * 0.42], [Math.cos(a) * 0.2, 0.8, Math.sin(a) * 0.2], 0.055); }
+      ring(0.3, 0.35, 0.02);
+      const bowl = new THREE.LatheGeometry([[0.05, 0.7], [0.3, 0.76], [0.45, 0.98], [0.5, 1.12], [0.45, 1.12], [0.38, 0.98], [0, 0.95]].map(([x, y]) => new THREE.Vector2(x, y)), 18); kit.add('fer', bowl); ring(0.48, 1.12, 0.028);
+      for (let i = 0; i < 7; i++) kit.add('rondins', cylGeo(0.05, 0.045, 0.5, 6), place(Math.cos(i) * 0.12, 1.08, Math.sin(i) * 0.12, i * 0.9, 1.2)); break;
+    }
+    case 'p_enclume':
+      kit.cyl('rondins', 0.33, 0.31, 0.55, 0, 0.275, 0, 14, 0.02); ring(0.33, 0.42, 0.02);
+      kit.box('fer', 0.32, 0.1, 0.24, 0, 0.6, 0).box('fer', 0.2, 0.14, 0.15, 0, 0.72, 0).box('fer', 0.52, 0.16, 0.2, 0, 0.87, 0).add('fer', cylGeo(0.09, 0.015, 0.34, 10), place(0.42, 0.88, 0, 0, 0, -Math.PI / 2)); break;
+    case 'p_soufflet':
+      kit.box('bois', 0.7, 0.05, 1.1, 0, 0.75, 0, 0, 0, 0.1).box('bois', 0.7, 0.05, 1.1, 0, 1.15, 0, 0, 0, -0.14).box('cuir', 0.62, 0.34, 0.95, 0, 0.95, 0.04).beam('fer', [0, 0.92, -0.5], [0, 0.85, -1], 0.08, 0.08, true);
+      for (const x of [-0.36, 0.36]) kit.box('bois', 0.08, 1.2, 0.1, x, 0.6, 0.2); break;
+    case 'p_coffre':
+      kit.box('bois', 1.1, 0.5, 0.65, 0, 0.27, 0).box('bois', 1.12, 0.2, 0.67, 0, 0.62, 0);
+      for (const x of [-0.42, 0, 0.42]) kit.box('fer', 0.07, 0.75, 0.69, x, 0.375, 0); kit.box('fer', 0.16, 0.2, 0.05, 0, 0.5, 0.35); break;
+    case 'p_charrette':
+      kit.box('bois', 1.3, 0.09, 2.3, 0, 0.78, 0); for (const x of [-0.64, 0.64]) kit.box('bois', 0.06, 0.45, 2.3, x, 1.03, 0);
+      kit.box('bois', 1.3, 0.45, 0.06, 0, 1.03, -1.12);
+      for (const x of [-0.8, 0.8]) { const g = new THREE.TorusGeometry(0.55, 0.06, 6, 24); kit.add('bois', g, place(x, 0.58, 0.1, Math.PI / 2)); for (let i = 0; i < 4; i++) kit.add('bois', boxGeo(0.05, 1.06, 0.06), place(x, 0.58, 0.1, 0, (i / 4) * Math.PI)); }
+      kit.beam('fer', [-0.85, 0.58, 0.1], [0.85, 0.58, 0.1], 0.08); for (const x of [-0.4, 0.4]) kit.beam('rondins', [x, 0.75, 1.1], [x, 0.5, 2.6], 0.08, 0.08, true); break;
+  }
+}
+
+const box = new THREE.Box3(), dim = new THREE.Vector3();
+export class Props {
+  readonly group = new THREE.Group(); private live: ModelInstance[] = []; private instanced: THREE.InstancedMesh[] = []; private owned: THREE.BufferGeometry[] = [];
+  constructor(private assets: Assets, private mats: Materials) {}
+  put(id: PropId, list: readonly PropAt[]): void {
+    if (!list.length) return;
+    const inst = this.assets.spawn(id);
+    let root: THREE.Object3D = inst.root, scale = 1, dy = 0;
+    if (inst.placeholder) { const kit = new Kit(), g = new THREE.Group(); fallback(id, kit); kit.build(g, this.mats); for (const m of kit.meshes) this.owned.push(m.geometry); root = g; }
+    else { box.setFromObject(root).getSize(dim); const [axis, want] = FIT[id]; scale = dim[axis] > 0.01 ? want / dim[axis] : 1; dy = -box.min.y * scale; }
+    let skinned = false; root.traverse((o) => { if ((o as THREE.SkinnedMesh).isSkinnedMesh) skinned = true; });
+    // Un modèle animé (soufflet) garde ses os : il est cloné, pas instancié.
+    if (!inst.placeholder && (skinned || inst.clips.length > 0) && list.length <= 6) {
+      list.forEach((p, i) => {
+        const m = i ? this.assets.spawn(id) : inst; m.root.position.set(p.x, p.y + dy, p.z); m.root.rotation.y = p.ry ?? 0; m.root.scale.multiplyScalar(scale * (p.scale ?? 1));
+        if (id === 'p_soufflet' && m.clips.length) { m.play(m.clips[0].name, { fade: 0 }); this.live.push(m); }
+        this.group.add(m.root);
+      });
+      return;
+    }
+    root.updateMatrixWorld(true);
+    const one = new THREE.Matrix4(), s = new THREE.Vector3(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), v = new THREE.Vector3();
+    root.traverse((o) => {
+      const src = o as THREE.Mesh; if (!src.isMesh) return;
+      const im = new THREE.InstancedMesh(src.geometry, src.material, list.length); im.castShadow = im.receiveShadow = true; im.name = id;
+      list.forEach((p, i) => { const k = scale * (p.scale ?? 1); one.compose(v.set(p.x, p.y + dy * (p.scale ?? 1), p.z), q.setFromAxisAngle(up, p.ry ?? 0), s.setScalar(k)).multiply(src.matrixWorld); im.setMatrixAt(i, one); });
+      im.computeBoundingSphere(); this.instanced.push(im); this.group.add(im);
+    });
+  }
+  update(dt: number): void { for (const m of this.live) m.mixer.update(dt); }
+  /** Les géométries des GLB appartiennent à la bibliothèque : seules les nôtres sont libérées. */
+  dispose(): void { for (const m of this.instanced) m.dispose(); for (const g of this.owned) g.dispose(); for (const m of this.live) m.mixer.stopAllAction(); }
+}

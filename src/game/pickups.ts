@@ -15,6 +15,7 @@ export class Pickups {
   private readonly group = new THREE.Group();
   private calling = false;
   private readonly off: () => void;
+  private readonly offBoss: () => void;
 
   constructor(private readonly ctx: Ctx, private readonly gain: (xp: number) => void) {
     // Au-delà de 1, la couleur passe dans le bloom : la braise luit sans lumière réelle.
@@ -26,8 +27,12 @@ export class Pickups {
       new THREE.MeshBasicMaterial({ color: new THREE.Color(0.7, 1.5, 0.7), transparent: true, opacity: 0.7, depthWrite: false }), PICKUP.foodMax);
     for (const k of [this.embers, this.food, this.glow]) { k.count = 0; k.frustumCulled = false; k.instanceMatrix.setUsage(THREE.DynamicDrawUsage); this.group.add(k); }
     this.off = ctx.bus.on('foe:death', (ev) => this.drop(XP_BY_KIND[ev.foe.kind], ev.foe.position, ev.foe.height));
+    const a = ctx.bus.on('boss:phase', (ev) => this.feed(ev.foe.position, ev.foe.height)), b = ctx.bus.on('boss:open', (ev) => { if (ev.why === 'bell') this.feed(ev.foe.position, ev.foe.height); });
+    this.offBoss = () => { a(); b(); };
   }
 
+  /** Une provision sûre à chaque phase du chef, et une pour qui brise sa cloche. */
+  private feed(at: THREE.Vector3, height: number): void { this.add(true, PICKUP.foodHeal, at, height); }
   private drop(xp: number, at: THREE.Vector3, height: number): void {
     // Quelques braises suffisent, même pour un chef.
     const n = Math.min(xp, 6);
@@ -121,7 +126,7 @@ export class Pickups {
     this.group.removeFromParent();
   }
   dispose(): void {
-    this.off(); this.clear();
+    this.off(); this.offBoss(); this.clear();
     for (const k of [this.embers, this.food, this.glow]) { k.geometry.dispose(); (k.material as THREE.Material).dispose(); k.dispose(); }
   }
 }

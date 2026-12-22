@@ -46,8 +46,9 @@ function inView(u: FoeUnit, dist: number): boolean {
 
 function phases(u: FoeUnit): void {
   if (u.calls < BOSS.calls.length && !u.pendingBell && u.hp / u.maxHp <= BOSS.calls[u.calls]) {
-    u.calls++; u.phase = u.calls; u.pendingBell = true; u.rest = Math.min(u.rest, 0.3);
+    u.calls++; u.phase = u.calls; u.body.heat = u.phase * 0.28; u.chargeIn = 5; u.pendingBell = true; u.rest = Math.min(u.rest, 0.3);
     u.ringIn = Math.min(u.ringIn, BOSS.ringEvery[u.phase]);
+    u.pack.ctx.bus.emit('boss:phase', { foe: u, phase: u.phase });
   }
 }
 
@@ -121,7 +122,7 @@ function shoot(u: FoeUnit, dist: number): void {
 }
 
 export function think(u: FoeUnit, dt: number, dist: number, time: number): void {
-  if (u.kind === 'sonneur') { u.ringIn -= dt; u.bellIn -= dt; phases(u); }
+  if (u.kind === 'sonneur') phases(u);
   u.orbitFor -= dt;
   const token = u.pack.tokens.has(u.id);
   if (token) u.engaged += dt;

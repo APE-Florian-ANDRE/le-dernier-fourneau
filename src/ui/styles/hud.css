@@ -87,6 +87,7 @@
 .lf .wound { fill: var(--danger); stroke: #1a0603; stroke-width: 1.5; }
 .lf .breath { position: absolute; left: -2.6rem; top: 2.5rem; width: 5.2rem; height: .5rem; border: .1rem solid var(--danger); background: #0a0807; opacity: 0; }
 .lf .breath .fill { display: block; height: 100%; background: var(--danger); transform-origin: 0 50%; }
+.lf .ret.pull.full { stroke: var(--melt-1); stroke-width: 7; }
 .lf .reticle.is-tired .breath { opacity: 1; }
 .lf .reticle.is-tired .dot { background: var(--danger); }
 .lf .riposte { position: absolute; left: -8rem; top: 5.2rem; width: 16rem; text-align: center; font-size: 1.35rem; font-weight: 700; color: var(--melt-0); opacity: 0; }
@@ -114,6 +115,11 @@
 .lf .boss strong { display: block; margin-bottom: .3rem; font-size: 1.5rem; font-weight: 700; }
 .lf .boss .bar { height: 1.1rem; }
 .lf .boss .fill { background: linear-gradient(rgb(255 255 255 / .18), transparent 50%), var(--danger-deep); }
+.lf .boss-s { display: flex; align-items: center; justify-content: center; gap: .9rem; margin-top: .5rem; font-size: 1.25rem; font-weight: 700; opacity: 0; transition: opacity .12s; }
+.lf .boss.tell .boss-s { opacity: 1; }
+.lf .boss .gauge { position: relative; width: 14rem; height: .55rem; background: rgb(24 21 19 / .92); }
+.lf .boss .gauge i { position: absolute; inset: 0; transform-origin: left; background: var(--bone); }
+.lf .boss.open .fill { background: linear-gradient(rgb(255 255 255 / .3), transparent 50%), #d9822b; }
 .lf .boss .notch { top: 0; bottom: 0; width: .16rem; background: var(--bone); }
 
 /* Guide et invite */

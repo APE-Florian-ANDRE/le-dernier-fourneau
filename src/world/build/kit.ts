@@ -61,7 +61,9 @@ export function vaultGeo(r: number, len: number, rough: number, seed: number): T
 
 export class Kit {
   private parts = new Map<string, THREE.BufferGeometry[]>(); private zone = '';
-  readonly meshes: THREE.Mesh[] = [];
+  readonly meshes: THREE.Mesh[] = []; private base: THREE.Matrix4 | null = null;
+  /** Repère local des pièces suivantes ; null revient au monde. */
+  from(m: THREE.Matrix4 | null): this { this.base = m; return this; }
   /** Pièces regroupées par zone, pour que ce qui est hors champ ne soit pas dessiné. */
   area(name: string): this { this.zone = name; return this; }
   add(mat: string, g: THREE.BufferGeometry, m?: THREE.Matrix4): this {
@@ -69,7 +71,8 @@ export class Kit {
     o.setAttribute('position', g.attributes.position); o.setAttribute('normal', g.attributes.normal);
     o.setAttribute('uv', g.attributes.uv ?? new THREE.BufferAttribute(new Float32Array(n * 2), 2));
     if (g.index) o.setIndex(g.index); else { const a = new Uint32Array(n); for (let i = 0; i < n; i++) a[i] = i; o.setIndex(new THREE.BufferAttribute(a, 1)); }
-    if (m) o.applyMatrix4(m);
+    // Copie : les attributs de la pièce d'origine peuvent resservir.
+    if (m || this.base) { for (const a of ['position', 'normal']) o.setAttribute(a, o.attributes[a].clone()); if (m) o.applyMatrix4(m); if (this.base) o.applyMatrix4(this.base); }
     const k = `${this.zone}|${mat}`, l = this.parts.get(k); if (l) l.push(o); else this.parts.set(k, [o]);
     return this;
   }

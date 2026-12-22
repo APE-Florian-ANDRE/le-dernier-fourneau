@@ -1,7 +1,7 @@
 /** Sillage du tranchant : ruban additif dans le repère caméra, tampon fixe. */
 import * as THREE from 'three';
 
-const N = 18, LIFE = 0.13;
+const N = 18, LIFE = 0.16;
 
 export class BladeTrail {
   readonly mesh: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
@@ -36,7 +36,7 @@ export class BladeTrail {
     while (this.count > 0 && this.age[this.count - 1] >= LIFE) this.count--;
     this.mesh.visible = this.count > 1;
     if (!this.mesh.visible) { if (this.count === 1) this.age[0] += dt; return; }
-    if (flaming) this.tint.setRGB(1.5, 0.5, 0.1); else if (boost) this.tint.setRGB(0.6, 0.42, 0.2); else this.tint.setRGB(0.2, 0.22, 0.25);
+    if (flaming) this.tint.setRGB(1.5, 0.5, 0.1); else if (boost) this.tint.setRGB(0.6, 0.42, 0.2); else this.tint.setRGB(0.32, 0.35, 0.4);
     for (let i = 0; i < N; i++) {
       const j = Math.min(i, this.count - 1), o = i * 6, t = this.tip[j], b = this.base[j];
       const k = Math.max(0, 1 - this.age[j] / LIFE) * (1 - i / N);

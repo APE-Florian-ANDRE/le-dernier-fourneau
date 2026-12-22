@@ -4,7 +4,7 @@ import type { SoundName } from './bank';
 export const LEVEL: Partial<Record<SoundName, number>> = {
   whoosh_dague: 0.26, whoosh_epee: 0.34, whoosh_marteau: 0.5,
   acier: 0.62, parade: 1, bouclier: 0.85, manche: 0.85, fonte: 0.5, pierre: 0.6, bois: 0.6, mou: 0.4,
-  chair_lame: 0.72, chair_masse: 0.85, chair_pointe: 0.62, fatal: 0.7, masse: 1.15,
+  choc: 0.5, chair_lame: 0.8, chair_masse: 0.92, chair_pointe: 0.7, fatal: 0.8, masse: 1.15,
   arc_bande: 0.34, arc_lache: 0.7, arbalete: 0.8, cliquet: 0.42, trait: 0.35, chaine: 0.42,
   pas_stone: 0.2, pas_snow: 0.17, pas_wood: 0.22, pas_metal: 0.2, pas_dirt: 0.19, pas_lourd: 0.75, griffes: 0.42,
   esquive: 0.42, garde: 0.24, refus: 0.42, corps_tombe: 0.7, coeur: 0.5, inspire: 0.17, expire: 0.17,

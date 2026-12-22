@@ -71,6 +71,17 @@ export function worldCues(k: Kit): { update(dt: number): void; dispose(): void }
     voices.play('cloche', { at: foe.position, reach: 10, gain: 1.3, rate: 0.84, prio: 4, gap: 0, send: 1 }); flat('masse', 0.7, 0.05, 0.7);
     mix.duck(0.15, 1.6, 2);
   }));
+  off.push(bus.on('boss:phase', ({ foe, phase }) => {
+    voices.play('rugissement', { at: foe.position, rate: 0.62, gain: 1.5, prio: 4, gap: 0, send: 0.7 });
+    voices.play('embrasement', { at: foe.position, rate: phase > 1 ? 0.8 : 0.95, gain: 1.4, prio: 4, delay: 0.1 });
+    mix.duck(0.3, 0.8, 1.2);
+  }));
+  off.push(bus.on('boss:open', ({ foe, why }) => {
+    if (why === 'miss') { voices.play('chaine', { at: foe.position, rate: 0.7, gain: 1.4, prio: 3 }); return; }
+    voices.play('cloche_choc', { at: foe.position, rate: why === 'bell' ? 0.7 : 0.9, gain: 1.4, prio: 4, gap: 0, send: 0.8 });
+    if (why === 'bell') { voices.play('fonte', { at: foe.position, rate: 0.6, gain: 1.6, prio: 4 }); mix.duck(0.3, 0.5, 0.9); }
+  }));
+  off.push(bus.on('boss:fall', ({ foe }) => { voices.play('masse', { at: foe.position, rate: 0.85, gain: 1.1, prio: 4, gap: 0, send: 0.6 }); }));
   off.push(bus.on('night:dawn', () => { flat('niveau', 0.6, 0.6, 0.5); }));
   off.push(bus.on('night:won', () => { flat('butin_precieux', 0.8, 0.1, 0.75); }));
   off.push(bus.on('level:up', () => { flat('niveau'); mix.duck(0.45, 0.9, 1); }));
@@ -80,6 +91,18 @@ export function worldCues(k: Kit): { update(dt: number): void; dispose(): void }
   off.push(bus.on('ui:click', () => { ui('ui_clic'); }));
   off.push(bus.on('ui:hover', () => { ui('ui_survol'); }));
   off.push(bus.on('interact:near', (e) => { if (e) ui('ui_survol', 1.4, 0.8); }));
+  off.push(bus.on('village:act', ({ what }) => {
+    switch (what) {
+      case 'well': flat('cliquet', 0.8, 0, 0.8); flat('cliquet', 0.7, 0.28, 0.9); flat('caisse', 0.5, 0.6, 0.7); flat('expire', 0.5, 1.5, 1.1); break;
+      case 'hearth': flat('soufflet', 0.8); flat('embrasement', 0.35, 0.35, 1.2); break;
+      case 'knock': for (let i = 0; i < 3; i++) flat('bois', 0.8, i * 0.2, 0.85); break;
+      case 'marble': flat('grelot', 0.8, 0, 1.4); break;
+      case 'board': flat('bois', 0.6, 0, 1.4); break;
+      case 'sit': flat('bois', 0.35, 0.15, 0.6); break;
+      case 'gift': flat('or', 0.8, 0.9); break;
+    }
+  }));
+  off.push(bus.on('anvil:strike', ({ good }) => { flat('marteau_enclume', good ? 1.1 : 0.7, 0.16, good ? 1 : 0.78); }));
   off.push(bus.on('interact:use', () => { ui('ui_clic', 1, 0.8); }));
   off.push(bus.on('gold:spent', () => { flat('or'); }));
   off.push(bus.on('chest:open', ({ rarity }) => {
