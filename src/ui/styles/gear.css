@@ -1,10 +1,12 @@
 /* Serments (oa-), équipement (eq-), journal (jr-), ajouts au bilan (re-). Mêmes pages que panels.css : papier, encre, oxyde. */
 
 /* Registre : six lignes et le bandeau des serments tiennent dans une petite fenêtre. */
-.lf .oa-page .night { padding: .45rem .6rem; }
+.lf .oa-page .page-h { margin-bottom: .8rem; }
+.lf .oa-page .page-f { margin-top: 1rem; }
+.lf .oa-page .night { grid-template-columns: 2rem minmax(0, 1fr) 12.6rem 16.4rem; padding: .32rem .6rem; }
 .lf .oa-page .night-s { flex-direction: column; align-items: flex-end; gap: .1rem; }
 .lf .oa-state { display: inline-flex; align-items: center; gap: .4rem; }
-.lf .oa-rec { font-size: .95rem; font-weight: 400; font-style: italic; color: var(--ink-2); }
+.lf .oa-pay { font-size: .98rem; font-weight: 400; color: var(--ink); }
 .lf .oa-strip { display: flex; align-items: center; gap: .9rem; margin-top: .9rem; padding: .5rem .6rem; border: 1px solid var(--rule); }
 .lf .oa-strip p { flex: 1; font-size: 1.02rem; text-wrap: pretty; }
 .lf .oa-strip .ink { flex: none; }
@@ -100,6 +102,10 @@
 .lf .eq-loot span { display: inline-flex; align-items: center; gap: .4rem; }
 .lf .eq-loot .ic { display: inline-block; width: 1.25rem; height: 1.25rem; }
 
+.lf .ch-fate { display: flex; flex-wrap: wrap; align-items: center; gap: .3rem .6rem; margin-top: .35rem; font-weight: 600; }
+.lf .ch-fate .ic { width: 1.25rem; height: 1.25rem; color: var(--oxide); }
+.lf .ch-fate .ink { margin-left: .4rem; padding: .2rem .7rem; font-size: 1rem; }
+
 /* Journal */
 .lf .jr-body { flex: 0 1 28rem; display: grid; grid-template-columns: 23rem minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); min-height: 0; border-top: .12rem solid var(--ink); border-bottom: .12rem solid var(--ink); }
 .lf .jr-list { min-height: 0; overflow: auto; border-right: 1px solid var(--rule); }
@@ -131,7 +137,9 @@
 .lf .jr-done { margin-top: .8rem; font-size: .98rem; color: var(--ink-2); }
 
 /* Bilan : lignes resserrées quand il y a plus à dire. */
-.lf .re-tight .entry { padding: .3rem .2rem; font-size: 1.1rem; }
+.lf .re-tight ~ .hint { margin-top: .7rem; }
+.lf .re-tight ~ .page-f { margin-top: .9rem; }
+.lf .re-tight .entry { padding: .22rem .2rem; font-size: 1.1rem; }
 .lf .re-tight .entry dd { font-size: 1.25rem; }
 .lf .re-quests { margin-top: .7rem; }
 .lf .re-quests h2 { font-size: 1.1rem; font-weight: 600; }
@@ -141,3 +149,7 @@
 .lf .re-quests li b { white-space: nowrap; }
 .lf .re-quests .ic { align-self: center; width: 1rem; height: 1rem; color: var(--oxide); }
 .lf .re-quests .re-ready b { color: var(--oxide); }
+.lf .re-open { flex: none; display: flex; align-items: center; gap: .8rem; margin-top: 1rem; padding: .55rem .8rem; border: .14rem solid var(--oxide); background: var(--paper-hi); font-size: 1.12rem; }
+.lf .re-open .ic { color: var(--oxide); }
+.lf .report .page-f { flex-wrap: wrap; }
+.lf .re-kept { margin-top: .5rem; font-style: italic; }

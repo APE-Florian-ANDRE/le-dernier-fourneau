@@ -7,12 +7,16 @@ import { ELITES } from './texts';
 const POOL = 8, FINISH_RANGE = 8, ELITE_RANGE = 14;
 const cap = (s: string): string => s.charAt(0).toUpperCase() + s.slice(1);
 const TRAITS = { cuirasse: cap(ELITES.cuirasse.trait), enrage: cap(ELITES.enrage.trait), ardent: cap(ELITES.ardent.trait), meneur: cap(ELITES.meneur.trait) };
+/** Encombrement d’une marque, en rem : demi-largeur et hauteur, mise à mort puis trait. Écart laissé au bord du guide. */
+const HALF_KILL = 2.4, TALL_KILL = 3.6, HALF_TRAIT = 2.6, TALL_TRAIT = 1.5, GAP = 0.6;
+/** Le guide, tel que les marques le voient. */
+interface Panel { readonly shown: boolean; readonly box: { left: number; top: number; right: number; bottom: number; rem: number } }
 interface Mark { el: HTMLElement; label: TextCell; on: boolean; kill: boolean }
 
 export class FoeMarks {
   readonly el = h('div', { class: 'marks' });
   private pool: Mark[] = [];
-  constructor(private ctx: Ctx, private pj: Projector) {
+  constructor(private ctx: Ctx, private pj: Projector, private guide: Panel) {
     for (let i = 0; i < POOL; i++) {
       const t = h('span', null), el = h('div', { class: 'mark-f' }, t, markup('<svg viewBox="0 0 32 32" aria-hidden="true"><path d="M5 5 16 16 27 5M16 12V29M10 23l6 6 6-6"/></svg>'));
       this.el.append(el);
@@ -37,9 +41,18 @@ export class FoeMarks {
   private place(m: Mark, f: Foe, kill: boolean): boolean {
     const s = this.pj.at(f.position, f.height + 0.22);
     if (!s.on) return false;
+    let x = s.x;
+    if (this.guide.shown) {
+      const b = this.guide.box, half = (kill ? HALF_KILL : HALF_TRAIT) * b.rem, tall = (kill ? TALL_KILL : TALL_TRAIT) * b.rem;
+      if (x + half > b.left && x - half < b.right && s.y > b.top && s.y - tall < b.bottom) {
+        // Un trait peut attendre ; la mise à mort, non : elle se range juste à droite du panneau.
+        if (!kill) return false;
+        x = b.right + half + GAP * b.rem;
+      }
+    }
     if (m.kill !== kill) { m.kill = kill; m.el.classList.toggle('kill', kill); }
     m.label.set(kill ? 'Achever' : f.elite ? TRAITS[f.elite] : '');
-    m.el.style.transform = `translate(${s.x.toFixed(1)}px,${s.y.toFixed(1)}px) translate(-50%,-100%)`;
+    m.el.style.transform = `translate(${x.toFixed(1)}px,${s.y.toFixed(1)}px) translate(-50%,-100%)`;
     if (!m.on) { m.on = true; m.el.style.opacity = '1'; }
     return true;
   }

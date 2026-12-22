@@ -8,7 +8,7 @@ export function titleScreen(env: ScreenEnv): ScreenView {
   const gate = (label: string, sub: string, fn: () => void) =>
     h('button', { class: 'gate', type: 'button', onclick: fn }, h('span', { class: 'gate-l' }, label), h('span', { class: 'gate-s' }, sub));
   const village = gate('Reprendre à Val-Tison', p.nightsWon >= 5 ? 'Les cinq nuits sont tenues' : `Prochaine nuit : la ${p.nightsWon + 1}e`.replace('1e', '1re'), () => env.actions.toVillage());
-  const fresh = gate(started ? 'Choisir un autre héros' : 'Tenir la première nuit', started ? 'Puis repartir pour une nuit' : 'Choisissez qui garde le feu', () => env.actions.newGame());
+  const fresh = gate(started ? 'Choisir un autre héros' : 'Commencer', started ? 'Puis retour à Val-Tison' : 'Choisissez qui garde le feu', () => env.actions.newGame());
   const settings = gate('Réglages', 'Image, son, souris et commandes', () => env.openSettings());
   const el = h('section', { class: 'scr title', 'aria-label': 'Écran titre' },
     h('div', { class: 'title-in' }, createLogo(),

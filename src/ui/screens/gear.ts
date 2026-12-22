@@ -110,7 +110,7 @@ export function gearScreen(env: ScreenEnv, data: unknown): ScreenView {
   const quit = h('button', { class: 'ink', type: 'button', onclick: () => env.back() }, 'Retour', key('Échap'));
   const el = h('section', { class: 'scr ledger', 'aria-label': 'Équipement' },
     h('div', { class: 'page wide eq-page' },
-      h('header', { class: 'page-h split' }, h('div', null, h('h1', null, 'Équipement'), h('p', null, 'Seules les pièces portées agissent. Les éclats viennent des nuits tenues et des doublons.')),
+      h('header', { class: 'page-h split' }, h('div', null, h('h1', null, 'Équipement'), h('p', null, 'Seules les pièces portées agissent. Les éclats viennent des nuits tenues, de la veille, des quêtes et des doublons.')),
         h('div', { class: 'eq-purses' }, h('p', { class: 'purse' }, icon('coin'), gold), h('p', { class: 'purse' }, icon('shard'), bits))),
       body, sets,
       h('footer', { class: 'page-f' }, quit, status)));

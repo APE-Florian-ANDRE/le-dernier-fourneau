@@ -7,11 +7,12 @@
  *  - nights   : rien, ou { nights: { index: 1..6, name }[], ready? } pour remplacer les noms par défaut.
  *               Ouvertes si index <= profile.nightsWon + 1 ; la 6 si progress.unlocked('veille'). Meilleur temps lu dans profile.best (secondes).
  *               Serments réglés sur place par progress.setOath. Appelle startNight(1..6) ou closePanel().
+ *               Le bilan l'ouvre aussi par env.openNights() : le refermer ramène alors au même bilan.
  *  - play     : rien. Le lieu (nuit ou village) vient de ctx.level().id, relu à chaque image.
- *  - pause    : rien. Reprendre, réglages, et sortie : toVillage() depuis une nuit (avec confirmation), toTitle() depuis le village.
+ *  - pause    : rien. Reprendre, réglages, et sortie : toVillage() depuis une nuit (avec confirmation, sauf si la nuit est déjà tenue), toTitle() depuis le village.
  *  - cards    : { cards: Card[] } ou directement Card[]. Appelle pick(c), reroll(), banish(c) ; après relance ou bannissement,
  *               le jeu rappelle show('cards', nouvelles cartes). Les compteurs viennent de progress.run.
- *  - report   : NightReport.
+ *  - report   : ReportData, soit NightReport et, facultatifs, opened (pages du registre ouvertes par cette nuit) et prepared.
  *  - settings : rien. Ouvert par l'interface elle-même depuis le titre et la pause ; « Retour » réaffiche l'écran précédent.
  *  - gear     : rien, ou { slot?: GearSlot }. Appelle progress.gear(), equip(id), improveGear(id).
  *  - journal  : rien. Lit progress.quests().
@@ -21,7 +22,7 @@
  *               de façon synchrone, l'interface appelle actions.closePanel(). Échap ferme sans choisir.
  *  - shop     : rien, ou { note?: string }. L'interface appelle progress.shop() et progress.buy(id) ; closePanel() pour sortir.
  *  - anvil    : { onDone(coups) => phrase }. Trois frappes à placer ; l'interface émet 'anvil:strike' puis appelle onDone une fois.
- *  - chest    : rien, ou { note?: string, loot?: ChestLoot } (loot : révélation directe). L'interface appelle progress.chestPrice() et openChest().
+ *  - chest    : rien, ou { note?: string, loot?: ChestLoot, pool?: string[] } (loot : révélation directe ; pool : pièces que les coffres peuvent contenir). L'interface appelle progress.chestPrice() et openChest(), puis equip(id) si le joueur porte la pièce.
  *
  * L'interface émet 'ui:hover' et 'ui:click'. Elle n'émet ni 'gold:spent' ni 'chest:open' : c'est à la progression de le faire.
  * RunState.cooldown01 : 1 = vient de tirer, 0 = prêt. wave:start.index : l'affichage part du premier index reçu dans la nuit.
@@ -59,8 +60,8 @@ const ORIGIN: ReadonlySet<Screen> = new Set<Screen>(['title', 'hero', 'nights', 
 
 export function createUi(root: HTMLElement, ctx: Ctx, progress: Progress, actions: GameActions): Ui {
   let screen: Screen = 'title', view: ScreenView | null = null, lastData: unknown;
-  /** Dernière nuit demandée : la veille ne se quitte pas comme une nuit écrite. */
-  let night = 0;
+  /** La veille ne se quitte pas comme une nuit écrite, ni une nuit déjà tenue comme une nuit en cours. */
+  let vigil = false, held = false;
   let trail: { screen: Screen; data: unknown; over: Screen }[] = [];
 
   const live = h('div', { class: 'sr', role: 'status', 'aria-live': 'polite' });
@@ -76,10 +77,12 @@ export function createUi(root: HTMLElement, ctx: Ctx, progress: Progress, action
 
   const levelId = (): LevelId | null => { try { return ctx.level()?.id ?? null; } catch { return null; } };
   const env: ScreenEnv = {
-    ctx, progress, say, actions: { ...actions, startNight: (n) => { night = n; actions.startNight(n); } }, screen: () => screen,
+    ctx, progress, say, actions, screen: () => screen,
     openSettings: () => ui.show('settings'),
     openGear: (slot) => ui.show('gear', slot && { slot }),
     openJournal: () => ui.show('journal'),
+    // Le jeu, lui, ouvre le registre par show() : sans origine, le refermer rend la main au village.
+    openNights: () => { trail = [{ screen, data: lastData, over: 'nights' }]; render('nights', undefined); },
     back: () => {
       const b = trail.pop();
       if (!b) { if (screen === 'settings') ui.show('title'); else actions.closePanel(); return; }
@@ -94,7 +97,7 @@ export function createUi(root: HTMLElement, ctx: Ctx, progress: Progress, action
       case 'title': return titleScreen(env);
       case 'hero': return heroScreen(env);
       case 'nights': return nightsScreen(env, data);
-      case 'pause': return pauseScreen(env, levelId() === 'forge', night === VIGIL.n);
+      case 'pause': return pauseScreen(env, levelId() === 'forge', vigil, held && ctx.player().alive);
       case 'cards': return cardsScreen(env, data, hud.guide.cardsNote(), screen === 'cards');
       case 'report': return reportScreen(env, data);
       case 'settings': return settingsScreen(env);
@@ -161,6 +164,11 @@ export function createUi(root: HTMLElement, ctx: Ctx, progress: Progress, action
     if (view.onKey?.(e.code)) { ctx.bus.emit('ui:click', {}); e.preventDefault(); }
   });
   ctx.bus.on('settings:changed', paintSettings);
+  ctx.bus.on('night:start', (e) => { vigil = e.name === VIGIL.name; held = false; });
+  // Relu à l'ouverture de la pause : à l'aube, le héros peut être à terre et se relever (« Encore debout »).
+  ctx.bus.on('night:dawn', () => { held = true; });
+  // Vorgar à terre, la nuit est gagnée avant même l'aube.
+  ctx.bus.on('foe:death', (e) => { if (e.foe.kind === 'sonneur' && !vigil) held = true; });
   paintSettings();
   return ui;
 }

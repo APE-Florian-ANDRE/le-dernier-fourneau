@@ -1,6 +1,6 @@
 /** HUD en jeu. Ne reçoit jamais la souris (pointer-events: none dans hud.css). */
 import { modsOf } from '../../core/mods';
-import type { Ctx, EliteId, LevelId, Progress } from '../../core/types';
+import type { Ctx, EliteId, LevelId, NpcId, Progress } from '../../core/types';
 import { FlagCell, h, key, TextCell } from '../dom';
 import { ComboGauge } from './combo';
 import { DamageNumbers } from './numbers';
@@ -9,12 +9,12 @@ import { Kit } from './kit';
 import { Announcer, BossBar } from './messages';
 import { FoeMarks } from './marks';
 import { Projector } from './project';
-import { QuestTrack } from './quests';
+import { Errands, QuestTrack } from './quests';
 import { Reticle } from './reticle';
 import { Chevrons, ThreatBook } from './threats';
-import { ELITES, eliteName, NPCS, waveLabel } from './texts';
+import { ELITES, eliteName, NPCS, promptNote, waveLabel } from './texts';
 import { Vitals } from './vitals';
-import { WaveArrows } from './waves';
+import { CallHint, WaveArrows } from './waves';
 
 /** Silence entre deux annonces d’un trait déjà vu dans la nuit ; l’étiquette au-dessus du Sourd suffit. */
 const ELITE_GAP = 40;
@@ -24,7 +24,7 @@ export class Hud {
   readonly guide: Guide;
   private pj: Projector; private book: ThreatBook; private chevrons: Chevrons; private numbers: DamageNumbers;
   private vitals: Vitals; private kit: Kit; private reticle: Reticle; private news: Announcer; private boss: BossBar; private arrows: WaveArrows;
-  private combo: ComboGauge; private marks: FoeMarks; private quests: QuestTrack;
+  private combo: ComboGauge; private marks: FoeMarks; private quests: QuestTrack; private errands: Errands; private call: CallHint;
   private night: FlagCell; private wave: TextCell; private foes: TextCell; private poll = 0;
   /** Index de la première vague de la nuit : le compte s'affiche juste que le directeur parte de 0 ou de 1. */
   private firstWave = -1;
@@ -32,6 +32,7 @@ export class Hud {
   private vigil = false;
   private traits = new Set<EliteId>(); private eliteQuiet = 0;
   private prompt: HTMLElement; private promptText: TextCell; private promptOn: FlagCell;
+  private near: { id: string; label: string } | null = null;
 
   constructor(private ctx: Ctx, private progress: Progress, say: (t: string) => void) {
     this.pj = new Projector(ctx.camera);
@@ -45,7 +46,8 @@ export class Hud {
     this.boss = new BossBar(ctx);
     this.arrows = new WaveArrows(ctx, this.pj);
     this.guide = new Guide(ctx, progress);
-    this.combo = new ComboGauge(ctx); this.marks = new FoeMarks(ctx, this.pj); this.quests = new QuestTrack(ctx, progress);
+    this.combo = new ComboGauge(ctx); this.marks = new FoeMarks(ctx, this.pj, this.guide); this.quests = new QuestTrack(ctx, progress);
+    this.errands = new Errands(ctx, progress); this.call = new CallHint(ctx);
     const w = h('strong', null), f = h('span', null), pt = h('span', null);
     this.wave = new TextCell(w); this.foes = new TextCell(f); this.promptText = new TextCell(pt);
     this.prompt = h('div', { class: 'prompt' }, key('E'), pt);
@@ -53,7 +55,7 @@ export class Hud {
     this.el = h('div', { class: 'hud', 'aria-hidden': 'true' },
       this.vitals.edge, this.marks.el, this.numbers.el, this.arrows.el, this.chevrons.el, this.reticle.el,
       this.vitals.el, this.combo.el, this.kit.el, this.vitals.fame, this.vitals.purse,
-      h('div', { class: 'wave' }, w, f), this.quests.el, this.boss.el, this.news.el, this.guide.el, this.prompt);
+      h('div', { class: 'wave' }, w, f), this.call.el, this.quests.el, this.errands.el, this.boss.el, this.news.el, this.guide.el, this.prompt);
     this.night = new FlagCell(this.el, 'is-night');
     this.listen();
   }
@@ -61,7 +63,7 @@ export class Hud {
   private listen(): void {
     const b = this.ctx.bus;
     b.on('night:start', (e) => {
-      this.reset(); this.quests.rest(); this.firstWave = -1; this.vigil = false; this.traits.clear(); this.eliteQuiet = 0;
+      this.reset(); this.quests.rest(); this.call.offer(false); this.firstWave = -1; this.vigil = false; this.traits.clear(); this.eliteQuiet = 0;
       this.news.push(3, e.name, e.intro, 4);
       const heat = modsOf(this.ctx).heat;
       // La ferveur tient la place du compte des vagues jusqu’à la première.
@@ -98,11 +100,19 @@ export class Hud {
     b.on('night:dawn', () => { this.arrows.clear(); this.book.clear(); this.wave.set('L’aube'); this.news.push(4, 'L’aube se lève', 'Les Sourds reculent.', 4); });
     b.on('player:hurt', (e) => { if (e.result === 'hit') this.vitals.hurt(e.amount / Math.max(1, this.ctx.stats().maxHp)); });
     b.on('player:death', () => { this.arrows.clear(); this.book.clear(); });
-    b.on('interact:near', (e) => { if (e) this.promptText.set(e.label); this.promptOn.set(!!e); });
+    b.on('interact:near', (e) => { this.near = e; this.invite(); });
+    // Quête prise ou rendue sans s’éloigner : l’invite change aussi.
+    b.on('quest:accepted', () => this.invite()); b.on('quest:claimed', () => this.invite());
+  }
+
+  private invite(): void {
+    const e = this.near;
+    if (e) this.promptText.set(e.label + (e.id in NPCS ? promptNote(e.id as NpcId, this.progress.quests()) : ''));
+    this.promptOn.set(!!e);
   }
 
   private reset(): void {
-    this.news.clear(); this.boss.clear(); this.arrows.clear(); this.book.clear(); this.numbers.clear(); this.vitals.reset(); this.marks.clear(); this.quests.clear();
+    this.news.clear(); this.boss.clear(); this.arrows.clear(); this.book.clear(); this.numbers.clear(); this.vitals.reset(); this.marks.clear(); this.quests.clear(); this.call.clear();
     this.wave.set(''); this.promptOn.set(false);
   }
   /** Au changement de lieu, rien de la nuit précédente ne doit rester à l'écran. */
@@ -111,19 +121,19 @@ export class Hud {
     if (id === this.place) return;
     this.place = id;
     this.night.set(id === 'forge');
-    if (id !== 'forge') this.reset(); else this.promptOn.set(false);
+    if (id !== 'forge') { this.near = null; this.reset(); this.errands.refresh(); } else this.promptOn.set(false);
   }
 
   update(dt: number): void {
     const night = this.place === 'forge';
     this.vitals.update(dt, night);
     this.news.update(dt);
-    if (!night) return;
+    if (!night) { if (this.place === 'village') this.errands.update(); return; }
     this.pj.begin();
     this.book.update(dt);
     this.kit.update(); this.reticle.update(dt); this.chevrons.update(); this.numbers.update(dt);
     this.arrows.update(dt); this.boss.update(dt); this.guide.update(dt);
-    this.combo.update(); this.marks.update(); this.quests.update(dt); this.eliteQuiet -= dt;
+    this.combo.update(); this.marks.update(); this.quests.update(dt); this.call.update(dt); this.eliteQuiet -= dt;
     this.poll -= dt;
     if (this.poll <= 0) {
       this.poll = 0.25;

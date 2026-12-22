@@ -2,9 +2,9 @@
 .lf .hud { position: absolute; inset: 0; visibility: hidden; pointer-events: none; contain: strict; font-family: var(--stamp); font-weight: 600; text-shadow: 0 0 .25rem #000, 0 .06rem .1rem #000; }
 .lf.show-hud .hud { visibility: visible; }
 .lf .hud > * { position: absolute; }
-/* Hors de la nuit, seuls l'or, les annonces et l'invite restent. */
-.lf .hud:not(.is-night) :is(.vitals, .kit, .fame, .wave, .boss, .reticle, .chevrons, .warns, .numbers, .guide, .edge, .combo, .marks, .quests) { display: none; }
-.lf .hud.is-night .purse-h { display: none; }
+/* Hors de la nuit, seuls l'or, les annonces, l'invite et les gens à voir restent. */
+.lf .hud:not(.is-night) :is(.vitals, .kit, .fame, .wave, .boss, .reticle, .chevrons, .warns, .numbers, .guide, .edge, .combo, .marks, .quests, .wave-call) { display: none; }
+.lf .hud.is-night :is(.purse-h, .errands) { display: none; }
 
 /* Jauges : auge de fonte, contenu en scaleX */
 .lf .bar { position: relative; overflow: hidden; border: .13rem solid var(--iron-4); background: #0a0807; box-shadow: 0 0 0 .1rem #0a0807; }
@@ -55,6 +55,15 @@
 .lf .quest.on { display: flex; }
 .lf .quest strong { flex: none; font-weight: 700; color: var(--bone); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .lf .quest.ready strong { color: var(--melt-0); text-decoration: underline; text-underline-offset: .2rem; }
+
+/* Au répit, à la place du compte des Sourds : il est alors vide */
+.lf .wave-call { right: 2rem; top: 3.55rem; font-size: 1.05rem; font-weight: 500; color: #ded1bc; white-space: nowrap; opacity: 0; transition: opacity .2s; }
+.lf .wave-call.on { opacity: 1; }
+/* Au village, sous la bourse : à qui parler */
+.lf .errands { right: 2rem; top: 4.8rem; display: flex; flex-direction: column; align-items: flex-end; font-size: 1.05rem; font-weight: 500; line-height: 1.5; white-space: nowrap; color: var(--bone); }
+.lf .errand { display: none; }
+.lf .errand.on { display: block; }
+.lf .errand.tip { color: #ded1bc; }
 
 /* Élan : à droite des vitales */
 .lf .combo { left: 24.4rem; bottom: 1.8rem; width: 6.4rem; opacity: 0; transform-origin: 0 100%; transition: opacity .15s; }

@@ -24,14 +24,15 @@ export function nightsScreen(env: ScreenEnv, data: unknown): ScreenView {
     const heat = sworn ? heatOf(prog.oaths()) : 0;
     rows = texts.map((t) => {
       const name = given?.find((x) => x.index === t.n)?.name ?? t.name, last = t.n === VIGIL.n;
-      const best = p.best[t.n], won = last ? p.bestVigil > 0 : t.n <= p.nightsWon, ok = open(t.n), held = p.heatBest[t.n] ?? 0, more = last ? 0 : recordPays(heat, held);
+      const best = p.best[t.n], won = last ? p.bestVigil > 0 : t.n <= p.nightsWon, ok = open(t.n), held = p.heatBest[t.n] ?? 0, more = last ? 0 : recordPays(heat, held), gain = heatPays(heat, t.n).shards + more;
       const state = last ? (won ? `${p.bestVigil} vague${p.bestVigil > 1 ? 's' : ''} au mieux` : 'À veiller') : won ? (best ? `Tenue en ${clock(best)}` : 'Tenue') : ok ? 'À tenir' : `Tenez d’abord la nuit ${t.n - 1}`;
-      const fire = !ok ? null : more > 0 ? `Record à prendre : ${shards(more)}` : held > 0 ? `Record de ferveur : ${held}` : null;
+      // La veille paie à la vague : pas de gain connu d'avance.
+      const pay = !ok || last ? null : `${shards(gain)} à l’aube${more ? `, dont ${more} de record` : held ? `, ferveur record : ${held}` : ''}`;
       return h('button', { class: `night${won ? ' won' : ''}${ok ? '' : ' locked'}`, type: 'button', 'aria-disabled': ok ? undefined : 'true', onclick: () => start(t.n) },
         h('span', { class: 'night-n' }, ok ? key(String(t.n)) : icon('lock')),
         h('span', { class: 'night-t' }, h('strong', null, name), h('span', null, ok ? t.text : 'Page encore scellée.')),
         h('span', { class: 'night-w' }, ok ? t.waves : '', h('br', null), ok ? t.foe : ''),
-        h('span', { class: 'night-s' }, h('span', { class: 'oa-state' }, won && icon('check'), state), fire && h('span', { class: 'oa-rec' }, fire)));
+        h('span', { class: 'night-s' }, h('span', { class: 'oa-state' }, won && icon('check'), state), pay && h('span', { class: 'oa-pay' }, pay)));
     });
     list.replaceChildren(...rows);
   };
@@ -39,14 +40,14 @@ export function nightsScreen(env: ScreenEnv, data: unknown): ScreenView {
   /* ---------- les serments ---------- */
   const swear = h('button', { class: 'ink', type: 'button', onclick: () => setView(true) }, 'Serments', key('S'));
   const strip = h('div', { class: 'oa-strip' });
-  const pays = (heat: number): string => { const r = heatPays(heat); return `or +${r.gold} %, renommée +${r.xp} %, ${shards(r.shards)} à l’aube`; };
+  const pays = (heat: number): string => { const r = heatPays(heat); return `or +${r.gold} %, renommée +${r.xp} %, jusqu’à ${shards(r.shards)} à l’aube, selon la nuit`; };
   const paintStrip = (): void => {
     const on = sworn ? prog.oaths().filter((o) => o.rank > 0) : [], heat = heatOf(on);
     strip.replaceChildren(
       icon(sworn ? 'heat' : 'lock'),
       h('p', null, ...(!sworn ? [h('strong', null, 'Serments scellés. '), 'Tenez la première nuit : vous pourrez alors durcir les suivantes, contre plus d’or et des éclats.']
-        : !heat ? [h('strong', null, 'Aucun serment. '), 'Les nuits restent telles qu’elles sont écrites.']
-          : [h('strong', null, `Ferveur ${heat} : ${pays(heat)}. `), on.map((o) => `${o.name} ${ROMAN[o.rank] ?? o.rank}`).join(', '), '.'])),
+        : !heat ? [h('strong', null, 'Aucun serment. '), 'Jurez-en un : la nuit durcit, l’or et les éclats montent.']
+          : [h('strong', null, `Ferveur ${heat} : ${pays(heat)}. `), 'Jurés : ', on.map((o) => `${o.name.replace(/^Serment (?:de la |des |du |de )?/, '')} ${ROMAN[o.rank] ?? o.rank}`).join(', '), '.'])),
       ...(sworn ? [swear] : []));
   };
 
@@ -98,7 +99,7 @@ export function nightsScreen(env: ScreenEnv, data: unknown): ScreenView {
     quit.replaceChildren(on ? 'Revenir au registre' : 'Refermer le registre', key('Échap'));
     if (on) { paintOaths(); (table.firstElementChild as HTMLElement | null)?.focus(); } else { paintNights(); paintStrip(); }
   }
-  const leave = (): void => { if (swearing) { setView(false); swear.focus(); } else env.actions.closePanel(); };
+  const leave = (): void => { if (swearing) { setView(false); swear.focus(); } else env.back(); };
   setView(false);
   const el = h('section', { class: 'scr ledger', 'aria-label': 'Choix de la nuit' },
     h('div', { class: 'page oa-page' }, h('header', { class: 'page-h' }, title, sub), nights, oaths, h('footer', { class: 'page-f' }, quit, gear, clear)));

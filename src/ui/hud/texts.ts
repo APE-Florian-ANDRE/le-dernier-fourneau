@@ -1,5 +1,6 @@
 /** Textes et choix du HUD, sans DOM : testables tels quels. */
 import type { EliteId, FoeKind, NpcId, QuestView } from '../../core/types';
+import { VILLAGERS } from '../names';
 
 /** Veille sans fin : le total vaut 0, seul le rang compte. */
 export const waveLabel = (n: number, total: number): string => (total > 0 ? `Vague ${n} sur ${total}` : `Vague ${n}`);
@@ -14,6 +15,27 @@ const KINDS: Record<FoeKind, string> = { rodeur: 'Rôdeur', piocheur: 'Piocheur'
 export const eliteName = (kind: FoeKind, e: EliteId): string => `${KINDS[kind]} ${ELITES[e].trait}`;
 
 export const NPCS: Record<NpcId, string> = { maud: 'Maud', anselin: 'Père Anselin', lise: 'Lise', tobin: 'Tobin' };
+
+/** Au village, où aller : les quêtes à rendre d’abord, puis les demandes. Deux lignes au plus. */
+export function errands(all: readonly QuestView[], max = 2): string[] {
+  const out: string[] = [];
+  for (const q of all) if (q.state === 'prete') {
+    const v = VILLAGERS.find((x) => x.id === q.npc);
+    // « à la forge, à l’est de la place » : le premier repère suffit.
+    if (v) out.push(`À rendre : ${v.name}, ${v.where.split(',')[0]}`);
+  }
+  for (const q of all) if (q.state === 'offerte') out.push(`${q.npc === 'anselin' ? 'Le père Anselin' : NPCS[q.npc]} a quelque chose à vous demander`);
+  return out.slice(0, max);
+}
+/** Suite de l’invite E devant un personnage qui attend quelque chose ; vide pour tout le reste. */
+export function promptNote(id: string, all: readonly QuestView[]): string {
+  let note = '';
+  for (const q of all) if (q.npc === id) { if (q.state === 'prete') return ', quête à rendre'; if (q.state === 'offerte') note = ', une demande pour vous'; }
+  return note;
+}
+
+/** Répit : la touche qui appelle la suite. Pendant la mise en place, elle ne rapporte rien. */
+export const callLabel = (paid: boolean): string => (paid ? 'G : appeler la vague, +2 or' : 'G : appeler la vague');
 
 /** Un long décompte ne se montre qu’à chaque quart ; un court, à chaque pas. */
 export const milestone = (count: number, goal: number, ready: boolean): boolean =>

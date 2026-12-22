@@ -38,7 +38,7 @@ export class Tips {
       case 'achever': return 'Un Sourd affaibli qui chancelle porte la marque « Achever ». Frappez-le : vous reprenez vie et souffle.';
       case 'bourrade': return `Garde levée, un ${swap ? 'clic droit' : 'clic gauche'} donne une bourrade : les plus légers reculent et chancellent.`;
       case 'instant': return 'Esquivez au tout dernier instant : l’endurance revient et la riposte s’ouvre.';
-      case 'elan': return 'Votre élan monte à chaque coup porté et renforce les suivants. Une blessure l’entame, quatre secondes sans frapper le brisent.';
+      case 'elan': return 'Votre élan monte à chaque coup porté et renforce les suivants. Une blessure l’entame, quatre secondes sans frapper le brisent. Il attend pendant le répit.';
     }
   }
   /** `free` : aucune autre bulle du guide n’occupe la place. */
