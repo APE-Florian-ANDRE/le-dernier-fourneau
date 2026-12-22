@@ -1,5 +1,6 @@
 /** Les cinq nuits de la Porte des Soufflets. delay : secondes après le début de la vague. */
-import type { FoeKind, NightSpec, WaveSpec } from '../core/types';
+import { mulberry32 } from '../core/math';
+import type { FoeKind, GateId, NightSpec, WaveSpec } from '../core/types';
 
 const g = (kind: FoeKind, count: number, delay = 0): WaveSpec['groups'][number] => ({ kind, count, delay });
 
@@ -64,3 +65,47 @@ export const NIGHTS: NightSpec[] = [
     ],
   },
 ];
+
+/* ---------- veille sans fin ---------- */
+type Mix = readonly (readonly [FoeKind, number, number])[];
+interface Theme { gates: GateId[]; /** Sourd, part de la force de la vague, délai. */ mix: Mix; said: readonly (readonly [string, string])[] }
+/** Poids d'un Sourd dans la force d'une vague, et nombre au plus par vague. */
+const COST: Record<FoeKind, number> = { rodeur: 1, piocheur: 1.4, arbaletrier: 2.2, fouisseur: 1.9, enclume: 5, sonneur: 0 };
+const MOST: Record<FoeKind, number> = { rodeur: 18, piocheur: 15, arbaletrier: 5, fouisseur: 9, enclume: 4, sonneur: 1 };
+/** Du plus simple au plus rude : la première dizaine suit cet ordre, les suivantes le mêlent. */
+const THEMES: readonly Theme[] = [
+  { gates: ['col'], mix: [['rodeur', 0.6, 0], ['piocheur', 0.4, 8]], said: [['Les retardataires', 'Ceux-là n’ont pas su que c’était fini.'], ['Encore le col', 'La neige n’a pas eu le temps de recouvrir les autres.'], ['Pas de repos', 'Vos mains connaissent le geste. Laissez-les faire.']] },
+  { gates: ['galerie', 'col'], mix: [['piocheur', 0.7, 0], ['rodeur', 0.3, 12]], said: [['L’équipe du matin', 'Ils remontent à l’heure où l’on descendait.'], ['Fer contre pierre', 'On entend les pics avant de les voir.'], ['Le poste double', 'Personne n’est venu les relever.']] },
+  { gates: ['corniche', 'col'], mix: [['arbaletrier', 0.3, 0], ['rodeur', 0.4, 5], ['piocheur', 0.3, 16]], said: [['Yeux d’en haut', 'Bougez. Ils visent l’endroit où vous étiez.'], ['La corniche veille', 'Un carreau pour chaque lampe encore allumée.'], ['Cordes tendues', 'Comptez leurs tirs, puis montez.']] },
+  { gates: ['galerie'], mix: [['fouisseur', 0.55, 0], ['rodeur', 0.45, 9]], said: [['Museaux ras', 'Elles suivent la chaleur du sang.'], ['La faim d’en bas', 'On ne les nourrit plus. Elles cherchent seules.'], ['Dalles soulevées', 'Regardez vos pieds, puis regardez derrière.']] },
+  { gates: ['col', 'galerie'], mix: [['enclume', 0.35, 0], ['piocheur', 0.4, 6], ['rodeur', 0.25, 18]], said: [['Un pas, une chaîne', 'Le lourd ouvre, les autres suivent sa trace.'], ['Dos courbés', 'Ce qu’ils portent les tuera. Pas assez vite.'], ['La part du poids', 'Tournez autour. Il ne tourne pas, lui.']] },
+  { gates: ['col', 'corniche', 'galerie'], mix: [['rodeur', 1, 0]], said: [['La ruée', 'Rien que des lames, et de tous les côtés.'], ['Crochets', 'Dos au mur, et comptez-les tomber.'], ['Cent pas à la fois', 'Ils courent. Ils n’ont plus de quoi réfléchir.']] },
+  { gates: ['corniche', 'galerie'], mix: [['arbaletrier', 0.3, 0], ['fouisseur', 0.4, 6], ['piocheur', 0.3, 18]], said: [['Entre deux périls', 'Le carreau vous fait bouger, la bête vous attend.'], ['Haut et bas', 'La terrasse n’a plus de coin sûr.'], ['Tenaille', 'Choisissez par où vous saignerez le moins.']] },
+  { gates: ['galerie', 'col'], mix: [['piocheur', 0.45, 0], ['fouisseur', 0.3, 10], ['rodeur', 0.25, 20]], said: [['Le filon', 'Ils frappent au même rythme. Brisez-le.'], ['Boue et limaille', 'Le sol colle. Gardez vos appuis.'], ['Ceux du puits neuf', 'On avait creusé trop loin. En voici la preuve.']] },
+  { gates: ['col', 'galerie', 'corniche'], mix: [['enclume', 0.4, 0], ['arbaletrier', 0.2, 8], ['piocheur', 0.2, 14], ['fouisseur', 0.2, 24]], said: [['Tout le fond', 'La montagne se vide les poches.'], ['La grande remontée', 'Ils viennent ensemble, cette fois.'], ['Rien derrière eux', 'Plus une lampe en bas. Elles sont toutes ici.']] },
+];
+const RETURN: Theme = {
+  gates: ['col', 'galerie'], mix: [['rodeur', 0.25, 0], ['piocheur', 0.25, 5], ['sonneur', 0, 9], ['rodeur', 0.2, 40]],
+  said: [['La cloche fêlée', 'Vous l’avez vu tomber. Il marche quand même.'], ['Le même pas', 'Il revient par le même chemin, un peu plus lent, un peu plus lourd.'], ['Il sonne encore', 'Personne ne lui a dit que c’était terminé.']],
+};
+/** `wave` part de 0, comme `NightDirector.wave`. Toujours la même suite : seule sa longueur dépend de vous. */
+function vigilWave(wave: number): WaveSpec {
+  const w = Math.max(0, Math.floor(wave) || 0), ten = Math.floor(w / 10), k = w % 10;
+  let t = RETURN;
+  if (k < 9) {
+    const order = THEMES.map((_, i) => i);
+    if (ten > 0) { const rng = mulberry32(7919 * ten); for (let i = order.length - 1; i > 0; i--) { const j = Math.floor(rng() * (i + 1)); [order[i], order[j]] = [order[j], order[i]]; } }
+    t = THEMES[order[k]];
+  }
+  const force = Math.min(46, 12 + 1.7 * w), groups: WaveSpec['groups'] = [];
+  for (const [kind, part, delay] of t.mix) {
+    const n = kind === 'sonneur' ? 1 : Math.min(MOST[kind], Math.max(1, Math.round(force * part / COST[kind])));
+    // Un groupe trop gros arrive en deux temps.
+    if (n > 7) groups.push(g(kind, Math.ceil(n / 2), delay), g(kind, Math.floor(n / 2), delay + 14)); else groups.push(g(kind, n, delay));
+  }
+  const [title, line] = t.said[ten % t.said.length];
+  return { title, line, gates: [...t.gates], groups };
+}
+
+/** Veille sans fin : une page de plus au registre, ouverte après la nuit 5. */
+export const VIGIL_SPEC: NightSpec = { index: 6, name: 'La veille sans fin', hardness: 0.95, intro: 'La cloche s’est tue. La montagne, elle, n’a pas fini de se vider.', waves: [], next: vigilWave };

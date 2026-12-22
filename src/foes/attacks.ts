@@ -53,7 +53,7 @@ export function begin(u: FoeUnit, a: AttackSpec, forced?: Dir): void {
   const { bus } = u.pack.ctx, hero = u.pack.ctx.player();
   const dir = forced ?? rollDir(u, a);
   const boss = u.kind === 'sonneur';
-  const time = a.windup * (boss && a.shape === 'melee' ? BOSS.tempo[u.phase] : 1);
+  const time = a.windup * (boss && a.shape === 'melee' ? BOSS.tempo[u.phase] : 1) * u.windupK;
   u.attack = a; u.attackDir = dir; u.struck = false; u.engaged = 0; u.vel.multiplyScalar(0.3);
   u.enter('windup', time);
   u.body.act(a.clip, time / a.impactAt);
@@ -187,7 +187,7 @@ export function advance(u: FoeUnit, dt: number): void {
         u.turnTo(Math.atan2(h.x - u.position.x, h.z - u.position.z), u.spec.turn * 0.8, dt);
         // Avance en armant : reculer tout droit d'un pas ne suffit pas à annuler le coup.
         if (distXZ(u.position, h) > a.range * 0.7) {
-          const v = u.spec.walk * 1.2 * dt;
+          const v = u.spec.walk * 1.2 * u.pace * dt;
           u.position.x += Math.sin(u.heading) * v; u.position.z += Math.cos(u.heading) * v;
         }
       }

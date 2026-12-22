@@ -1,7 +1,8 @@
 /** Corps visible d'un Sourd : modèle, mixer, pose procédurale. Réutilisé d'un Sourd à l'autre. */
 import * as THREE from 'three';
-import type { Assets, Dir, FoeClip, FoeKind, ModelInstance } from '../core/types';
+import type { Assets, Dir, EliteId, FoeClip, FoeKind, ModelInstance } from '../core/types';
 import { clamp, damp } from '../core/math';
+import { LOOK, regalia } from './elites';
 import { wrap } from './shared';
 import { SPECS, type FoeSpec } from './specs';
 
@@ -39,6 +40,11 @@ export class FoeBody {
   sink = 0; lift = 0; spin = 0;
   /** Chaleur permanente du métal (0-1) : phases du chef. */
   heat = 0;
+  /** Taille du modèle : les élites sont un peu plus grands. */
+  size = 1;
+  private aura: THREE.Color | null = null;
+  private worn: THREE.Object3D | null = null;
+  private wardrobe = new Map<EliteId, THREE.Object3D>();
 
   constructor(readonly kind: FoeKind, assets: Assets) {
     this.spec = SPECS[kind];
@@ -72,8 +78,27 @@ export class FoeBody {
     this.veer = this.veerTo = 0; this.step = 'Walk';
     this.stride = 0; this.rate = 1; this.clip = '';
     this.model.mixer.stopAllAction();
-    this.setGlow(0, PALE);
+    this.dress(null);
     this.root.visible = true;
+  }
+
+  /** Habille le corps en élite, ou lui rend son aspect ordinaire. Après `reset`, sur la pose de repos. */
+  dress(id: EliteId | null): void {
+    this.bare();
+    this.size = id ? LOOK[id].size : 1;
+    this.root.scale.setScalar(this.size);
+    if (id) {
+      this.aura = LOOK[id].glow;
+      let g = this.wardrobe.get(id);
+      if (!g) this.wardrobe.set(id, (g = regalia(id, this.kind, this.root, this.model.bone('chest'), this.spec.height)));
+      g.visible = true; this.worn = g;
+    }
+    this.glow = -1; this.setGlow(0, PALE);
+  }
+  /** L'accessoire tombe et la lueur s'éteint ; la taille reste. */
+  bare(): void {
+    if (this.worn) this.worn.visible = false;
+    this.worn = null; this.aura = null; this.glow = -1;
   }
 
   dispose(): void {
@@ -101,7 +126,7 @@ export class FoeBody {
     if (best !== 'Walk' && !this.clipLength(best)) best = 'Walk';
     this.step = best;
     this.veerTo = best === 'Walk' && off(best) > 1 ? 0 : wrap(angle - STEP_ANGLE[best]) * STEP_TURN;
-    this.loop(best, clamp(speed / clipSpeed[best], 0.55, 1.9), 0.22);
+    this.loop(best, clamp(speed / this.size / clipSpeed[best], 0.55, 1.9), 0.22);
   }
 
   /** Geste unique étiré à `duration`. */
@@ -133,7 +158,8 @@ export class FoeBody {
     if (q === this.glow) return;
     this.glow = q;
     for (const s of this.skins) {
-      if (q <= 0) { s.mat.emissive.copy(s.color); s.mat.emissiveIntensity = s.intensity; }
+      if (this.aura) { s.mat.emissive.copy(s.color).multiplyScalar(s.intensity).add(this.aura).lerp(c, q * 0.3); s.mat.emissiveIntensity = 1; }
+      else if (q <= 0) { s.mat.emissive.copy(s.color); s.mat.emissiveIntensity = s.intensity; }
       else { s.mat.emissive.copy(s.color).multiplyScalar(s.intensity).lerp(c, q * 0.3); s.mat.emissiveIntensity = 1; }
     }
   }

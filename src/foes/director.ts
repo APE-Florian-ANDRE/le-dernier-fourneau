@@ -1,7 +1,9 @@
 /** Direction de nuit : vagues, répits, chef, aube. */
 import type * as THREE from 'three';
-import type { Ctx, Foe, FoeKind, GateId, NightDirector, NightSpec } from '../core/types';
+import type { Ctx, Foe, FoeKind, GateId, NightDirector, NightSpec, WaveSpec } from '../core/types';
+import { modsOf } from '../core/mods';
 import { BOSS, SPECS } from './specs';
+import type { Foes } from './system';
 
 export const PACE = {
   /** Mise en place avant la première vague, puis répit entre deux vagues. */
@@ -12,16 +14,22 @@ export const PACE = {
   cap: [12, 16, 20, 24, 28] as const,
   /** Hausse de dureté par vague. */
   waveRamp: 0.02,
+  /** Veille sans fin : hausse par vague, puis emballement passé `vigilKnee` ; un élite assuré toutes les tant de vagues. */
+  vigilRamp: 0.025, vigilKnee: 10, vigilSurge: 0.012, vigilElite: 3,
   /** Durée de l'aube, et instant de la victoire. */
   dawn: 8, won: 6,
 };
 const ALL: readonly GateId[] = ['col', 'galerie', 'corniche'];
-interface Entry { kind: FoeKind; at: number }
+/** Dureté d'une vague de veille, `wave` partant de 0. Le héros plafonne vers la douzième vague ; la montagne, non : une veille finit toujours. */
+export const vigilHardness = (wave: number): number => 1 + PACE.vigilRamp * wave + PACE.vigilSurge * Math.max(0, wave - PACE.vigilKnee) ** 2;
+interface Entry { kind: FoeKind; at: number; elite?: true }
 
 export class Director implements NightDirector {
   state: NightDirector['state'] = 'idle';
   wave = 0;
   private night: NightSpec | null = null;
+  /** Vague en préparation ou en cours ; null quand il ne reste que le chef. */
+  private plan: WaveSpec | null = null;
   private t = 0; private wait = 0; private warned = false;
   private queue: Entry[] = []; private head = 0;
   private gates: GateId[] = []; private turn = 0;
@@ -36,11 +44,11 @@ export class Director implements NightDirector {
     this.night = n; this.wave = 0; this.won = false;
     this.ctx.level().setDawn(0);
     this.ctx.bus.emit('night:start', { name: n.name, intro: n.intro });
-    this.rest(PACE.opening);
+    this.rest(n, PACE.opening);
   }
 
   stop(): void {
-    this.state = 'idle'; this.night = null; this.boss = null;
+    this.state = 'idle'; this.night = null; this.plan = null; this.boss = null;
     this.queue.length = 0; this.head = 0; this.t = 0;
   }
 
@@ -54,28 +62,35 @@ export class Director implements NightDirector {
     else this.sunrise();
   }
 
-  private rest(seconds: number): void { this.state = 'respite'; this.t = 0; this.wait = seconds; this.warned = false; }
+  private rest(n: NightSpec, seconds: number): void {
+    this.plan = n.next ? n.next(this.wave) : n.waves[this.wave] ?? null;
+    this.state = 'respite'; this.t = 0; this.wait = seconds; this.warned = false;
+  }
 
   private respite(n: NightSpec): void {
-    const last = this.wave >= n.waves.length;
+    const w = this.plan;
     if (!this.warned && this.t >= this.wait - PACE.warn) {
       this.warned = true;
-      const gates = this.usable(last ? ['col'] : n.waves[this.wave].gates), from: THREE.Vector3[] = [];
+      const gates = this.usable(w ? w.gates : ['col']), from: THREE.Vector3[] = [];
       for (const g of gates) { const p = this.ctx.level().gates[g]?.[0]; if (p) from.push(p.clone()); }
       this.ctx.bus.emit('wave:warn', { gates, from, time: PACE.warn });
     }
     if (this.t < this.wait) return;
-    if (last && n.boss) this.callBoss(n, n.boss); else this.launch(n);
+    if (w) this.launch(n, w); else if (n.boss) this.callBoss(n, n.boss);
   }
 
-  private launch(n: NightSpec): void {
-    const w = n.waves[this.wave];
+  private launch(n: NightSpec, w: WaveSpec): void {
+    const many = modsOf(this.ctx).count;
     this.state = 'wave'; this.t = 0; this.turn = 0; this.head = 0; this.queue.length = 0;
     this.gates = this.usable(w.gates);
     for (const g of ALL) this.gateFree[g] = 0;
-    for (const g of w.groups) for (let i = 0; i < g.count; i++) this.queue.push({ kind: g.kind, at: g.delay + i * 0.35 });
+    for (const g of w.groups) for (let i = 0, c = g.kind === 'sonneur' ? g.count : Math.max(1, Math.round(g.count * many)); i < c; i++) this.queue.push({ kind: g.kind, at: g.delay + i * 0.35 });
     this.queue.sort((a, b) => a.at - b.at);
-    this.ctx.bus.emit('wave:start', { index: this.wave, total: n.waves.length, title: w.title, line: w.line });
+    if (n.next && (this.wave + 1) % PACE.vigilElite === 0) {
+      const e = this.queue.find((q, i) => q.kind !== 'sonneur' && i >= this.queue.length / 3);
+      if (e) e.elite = true;
+    }
+    this.ctx.bus.emit('wave:start', { index: this.wave, total: n.next ? 0 : n.waves.length, title: w.title, line: w.line });
   }
 
   private fight(n: NightSpec): void {
@@ -85,12 +100,15 @@ export class Director implements NightDirector {
     while (this.head < this.queue.length && this.queue[this.head].at <= this.t && foes.aliveCount() < cap) {
       const at = this.door();
       if (!at) break;
-      foes.spawn(this.queue[this.head++].kind, at, n.hardness * (1 + this.wave * PACE.waveRamp));
+      const e = this.queue[this.head++], hard = n.hardness * (n.next ? vigilHardness(this.wave) : 1 + this.wave * PACE.waveRamp);
+      const foe = e.elite ? (foes as Foes).spawn(e.kind, at, hard, true) : foes.spawn(e.kind, at, hard);
+      // Veille : le chef passe au milieu d'une vague, et la nuit continue après lui.
+      if (e.kind === 'sonneur') this.ctx.bus.emit('boss:start', { foe, name: SPECS[e.kind].name });
     }
     if (this.head < this.queue.length || foes.aliveCount() > 0) return;
     this.ctx.bus.emit('wave:end', { index: this.wave });
     this.wave++;
-    if (this.wave < n.waves.length || n.boss) this.rest(PACE.respite); else this.dawn();
+    if (n.next || this.wave < n.waves.length || n.boss) this.rest(n, Math.max(PACE.warn, PACE.respite * modsOf(this.ctx).respite)); else this.dawn();
   }
 
   private callBoss(n: NightSpec, kind: FoeKind): void {

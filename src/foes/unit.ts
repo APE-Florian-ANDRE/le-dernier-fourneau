@@ -1,9 +1,11 @@
 /** Un Sourd : état, dégâts, réactions, mort. L'intention vient de brain.ts, les coups d'attacks.ts. */
 import * as THREE from 'three';
-import type { AttackKind, Dir, Foe, FoeKind, OutgoingHit } from '../core/types';
+import type { AttackKind, Dir, EliteId, Foe, FoeKind, OutgoingHit } from '../core/types';
 import { damp } from '../core/math';
+import { modsOf } from '../core/mods';
 import { PACK, SPECS, BOSS, type AttackSpec, type FoeSpec } from './specs';
 import type { FoeBody } from './body';
+import { ELITE, LOOK } from './elites';
 import { wrap, type Pack } from './shared';
 
 export type State = 'move' | 'windup' | 'leap' | 'recover' | 'flinch' | 'stagger' | 'fear' | 'rout' | 'dead';
@@ -31,7 +33,7 @@ export class FoeUnit implements Foe {
   /* cerveau */
   thinkIn = 0; rest = 0; engaged = 0; orbit = 1; orbitFor = 0; seesHero = false; alerted = false; next: AttackSpec | null = null;
   /* attaque en cours */
-  attack: AttackSpec | null = null; attackDir: Dir = 'left'; combo = 0; windupK = 1; struck = false;
+  attack: AttackSpec | null = null; attackDir: Dir = 'left'; combo = 0; struck = false;
   readonly aim = new THREE.Vector3(); readonly leapFrom = new THREE.Vector3();
   /* afflictions */
   burn = 0; private burnTick = 0; private poiseLeft: number; private steady = 0;
@@ -42,11 +44,19 @@ export class FoeUnit implements Foe {
   /* blocage */
   stuck = 0; readonly anchor = new THREE.Vector3();
   gone = false; private groundY = 0;
+  /** Règles de la nuit et trait d'élite, figés à l'apparition : allure, durée des annonces, force. */
+  readonly pace: number; readonly windupK: number; private readonly might: number;
+  /** La plaque du cuirassé tient encore. */
+  plated: boolean;
 
-  constructor(readonly kind: FoeKind, at: THREE.Vector3, readonly hardness: number, readonly body: FoeBody, readonly pack: Pack) {
+  constructor(readonly kind: FoeKind, at: THREE.Vector3, readonly hardness: number, readonly body: FoeBody, readonly pack: Pack, readonly elite: EliteId | null = null) {
     this.spec = SPECS[kind];
-    this.radius = this.spec.radius; this.height = this.spec.height;
-    this.maxHp = this.hp = Math.round(this.spec.hp * hardness);
+    const m = modsOf(pack.ctx), mad = elite === 'enrage';
+    this.radius = this.spec.radius; this.height = this.spec.height * (elite ? LOOK[elite].size : 1);
+    this.maxHp = this.hp = Math.round(this.spec.hp * hardness * m.foeHp * (elite ? ELITE.hp : 1));
+    this.pace = m.foeSpeed * (mad ? ELITE.pace : 1); this.might = m.foeDamage;
+    this.windupK = mad ? Math.max(Math.min(ELITE.floor, m.windup), m.windup * ELITE.windup) : m.windup;
+    this.plated = elite === 'cuirasse';
     this.poiseLeft = this.spec.poise * hardness;
     const rng = pack.ctx.rng;
     this.rest = 0.4 + rng() * 1.4;
@@ -57,7 +67,8 @@ export class FoeUnit implements Foe {
     this.heading = Math.atan2(h.x - at.x, h.z - at.z);
   }
 
-  get damageK(): number { return 1 + (this.hardness - 1) * 0.6; }
+  get damageK(): number { return (1 + (this.hardness - 1) * 0.6) * this.might * (this.pack.led(this) ? ELITE.might : 1); }
+  get finishable(): boolean { return this.state === 'stagger' && this.hp < this.maxHp * 0.35 && this.alive && this.kind !== 'sonneur'; }
   get busy(): boolean { return this.state !== 'move'; }
 
   place(at: THREE.Vector3): void {
@@ -85,7 +96,13 @@ export class FoeUnit implements Foe {
     this.open = true;
     this.pack.ctx.bus.emit('boss:open', { foe: this, time, why });
   }
-  stagger(seconds: number, why: 'parry' | 'bell' | 'slam' = 'parry'): void {
+  /** Parade ou bourrade : brise la cuirasse, et ébranle plus longtemps un enragé. */
+  stagger(seconds: number): void {
+    if (!this.alive || this.state === 'rout') return;
+    this.crack(this.position);
+    this.reel(this.elite === 'enrage' ? seconds * ELITE.frail : seconds, 'parry');
+  }
+  private reel(seconds: number, why: 'parry' | 'bell' | 'slam'): void {
     if (!this.alive || this.state === 'rout') return;
     const s = seconds * this.spec.staggerK;
     if (s <= 0) return;
@@ -97,6 +114,17 @@ export class FoeUnit implements Foe {
     this.expose(s, why);
   }
 
+  /** La plaque saute : bruit de métal, et le Sourd redevient vulnérable de face. */
+  private crack(point: THREE.Vector3): void {
+    if (!this.plated) return;
+    this.plated = false; this.body.bare();
+    const p = point.clone();
+    if (point === this.position) p.y += this.height * 0.7;
+    this.pack.ctx.bus.emit('world:clang', { point: p, surface: 'metal' });
+  }
+  /** Coup reçu de face : la poussée s'oppose au regard. */
+  private faced(push: THREE.Vector3): boolean { return push.x * Math.sin(this.heading) + push.z * Math.cos(this.heading) < -0.3 * Math.hypot(push.x, push.z); }
+
   private flinch(heavy: boolean): void {
     if (this.state === 'stagger' || this.state === 'rout' || this.state === 'leap') return;
     this.drop(0.35);
@@ -106,12 +134,14 @@ export class FoeUnit implements Foe {
 
   takeHit(h: OutgoingHit): number {
     if (!this.alive) return 0;
-    const dealt = Math.min(this.hp, Math.max(0, h.amount) * (this.open ? BOSS.openDamage : 1));
+    if (this.plated && h.source === 'hero' && (h.stagger || h.kind === 'heavy' || h.kind === 'slam')) this.crack(h.point);
+    const shut = this.plated && this.state !== 'stagger' && this.faced(h.push), led = this.pack.led(this);
+    const dealt = Math.min(this.hp, Math.max(0, h.amount) * (this.open ? BOSS.openDamage : 1) * (shut ? ELITE.plate : 1));
     this.hp -= dealt;
     const killed = this.hp <= 0.001;
     const m = this.spec.mass;
     // Le coup fatal emporte le corps.
-    const carry = (killed && h.source === 'hero' ? 1.7 : 1) / m;
+    const carry = (killed && h.source === 'hero' ? 1.7 : 1) / m * (led && !killed ? ELITE.firm : 1);
     this.knock.x += h.push.x * carry; this.knock.z += h.push.z * carry;
     const kl = Math.hypot(this.knock.x, this.knock.z);
     if (kl > 10) { this.knock.x *= 10 / kl; this.knock.z *= 10 / kl; }
@@ -125,14 +155,14 @@ export class FoeUnit implements Foe {
     if (this.attack?.shape === 'bell' && this.state === 'windup') {
       this.bellDamage += dealt * (h.source === 'hero' ? 1 : BOSS.bellArsenal);
       bus.emit('boss:bell', { foe: this, k: Math.min(1, this.bellDamage / (BOSS.bellBreak * this.hardness)), left: this.span - this.t });
-      if (this.bellDamage >= BOSS.bellBreak * this.hardness) { this.stagger(BOSS.bellBreakStagger / this.spec.staggerK, 'bell'); return dealt; }
+      if (this.bellDamage >= BOSS.bellBreak * this.hardness) { this.reel(BOSS.bellBreakStagger / this.spec.staggerK, 'bell'); return dealt; }
     }
     if (this.kind === 'sonneur') {
       // Sinon chaque coup lourd et chaque trait l'arrêteraient : il ne jouerait jamais.
-      if (h.stagger && h.kind === 'slam' && h.source === 'hero' && this.staggerIn <= 0) { this.staggerIn = BOSS.staggerEvery; this.stagger(Math.max(1.2, h.stagger), 'slam'); }
-    } else if (h.stagger) this.stagger(h.stagger);
+      if (h.stagger && h.kind === 'slam' && h.source === 'hero' && this.staggerIn <= 0) { this.staggerIn = BOSS.staggerEvery; this.reel(Math.max(1.2, h.stagger), 'slam'); }
+    } else if (h.stagger) this.reel(h.stagger, 'parry');
     if (h.fear && this.spec.fearK > 0) this.scare(h.fear * this.spec.fearK);
-    if (!h.stagger && !h.fear) this.absorb(dealt, h.kind, h.source === 'hero');
+    if (!h.stagger && !h.fear) this.absorb(led ? dealt * ELITE.firm : dealt, h.kind, h.source === 'hero');
     if (this.pack.ctx.rng() < 0.45) bus.emit('foe:voice', { foe: this, what: 'pain' });
     return dealt;
   }
@@ -163,6 +193,7 @@ export class FoeUnit implements Foe {
   }
 
   private die(point: THREE.Vector3): void {
+    const fled = this.state === 'rout';
     this.hp = 0; this.alive = false;
     this.drop();
     this.open = false;
@@ -171,6 +202,7 @@ export class FoeUnit implements Foe {
     this.body.act('Death', 0, 0.06);
     this.body.pose(0, 0, 'up');
     this.pack.ctx.bus.emit('foe:death', { foe: this, point });
+    if (this.elite === 'ardent' && !fled) this.pack.ignite(this);
   }
 
   /** Déroute : court vers `aim` puis disparaît. */
@@ -195,7 +227,7 @@ export class FoeUnit implements Foe {
   /** Avance l'état, le corps et la physique. Le cerveau et l'attaque ont déjà parlé. */
   step(dt: number, time: number, heroDist: number, mix: boolean): void {
     this.t += dt;
-    this.rest -= dt; this.steady -= dt; this.staggerIn -= dt;
+    this.rest -= dt * this.pace; this.steady -= dt; this.staggerIn -= dt;
     // Ici et non dans le cerveau, qui se tait pendant les coups.
     this.ringIn -= dt; this.bellIn -= dt; this.chargeIn -= dt;
     if (this.open && this.state !== 'stagger' && this.state !== 'recover') this.open = false;
@@ -205,7 +237,7 @@ export class FoeUnit implements Foe {
 
     if (this.state !== 'leap') {
       const go = this.state === 'move' || this.state === 'fear' || this.state === 'rout';
-      const w = go ? this.wishSpeed : 0, rate = go ? 7 : 11;
+      const w = go ? this.wishSpeed * this.pace : 0, rate = go ? 7 : 11;
       this.vel.x = damp(this.vel.x, this.wish.x * w, rate, dt);
       this.vel.z = damp(this.vel.z, this.wish.z * w, rate, dt);
       p.x += (this.vel.x + this.knock.x) * dt; p.z += (this.vel.z + this.knock.z) * dt;
@@ -236,7 +268,7 @@ export class FoeUnit implements Foe {
     if (this.state === 'move' || this.state === 'fear' || this.state === 'rout') {
       if (sp < 0.3) b.loop('Idle');
       else if (sp < (s.walk + s.run) / 2) b.walk(wrap(Math.atan2(this.vel.x, this.vel.z) - this.heading), sp, { Walk: s.clipWalk, Back: s.clipBack, Side_L: s.clipSide, Side_R: s.clipSide });
-      else b.loop('Run', Math.min(1.6, sp / s.clipRun));
+      else b.loop('Run', Math.min(1.6, sp / b.size / s.clipRun));
       b.pose(0, 0, 'up');
     }
     if (this.state !== 'leap' && b.lift > 0) b.lift = b.lift < 0.01 ? 0 : damp(b.lift, 0, 16, dt);
