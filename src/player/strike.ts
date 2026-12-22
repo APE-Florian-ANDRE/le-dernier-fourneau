@@ -1,0 +1,84 @@
+/** Applique l'arc du tranchant au monde : chaque Sourd touché une fois par coup, murs respectés. */
+import * as THREE from 'three';
+import type { Ctx, Foe, HeroStats } from '../core/types';
+import { clamp } from '../core/math';
+import { GUARD, type WeaponTuning } from './tuning';
+import { bearing } from './guard';
+import { bladeAngle, sweepHits, type Sweep, type SwingMachine, type Target } from './swing';
+
+const mid = new THREE.Vector3(), tip = new THREE.Vector3(), probe = new THREE.Vector3();
+const BURN = 3;
+
+export interface StrikeHooks {
+  /** Premier contact du coup, puis contacts suivants. */
+  contact(first: boolean, killed: boolean, crit: boolean): void;
+  clang(): void;
+}
+
+export class Striker {
+  private readonly touched: number[] = [];
+  private clanged = false;
+  private riposte = false;
+  private yaw = 0;
+  private readonly sweep: Sweep = { kind: 'cut', dir: 'left', from: 0, to: 0, yawDelta: 0, pitch: 0, reach: 0, sideArc: 0, verticalArc: 0 };
+  private readonly target: Target = { distance: 0, angle: 0, radius: 0, feet: 0, head: 0 };
+
+  constructor(private readonly ctx: Ctx, private readonly hooks: StrikeHooks) {}
+  begin(riposte: boolean, yaw: number): void { this.touched.length = 0; this.clanged = false; this.riposte = riposte; this.yaw = yaw; }
+
+  update(m: SwingMachine, w: WeaponTuning, st: HeroStats, power: number, eye: THREE.Vector3, yaw: number, pitch: number): void {
+    const before = this.yaw;
+    this.yaw = yaw;
+    if (!m.sweeping) return;
+    const s = this.sweep, t = this.target, reach = st.reach > 0 ? st.reach : w.reach;
+    s.kind = m.kind; s.dir = m.dir; s.from = m.from; s.to = m.to; s.yawDelta = before - yaw;
+    s.pitch = pitch; s.reach = reach; s.sideArc = w.sideArc; s.verticalArc = w.verticalArc;
+    const list = this.ctx.foes().list;
+    for (let n = 0; n < list.length; n++) {
+      const f = list[n];
+      if (!f.alive || this.touched.includes(f.id)) continue;
+      const dx = f.position.x - eye.x, dz = f.position.z - eye.z, d = Math.hypot(dx, dz);
+      if (d > reach * 1.15 + f.radius) continue;
+      t.distance = d; t.radius = f.radius; t.angle = bearing(eye.x, eye.z, yaw, f.position.x, f.position.z);
+      t.feet = f.position.y - eye.y; t.head = t.feet + f.height;
+      if (!sweepHits(s, t)) continue;
+      mid.set(f.position.x, f.position.y + f.height * 0.65, f.position.z);
+      if (!this.ctx.level().lineOfSight(eye, mid)) continue;
+      this.hit(f, m, w, st, power, eye, yaw, pitch, d);
+    }
+    if (!this.clanged && this.touched.length === 0) this.wall(m, w, reach, eye, yaw, pitch);
+  }
+  private hit(f: Foe, m: SwingMachine, w: WeaponTuning, st: HeroStats, power: number, eye: THREE.Vector3, yaw: number, pitch: number, d: number): void {
+    const first = this.touched.length === 0, thrust = m.kind === 'thrust', vertical = m.dir === 'up' || m.dir === 'down';
+    this.touched.push(f.id);
+    const nx = d > 0.01 ? (f.position.x - eye.x) / d : -Math.sin(yaw), nz = d > 0.01 ? (f.position.z - eye.z) / d : -Math.cos(yaw);
+    // La poussée suit la lame : vers l'avant, et du côté où elle passe.
+    const side = thrust || vertical ? 0 : m.dir === 'left' ? -0.55 : 0.55;
+    const force = w.push * (thrust ? 1.2 : 1);
+    const push = new THREE.Vector3((nx + Math.cos(yaw) * side) * force, vertical ? (m.dir === 'up' ? 1.2 : -0.8) : 0, (nz - Math.sin(yaw) * side) * force);
+    const low = f.position.y + Math.min(0.3, f.height * 0.4), high = f.position.y + f.height - 0.08;
+    const point = new THREE.Vector3(f.position.x - nx * f.radius * 0.75, clamp(eye.y - 0.2 + Math.tan(pitch) * d, low, high), f.position.z - nz * f.radius * 0.75);
+    f.takeHit({
+      amount: st.damage * power * (thrust ? w.thrustFactor : vertical ? w.verticalFactor : 1) * (this.riposte ? GUARD.riposteBonus : 1),
+      dir: m.dir, kind: thrust ? 'thrust' : w.heavy ? 'heavy' : 'light', point, push, source: 'hero',
+      stagger: w.stagger > 0 && !thrust ? w.stagger : undefined, burn: st.flaming ? BURN : undefined, crit: this.riposte,
+    });
+    this.hooks.contact(first, !f.alive, this.riposte);
+  }
+  /** La pointe rencontre la pierre. */
+  private wall(m: SwingMachine, w: WeaponTuning, reach: number, eye: THREE.Vector3, yaw: number, pitch: number): void {
+    const side = m.dir === 'left' || m.dir === 'right', level = this.ctx.level();
+    const a = m.kind === 'thrust' ? 0 : bladeAngle(m.dir, m.to, w.sideArc, w.verticalArc);
+    if (Math.abs(a) > 0.75) return;
+    const y = yaw + (side ? a : 0), p = clamp(pitch + (side ? 0 : a), -1.4, 1.4);
+    const length = reach * (m.kind === 'thrust' ? 0.4 + 0.5 * m.to : 0.72);
+    tip.set(eye.x - Math.sin(y) * Math.cos(p) * length, eye.y - 0.2 + Math.sin(p) * length, eye.z - Math.cos(y) * Math.cos(p) * length);
+    if (tip.y < level.heightAt(tip.x, tip.z) + 0.05 || level.lineOfSight(eye, tip)) return;
+    this.clanged = true;
+    let lo = 0, hi = 1;
+    for (let n = 0; n < 6; n++) { const k = (lo + hi) / 2; if (level.lineOfSight(eye, probe.lerpVectors(eye, tip, k))) lo = k; else hi = k; }
+    const point = new THREE.Vector3().lerpVectors(eye, tip, lo);
+    this.ctx.bus.emit('world:clang', { point, surface: level.surfaceAt(point.x, point.z) });
+    this.hooks.clang();
+  }
+}
