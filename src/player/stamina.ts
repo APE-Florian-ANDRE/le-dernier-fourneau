@@ -25,6 +25,7 @@ export class Stamina {
     this.exhausted = true;
     return true;
   }
+  refund(n: number): void { this.value = Math.min(this.max, this.value + n); }
   /** `busy` : garde levée, coup ou course en cours. */
   update(dt: number, regen: number, busy: boolean): void {
     this.idle = busy ? 0 : this.idle + dt;

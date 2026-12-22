@@ -2,23 +2,24 @@
 import * as THREE from 'three';
 import type { Ctx, Dir, Foe, HeroId, HeroStats, HitResult, IncomingHit, OutgoingHit, PlayerSystem } from '../core/types';
 import { clamp } from '../core/math';
+import { modsOf } from '../core/mods';
 import { AnvilStrike } from './anvil';
 import { Arrows, type ArrowHit } from './arrows';
 import { BowMachine, arrowDamage, arrowSpeed } from './bow';
 import { CameraRig } from './camerarig';
+import { blow, Momentum } from './combo';
 import { fallbackDirection } from './direction';
 import { bearing, resolveDefense, type Defense, type DefenseState } from './guard';
 import { PlayerInput } from './input';
 import { Interactor } from './interact';
 import { Movement, type MoveIntent } from './movement';
+import { Shove } from './shove';
 import { Stamina } from './stamina';
 import { Striker } from './strike';
 import { SwingMachine, type SwingKind } from './swing';
-import { AIM, BOW, GUARD, HARD_TARGET, MOVE, SKILL, STAMINA, STEADY, WEAPONS } from './tuning';
+import { AIM, BOW, BUFFER, COMBO, EXECUTE, GUARD, HARD_TARGET, HITSTOP_MAX, LUNGE, MOVE, PERFECT, SHOVE, SKILL, STAMINA, STEADY, WEAPONS, type WeaponTuning } from './tuning';
 import { ViewModel, type ViewState } from './viewmodel';
 
-/** Durée pendant laquelle un appui trop précoce reste valable. */
-const BUFFER = { attack: 0.4, guard: 0.3, dodge: 0.2 };
 /** Distance au banc, en mètres, après laquelle le héros est tout à fait debout. */
 const RISE = 1.6;
 const aim = new THREE.Vector3(), muzzle = new THREE.Vector3(), probe = new THREE.Vector3();
@@ -31,6 +32,7 @@ export class Hero implements PlayerSystem {
   /** `since` : horloge de jeu à laquelle la garde a été levée. */
   readonly guard = { up: false, dir: 'left' as Dir, since: 0 };
   readonly skill = { cooldown: 0, active: 0 };
+  readonly combo = new Momentum((lost) => this.ctx.bus.emit('player:combo', { count: this.combo.count, tier: this.combo.tier, lost }));
 
   private id: HeroId | null = null;
   private control = true;
@@ -45,6 +47,7 @@ export class Hero implements PlayerSystem {
   private readonly striker: Striker;
   private readonly arrows: Arrows;
   private readonly anvil: AnvilStrike;
+  private readonly shove: Shove;
   private readonly rig: CameraRig;
   private readonly view: ViewModel;
   private readonly interactor: Interactor;
@@ -57,13 +60,23 @@ export class Hero implements PlayerSystem {
   private holding = false;
   private lastDir: Dir = 'right';
   private riposte = 0;
+  private skillPress = 0;
   /* garde */
   private guardAge = Infinity;
   private guardPress = 0;
+  /** Appui de garde encore à honorer, tant que le bouton reste tenu. */
+  private guardDue = false;
+  private shovePress = 0;
+  /** Une bourrade vient d'avoir lieu : le clic encore tenu rebandera l'arc. */
+  private resume = false;
   private lowered = 9;
   /* esquive */
   private dodgePress = 0;
   private dodgedFrom = -1;
+  private dodgeAge = Infinity;
+  /** Endurance rendue si l'esquive est parfaite, et si c'est elle qui a mis à bout. */
+  private dodgePaid = 0;
+  private dodgeDrained = false;
   private mercy = 0;
   private nearWall = false;
   private wallIn = 0;
@@ -83,9 +96,13 @@ export class Hero implements PlayerSystem {
     this.rig = new CameraRig(ctx);
     this.view = new ViewModel(ctx);
     this.interactor = new Interactor(ctx);
-    this.striker = new Striker(ctx, { contact: (f, k, c, foe) => this.contact(f, k, c, foe), clang: () => this.clang() });
+    this.striker = new Striker(ctx, { contact: (f, k, c, foe, fin, at) => this.contact(f, k, c, foe, fin, at), clang: () => this.clang() });
     this.arrows = new Arrows(ctx, (h) => this.arrowHit(h));
-    this.anvil = new AnvilStrike(ctx, () => { this.shake(0.75); ctx.bus.emit('hitstop', { ms: 60 }); });
+    this.anvil = new AnvilStrike(ctx, () => { this.shake(0.75); ctx.bus.emit('hitstop', { ms: 60 }); }, (first, foe, finished, at) => {
+      if (first) this.combo.gain(COMBO.hit);
+      if (finished) this.execute(foe, at);
+    });
+    this.shove = new Shove(ctx, (hits) => this.shoved(hits));
     this.off.push(ctx.bus.on('shake', (e) => this.rig.shake(e.power)), ctx.bus.on('hero:gesture', (e) => this.view.act(e.what)), ctx.bus.on('hero:sit', () => { this.sitting = true; this.seat = 1; this.seatAt.copy(this.position); this.placeEye(); }));
     this.viewState = {
       swing: this.swing, guardUp: false, guardDir: 'left', running: false, pace: 0, stride: 0, lookX: 0, lookY: 0,
@@ -108,21 +125,27 @@ export class Hero implements PlayerSystem {
   setCombat(on: boolean): void {
     if (on === this.combat) return;
     this.combat = on; this.input.clear();
-    if (!on) { this.release(); this.swing.cancel(); this.anvil.clear(); this.arrows.clear(); this.endRally(); }
+    if (!on) { this.release(); this.swing.cancel(); this.anvil.clear(); this.arrows.clear(); this.endRally(); this.combo.reset(); }
   }
   teleport(p: THREE.Vector3, yaw: number): void {
     this.position.copy(p); this.position.y = this.ctx.level().heightAt(p.x, p.z);
     this.yaw = yaw; this.pitch = 0;
     this.restore();
   }
-  heal(n: number): void { if (this.alive && n > 0) this.hp = Math.min(this.ctx.stats().maxHp, this.hp + n); }
+  /** Les serments réduisent les soins, sauf la remise à neuf d'un début de nuit. */
+  heal(n: number): void {
+    if (!this.alive || !(n > 0)) return;
+    const max = this.ctx.stats().maxHp;
+    this.hp = Math.min(max, this.hp + (n >= max ? n : n * modsOf(this.ctx).healing));
+  }
 
   /** Remet le héros à neuf : pleine santé, plus rien en cours. */
   private restore(): void {
     this.alive = true; this.fill = true;
     this.release(); this.swing.cancel(); this.anvil.clear(); this.arrows.clear();
     this.endRally(); this.skill.cooldown = 0;
-    this.riposte = this.mercy = 0; this.lowered = 9; this.dodgedFrom = -1;
+    this.riposte = this.mercy = 0; this.lowered = 9; this.dodgedFrom = -1; this.dodgeAge = Infinity;
+    this.shove.reset(); this.combo.reset();
     this.move.reset(); this.rig.reset();
     this.refill(this.ctx.stats());
     this.sitting = false; this.seat = 0;
@@ -131,7 +154,8 @@ export class Hero implements PlayerSystem {
   private refill(st: HeroStats): void { this.hp = st.maxHp; this.breath.reset(st.maxStamina); }
   /** Lâche tout sans rien déclencher. */
   private release(): void {
-    this.queued = null; this.holding = false; this.guardPress = this.dodgePress = 0;
+    this.queued = null; this.holding = false; this.guardPress = this.dodgePress = this.skillPress = this.shovePress = 0;
+    this.guardDue = this.resume = false; this.shove.cancel();
     this.bow.cancel(); this.lower();
   }
   private endRally(): void { this.skill.active = 0; this.breath.free = false; }
@@ -157,10 +181,11 @@ export class Hero implements PlayerSystem {
     this.walk(dt, st, active);
     this.settle(); this.placeEye();
     if (this.combat && this.alive) this.striker.update(this.swing, w, st, this.power(), this.eye, this.yaw, this.pitch);
+    this.shove.update(dt, this.eye, this.yaw);
     this.anvil.update(dt, this.position, this.yaw, st.damage * this.power());
     this.arrows.update(dt);
     const busy = this.guard.up || this.swing.busy || this.bow.drawing || (this.combat && this.move.running);
-    this.breath.update(dt, st.staminaRegen, busy);
+    this.breath.update(dt, st.staminaRegen * this.combo.regen, busy);
     this.interactor.update(active && !this.combat, this.position, active && !this.combat && this.input.take('use'));
     this.present(dt, st);
   }
@@ -183,7 +208,10 @@ export class Hero implements PlayerSystem {
   }
   private timers(dt: number): void {
     this.queuedFor -= dt; if (this.queuedFor <= 0) this.queued = null;
-    this.guardPress -= dt; this.dodgePress -= dt; this.mercy -= dt; this.riposte -= dt;
+    // Tant que la lame vole, l'esquive et la compétence demandées attendent sans vieillir.
+    if (this.swing.phase !== 'active' && !this.anvil.busy) { this.dodgePress -= dt; this.skillPress -= dt; }
+    this.dodgeAge += dt; this.shovePress -= dt; this.combo.update(dt);
+    this.guardPress -= dt; this.mercy -= dt; this.riposte -= dt;
     this.lowered += dt; if (this.guard.up) this.guardAge += dt;
     if (this.skill.active > 0) { this.skill.active -= dt; if (this.skill.active <= 0) this.endRally(); }
     else this.skill.cooldown = Math.max(0, this.skill.cooldown - dt);
@@ -197,7 +225,7 @@ export class Hero implements PlayerSystem {
     this.seat = Math.min(this.seat, 1 - u * u * (3 - 2 * u));
     if (u >= 1) { this.sitting = false; this.seat = 0; }
   }
-  private power(): number { return this.breath.free ? SKILL.rallyDamage : 1; }
+  private power(): number { return (this.breath.free ? SKILL.rallyDamage : 1) * this.combo.damage; }
 
   /** Dépense si le héros a du souffle, sinon signale le refus. */
   private pay(cost: number): boolean {
@@ -218,12 +246,13 @@ export class Hero implements PlayerSystem {
   private defend(dt: number, st: HeroStats): void {
     const i = this.input;
     if (i.take('guard')) {
-      if (this.breath.canAct) this.guardPress = BUFFER.guard; else this.refuse();
+      if (this.breath.canAct) { this.guardPress = BUFFER.guard; this.guardDue = true; this.queued = null; this.holding = false; } else this.refuse();
     }
+    if (!i.guard) this.guardDue = false;
     // Lever la garde interrompt l'armement et le retour, jamais la lame en plein vol.
-    if (this.guardPress > 0 && i.guard && this.swing.phase !== 'active') {
+    if (this.guardDue && this.swing.phase !== 'active') {
       if (this.swing.busy) this.view.interrupt();
-      this.swing.cancel(); this.bow.cancel(); this.queued = null; this.holding = false;
+      this.swing.cancel(); this.bow.cancel();
     }
     const want = i.guard && this.breath.canAct && !this.swing.busy && !this.queued && !this.anvil.busy && this.move.dodge <= 0 && !this.bow.drawing;
     if (!want) { this.lower(); return; }
@@ -232,7 +261,7 @@ export class Hero implements PlayerSystem {
       this.guard.up = true; this.guard.dir = dir; this.guard.since = this.clock;
       // Seul un appui franc peut parer : ni garde reprise après un coup, ni bouton martelé.
       this.guardAge = this.guardPress > 0 && this.lowered >= GUARD.rearm ? 0 : Infinity;
-      this.guardPress = 0;
+      this.guardPress = 0; this.guardDue = false;
       this.ctx.bus.emit('player:guard', { up: true, dir });
     } else if (dir !== this.guard.dir) {
       this.guard.dir = dir;
@@ -257,6 +286,7 @@ export class Hero implements PlayerSystem {
     if (d.result === 'dodged') {
       // Un projectile traverse le héros pendant plusieurs images : une seule annonce.
       if (this.dodgedFrom !== hit.sourceId) { this.dodgedFrom = hit.sourceId; this.hurtEvent(hit, 0, 'dodged'); }
+      if (this.dodgeAge < PERFECT.window) this.perfect();
       return 'dodged';
     }
     if (d.result === 'hit' && this.mercy > 0) return 'ignored';
@@ -264,7 +294,7 @@ export class Hero implements PlayerSystem {
     if (d.result === 'parried') this.parry(hit);
     else {
       this.hp -= d.damage;
-      if (d.damage > 0) this.mercy = GUARD.mercy;
+      if (d.damage > 0) { this.mercy = GUARD.mercy; this.combo.wound(); }
       const px = this.position.x - hit.from.x, pz = this.position.z - hit.from.z, l = Math.max(0.1, Math.hypot(px, pz));
       const push = (d.result === 'blocked' ? 2.2 : 3.4) * heavy;
       this.move.shove(px / l * push, pz / l * push);
@@ -283,7 +313,7 @@ export class Hero implements PlayerSystem {
   }
   private parry(hit: IncomingHit): void {
     this.spend(STAMINA.parry);
-    this.riposte = GUARD.riposteWindow;
+    this.riposte = GUARD.riposteWindow; this.combo.gain(COMBO.parry);
     this.view.parried(); this.shake(0.28);
     this.ctx.bus.emit('hitstop', { ms: 70 });
     // Une flèche déviée ne fait pas chanceler un tireur à l'autre bout de la terrasse.
@@ -296,7 +326,7 @@ export class Hero implements PlayerSystem {
   }
   private die(sourceId: number): void {
     this.hp = 0; this.alive = false;
-    this.release(); this.swing.cancel(); this.anvil.clear(); this.endRally();
+    this.release(); this.swing.cancel(); this.anvil.clear(); this.endRally(); this.combo.reset();
     const foe = this.ctx.foes().list.find((f) => f.id === sourceId);
     this.ctx.bus.emit('player:death', { by: foe?.kind ?? null });
   }
@@ -306,20 +336,36 @@ export class Hero implements PlayerSystem {
     if (this.input.take('space')) this.dodgePress = BUFFER.dodge;
     if (this.dodgePress <= 0 || !this.move.canDodge() || this.swing.phase === 'active' || this.anvil.busy) return;
     this.dodgePress = 0;
+    const had = this.breath.value;
     if (!this.pay(STAMINA.dodge)) return;
+    this.dodgePaid = had - this.breath.value; this.dodgeDrained = this.breath.exhausted; this.dodgeAge = 0;
     if (this.swing.busy) this.view.interrupt();
-    this.swing.cancel(); this.lower(); this.dodgedFrom = -1;
+    this.swing.cancel(); this.shove.cancel(); this.lower(); this.dodgedFrom = -1;
     this.move.startDodge(this.input.strafe, this.input.forward, this.yaw);
     this.ctx.bus.emit('player:dodge', {});
+  }
+  /** Une seule par esquive, même au milieu de plusieurs coups. */
+  private perfect(): void {
+    this.dodgeAge = Infinity;
+    this.riposte = GUARD.riposteWindow;
+    this.breath.refund(this.dodgePaid);
+    if (this.dodgeDrained) this.breath.exhausted = false;
+    this.combo.gain(COMBO.dodge);
+    this.ctx.bus.emit('player:perfect', { at: this.position.clone() });
+    this.ctx.bus.emit('slowmo', { rate: PERFECT.slow, time: PERFECT.slowTime });
   }
 
   /* --- compétence --- */
   private useSkill(st: HeroStats): void {
-    if (!this.input.take('use')) return;
-    if (this.skill.cooldown > 0 || this.skill.active > 0 || this.swing.phase === 'active' || this.anvil.busy) { this.refuse(); return; }
+    if (this.input.take('use')) {
+      // Presque prête : l'appui est retenu.
+      if (this.skill.cooldown > BUFFER.skill - 0.05 || this.skill.active > 0) this.refuse(); else this.skillPress = BUFFER.skill;
+    }
+    if (this.skillPress <= 0 || this.skill.cooldown > 0 || this.skill.active > 0 || this.swing.phase === 'active' || this.anvil.busy) return;
+    this.skillPress = 0;
     const id = this.id ?? st.hero;
     this.skill.cooldown = st.skillCooldown;
-    this.swing.cancel(); this.lower(); this.queued = null; this.holding = false;
+    this.swing.cancel(); this.shove.cancel(); this.lower(); this.queued = null; this.holding = false; this.shovePress = 0;
     let duration: number = SKILL.anvilWindup;
     if (id === 'brenna') {
       duration = this.skill.active = SKILL.rallyTime;
@@ -338,14 +384,22 @@ export class Hero implements PlayerSystem {
   /* --- attaque --- */
   private attack(dt: number, st: HeroStats): void {
     const i = this.input, bow = (this.id ?? st.hero) === 'sifa', cut = i.take('attack');
-    if (i.take('thrust')) { this.queued = 'thrust'; this.queuedFor = BUFFER.attack; this.bow.cancel(); }
+    if (i.take('thrust')) { this.queued = 'thrust'; this.queuedFor = BUFFER.attack; this.guardDue = false; this.bow.cancel(); }
     else if (cut) {
       if (!this.breath.canAct) this.refuse();
-      else { this.queued = 'cut'; this.queuedFor = BUFFER.attack; this.holding = true; }
+      else if (i.guard) {
+        // En garde, le clic pousse : il ne frappe pas en plus, mais tenu, il enchaînera quand la garde se baissera.
+        this.holding = true;
+        if (this.shove.wait > BUFFER.shove - 0.05) this.refuse(); else this.shovePress = BUFFER.shove;
+      } else { this.queued = 'cut'; this.queuedFor = BUFFER.attack; this.holding = true; }
     }
     if (!i.attack) this.holding = false;
+    if (!this.holding) this.resume = false;
+    this.bash();
+    // À l'arc, tenir le clic ne rebande pas tout seul, sauf au sortir d'une bourrade.
+    if (bow && this.resume && !this.guard.up && !this.queued) { this.resume = false; this.queued = 'cut'; this.queuedFor = BUFFER.attack; }
     if (bow) this.shootBow(dt, st);
-    if (this.swing.busy || this.anvil.busy || this.move.dodge > 0 || this.bow.drawing) return;
+    if ((this.guard.up && !this.queued) || this.shove.busy || this.swing.busy || this.anvil.busy || this.move.dodge > 0 || this.bow.drawing) return;
     const kind = this.queued ?? (this.holding && !bow ? 'cut' : null);
     if (!kind || (bow && kind === 'cut')) return;
     const chained = this.queued === null;
@@ -355,9 +409,23 @@ export class Hero implements PlayerSystem {
     this.lower();
     this.swing.begin(kind, this.mouse(AIM.swingPixels) ?? fallbackDirection(this.lastDir), kind === 'thrust' ? w.thrustTime * base / w.time : base, w, chained);
   }
+  private bash(): void {
+    if (this.shovePress <= 0) return;
+    // Garde relâchée avant que le geste parte : l'appui redevient un coup.
+    if (!this.input.guard) { this.shovePress = 0; this.queued = 'cut'; this.queuedFor = BUFFER.attack; return; }
+    if (!this.guard.up || this.shove.wait > 0) return;
+    this.shovePress = 0;
+    if (!this.pay(SHOVE.cost)) return;
+    this.resume = this.holding;
+    this.shove.begin(); this.view.shove();
+  }
+  private shoved(hits: number): void {
+    if (hits > 0) this.ctx.bus.emit('hitstop', { ms: SHOVE.hitstop });
+    this.ctx.bus.emit('player:shove', { hits });
+  }
   private shootBow(dt: number, st: HeroStats): void {
     const w = WEAPONS.sifa, time = BOW.drawTime * (st.swingTime > 0 ? st.swingTime / w.time : 1);
-    if (this.queued === 'cut' && this.bow.ready && !this.swing.busy && this.move.dodge <= 0) {
+    if (this.queued === 'cut' && this.bow.ready && !this.swing.busy && !this.shove.busy && this.move.dodge <= 0) {
       this.queued = null; this.lower();
       this.bow.begin(time); this.ctx.bus.emit('player:draw', { time });
     }
@@ -377,11 +445,13 @@ export class Hero implements PlayerSystem {
     this.arrows.shoot(muzzle, aim, arrowSpeed(power), st.damage * this.power() * arrowDamage(power), power > 0.97);
   }
   private arrowHit(h: ArrowHit): boolean {
-    const hit: OutgoingHit = { amount: h.damage, dir: h.dir, kind: 'arrow', point: h.point, push: h.push, source: 'hero', crit: h.head, burn: this.ctx.stats().flaming ? 3 : undefined };
+    const finish = h.foe.finishable === true;
+    const hit: OutgoingHit = { amount: blow(h.foe, h.damage), dir: h.dir, kind: 'arrow', point: h.point, push: h.push, source: 'hero', crit: h.head, burn: this.ctx.stats().flaming ? 3 : undefined };
     h.foe.takeHit(hit);
     const killed = !h.foe.alive;
+    if (h.first) this.combo.gain(COMBO.hit);
     // Plein arc : le trait cloue ; de près, il arrête net.
-    this.ctx.bus.emit('hitstop', { ms: h.head || killed ? 52 : 24 });
+    if (finish && killed) this.execute(h.foe, h.point); else this.ctx.bus.emit('hitstop', { ms: h.head || killed ? 52 : 24 });
     return killed;
   }
   private advanceSwing(dt: number, st: HeroStats): void {
@@ -400,11 +470,42 @@ export class Hero implements PlayerSystem {
     const vertical = m.dir === 'up' || m.dir === 'down';
     this.striker.begin(this.riposte > 0, this.yaw);
     this.riposte = 0;
+    this.reachOut(w, st, thrust);
     this.view.swing(m); this.rig.windup(m.dir, thrust ? 0.4 : w.heavy ? 1.5 : 0.9);
     this.ctx.bus.emit('player:swing', { dir: m.dir, kind: thrust ? 'thrust' : w.heavy ? 'heavy' : 'light', chain: m.chain });
     this.spend(thrust ? w.thrustCost : vertical ? w.verticalCost : w.sideCost);
   }
-  private contact(first: boolean, killed: boolean, crit: boolean, foe: Foe): void {
+  /** Appel du pied : une cible au centre du regard, juste hors d'allonge, attire le pas. Jamais la vue, ni à reculons, ni à travers un mur. */
+  private reachOut(w: WeaponTuning, st: HeroStats, thrust: boolean): void {
+    if (this.input.forward < 0 || !this.move.grounded) return;
+    const list = this.ctx.foes().list, e = this.eye, reach = (st.reach > 0 ? st.reach : w.reach) * (thrust ? 1.12 : 1);
+    let best: Foe | null = null, need: number = LUNGE.beyond;
+    for (let n = 0; n < list.length; n++) {
+      const f = list[n];
+      if (!f.alive) continue;
+      const d = Math.hypot(f.position.x - e.x, f.position.z - e.z), gap = d - f.radius - reach;
+      if (gap >= need || Math.abs(bearing(e.x, e.z, this.yaw, f.position.x, f.position.z)) > Math.asin(Math.min(1, f.radius / Math.max(d, 0.01))) + LUNGE.slack) continue;
+      const level = Math.tan(this.pitch) * d - 0.2, feet = f.position.y - e.y;
+      if (level < feet - 0.45 || level > feet + f.height + 0.45) continue;
+      if (!this.ctx.level().lineOfSight(e, probe.set(f.position.x, f.position.y + f.height * 0.65, f.position.z))) continue;
+      // Quelqu'un est déjà à portée : rien à rattraper.
+      if (gap <= 0) return;
+      best = f; need = gap;
+    }
+    if (!best) return;
+    const dx = best.position.x - e.x, dz = best.position.z - e.z, l = Math.hypot(dx, dz);
+    // La vitesse donnée s'amortit : divisée par le freinage, elle vaut la distance voulue.
+    const v = Math.min(LUNGE.step, need + 0.12) * (this.input.forward || this.input.strafe ? MOVE.accel : MOVE.brake) / l;
+    this.move.shove(dx * v, dz * v);
+  }
+  private execute(foe: Foe, point: THREE.Vector3): void {
+    const hp = this.hp;
+    this.heal(EXECUTE.heal); this.breath.refund(EXECUTE.stamina);
+    this.ctx.bus.emit('hitstop', { ms: HITSTOP_MAX });
+    this.ctx.bus.emit('player:execute', { foe, point, heal: this.hp - hp });
+  }
+  private contact(first: boolean, killed: boolean, crit: boolean, foe: Foe, finished: boolean, point: THREE.Vector3): void {
+    if (first) this.combo.gain(COMBO.hit);
     const w = WEAPONS[this.id ?? 'brenna'], hard = !killed && foe.height >= HARD_TARGET.height;
     // Un coup fatal traverse ; une carrure de fonte arrête la lame.
     this.swing.bite(w.bite * (first ? 1 : 0.45) * (hard ? HARD_TARGET.bite : killed ? 0.7 : 1), w.biteRate);
@@ -413,7 +514,8 @@ export class Hero implements PlayerSystem {
       this.view.impact(this.swing.dir, power); this.rig.impact(this.swing.dir, power);
     }
     this.shake((first ? w.shake : w.shake * 0.35) * (crit ? 1.4 : 1));
-    if (first) this.ctx.bus.emit('hitstop', { ms: Math.min(105, w.hitstop * (killed || crit ? 1.45 : 1)) });
+    if (first) this.ctx.bus.emit('hitstop', { ms: Math.min(HITSTOP_MAX, w.hitstop * (killed || crit ? 1.45 : 1)) });
+    if (finished) this.execute(foe, point);
   }
   private clang(): void { this.view.clang(this.swing.dir); this.shake(0.25); this.ctx.bus.emit('hitstop', { ms: 40 }); }
 

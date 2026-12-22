@@ -22,6 +22,27 @@ export const GUARD = {
   rearm: 0.25,
   wrongSide: 0.5, parryStagger: 1.25, riposteWindow: 1.3, riposteBonus: 1.5, mercy: 0.15,
 };
+/** Durée pendant laquelle un appui trop précoce reste valable. */
+export const BUFFER = { attack: 0.4, guard: 0.3, dodge: 0.2, skill: 0.3, shove: 0.35 };
+/** Élan : seuils des paliers 0 à 3, et ce qu'ils multiplient. */
+export const COMBO = {
+  /** Secondes sans toucher avant de tout perdre. */
+  hold: 4, hit: 1, parry: 2, dodge: 2,
+  steps: [0, 6, 14, 26], damage: [1, 1.04, 1.08, 1.12], regen: [1, 1.05, 1.1, 1.15],
+};
+/** Mise à mort : ce qu'elle rend. `overkill` : part des PV maximum infligée, pour passer toute armure. */
+export const EXECUTE = { heal: 4, stamina: 15, overkill: 10 };
+/** Esquive parfaite : entamée moins de `window` secondes avant l'impact. */
+export const PERFECT = { window: 0.16, slow: 0.45, slowTime: 0.22 };
+export const SHOVE = {
+  cost: 14, cooldown: 1.2, time: 0.3, contact: 0.07,
+  /** Portée au-delà du corps visé, demi-angle de face. */
+  reach: 1.6, halfAngle: 0.85, push: 6, stagger: 0.5, hitstop: 40,
+};
+/** Appel du pied vers une cible au centre du regard, juste hors d'allonge : jusqu'où elle attire, et de combien. */
+export const LUNGE = { beyond: 0.7, step: 0.5, slack: 0.04 };
+/** Plus long arrêt sur image permis à un coup (ms). */
+export const HITSTOP_MAX = 105;
 export const AIM = {
   /** Fenêtre glissante des mouvements de souris, et part écoulée après le clic. */
   windowMs: 90, afterClick: 0.045, swingPixels: 7, guardPixels: 16,
