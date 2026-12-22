@@ -2,16 +2,19 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import { DOOR_GIFT, giftDoor } from '../src/game/errands';
+import { VIGIL } from '../src/game/challenge';
 import { createGameProgress } from '../src/game/progress';
+import { VillageTalk } from '../src/game/village';
+import type { Ui } from '../src/core/types';
 import { FakeFoe, fakeWorld, MemoryStore } from './aide';
 
 function setup() {
-  const { ctx } = fakeWorld(), store = new MemoryStore(), p = createGameProgress(ctx, store);
+  const { ctx, hero } = fakeWorld(), store = new MemoryStore(), p = createGameProgress(ctx, store);
   // Tirage toujours favorable à un événement.
   ctx.rng = () => 0;
   const kill = (n: number): void => { for (let i = 0; i < n; i++) ctx.bus.emit('foe:death', { foe: new FakeFoe(ctx.bus, 0, 0), point: new THREE.Vector3() }); };
   const hurt = (result: 'dodged' | 'parried'): void => { ctx.bus.emit('player:hurt', { amount: 0, from: new THREE.Vector3(), dir: 'left', result }); };
-  return { ctx, store, p, kill, hurt };
+  return { ctx, store, p, kill, hurt, hero };
 }
 
 describe('préparatifs et retours', () => {
@@ -34,6 +37,31 @@ describe('préparatifs et retours', () => {
       p.startRun('brenna'); kill(n); p.endRun(won, 1); expect(p.village.turn).toBe(1); expect(p.village.used).toEqual([]);
       p.rollVillageEvent(); expect(p.villageEvent()).not.toBeNull(); expect(p.knock(giftDoor(1)).gold).toBe(DOOR_GIFT);
     }
+  });
+});
+
+describe('retenter la nuit perdue', () => {
+  /** Tout préparer, partir, puis finir la nuit : mort, victoire ou départ. */
+  const lose = (o: { won?: boolean; alive?: boolean; night?: number } = {}) => {
+    const s = setup(), { p, hero } = s, bare = { ...p.stats() }; p.prepare('puits'); p.prepare('foyer'); p.sharpen(3); (p.village as { blessed: boolean }).blessed = true;
+    p.startRun('brenna'); const ready = { ...p.stats() }; expect(ready.maxHp).toBe(bare.maxHp + 21);
+    const end = (won = o.won ?? false, night = o.night ?? 1) => { hero.alive = o.alive ?? false; const r = p.endRun(won, night); hero.alive = true; return r; };
+    return { ...s, bare, ready, end, first: end() };
+  };
+  it('reprise immédiate : les mêmes préparatifs, autant de fois qu’on retombe', () => {
+    const { p, ready, bare, end, first, store } = lose(); expect(first.prepared).toBe(true); expect(p.stats()).toEqual(bare); expect(store.getItem('fourneau.v1')).not.toMatch(/fil3|"blessed":true/);
+    for (let i = 0; i < 2; i++) { p.startRun('brenna'); expect(p.stats()).toEqual(ready); expect(end().prepared).toBe(true); }
+    p.startRun('brenna'); expect(end(true).prepared).toBeUndefined(); p.startRun('brenna'); expect(p.stats()).toEqual(bare);
+  });
+  it('rentrer au village, changer de héros ou effacer la partie : tout est oublié', () => {
+    const talk = (s: ReturnType<typeof lose>) => new VillageTalk(s.ctx, s.p, { show: () => undefined } as unknown as Ui, () => undefined, () => undefined);
+    for (const back of [(s) => s.p.rollVillageEvent(), (s) => talk(s).tidy(), (s) => s.p.setHero('brenna'), (s) => s.p.resetProfile()] as ((s: ReturnType<typeof lose>) => void)[]) { const s = lose(); back(s); s.p.startRun('brenna'); expect(s.p.stats()).toEqual(s.bare); expect(s.end().prepared).toBeUndefined(); }
+  });
+  it('victoire, veille et départ volontaire ne gardent rien', () => {
+    for (const o of [{ won: true }, { night: VIGIL }, { alive: true }]) { const s = lose(o); expect(s.first.prepared).toBeUndefined(); s.p.startRun('brenna'); expect(s.p.stats()).toEqual(s.bare); }
+  });
+  it('un nouveau passage au puits ne s’ajoute pas aux anciens préparatifs', () => {
+    for (const home of [true, false]) { const { p, bare } = lose(); if (home) p.rollVillageEvent(); expect(p.prepare('puits')).toBe(true); p.startRun('brenna'); expect(p.stats()).toMatchObject({ maxStamina: bare.maxStamina + 8, maxHp: bare.maxHp, damage: bare.damage }); }
   });
 });
 

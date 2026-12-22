@@ -6,11 +6,12 @@ import { createLevel } from '../world';
 export const MODELS: readonly ModelId[] = [
   'fps_arms', 'w_epee', 'w_bouclier', 'w_marteau', 'w_arc', 'w_fleche', 'w_dague', 'w_javelot',
   'f_rodeur', 'f_piocheur', 'f_arbaletrier', 'f_fouisseur', 'f_enclume', 'f_sonneur',
+  'e_plaque', 'e_fers', 'e_hotte', 'e_fanion',
   'n_maud', 'n_anselin', 'n_lise', 'n_tobin',
   'p_enclume', 'p_coffre', 'p_brasero', 'p_soufflet', 'p_tonneau', 'p_charrette', 'p_mannequin',
 ];
 const WARM: Record<LevelId, readonly ModelId[]> = {
-  forge: ['f_rodeur', 'f_piocheur', 'f_arbaletrier', 'f_fouisseur', 'f_enclume', 'f_sonneur', 'w_javelot', 'w_fleche', 'p_brasero'],
+  forge: ['f_rodeur', 'f_piocheur', 'f_arbaletrier', 'f_fouisseur', 'f_enclume', 'f_sonneur', 'e_plaque', 'e_fers', 'e_hotte', 'e_fanion', 'w_javelot', 'w_fleche', 'p_brasero'],
   village: [],
 };
 

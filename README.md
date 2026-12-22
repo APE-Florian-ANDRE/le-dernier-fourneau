@@ -14,5 +14,8 @@ Mêlée 3D à la première personne, dans le navigateur. Tranche jouable : 3 hé
 | Estoc | F ou clic molette |
 | Garde, parade | clic droit, du côté du coup ; juste avant l'impact pour parer |
 | Esquiver, sauter | Espace, C (au village : Espace saute) |
+| Bourrade | clic gauche, garde levée |
 | Compétence, interagir | E |
+| Appeler la vague suivante | G, pendant un répit |
+| Journal des quêtes | J, au village |
 | Pause | Échap |

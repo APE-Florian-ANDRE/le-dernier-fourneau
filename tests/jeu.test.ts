@@ -4,6 +4,8 @@ import * as THREE from 'three';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { GameActions, Screen, Ui } from '../src/core/types';
 import type { Game } from '../src/game/game';
+import { PACE } from '../src/foes/director';
+import { vigilGold, vigilShards } from '../src/game/challenge';
 import { NEUTRAL } from '../src/core/mods';
 import { Pickups } from '../src/game/pickups';
 import { TimeWarp } from '../src/game/timewarp';
@@ -66,18 +68,102 @@ describe('ralenti bref', () => {
   });
 });
 
+describe('nuit tenue, nuit gagnée', () => {
+  type Hand = { cards: Parameters<Game['pick']>[0][] };
+  /** Joue la nuit 1 jusqu'à l'instant où le jour se lève. */
+  const toDawn = async (): Promise<void> => {
+    await game.startNight(1);
+    for (let i = 0; i < 6000 && game.director.state !== 'dawn'; i++) { if (h.screen === 'cards') act().pick((h.data as Hand).cards[0]!); game.advance(1 / 60, false); if (i % 20 === 0) killAll(); }
+    expect(game.director.state).toBe('dawn'); expect([game.phase, h.screen]).toEqual(['night', 'play']);
+  };
+  /** Le chef seul, sans attendre les vagues. */
+  const duel = async (): Promise<void> => {
+    game.progress.profile.nightsWon = 5; await game.startNight(5); game.director.start({ ...NIGHTS[4]!, waves: [] }); run(7.2); expect(game.director.state).toBe('boss');
+  };
+  /** Le bilan est gagné et payé une seule fois, même si la victoire arrive ensuite. */
+  const paid = async (before: number, night: number): Promise<void> => {
+    expect([game.phase, h.screen]).toEqual(['report', 'report']); expect(h.data).toMatchObject({ won: true, night });
+    const gold = before + (h.data as { gold: number }).gold; expect(gold).toBeGreaterThan(before); expect(game.progress.profile.gold).toBe(gold);
+    const won = vi.fn(); game.ctx.bus.on('night:won', won); run(14); expect(won).toHaveBeenCalledOnce(); expect(game.progress.profile.gold).toBe(gold);
+    act().toVillage(); await vi.waitFor(() => expect(game.phase).toBe('village')); expect(game.progress.profile.gold).toBe(gold);
+  };
+  it.each(['toVillage', 'toTitle'] as const)('aube, pause, %s : la nuit est payée', async (way) => {
+    const before = game.progress.profile.gold; await toDawn(); run(1); act().pause(); expect(h.screen).toBe('pause');
+    act()[way](); expect(game.progress.profile.nightsWon).toBe(1); await paid(before, 1);
+  });
+  it('aube, puis une autre nuit demandée : le bilan passe d’abord', async () => {
+    const before = game.progress.profile.gold; await toDawn(); await game.startNight(2); await paid(before, 1);
+  });
+  it.each(['toVillage', 'toTitle'] as const)('entre la chute de Vorgar et l’aube, %s : la nuit est payée', async (way) => {
+    const before = game.progress.profile.gold; await duel(); killAll(); run(1); expect(game.director.state).toBe('boss');
+    act().pause(); act()[way](); await paid(before, 5);
+  });
+  it('avant l’aube, sortir perd toujours la nuit, et la suivante ne garde rien de la précédente', async () => {
+    await toDawn(); act().pause(); act().toVillage(); act().toVillage(); await vi.waitFor(() => expect(game.phase).toBe('village'));
+    const { gold } = game.progress.profile; await game.startNight(2); run(9); act().pause(); act().toVillage(); await vi.waitFor(() => expect(game.phase).toBe('village'));
+    expect(game.progress.profile.nightsWon).toBe(1); expect(game.progress.profile.gold).toBe(gold + game.progress.run.gold);
+  });
+  it('page fermée à l’aube : gagnée ; en veille : vagues tenues payées ; sinon, simple sauvegarde', async () => {
+    const leave = (): void => { window.dispatchEvent(new Event('pagehide')); }, save = vi.spyOn(game.progress, 'save');
+    await toDawn(); leave(); expect(h.data).toMatchObject({ won: true, night: 1 }); expect(game.progress.profile.nightsWon).toBe(1);
+    game.progress.profile.nightsWon = 5; await game.startNight(6); run(1); const { gold, shards } = game.progress.profile;
+    for (let i = 0; i < 5; i++) game.ctx.bus.emit('wave:end', { index: i });
+    save.mockClear(); leave(); expect(save).toHaveBeenCalled(); expect(h.data).toMatchObject({ won: false, night: VIGIL_SPEC.index, vigil: 5, record: true });
+    expect(game.progress.profile).toMatchObject({ bestVigil: 5, gold: gold + (h.data as { gold: number }).gold, shards: shards + vigilShards(5) }); expect((h.data as { gold: number }).gold).toBeGreaterThanOrEqual(vigilGold(5));
+    await game.startNight(2); run(1); save.mockClear(); leave(); expect(save).toHaveBeenCalledOnce(); expect(game.phase).toBe('night');
+  });
+  /** Un carreau à un mètre du héros, lancé droit sur lui. */
+  const shoot = (): void => {
+    const foes = game.ctx.foes() as unknown as { bolts: { fire(a: THREE.Vector3, d: THREE.Vector3, o: unknown, n: number): void } }, p = game.ctx.player().position;
+    foes.bolts.fire(p.clone().add(new THREE.Vector3(0, 1.2, 1.5)), new THREE.Vector3(0, 0, -1), { id: -1 }, 999);
+  };
+  it('carreau en vol à l’aube ou à la chute de Vorgar : aucun dégât', async () => {
+    await duel(); const hit = vi.fn(); game.ctx.bus.on('player:hurt', hit);
+    // Témoin : sans victoire, il touche.
+    const p = game.ctx.player(); p.receiveHit = (k) => { hit(k); return 'hit'; }; shoot(); run(0.3); expect(hit).toHaveBeenCalled(); Reflect.deleteProperty(p, 'receiveHit'); hit.mockClear();
+    const { hp } = p; shoot(); killAll(); run(3); expect(hit).not.toHaveBeenCalled(); expect([p.hp, p.alive]).toEqual([hp, true]);
+  });
+  it('carreau en vol quand le jour se lève : ôté du vol', async () => {
+    const seen: { alive: () => boolean }[] = []; game.ctx.bus.on('projectile', (e) => { if (e.kind === 'bolt') seen.push(e); });
+    // Tiré dans l'image même où la dernière vague s'achève, donc avant la déroute.
+    game.ctx.bus.on('wave:end', (e) => { if (e.index === NIGHTS[0]!.waves.length - 1) shoot(); });
+    await toDawn(); expect(seen).toHaveLength(1); expect(seen[0]!.alive()).toBe(false);
+    const p = game.ctx.player(), { hp } = p; run(1); expect([p.hp, p.alive]).toEqual([hp, true]);
+  });
+});
+
+describe('sonner la vague', () => {
+  it('touche G : au répit seulement, sans rien verser à la mise en place, puis 2 or par vague', async () => {
+    const g = (): void => { dispatchKey('KeyG'); }, warn = vi.fn(); game.ctx.bus.on('wave:warn', warn);
+    g(); await game.startNight(1); run(0.5); h.lock.ready = false; g(); h.lock.ready = true; expect(warn).not.toHaveBeenCalled();
+    act().pause(); g(); expect(warn).not.toHaveBeenCalled(); act().resume();
+    window.dispatchEvent(Object.assign(new Event('keydown'), { code: 'KeyG', repeat: true })); window.dispatchEvent(Object.assign(new Event('keydown'), { code: 'KeyG', ctrlKey: true })); expect(warn).not.toHaveBeenCalled();
+    g(); expect(warn).toHaveBeenCalledOnce(); expect(game.progress.run.gold).toBe(0); g(); expect(warn).toHaveBeenCalledOnce();
+    run(3.9); expect(game.director.state).toBe('respite'); run(0.2); expect(game.director.state).toBe('wave'); g(); expect(warn).toHaveBeenCalledOnce();
+    for (let i = 0; i < 4000 && game.director.state === 'wave'; i++) { if (i % 20 === 0) killAll(); game.advance(1 / 60, false); if (h.screen === 'cards') act().pick((h.data as { cards: Parameters<Game['pick']>[0][] }).cards[0]!); }
+    const { gold } = game.progress.run; g(); g(); expect(warn).toHaveBeenCalledTimes(2); expect(game.progress.run.gold).toBe(gold + PACE.callGold);
+  });
+});
+
 describe('machine à états', () => {
   it('titre → héros → village → nuit, en libérant chaque lieu', async () => {
     expect([game.phase, h.screen]).toEqual(['title', 'title']); expect(game.ctx.camera.parent).toBeNull(); run(1);
     act().newGame(); expect(h.screen).toBe('hero');
     act().chooseHero('oric'); await vi.waitFor(() => expect(game.phase).toBe('village')); expect(game.progress.profile.hero).toBe('oric'); expect(h.levels).toEqual(['village']);
     run(1); expect(h.screen).toBe('dialog'); act().closePanel(); expect(h.screen).toBe('play');
-    game.ctx.bus.emit('interact:use', { id: 'maud' }); expect(h.screen).toBe('shop'); act().closePanel();
+    game.ctx.bus.emit('interact:use', { id: 'maud' });
+    // Une quête à proposer passe avant la boutique : la première réponse y mène.
+    if (h.screen === 'dialog') (h.data as { onChoice(i: number): void }).onChoice(0);
+    expect(h.screen).toBe('shop'); act().closePanel();
     game.ctx.bus.emit('interact:use', { id: 'portail' }); expect(h.screen).toBe('nights');
     await game.startNight(3); expect(game.phase).toBe('village');
     await game.startNight(1); expect([game.phase, h.screen]).toEqual(['night', 'play']); expect(h.disposed).toEqual(['village']); expect(game.ctx.player().hp).toBe(135);
     run(8); expect(game.ctx.foes().aliveCount()).toBeGreaterThan(0); expect(h.moods).toEqual(expect.arrayContaining(['calm', 'village', 'combat']));
     await game.toVillage(); expect(h.disposed).toEqual(['village', 'forge']); expect(game.ctx.foes().aliveCount()).toBe(0); expect(game.progress.inRun).toBe(false);
+  });
+  it('nuit 1 déjà tenue : plus de relève gratuite', async () => {
+    game.progress.profile.nightsWon = 1; await game.startNight(1); run(1); hurt(999); run(4);
+    expect(h.announce).not.toHaveBeenCalled(); expect([game.phase, h.screen]).toEqual(['report', 'report']); expect(h.data).toMatchObject({ won: false });
   });
   it('perte de la souris : pause, et rien n’avance avant la reprise', async () => {
     await game.startNight(1); run(9); h.lock.ready = false; h.lock.lost(); expect(h.screen).toBe('pause');

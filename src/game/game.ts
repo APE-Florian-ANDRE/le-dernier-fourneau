@@ -3,9 +3,9 @@ import * as THREE from 'three';
 import { AssetLibrary } from '../core/assets';
 import { EventBus } from '../core/events';
 import { mulberry32 } from '../core/math';
-import type { Audio, Card, Ctx, FoeSystem, Fx, GameActions, HeroId, LevelId, NightDirector, NightSpec, PlayerSystem, Settings, Ui } from '../core/types';
+import type { Audio, Card, Ctx, FoeSystem, Fx, GameActions, HeroId, LevelId, NightSpec, PlayerSystem, Settings, Ui } from '../core/types';
 import { createAudio } from '../audio';
-import { createDirector, createFoes, NIGHTS, VIGIL_SPEC } from '../foes';
+import { createDirector, createFoes, type Director, NIGHTS, PACE, VIGIL_SPEC } from '../foes';
 import { createFx } from '../fx';
 import { createPlayer } from '../player';
 import { createUi } from '../ui';
@@ -43,7 +43,7 @@ export class Game {
   private foes!: FoeSystem;
   private fx!: Fx;
   private pickups!: Pickups;
-  director!: NightDirector;
+  director!: Director;
   private readonly overlay: Overlay;
   private readonly talk: VillageTalk;
   private readonly warp = new TimeWarp();
@@ -57,8 +57,12 @@ export class Game {
   private night: NightSpec | null = null;
   private levelUps = 0;
   private cardDelay = 0;
-  private revived = false;
+  /** Relève de la toute première nuit : encore offerte, puis en cours. */
+  private rescue = false;
+  private rising = false;
   private settled = false;
+  /** Nuit gagnée, bilan à venir : quelle que soit la sortie, elle est payée. */
+  private held = false;
   private won = false;
   private mood: Mood | null = null;
   private saveIn = 0;
@@ -184,7 +188,7 @@ export class Game {
     this.setControl(false);
     this.timers.clear(); this.warp.reset();
     this.director.stop(); this.foes.clear(); this.pickups.clear(); this.progress.clearArsenal(); this.fx.clear();
-    this.night = null; this.levelUps = 0; this.cardDelay = 0; this.settled = false;
+    this.night = null; this.levelUps = 0; this.cardDelay = 0; this.settled = this.held = this.rescue = this.rising = false;
   }
 
   private enterTitle(): void {
@@ -196,13 +200,13 @@ export class Game {
   private async toTitle(): Promise<void> {
     this.lock.release();
     if (this.phase === 'title') { this.ui.show('title'); return; }
-    if (this.leaveVigil()) return;
+    if (this.settleUp()) return;
     if (this.progress.inRun && this.night) this.progress.endRun(false, this.night.index);
     if (await this.travel('village')) this.enterTitle();
   }
 
   async toVillage(): Promise<void> {
-    if (this.busy || this.leaveVigil()) return;
+    if (this.busy || this.settleUp()) return;
     this.lock.request();
     const back = this.phase === 'night' || this.phase === 'report';
     if (this.progress.inRun && this.night) this.progress.endRun(false, this.night.index);
@@ -217,13 +221,15 @@ export class Game {
 
   /** La veille ne se gagne pas : on la quitte en passant par le bilan, qui paie les vagues tenues. */
   private get vigil(): boolean { return this.night === VIGIL_SPEC; }
-  private leaveVigil(): boolean {
-    if (this.busy || this.phase !== 'night' || !this.vigil) return false;
-    this.finish(false);
+  /** Veille ou nuit déjà tenue : on n'en sort que par le bilan. */
+  private settleUp(): boolean {
+    if (this.busy || this.phase !== 'night' || !(this.held || this.vigil)) return false;
+    this.finish(this.held);
     return true;
   }
 
   async startNight(n: number, force = false): Promise<void> {
+    if (this.held && this.settleUp()) return;
     const vigil = n === VIGIL_SPEC.index, spec = vigil ? VIGIL_SPEC : NIGHTS.find((k) => k.index === n);
     const open = vigil ? this.progress.unlocked('veille') : n <= this.progress.profile.nightsWon + 1;
     if (this.busy || !spec || (!force && !open)) return;
@@ -231,7 +237,7 @@ export class Game {
     if (this.progress.inRun && this.night) this.progress.endRun(false, this.night.index);
     if (!(await this.travel('forge'))) return;
     this.progress.startRun(this.progress.profile.hero);
-    this.revived = false; this.won = false;
+    this.rescue = n === 1 && this.progress.profile.nightsWon === 0; this.won = false;
     this.place(true);
     this.phase = 'night'; this.night = spec;
     // L'écran d'abord : l'interface se remet à zéro avant d'entendre night:start.
@@ -269,12 +275,15 @@ export class Game {
       // La nuit est gagnée : aucune carte ne doit couper sa chute.
       // En veille, elle continue : les cartes attendent seulement qu'il soit à terre.
       if (this.vigil) this.cardDelay = Math.max(this.cardDelay, FLOW.bossHold + FLOW.bossEase + FLOW.cardDelay);
-      else if (this.player.alive) { this.settled = true; this.levelUps = 0; }
+      else if (this.player.alive && this.phase === 'night') { this.settled = this.held = true; this.levelUps = 0; }
       this.warp.slow(FLOW.bossSlow, FLOW.bossHold, FLOW.bossEase);
     });
     b.on('player:death', () => this.onDeath());
     b.on('wave:end', () => this.pickups.callAll());
-    b.on('night:dawn', () => { this.settled = true; this.levelUps = 0; this.pickups.callAll(); });
+    b.on('night:dawn', () => {
+      this.settled = true; this.held ||= this.phase === 'night' && (this.player.alive || this.rising);
+      this.levelUps = 0; this.pickups.callAll();
+    });
     b.on('night:won', () => this.timers.after(FLOW.reportAfterWin, () => this.finish(true)));
     b.on('interact:use', (e) => {
       if (this.phase === 'village' && this.ui.screen === 'play') this.talk.use(e.id);
@@ -283,7 +292,8 @@ export class Game {
     addEventListener('resize', () => this.gfx.resize());
     addEventListener('blur', () => this.pause());
     document.addEventListener('visibilitychange', () => { if (document.hidden) this.pause(); });
-    addEventListener('pagehide', () => this.progress.save());
+    // La page se ferme : une nuit tenue ou une veille entamée est payée, et le bilan sauvegarde.
+    addEventListener('pagehide', () => { if (!this.settleUp()) this.progress.save(); });
     addEventListener('keydown', (e) => {
       this.audio.unlock();
       // Avec la souris capturée, Échap est avalée par le navigateur et la perte de capture met en pause.
@@ -291,9 +301,16 @@ export class Game {
       const s = this.ui.screen;
       if (e.code === 'Escape') { if (s === 'journal' || s === 'gear') this.closePanel(); else this.pause(); }
       else if (e.code === 'KeyJ' && !e.ctrlKey && !e.metaKey && !e.altKey) this.toggleJournal();
+      else if (e.code === 'KeyG' && !e.ctrlKey && !e.metaKey && !e.altKey) this.callWave();
     });
     addEventListener('pointerdown', () => this.audio.unlock());
     this.gfx.renderer.domElement.addEventListener('webglcontextlost', (e: Event) => { e.preventDefault(); this.pause(); });
+  }
+
+  /** Touche G, au répit : la vague suivante s'annonce tout de suite. Rien à gagner pendant la mise en place. */
+  private callWave(): void {
+    if (this.busy || this.phase !== 'night' || this.ui.screen !== 'play' || !this.lock.ready || !this.player.alive) return;
+    if (this.director.hasten() && this.director.wave > 0) this.progress.addGold(PACE.callGold);
   }
 
   /** Touche J, au village seulement : ouvre le journal, ou le referme. */
@@ -305,8 +322,8 @@ export class Game {
 
   private onDeath(): void {
     if (this.phase !== 'night' || this.settled) return;
-    if (this.night?.index === 1 && !this.revived) {
-      this.revived = true;
+    if (this.rescue) {
+      this.rescue = false; this.rising = true;
       this.warp.slow(0.3, FLOW.reviveAfter, 0.5);
       this.timers.after(FLOW.reviveAfter, () => this.standUp());
       return;
@@ -321,7 +338,7 @@ export class Game {
     const p = this.player; const s = this.progress.stats();
     const at = p.position.clone();
     // Ni setHero ni teleport : ils rendraient toute la vie. La caméra se redresse d'elle-même.
-    p.alive = true;
+    p.alive = true; this.rising = false;
     p.hp = Math.round(s.maxHp * FLOW.reviveHp); p.stamina = s.maxStamina;
     this.ctx.bus.emit('arsenal:fire', { id: 'cor_de_brume', at: at.clone(), radius: FLOW.reviveRadius, duration: 0.8 });
     this.ctx.bus.emit('shake', { power: 0.5 });
@@ -390,7 +407,7 @@ export class Game {
     this.overlay.prompt(this.lockWait > 0.3);
 
     if (this.phase === 'title') { this.drift(real); this.ambient(real); return; }
-    if (this.phase === 'report') { if (this.won) this.director.update(real, this.time); this.ambient(real); return; }
+    if (this.phase === 'report') { if (this.won) { this.director.update(real, this.time); this.foes.update(real, this.time); } this.ambient(real); return; }
     const live = this.phase === 'village' ? LIVE_PANELS.has(screen) && (!playing || ready) : playing && ready;
     this.setControl(playing && ready && (this.player.alive || this.phase === 'village'));
     if (!live) return;
