@@ -1,5 +1,6 @@
 /** Répliques de Val-Tison, choisies selon l'avancée. Texte pur. */
 import type { NpcId } from '../core/types';
+import { MARBLES } from './errands';
 
 export const NPC_NAME: Record<NpcId, string> = { maud: 'Maud', anselin: 'Père Anselin', lise: 'Lise', tobin: 'Tobin' };
 
@@ -31,12 +32,24 @@ const LISE = [
 const pick = (l: readonly string[], i: number): string => l[Math.min(l.length - 1, Math.max(0, i))] ?? '';
 
 export const maudLine = (won: number, discount: boolean): string => (discount ? 'Le marchand m’a laissé de l’acier pour rien. Trente pour cent de moins, jusqu’à la prochaine nuit.' : pick(MAUD, won));
-export const anselinLine = (free: number, visits: number): string => (free > 0 ? 'Celui-ci est pour vous, de la part de tout le village. Ne me remerciez pas, je n’ai fait que m’asseoir dessus.' : pick(ANSELIN, visits % ANSELIN.length));
+export const anselinLine = (free: number, visits: number): string => (free > 0 ? 'Celui-ci est déjà payé. Ne me remerciez pas, je n’ai fait que m’asseoir dessus.' : pick(ANSELIN, visits % ANSELIN.length));
 export const liseLine = (won: number): string => pick(LISE, won);
 export const tobinLine = (visits: number): string => pick(TOBIN, visits % TOBIN.length);
 export const WELCOME = 'Vous arrivez à temps. La montagne a sonné cette nuit, et ce qui en descend n’a plus de visage. Faites le tour du village si vous voulez ; quand vous serez prêt, le portail mène à la Porte des Soufflets.';
 
-export const MARBLES_LOST = (left: number): string => (left >= 5 ? 'J’en avais cinq, en verre de Murgne. Elles ont roulé partout quand la cloche a sonné. Si tu les trouves, je te montre ce que papa cachait.' : `Encore ${left > 1 ? `${left} billes` : 'une bille'} ! Regarde près des murs, elles aiment les coins.`);
+/** Un indice par bille, dans l'ordre de MARBLES_AT (plan du village). */
+const MARBLE_HINTS = [
+  'Regarde du côté du puits.',
+  'Il y en a une qui a filé vers la charrette.',
+  'Va voir vers la forge, près du tonneau.',
+  'J’en ai entendu une rouler au pied du tableau.',
+  'Cherche près du petit sapin, derrière l’endroit où tu arrives.',
+];
+/** Tobin désigne toujours une bille qui manque encore. */
+export const marblesLost = (found: readonly number[]): string => {
+  const left = MARBLES - found.length, hint = MARBLE_HINTS.find((_h, i) => !found.includes(i)) ?? '';
+  return `${left >= MARBLES ? 'J’en avais cinq, en verre de Murgne. Elles ont roulé partout quand la cloche a sonné. Si tu les trouves, je te montre ce que papa cachait.' : `Encore ${left > 1 ? `${left} billes` : 'une bille'} !`} ${hint}`;
+};
 export const MARBLES_DONE = 'Toutes ! Tu les as toutes ! Alors voilà : papa gardait un coffre, chez le père Anselin. Il est à toi. Il aurait dit pareil.';
 
 export interface Topic { ask: string; answer: string }

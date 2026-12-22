@@ -69,7 +69,7 @@ export function solids(): Solids {
 export const BENCHES: readonly (readonly [number, number])[] = [[-3.6, 3.9], [4.4, -0.6], [-2.6, -2.4]];
 /** Seuils : la porte est décalée du côté opposé à la fenêtre, une maison sur deux. */
 export const doorstep = (i: number): [number, number] => { const h = HOUSES[i]!; return local(h, (i & 1 ? 1 : -1) * h.w * 0.12, h.d / 2 + 0.45); };
-/** Là où ont roulé les billes de Tobin : au pied des murs et des objets, toujours accessibles. */
+/** Là où ont roulé les billes de Tobin : près du puits, de la charrette, d'un tonneau de la forge, du tableau et d'un sapin derrière l'arrivée ; toujours accessibles. Les indices de Tobin (villagers.ts) suivent cet ordre. */
 export const MARBLES_AT: readonly (readonly [number, number])[] = [[9.3, 10.6], [-13.1, 2.4], [16.9, -1.9], [-6.2, -14.9], [1.6, 23.2]];
 export const benchTurn = (x: number, z: number) => Math.atan2(HEARTH.x - x, HEARTH.z - z);
 export const spawn = new THREE.Vector3(0, 0, 16.5);

@@ -22,12 +22,13 @@ export function pauseScreen(env: ScreenEnv, inNight: boolean): ScreenView {
   };
   if (inNight) menu.append(ask('Rentrer à Val-Tison', 'Abandonner cette nuit', () => env.actions.toVillage()));
   else menu.append(ask('Revenir au titre', 'La partie est sauvegardée', () => env.actions.toTitle()));
+  const pledge = inNight ? env.progress.pledge?.() : null;
   const gear = inNight && h('div', { class: 'pause-kit' }, h('h2', null, `Niveau ${run.level}`),
     h('ul', null,
       ...run.weapons.map((w) => h('li', null, icon(w.unique ?? w.id), h('span', null, w.unique ? UNIQUES[w.unique] : WEAPONS[w.id]), h('small', null, `niveau ${w.level}`))),
       ...run.gifts.map((g) => h('li', null, icon(g.id), h('span', null, GIFTS[g.id]), h('small', null, `niveau ${g.level}`)))));
   const el = h('section', { class: 'scr veil pause', 'aria-label': 'Pause' },
-    h('div', { class: 'pause-in' }, h('div', null, h('h1', null, 'Pause'), menu), gear),
+    h('div', { class: 'pause-in' }, h('div', null, h('h1', null, 'Pause'), menu, pledge ? h('p', { class: 'gate-s' }, pledge) : null), gear),
     h('p', { class: 'pause-tip' }, key('↑'), key('↓'), 'pour choisir, ', key('Entrée'), 'pour valider'));
   return { el, focus: resume };
 }

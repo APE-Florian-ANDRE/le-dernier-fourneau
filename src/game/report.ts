@@ -32,10 +32,10 @@ export class NightWatch {
       bus.on('player:hurt', (e) => {
         const l = this.log;
         if (e.result === 'parried') l.parried++;
-        else if (e.result === 'dodged') l.dodged++;
         else if (e.result === 'blocked') { if (e.amount > 0) l.wrongSide++; else l.blocked++; }
         l.taken += e.amount;
       }),
+      // Une esquive compte au geste, pas à chaque coup qu'elle évite.
       bus.on('player:dodge', () => { this.log.dodged++; }),
       bus.on('player:exhausted', () => { this.log.exhausted++; }),
       bus.on('player:refused', () => { this.log.refused++; }),

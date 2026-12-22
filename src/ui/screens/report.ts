@@ -5,6 +5,9 @@ import { NIGHT_TEXTS } from '../names';
 
 const EMPTY: ReportData = { won: false, night: 1, time: 0, kills: 0, level: 1, gold: 0, record: false };
 
+/** Un avis manqué reste au clou tant que la nuit n'est pas tenue : la récompense est encore à prendre. */
+const pledge = (won: boolean, c: { done: boolean; gold: number }): [string, string?] => (c.done ? ['Tenu', `+${num(c.gold)} or`] : won ? ['Manqué'] : ['Toujours au clou', `${num(c.gold)} or si la nuit est tenue`]);
+
 export function reportScreen(env: ScreenEnv, data: unknown): ScreenView {
   const r: ReportData = isObj(data) ? { ...EMPTY, ...(data as Partial<ReportData>) } : EMPTY;
   const name = NIGHT_TEXTS[r.night - 1]?.name ?? '';
@@ -22,7 +25,7 @@ export function reportScreen(env: ScreenEnv, data: unknown): ScreenView {
         row('Sourds abattus', num(r.kills)),
         row('Niveau atteint', String(r.level)),
         row('Or rapporté', num(r.gold)),
-        r.contract ? row(`Avis, ${r.contract.text}`, r.contract.done ? 'Tenu' : 'Manqué', r.contract.done ? `+${num(r.contract.gold)} or` : undefined) : null),
+        r.contract ? row(`Avis, ${r.contract.text}`, ...pledge(r.won, r.contract)) : null),
       r.hint ? h('p', { class: 'hint' }, r.hint) : null,
       h('div', { class: 'stamp', 'aria-hidden': 'true' }, r.won ? 'Tenue' : 'Perdue'),
       h('footer', { class: 'page-f' }, r.won ? home : again, r.won ? null : home)));

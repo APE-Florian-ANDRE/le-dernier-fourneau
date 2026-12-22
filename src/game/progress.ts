@@ -8,6 +8,9 @@ import { browserStore, defaultProfile, defaultVillage, loadSave, writeSave, type
 import { defeatHint, NightWatch } from './report';
 import { arsenalPower, computeStats } from './stats';
 
+/** Sourds abattus à partir desquels une nuit perdue compte comme un vrai retour. */
+const REAL_NIGHT_KILLS = 10;
+
 /** Le contrat Progress, plus ce dont la boucle de jeu a besoin. */
 export interface GameProgress extends Progress {
   readonly village: Readonly<VillageMemory>;
@@ -49,6 +52,8 @@ export class ProgressImpl implements GameProgress {
   private readonly banned = new Set<CardKey>();
   private hand: Card[] = [];
   private blessed = false;
+  /** La dernière nuit a compté : entrer puis abandonner ne fait pas tourner le village. */
+  private counted = true;
   private boons: BoonId[] = [];
   private xpFrac = 0;
   private goldFrac = 0;
@@ -83,6 +88,8 @@ export class ProgressImpl implements GameProgress {
     this.banned.clear(); this.hand = []; this.xpFrac = 0; this.goldFrac = 0;
     this.blessed = this.village.blessed; this.village.blessed = false;
     this.boons = this.village.boons; this.village.boons = [];
+    // Les préparatifs partent avec la nuit : recharger la page en plein combat ne doit pas bloquer le puits.
+    this.village.used = this.village.used.filter((u) => u === 'cadeau');
     this.watch.reset();
     this.inRun = true;
     this.recompute();
@@ -109,7 +116,8 @@ export class ProgressImpl implements GameProgress {
         // Un avis manqué reste au clou tant que la nuit n'est pas tenue.
         if (won) v.contract = null;
       }
-      v.used = []; v.turn++;
+      this.counted = won || r.kills >= REAL_NIGHT_KILLS;
+      if (this.counted) { v.used = []; v.turn++; } else v.used = v.used.filter((u) => u === 'cadeau');
     }
     this.inRun = false; this.blessed = false; this.boons = []; this.hand = [];
     this.arsenal.clear();
@@ -237,7 +245,7 @@ export class ProgressImpl implements GameProgress {
 
   rollVillageEvent(): void {
     const v = this.village;
-    if (v.event || this.profile.nightsWon < 1 || this.ctx.rng() > 0.65) return;
+    if (!this.counted || v.event || this.profile.nightsWon < 1 || this.ctx.rng() > 0.65) return;
     const c = EVENT_IDS.filter((id) => id !== v.last && !(id === 'marchand_ambulant' && v.discount));
     v.event = c[Math.floor(this.ctx.rng() * c.length)] ?? null;
     this.save();
@@ -311,11 +319,15 @@ export class ProgressImpl implements GameProgress {
     if (v.contract) out.push(`Avis : ${CONTRACTS[v.contract].text}, ${CONTRACTS[v.contract].gold} or`);
     return out;
   }
+  pledge(): string | null {
+    const id = this.village.contract;
+    return this.inRun && id ? `Avis : ${CONTRACTS[id].text}, ${CONTRACTS[id].at(this.watch.log)}` : null;
+  }
 
   resetProfile(): void {
     Object.assign(this.profile, defaultProfile(this.ctx.settings));
     Object.assign(this.village, defaultVillage());
-    this.inRun = false; this.recompute(); this.save();
+    this.inRun = false; this.counted = true; this.recompute(); this.save();
   }
   save(): void { writeSave(this.store, { profile: this.profile, village: this.village }); }
   clearArsenal(): void { this.arsenal.clear(); }

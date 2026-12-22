@@ -77,7 +77,7 @@ export function heroCues(k: Kit): { update(dt: number): void; dispose(): void } 
     const h = hero();
     if (h === 'brenna') { say('ralliement', 1.3); voices.play('corne', { rate: 1.5, gain: 0.45, delay: 0.06, prio: 3, send: 0.6 }); mix.duck(0.5, 0.6, 0.8); }
     else if (h === 'oric') { say('ralliement', 1); voices.play('whoosh_marteau', { rate: 0.8, rateTo: 0.7, gain: 1.3, delay: 0.12, prio: 3 }); }
-    else voices.play('arc_bande', { rate: 1.35, gain: 1.2, prio: 3 });
+    // Volée de Sifa : ses flèches sonnent déjà au départ, la corde ne grince pas après elles.
   }));
   off.push(bus.on('player:draw', () => { taut = 0.05; drawing = voices.play('arc_bande', { prio: 3, spread: 0.04, pan: 0.2, send: 0.05 }); }));
   off.push(bus.on('projectile', (e) => { if (e.kind === 'arrow') loose(); }));
