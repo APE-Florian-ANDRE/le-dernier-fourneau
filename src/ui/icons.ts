@@ -1,5 +1,5 @@
 /** Pictogrammes originaux au trait, viewBox 24. Chaque objet a une forme distincte : la couleur ne porte jamais seule le sens. */
-import type { GiftId, HeroId, UniqueId, WeaponId } from '../core/types';
+import type { GearSlot, GiftId, HeroId, UniqueId, WeaponId } from '../core/types';
 import { markup } from './dom';
 
 const D: Record<string, string> = {
@@ -32,7 +32,16 @@ const D: Record<string, string> = {
   lock: 'M5 11h14v10H5zM8 11V7l2-3h4l2 3v4M12 15v3',
   coin: 'M8 3h8l5 5v8l-5 5H8l-5-5V8zM9 9h6M9 9v6h6M9 12h4',
   check: 'M4 13l5 5L20 6',
+  shard: 'M13 2 20 9l-5 13-8-6 1-9zM13 2l-1 9 8-2M12 11l3 11M12 11l-5 5',
+  heat: 'M12 2c1 5 6 7 6 13a6 6 0 0 1-12 0c0-3 2-4 2-7 2 1 3 2 3 4 2-3 2-6 1-10zM9 18h6',
+  /* emplacements */
+  arme: 'M19 3 9 13M19 3l-1 5-7 7M6 12l6 6M9 15l-5 5',
+  torse: 'M8 3 4 5l1 6v9h14v-9l1-6-4-2-2 3h-4zM12 6v14M5 13h14',
+  mains: 'M7 21v-6l-2-4V5h3v5M8 10V3h3v7M11 10V3h3v7M14 10V5h3v9l-1 7zM7 17h9',
+  ceinture: 'M2 9h7M15 9h7M2 15h7M15 15h7M9 7h6v10H9zM12 12h5',
+  pieds: 'M8 3v10l-3 5v3h14v-3l-6-4V3zM8 7h5M5 18h14',
+  talisman: 'M5 2l7 8 7-8M12 10l5 5-5 7-5-7zM12 14v3',
 };
-export type IconId = WeaponId | GiftId | UniqueId | HeroId | `skill_${HeroId}` | 'lock' | 'coin' | 'check';
+export type IconId = WeaponId | GiftId | UniqueId | HeroId | `skill_${HeroId}` | GearSlot | 'lock' | 'coin' | 'check' | 'shard' | 'heat';
 export const icon = (id: IconId): HTMLElement =>
   markup(`<span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="${D[id] ?? D['lock']}"/></svg></span>`);

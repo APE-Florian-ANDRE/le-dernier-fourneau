@@ -1,6 +1,6 @@
 /** Viseur : direction du dernier coup, arc de garde, coup entrant, éclat de parade, provenance des blessures. */
 import type { Ctx, Dir } from '../../core/types';
-import { burst, FlagCell, h, markup, OpacityCell, ScaleCell } from '../dom';
+import { burst, FlagCell, h, markup, OpacityCell, ScaleCell, TextCell } from '../dom';
 import { Projector } from './project';
 import type { ThreatBook } from './threats';
 
@@ -31,9 +31,14 @@ export class Reticle {
   private woundAt = 0;
   /** Arc : quatre repères se resserrent sur le point de visée à mesure que la corde se tend. */
   private pull = svg('ret pull', '<path d="M0-34V-20M34 0H20M0 34V20M-34 0H-20"/>'); private pullAt = -1; private pullFull: FlagCell; private pullOn: OpacityCell;
-  private riposte = h('div', { class: 'riposte' }, 'Paré, ripostez');
+  private riposte = h('div', { class: 'riposte' }); private word = new TextCell(this.riposte);
   private breath: ScaleCell; private tired: FlagCell; private guardOn: FlagCell; private sharp: FlagCell;
   private guardDir: Dir | '' = ''; private guardTime = 9; private near = [0, 0, 0, 0];
+
+  private call(t: string): void {
+    this.word.set(t);
+    burst(this.riposte, [{ transform: 'translateY(6px)', opacity: 1 }, { transform: 'none', opacity: 1, offset: 0.2 }, { transform: 'none', opacity: 1, offset: 0.75 }, { transform: 'none', opacity: 0 }], 900);
+  }
 
   constructor(private ctx: Ctx, private pj: Projector, private threats: ThreatBook) {
     const b = h('i', { class: 'fill' });
@@ -47,6 +52,7 @@ export class Reticle {
       this.slash.style.transform = r;
       burst(this.slash, [{ transform: `${r} translateY(-14%)`, opacity: 1 }, { transform: `${r} translateY(6%)`, opacity: 1, offset: 0.45 }, { transform: `${r} translateY(14%)`, opacity: 0 }], 340);
     });
+    ctx.bus.on('player:perfect', () => this.call('Esquive parfaite, ripostez'));
     ctx.bus.on('player:refused', () => burst(this.dot, [{ transform: 'translateX(-5px)', opacity: 0.4 }, { transform: 'translateX(5px)', opacity: 0.4 }, { transform: 'none', opacity: 1 }], 160));
     ctx.bus.on('foe:hit', (e) => {
       if (e.source === 'hero') burst(this.dot, [{ transform: `scale(${e.killed ? 3.4 : e.crit ? 2.8 : 2})`, opacity: 1 }, { transform: 'scale(1)', opacity: 1 }], e.killed ? 260 : 150);
@@ -54,7 +60,7 @@ export class Reticle {
     ctx.bus.on('player:hurt', (e) => {
       if (e.result === 'parried') {
         burst(this.parry, [{ transform: 'scale(.35) rotate(-8deg)', opacity: 1 }, { transform: 'scale(1.05) rotate(0deg)', opacity: 1, offset: 0.35 }, { transform: 'scale(1.35) rotate(3deg)', opacity: 0 }], 420);
-        burst(this.riposte, [{ transform: 'translateY(6px)', opacity: 1 }, { transform: 'none', opacity: 1, offset: 0.2 }, { transform: 'none', opacity: 1, offset: 0.75 }, { transform: 'none', opacity: 0 }], 900);
+        this.call('Paré, ripostez');
       } else if (e.result === 'blocked') {
         const r = `rotate(${TURN[e.dir]}deg)`;
         this.block.style.transform = r;

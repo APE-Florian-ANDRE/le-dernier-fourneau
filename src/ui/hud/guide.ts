@@ -1,6 +1,7 @@
 /** Guide de la première nuit : bulles non bloquantes, une à la fois, validées par le geste lui-même. */
 import type { Ctx, Progress } from '../../core/types';
 import { FlagCell, h } from '../dom';
+import { type TipId, Tips } from './tips';
 
 interface Step { text: (sifa: boolean, swap: boolean) => string; done: () => boolean }
 /** Une étape ignorée laisse la place à la suivante après ce délai ; une étape réussie reste brièvement cochée. */
@@ -15,6 +16,8 @@ export class Guide {
   private dirs = new Set<string>(); private swings = 0; private chained = false; private arrows = 0; private thrust = false;
   private guards = 0; private stopped = false; private dodged = false;
   private cardsSeen = false; private respite = 0; private respiteSeen = false;
+
+  private tips: Tips; private tip: TipId | null = null;
 
   private steps: Step[] = [
     { text: () => 'Déplacez-vous avec Z Q S D (W A S D en QWERTY). Maj pour courir.', done: () => this.walked > 5 },
@@ -36,6 +39,9 @@ export class Guide {
   constructor(private ctx: Ctx, private progress: Progress) {
     this.el.append(h('i', { class: 'tick', 'aria-hidden': 'true' }), this.body);
     this.on = new FlagCell(this.el, 'on'); this.ok = new FlagCell(this.el, 'ok');
+    let store: Storage | null = null;
+    try { store = window.localStorage; } catch { /* stockage refusé */ }
+    this.tips = new Tips(ctx, store);
     const b = ctx.bus;
     b.on('night:start', () => this.start());
     b.on('player:swing', (e) => {
@@ -65,6 +71,7 @@ export class Guide {
     this.dirs.clear();
     this.chained = this.thrust = this.stopped = this.dodged = this.cardsSeen = this.respiteSeen = this.hasPos = false;
     this.on.set(false); this.ok.set(false);
+    this.tips.start(this.running); this.tip = null;
     if (this.running) this.write();
   }
   private finish(): void {
@@ -79,7 +86,16 @@ export class Guide {
   }
 
   update(dt: number): void {
-    if (!this.running) return;
+    const busy = this.running && this.lesson(dt);
+    this.tips.update(dt, !busy);
+    if (busy) { this.tip = null; return; }
+    const t = this.tips.current;
+    if (t !== this.tip) { this.tip = t; if (t) this.body.textContent = this.tips.text(t, this.ctx.settings.swapMouse); }
+    this.on.set(!!t);
+    if (t) this.ok.set(this.tips.ok);
+  }
+  /** Leçon de la première nuit ; faux quand elle n’a rien à montrer. */
+  private lesson(dt: number): boolean {
     const p = this.ctx.player().position;
     if (this.hasPos) this.walked += Math.min(0.5, Math.hypot(p.x - this.lx, p.z - this.lz));
     this.lx = p.x; this.lz = p.z; this.hasPos = true;
@@ -88,10 +104,10 @@ export class Guide {
       if (this.respite === RESPITE_SHOWN) { this.body.textContent = 'Répit : votre endurance revient, pas votre vie. Placez-vous, la flèche ambre montrera d’où ils arrivent.'; this.ok.set(false); }
       this.respite -= dt; this.on.set(true);
       if (this.respite <= 0) { this.on.set(false); this.age = this.praise = 0; this.write(); }
-      return;
+      return true;
     }
     const s = this.steps[this.step];
-    if (!s) { this.on.set(false); if (this.respiteSeen && this.cardsSeen) this.finish(); return; }
+    if (!s) { if (this.respiteSeen && this.cardsSeen) this.finish(); return false; }
     this.age += dt;
     this.on.set(true);
     if (this.praise > 0) {
@@ -99,6 +115,7 @@ export class Guide {
       if (this.praise <= 0) { this.step++; this.age = 0; this.ok.set(false); this.write(); }
     } else if (this.age > MIN_SHOWN && s.done()) { this.praise = PRAISE; this.ok.set(true); }
     else if (this.age > PATIENCE) { this.step++; this.age = 0; this.write(); }
+    return true;
   }
 }
 const hit = (swap: boolean): string => (swap ? 'clic droit' : 'clic gauche');

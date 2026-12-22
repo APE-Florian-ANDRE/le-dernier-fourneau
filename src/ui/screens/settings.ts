@@ -44,7 +44,7 @@ export function settingsScreen(env: ScreenEnv): ScreenView {
   const cmds = h('dl', { class: 'cmds' });
   const fillCmds = (swap: boolean) => cmds.replaceChildren(...commands(swap).map((c) => h('div', null, h('dt', null, ...c.keys.map(key)), h('dd', null, c.what))));
   fillCmds(s.swapMouse);
-  const back = h('button', { class: 'ink strong', type: 'button', onclick: () => env.closeSettings() }, 'Retour', key('Échap'));
+  const back = h('button', { class: 'ink strong', type: 'button', onclick: () => env.back() }, 'Retour', key('Échap'));
   const el = h('section', { class: 'scr ledger', 'aria-label': 'Réglages' },
     h('div', { class: 'page wide' },
       h('header', { class: 'page-h' }, h('h1', null, 'Réglages')),
@@ -66,5 +66,5 @@ export function settingsScreen(env: ScreenEnv): ScreenView {
           toggle('Couleurs contrastées', 'Remplace rouge et ambre par jaune et bleu', 'safeColors')),
         h('div', null, h('h2', null, 'Commandes'), cmds)),
       h('footer', { class: 'page-f' }, back)));
-  return { el, focus: back, onKey(code) { if (code === 'Escape') { env.closeSettings(); return true; } return false; } };
+  return { el, focus: back, onKey(code) { if (code === 'Escape') { env.back(); return true; } return false; } };
 }

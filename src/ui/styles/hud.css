@@ -3,7 +3,7 @@
 .lf.show-hud .hud { visibility: visible; }
 .lf .hud > * { position: absolute; }
 /* Hors de la nuit, seuls l'or, les annonces et l'invite restent. */
-.lf .hud:not(.is-night) :is(.vitals, .kit, .fame, .wave, .boss, .reticle, .chevrons, .warns, .numbers, .guide, .edge) { display: none; }
+.lf .hud:not(.is-night) :is(.vitals, .kit, .fame, .wave, .boss, .reticle, .chevrons, .warns, .numbers, .guide, .edge, .combo, .marks, .quests) { display: none; }
 .lf .hud.is-night .purse-h { display: none; }
 
 /* Jauges : auge de fonte, contenu en scaleX */
@@ -44,6 +44,29 @@
 .lf .wave span { font-size: 1.05rem; color: #ded1bc; }
 .lf .purse-h { right: 2rem; top: 1.7rem; display: flex; align-items: center; gap: .5rem; padding: .4rem .8rem; background: rgb(13 11 10 / .78); font-size: 1.4rem; font-variant-numeric: tabular-nums; }
 .lf .purse-h .ic { color: var(--melt-1); }
+
+/* Éclats de fonte, à côté de l'or */
+.lf .purse-h .shard { margin-left: .6rem; color: #b9c6cc; }
+.lf .purse-h:not(.has-shards) :is(.shard, .shard-n) { display: none; }
+/* Quêtes suivies, sous le compte des vagues */
+.lf .quests { right: 2rem; top: 5.6rem; width: 20rem; opacity: 0; transition: opacity .25s; }
+.lf .quests.on { opacity: 1; }
+.lf .quest { display: none; align-items: baseline; justify-content: flex-end; gap: .6rem; margin-top: .3rem; font-size: 1.02rem; font-weight: 500; text-align: right; color: #ded1bc; }
+.lf .quest.on { display: flex; }
+.lf .quest strong { flex: none; font-weight: 700; color: var(--bone); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.lf .quest.ready strong { color: var(--melt-0); text-decoration: underline; text-underline-offset: .2rem; }
+
+/* Élan : à droite des vitales */
+.lf .combo { left: 24.4rem; bottom: 1.8rem; width: 6.4rem; opacity: 0; transform-origin: 0 100%; transition: opacity .15s; }
+.lf .combo.on { opacity: .95; }
+.lf .combo-n { display: flex; align-items: baseline; gap: .35rem; font-variant-numeric: tabular-nums; }
+.lf .combo-n strong { font-size: 1.7rem; font-weight: 700; line-height: 1; }
+.lf .combo-n span { font-size: 1.05rem; color: #ded1bc; }
+.lf .combo-t { display: flex; gap: .25rem; margin: .3rem 0; }
+.lf .combo-t i { flex: 1; height: .42rem; border: .1rem solid var(--iron-4); background: #0a0807; }
+.lf .combo[data-tier="1"] .combo-t i:nth-child(-n + 1), .lf .combo[data-tier="2"] .combo-t i:nth-child(-n + 2), .lf .combo[data-tier="3"] .combo-t i { border-color: var(--melt-0); background: var(--melt-1); }
+.lf .combo .bar { height: .4rem; border-width: .08rem; }
+.lf .combo .bar .fill { background: var(--bone); }
 
 /* Arsenal et compétence */
 .lf .kit { right: 2rem; bottom: 1.8rem; display: flex; align-items: flex-end; gap: 1.1rem; }
@@ -93,7 +116,11 @@
 .lf .riposte { position: absolute; left: -8rem; top: 5.2rem; width: 16rem; text-align: center; font-size: 1.35rem; font-weight: 700; color: var(--melt-0); opacity: 0; }
 
 /* Repères projetés : placés par transform depuis le coin haut gauche */
-.lf .numbers, .lf .chevrons, .lf .warns { inset: 0; }
+.lf .numbers, .lf .chevrons, .lf .warns, .lf .marks { inset: 0; }
+.lf .mark-f { position: absolute; left: 0; top: 0; display: flex; flex-direction: column; align-items: center; gap: .1rem; font-size: 1rem; white-space: nowrap; color: #ded1bc; opacity: 0; will-change: transform, opacity; }
+.lf .mark-f svg { display: none; width: 1.7rem; height: 1.7rem; fill: none; stroke: var(--melt-0); stroke-width: 4; }
+.lf .mark-f.kill { font-size: 1.25rem; font-weight: 700; color: var(--melt-0); }
+.lf .mark-f.kill svg { display: block; filter: drop-shadow(0 0 .1rem #000); }
 .lf .numbers span { position: absolute; left: 0; top: 0; font-size: 1.6rem; font-weight: 700; opacity: 0; will-change: transform, opacity; font-variant-numeric: tabular-nums; }
 .lf .numbers .crit { font-size: 2.2rem; color: var(--melt-0); }
 .lf .numbers .ars { font-size: 1.2rem; color: #d8cdb6; }

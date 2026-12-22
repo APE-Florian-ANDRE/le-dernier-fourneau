@@ -1,5 +1,5 @@
 /** Navigation clavier des écrans : flèches spatiales, Tab en boucle. */
-const SELECTOR = 'button:not([disabled]),input:not([disabled]),[tabindex="0"]';
+const SELECTOR = 'button:not([disabled]):not([tabindex="-1"]),input:not([disabled]),[tabindex="0"]';
 export const focusables = (root: HTMLElement): HTMLElement[] =>
   [...root.querySelectorAll<HTMLElement>(SELECTOR)].filter((e) => e.offsetParent !== null);
 

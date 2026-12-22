@@ -1,5 +1,5 @@
 /** Formes de `data` acceptées par show(screen, data), et contexte commun aux écrans. */
-import type { Card, ChestLoot, Ctx, GameActions, NightReport, Progress, Screen } from '../core/types';
+import type { Card, ChestLoot, Ctx, GameActions, GearSlot, GearState, GearView, HeroStats, NightReport, NpcId, OathView, Progress, QuestView, Screen } from '../core/types';
 
 export interface CardsData { cards: Card[] }
 export interface NightsData { nights?: { index: number; name: string; intro?: string }[]; /** Préparatifs en cours, une ligne chacun. */ ready?: string[] }
@@ -9,11 +9,17 @@ export interface DialogData { speaker: string; text: string; choices?: string[];
 export interface ShopData { note?: string }
 export interface ChestData { loot?: ChestLoot; note?: string }
 export type ReportData = NightReport;
+/** Emplacement montré à l'ouverture. */
+export interface GearData { slot?: GearSlot }
 
 export interface ScreenEnv {
   ctx: Ctx; progress: Progress; actions: GameActions;
   /** Ouvre les réglages par-dessus l'écran courant, ou en revient. */
-  openSettings(): void; closeSettings(): void;
+  openSettings(): void;
+  /** Équipement et journal s'ouvrent aussi par-dessus l'écran courant. */
+  openGear(slot?: GearSlot): void; openJournal(): void;
+  /** Quitte réglages, équipement ou journal : écran d'origine, ou retour au jeu. */
+  back(): void;
   screen(): Screen;
   /** Message lu par les lecteurs d'écran. */
   say(text: string): void;
@@ -23,6 +29,8 @@ export interface ScreenView {
   focus?: HTMLElement | null;
   /** Retourne true si la touche a été consommée. */
   onKey?(code: string): boolean;
+  /** Flèche d'abord proposée à l'écran ; true si elle a servi, sinon elle déplace le focus. */
+  onArrow?(code: string): boolean;
 }
 type Obj = Record<string, unknown>;
 export const isObj = (v: unknown): v is Obj => typeof v === 'object' && v !== null;
@@ -33,3 +41,62 @@ export const digit = (code: string): number => {
   const m = /^(?:Digit|Numpad)([1-9])$/.exec(code);
   return m ? Number(m[1]) - 1 : -1;
 };
+
+/* ---------- serments ---------- */
+/** `heat` d'une vue vaut pour un rang. */
+export const heatOf = (l: readonly OathView[]): number => l.reduce((n, o) => n + o.rank * o.heat, 0);
+/** Récompenses annoncées pour une ferveur : progress.mods() ne vaut que pendant la nuit. Or et renommée en pour cent. */
+export const heatPays = (heat: number): { gold: number; xp: number; shards: number } => ({ gold: 7 * heat, xp: 2 * heat, shards: 2 + heat });
+/** Éclats de plus si cette ferveur bat le record de la nuit. */
+export const recordPays = (heat: number, best: number | undefined): number => 3 * Math.max(0, heat - (best ?? 0));
+
+/* ---------- équipement ---------- */
+export const wornIn = (g: GearState, slot: GearSlot): GearView | undefined => g.items.find((i) => i.slot === slot && i.equipped);
+export interface SetShift { name: string; from: number; to: number; /** Paliers gagnés ou perdus. */ tiers: string[] }
+/** Ce que porter cette pièce, ou la retirer si elle est portée, change aux ensembles. */
+export function setShifts(g: GearState, it: GearView): SetShift[] {
+  const worn = wornIn(g, it.slot), out: SetShift[] = [];
+  for (const s of g.sets) {
+    const to = s.have - (worn?.set === s.id ? 1 : 0) + (!it.equipped && it.set === s.id ? 1 : 0);
+    if (to !== s.have) out.push({ name: s.name, from: s.have, to, tiers: s.tiers.filter((t) => t.on !== to >= t.need).map((t) => t.text) });
+  }
+  return out;
+}
+/** Ce qui manque pour payer un niveau ; null si tout y est. */
+export function lacking(c: { gold: number; shards: number }, gold: number, shards: number): string | null {
+  const g = Math.max(0, c.gold - gold), e = Math.max(0, c.shards - shards), out: string[] = [];
+  if (g) out.push(`${g} or`);
+  if (e) out.push(`${e} éclat${e > 1 ? 's' : ''}`);
+  return out.length ? out.join(' et ') : null;
+}
+export interface StatLine { name: string; value: string; /** 1 : mieux qu'avant, -1 : moins bien, 0 : pareil. */ trend: -1 | 0 | 1; before: string }
+const dec = (n: number, d: number): string => n.toFixed(d).replace('.', ',');
+/** Nom, écriture, sens : `low` quand la plus petite valeur est la meilleure. */
+const SHEET: { name: string; of: (s: HeroStats) => number; show: (n: number) => string; low?: boolean }[] = [
+  { name: 'Points de vie', of: (s) => s.maxHp, show: (n) => String(Math.round(n)) },
+  { name: 'Dégâts', of: (s) => s.damage, show: (n) => dec(n, 1) },
+  { name: 'Durée d’un coup', of: (s) => s.swingTime, show: (n) => `${dec(n, 3)} s`, low: true },
+  { name: 'Dégâts subis', of: (s) => 1 - s.armor, show: (n) => `${Math.round(n * 100)} %`, low: true },
+  { name: 'Endurance', of: (s) => s.maxStamina, show: (n) => String(Math.round(n)) },
+  { name: 'Récupération', of: (s) => s.staminaRegen, show: (n) => `${dec(n, 1)} /s` },
+  { name: 'Vitesse', of: (s) => s.speed, show: (n) => `${dec(n, 2)} m/s` },
+  { name: 'Coût de la course', of: (s) => s.runCost, show: (n) => `${dec(n, 1)} /s`, low: true },
+  { name: 'Allonge', of: (s) => s.reach, show: (n) => `${dec(n, 2)} m` },
+  { name: 'Garde', of: (s) => s.guardEfficiency, show: (n) => `× ${dec(n, 2)}` },
+  { name: 'Parade', of: (s) => s.parryWindow, show: (n) => `${dec(n, 3)} s` },
+  { name: 'Compétence', of: (s) => s.skillCooldown, show: (n) => `${dec(n, 1)} s`, low: true },
+];
+export const statLines = (s: HeroStats, prev: HeroStats = s): StatLine[] => SHEET.map((l) => {
+  const value = l.show(l.of(s)), before = l.show(l.of(prev));
+  const trend = value === before ? 0 : l.of(s) > l.of(prev) !== !!l.low ? 1 : -1;
+  return { name: l.name, value, before, trend };
+});
+
+/* ---------- quêtes ---------- */
+const RANK: Record<QuestView['state'], number> = { prete: 0, active: 1, offerte: 2, scellee: 3, faite: 4 };
+/** Quête à montrer pour ce personnage : la plus avancée d'abord, la dernière rendue s'il n'en reste pas. */
+export function questOf(l: readonly QuestView[], npc: NpcId): { now: QuestView | null; done: QuestView[] } {
+  const mine = l.filter((q) => q.npc === npc), done = mine.filter((q) => q.state === 'faite');
+  const left = mine.filter((q) => q.state !== 'faite').sort((a, b) => RANK[a.state] - RANK[b.state] || a.step - b.step);
+  return { now: left[0] ?? null, done };
+}

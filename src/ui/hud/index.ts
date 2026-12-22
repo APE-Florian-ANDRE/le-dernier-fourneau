@@ -1,27 +1,39 @@
 /** HUD en jeu. Ne reçoit jamais la souris (pointer-events: none dans hud.css). */
-import type { Ctx, LevelId, Progress } from '../../core/types';
+import { modsOf } from '../../core/mods';
+import type { Ctx, EliteId, LevelId, Progress } from '../../core/types';
 import { FlagCell, h, key, TextCell } from '../dom';
+import { ComboGauge } from './combo';
 import { DamageNumbers } from './numbers';
 import { Guide } from './guide';
 import { Kit } from './kit';
 import { Announcer, BossBar } from './messages';
+import { FoeMarks } from './marks';
 import { Projector } from './project';
+import { QuestTrack } from './quests';
 import { Reticle } from './reticle';
 import { Chevrons, ThreatBook } from './threats';
+import { ELITES, eliteName, NPCS, waveLabel } from './texts';
 import { Vitals } from './vitals';
 import { WaveArrows } from './waves';
+
+/** Silence entre deux annonces d’un trait déjà vu dans la nuit ; l’étiquette au-dessus du Sourd suffit. */
+const ELITE_GAP = 40;
 
 export class Hud {
   readonly el: HTMLElement;
   readonly guide: Guide;
   private pj: Projector; private book: ThreatBook; private chevrons: Chevrons; private numbers: DamageNumbers;
   private vitals: Vitals; private kit: Kit; private reticle: Reticle; private news: Announcer; private boss: BossBar; private arrows: WaveArrows;
+  private combo: ComboGauge; private marks: FoeMarks; private quests: QuestTrack;
   private night: FlagCell; private wave: TextCell; private foes: TextCell; private poll = 0;
   /** Index de la première vague de la nuit : le compte s'affiche juste que le directeur parte de 0 ou de 1. */
   private firstWave = -1;
+  /** Veille sans fin : le compte des vagues reste affiché, chef compris. */
+  private vigil = false;
+  private traits = new Set<EliteId>(); private eliteQuiet = 0;
   private prompt: HTMLElement; private promptText: TextCell; private promptOn: FlagCell;
 
-  constructor(private ctx: Ctx, progress: Progress, say: (t: string) => void) {
+  constructor(private ctx: Ctx, private progress: Progress, say: (t: string) => void) {
     this.pj = new Projector(ctx.camera);
     this.book = new ThreatBook(ctx);
     this.chevrons = new Chevrons(this.pj, this.book);
@@ -33,33 +45,54 @@ export class Hud {
     this.boss = new BossBar(ctx);
     this.arrows = new WaveArrows(ctx, this.pj);
     this.guide = new Guide(ctx, progress);
+    this.combo = new ComboGauge(ctx); this.marks = new FoeMarks(ctx, this.pj); this.quests = new QuestTrack(ctx, progress);
     const w = h('strong', null), f = h('span', null), pt = h('span', null);
     this.wave = new TextCell(w); this.foes = new TextCell(f); this.promptText = new TextCell(pt);
     this.prompt = h('div', { class: 'prompt' }, key('E'), pt);
     this.promptOn = new FlagCell(this.prompt, 'on');
     this.el = h('div', { class: 'hud', 'aria-hidden': 'true' },
-      this.vitals.edge, this.numbers.el, this.arrows.el, this.chevrons.el, this.reticle.el,
-      this.vitals.el, this.kit.el, this.vitals.fame, this.vitals.purse,
-      h('div', { class: 'wave' }, w, f), this.boss.el, this.news.el, this.guide.el, this.prompt);
+      this.vitals.edge, this.marks.el, this.numbers.el, this.arrows.el, this.chevrons.el, this.reticle.el,
+      this.vitals.el, this.combo.el, this.kit.el, this.vitals.fame, this.vitals.purse,
+      h('div', { class: 'wave' }, w, f), this.quests.el, this.boss.el, this.news.el, this.guide.el, this.prompt);
     this.night = new FlagCell(this.el, 'is-night');
     this.listen();
   }
 
   private listen(): void {
     const b = this.ctx.bus;
-    b.on('night:start', (e) => { this.reset(); this.firstWave = -1; this.news.push(3, e.name, e.intro, 4); });
+    b.on('night:start', (e) => {
+      this.reset(); this.quests.rest(); this.firstWave = -1; this.vigil = false; this.traits.clear(); this.eliteQuiet = 0;
+      this.news.push(3, e.name, e.intro, 4);
+      const heat = modsOf(this.ctx).heat;
+      // La ferveur tient la place du compte des vagues jusqu’à la première.
+      if (heat > 0) { this.wave.set(`Ferveur ${heat}`); this.news.push(1, `Ferveur ${heat}`, 'Vos serments tiennent jusqu’à la fin de la nuit.', 2.4); }
+    });
     b.on('wave:start', (e) => {
       if (this.firstWave < 0) this.firstWave = e.index;
-      this.wave.set(`Vague ${e.index - this.firstWave + 1} sur ${e.total}`);
+      this.vigil = e.total <= 0;
+      this.wave.set(waveLabel(e.index - this.firstWave + 1, e.total));
       this.news.push(2, e.title, e.line, 3);
     });
     b.on('wave:end', () => this.news.push(1, 'Répit', 'Reprenez votre souffle.', 2));
-    b.on('boss:start', (e) => { this.wave.set('Le chef'); this.news.push(4, e.name, '', 3); });
+    b.on('boss:start', (e) => { if (!this.vigil) this.wave.set('Le chef'); this.news.push(4, e.name, '', 3); });
     b.on('boss:phase', (e) => {
       if (e.phase === 1) this.news.push(4, 'La fonte chauffe', 'Il charge en ligne droite : sortez du couloir.', 3.2);
       else this.news.push(4, 'Le glas', 'Après le cercle, la masse retombe. Bougez encore.', 3.2);
     });
-    b.on('foe:death', (e) => { if (e.foe.kind === 'sonneur') { this.wave.set(''); this.news.push(4, 'La cloche se tait', '', 3.6); } });
+    b.on('foe:death', (e) => { if (e.foe.kind === 'sonneur') { if (!this.vigil) this.wave.set(''); this.news.push(4, 'La cloche se tait', this.vigil ? 'La veille continue.' : '', 3.6); } });
+    b.on('elite:spawn', (e) => {
+      const first = !this.traits.has(e.elite);
+      if (!first && this.eliteQuiet > 0) return;
+      this.traits.add(e.elite); this.eliteQuiet = ELITE_GAP;
+      this.news.push(1, eliteName(e.foe.kind, e.elite), first ? ELITES[e.elite].line : '', first ? 2.8 : 1.8);
+    });
+    b.on('quest:progress', (e) => {
+      if (!e.ready) return;
+      const npc = this.progress.quests().find((q) => q.id === e.id)?.npc;
+      this.news.push(1, 'Objectif atteint', npc ? `${e.title}. ${NPCS[npc]} vous attend au village.` : e.title, 3.2, true);
+    });
+    b.on('quest:accepted', (e) => this.news.push(1, 'Quête acceptée', e.title, 2.4, true));
+    b.on('quest:claimed', (e) => this.news.push(1, 'Quête accomplie', e.reward ? `${e.title}. ${e.reward}` : e.title, 3.4, true));
     b.on('unique:forged', (e) => this.news.push(3, e.name, 'Pièce unique forgée.', 3));
     b.on('village:note', (e) => { this.news.clear(); this.news.push(1, e.title, e.line, e.time ?? 3.2); });
     b.on('night:dawn', () => { this.arrows.clear(); this.book.clear(); this.wave.set('L’aube'); this.news.push(4, 'L’aube se lève', 'Les Sourds reculent.', 4); });
@@ -69,7 +102,7 @@ export class Hud {
   }
 
   private reset(): void {
-    this.news.clear(); this.boss.clear(); this.arrows.clear(); this.book.clear(); this.numbers.clear(); this.vitals.reset();
+    this.news.clear(); this.boss.clear(); this.arrows.clear(); this.book.clear(); this.numbers.clear(); this.vitals.reset(); this.marks.clear(); this.quests.clear();
     this.wave.set(''); this.promptOn.set(false);
   }
   /** Au changement de lieu, rien de la nuit précédente ne doit rester à l'écran. */
@@ -90,6 +123,7 @@ export class Hud {
     this.book.update(dt);
     this.kit.update(); this.reticle.update(dt); this.chevrons.update(); this.numbers.update(dt);
     this.arrows.update(dt); this.boss.update(dt); this.guide.update(dt);
+    this.combo.update(); this.marks.update(); this.quests.update(dt); this.eliteQuiet -= dt;
     this.poll -= dt;
     if (this.poll <= 0) {
       this.poll = 0.25;
