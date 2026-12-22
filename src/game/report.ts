@@ -1,0 +1,47 @@
+/** Observe la nuit pour en tirer un conseil utile après une défaite. */
+import type { EventBus } from '../core/events';
+import type { FoeKind, RunState } from '../core/types';
+
+export interface NightLog {
+  taken: number; blocked: number; wrongSide: number; parried: number; dodged: number;
+  exhausted: number; refused: number; killer: FoeKind | null; skills: number;
+}
+export const emptyLog = (): NightLog => ({ taken: 0, blocked: 0, wrongSide: 0, parried: 0, dodged: 0, exhausted: 0, refused: 0, killer: null, skills: 0 });
+
+/** Du plus précis au plus général : le premier motif avéré l'emporte. */
+export function defeatHint(l: NightLog, run: RunState): string {
+  if (l.killer === 'arbaletrier') return 'Un arbalétrier vous a abattu. Quand le trait rouge se fixe, un pas de côté (Espace) suffit ; puis courez sur lui, il recule mal.';
+  if (l.killer === 'enclume') return 'Le bloc de fonte ne se pare pas : sortez du cercle rouge, puis frappez pendant que le Porte-enclume ramène sa chaîne.';
+  if (l.killer === 'fouisseur') return 'Le Fouisseur bondit en ligne droite. Attendez le trait rouge, esquivez de côté, frappez-le à la réception.';
+  if (l.killer === 'sonneur') return 'Vorgar annonce tout. Anneau rouge : reculez de cinq pas. Bras levé : gardez du même côté. Ses renforts passent avant lui.';
+  if (l.exhausted >= 3) return 'Vous avez fini à bout de souffle plusieurs fois. Relâchez le clic après deux ou trois coups : l’endurance remonte dès que l’arme et la garde se reposent.';
+  if (l.wrongSide >= 4) return 'Votre garde était levée du mauvais côté. Suivez le bras de l’ennemi et poussez la souris dans cette direction en gardant le clic droit.';
+  if (l.blocked + l.parried + l.dodged < 4) return 'Vous avez presque tout encaissé. Le clic droit pare du côté où va la souris, Espace esquive : une attaque évitée vaut mieux qu’un coup de plus.';
+  if (l.parried === 0) return 'Levez la garde au dernier instant, juste avant l’impact : la parade fait chanceler l’ennemi et votre riposte frappe moitié plus fort.';
+  if (run.weapons.length < 3) return 'Votre arsenal est resté mince. Deux ou trois armes automatiques tôt dans la nuit tiennent la foule à distance pendant que vous frappez.';
+  if (l.skills === 0) return 'Vous n’avez pas utilisé votre compétence. Touche E, dès que trois Sourds vous serrent : elle revient vite.';
+  return 'Ne vous laissez pas encercler : reculez en arc de cercle pour garder les Sourds devant vous, et passez voir Maud avant de remonter.';
+}
+
+export class NightWatch {
+  log = emptyLog();
+  private off: (() => void)[] = [];
+  constructor(bus: EventBus) {
+    this.off.push(
+      bus.on('player:hurt', (e) => {
+        const l = this.log;
+        if (e.result === 'parried') l.parried++;
+        else if (e.result === 'dodged') l.dodged++;
+        else if (e.result === 'blocked') { if (e.amount > 0) l.wrongSide++; else l.blocked++; }
+        l.taken += e.amount;
+      }),
+      bus.on('player:dodge', () => { this.log.dodged++; }),
+      bus.on('player:exhausted', () => { this.log.exhausted++; }),
+      bus.on('player:refused', () => { this.log.refused++; }),
+      bus.on('player:skill', () => { this.log.skills++; }),
+      bus.on('player:death', (e) => { this.log.killer = e.by; }),
+    );
+  }
+  reset(): void { this.log = emptyLog(); }
+  dispose(): void { for (const f of this.off) f(); this.off.length = 0; }
+}
