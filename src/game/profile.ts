@@ -2,7 +2,7 @@
 import type { HeroId, Profile, Settings, VillageEventId } from '../core/types';
 import { HERO_IDS, NIGHT_COUNT } from './balance';
 import { EVENT_IDS, GEAR, UPGRADES } from './economy';
-import { CONTRACT_IDS, isBoon, MARBLES, type BoonId, type ContractId } from './errands';
+import { CONTRACT_IDS, isBoon, MARBLES, NEWS_IDS, type BoonId, type ContractId, type News } from './errands';
 
 export const SAVE_KEY = 'fourneau.v1';
 export const BROKEN_KEY = 'fourneau.v1.abime';
@@ -13,7 +13,8 @@ export interface VillageMemory { event: VillageEventId | null; last: VillageEven
   /** Retours au village : fait tourner les avis et la maison généreuse. */ turn: number;
   /** Préparatifs déjà faits ou cadeaux déjà reçus depuis le dernier retour. */ used: string[];
   boons: BoonId[]; contract: ContractId | null;
-  /** Billes de Tobin retrouvées. */ marbles: number[]; marblesPaid: boolean }
+  /** Billes de Tobin retrouvées. */ marbles: number[]; marblesPaid: boolean;
+  /** Issue de la dernière nuit qui a compté : le village en parle. */ news: News | null }
 export const USABLE = ['puits', 'foyer', 'enclume', 'cadeau'] as const;
 export interface SaveData { profile: Profile; village: VillageMemory }
 
@@ -24,7 +25,7 @@ export const defaultSettings = (): Settings => ({
 export const defaultProfile = (settings: Settings = defaultSettings()): Profile => ({
   version: 1, gold: 0, hero: 'brenna', nightsWon: 0, best: {}, upgrades: {}, gear: [], seenGuide: false, settings,
 });
-export const defaultVillage = (): VillageMemory => ({ event: null, last: null, discount: false, blessed: false, freeChests: 0, turn: 0, used: [], boons: [], contract: null, marbles: [], marblesPaid: false });
+export const defaultVillage = (): VillageMemory => ({ event: null, last: null, discount: false, blessed: false, freeChests: 0, turn: 0, used: [], boons: [], contract: null, marbles: [], marblesPaid: false, news: null });
 
 type Raw = Record<string, unknown>;
 const isObj = (v: unknown): v is Raw => typeof v === 'object' && v !== null && !Array.isArray(v);
@@ -80,6 +81,7 @@ export function cleanSave(v: unknown): SaveData {
     village.contract = oneOf<ContractId | null>(m.contract, CONTRACT_IDS, null);
     if (Array.isArray(m.marbles)) for (let i = 0; i < MARBLES; i++) if (m.marbles.includes(i)) village.marbles.push(i);
     village.marblesPaid = bool(m.marblesPaid, false);
+    village.news = oneOf<News | null>(m.news, NEWS_IDS, null);
   }
   return { profile, village };
 }

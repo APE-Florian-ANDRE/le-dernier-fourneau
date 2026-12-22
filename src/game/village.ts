@@ -4,11 +4,14 @@ import type { Ctx, Ui } from '../core/types';
 import { NIGHTS } from '../foes';
 import { BENCH_LINES, BOONS, CONTRACTS, MARBLES } from './errands';
 import type { GameProgress } from './progress';
-import { anselinLine, liseLine, liseTopics, MARBLES_DONE, marblesLost, maudLine, NPC_NAME, tobinLine, WELCOME } from './villagers';
+import { anselinLine, DOOR_TELLERS, liseLine, liseTopics, MARBLES_DONE, marblesLost, maudLine, NEWS_LINES, NPC_NAME, tobinLine, WELCOME, type Teller } from './villagers';
 
 export class VillageTalk {
   private greeted = false;
   private visits = { anselin: 0, tobin: 0, bench: 0 };
+  /** Qui a déjà parlé de la dernière nuit, à ce retour. */
+  private readonly told = new Set<Teller>();
+  private turn = -1;
   constructor(private readonly ctx: Ctx, private readonly progress: GameProgress, private readonly ui: Ui, private readonly freeMouse: () => void, private readonly seat: (at: THREE.Vector3, yaw: number) => void) {}
 
   /** Les billes déjà ramassées ne reparaissent pas. */
@@ -17,8 +20,21 @@ export class VillageTalk {
     for (let i = list.length - 1; i >= 0; i--) { const o = list[i]!; if (o.id.startsWith('bille:') && found.includes(index(o.id))) { if (o.prop) o.prop.visible = false; list.splice(i, 1); } }
   }
 
+  private freshen(): void {
+    const { turn } = this.progress.village;
+    if (turn !== this.turn) { this.turn = turn; this.told.clear(); }
+  }
+  /** Le mot de chacun sur la nuit passée, une seule fois par retour ; null s'il l'a déjà dit. */
+  private news(who: Teller): string | null {
+    const { news } = this.progress.village;
+    if (!news || this.told.has(who)) return null;
+    this.told.add(who);
+    return NEWS_LINES[who][news];
+  }
+
   /** À l'arrivée : accueil de Lise la toute première fois, sinon Tobin accourt s'il a une nouvelle. */
   arrive(): void {
+    this.freshen();
     if (!this.greeted && this.progress.profile.nightsWon === 0 && !this.progress.profile.seenGuide) {
       this.greeted = true;
       this.open('dialog', { speaker: NPC_NAME.lise, text: WELCOME });
@@ -30,10 +46,13 @@ export class VillageTalk {
 
   use(id: string): void {
     const { profile, village } = this.progress;
+    this.freshen();
     switch (id) {
-      case 'maud': this.open('shop', { note: maudLine(profile.nightsWon, village.discount) }); break;
-      case 'anselin': this.open('chest', { note: anselinLine(village.freeChests, this.visits.anselin++) }); break;
-      case 'lise': this.lise(liseLine(profile.nightsWon)); break;
+      // Un rabais ou un coffre offert s'annoncent d'abord : la nouvelle attend la visite suivante.
+      case 'maud': this.open('shop', { note: (village.discount ? null : this.news('maud')) ?? maudLine(profile.nightsWon, village.discount) }); break;
+      case 'anselin': this.open('chest', { note: (village.freeChests > 0 ? null : this.news('anselin')) ?? anselinLine(village.freeChests, this.visits.anselin++) }); break;
+      // Le conseil de Lise sert à la nuit suivante : la nouvelle le précède, sans le remplacer.
+      case 'lise': { const n = this.news('lise'), tip = liseLine(profile.nightsWon); this.lise(n ? `${n}\n${tip}` : tip); break; }
       case 'tobin': this.tobin(); break;
       case 'portail': this.nights(); break;
       case 'puits': this.prepare('puits', 'drink', 'well', 'L’eau vous glace les dents, puis les idées.', 'Un seau suffit. Le reste attendra votre retour.'); break;
@@ -50,13 +69,13 @@ export class VillageTalk {
       const s = this.ctx.level().interactables.find((o) => o.id === id)?.seat;
       if (s) this.seat(s.at, s.yaw);
       bus.emit('village:act', { what: 'sit' });
-      this.note('', BENCH_LINES[(this.visits.bench++ + i) % BENCH_LINES.length]!, 5);
+      this.note('', this.news('banc') ?? BENCH_LINES[(this.visits.bench++ + i) % BENCH_LINES.length]!, 5);
     } else if (id.startsWith('porte:')) {
-      const r = this.progress.knock(i);
+      const r = this.progress.knock(i), who = DOOR_TELLERS[i];
       bus.emit('hero:gesture', { what: 'reach' }); bus.emit('village:act', { what: 'knock' });
       if (r.gold) bus.emit('village:act', { what: 'gift' });
       // Le don remplace la réplique : on ne refuse pas d'ouvrir en tendant de l'or.
-      this.note(r.name, r.gold > 0 ? `La porte s’entrouvre. Une main vous tend ${r.gold} pièces, puis se retire.` : r.line, 5);
+      this.note(r.name, r.gold > 0 ? `La porte s’entrouvre. Une main vous tend ${r.gold} pièces, puis se retire.` : (who && this.news(who)) ?? r.line, 5);
     } else if (id.startsWith('bille:')) {
       const n = this.progress.marble(i);
       bus.emit('hero:gesture', { what: 'reach' }); bus.emit('village:act', { what: 'marble' });
@@ -105,9 +124,9 @@ export class VillageTalk {
     if (this.progress.villageEvent()) { this.event(); return; }
     const { village } = this.progress, say = (text: string): void => this.open('dialog', { speaker: NPC_NAME.tobin, text });
     if (this.progress.payMarbles()) { say(MARBLES_DONE); return; }
-    if (village.marblesPaid) { say(tobinLine(this.visits.tobin++)); return; }
+    if (village.marblesPaid) { say(this.news('tobin') ?? tobinLine(this.visits.tobin++)); return; }
     this.open('dialog', {
-      speaker: NPC_NAME.tobin, text: tobinLine(this.visits.tobin++), choices: ['Et tes billes ?', 'À plus tard'],
+      speaker: NPC_NAME.tobin, text: this.news('tobin') ?? tobinLine(this.visits.tobin++), choices: ['Et tes billes ?', 'À plus tard'],
       onChoice: (i: number) => { if (i === 0) say(marblesLost(village.marbles)); },
     });
   }

@@ -35,6 +35,10 @@ export const CONTRACTS_SHOWN = 3;
 /** Trois avis affichés, qui tournent à chaque retour. */
 export const posted = (turn: number): ContractId[] => Array.from({ length: CONTRACTS_SHOWN }, (_, i) => CONTRACT_IDS[(turn * 2 + i) % CONTRACT_IDS.length]!);
 
+/* ---------- nouvelles : ce que le village sait de la dernière nuit qui a compté ---------- */
+export type News = 'tenue' | 'perdue' | 'avis';
+export const NEWS_IDS: readonly News[] = ['tenue', 'perdue', 'avis'];
+
 /* ---------- les billes de Tobin ---------- */
 export const MARBLES = 5;
 

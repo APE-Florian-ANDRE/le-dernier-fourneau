@@ -1,6 +1,6 @@
 /** Répliques de Val-Tison, choisies selon l'avancée. Texte pur. */
 import type { NpcId } from '../core/types';
-import { MARBLES } from './errands';
+import { MARBLES, type News } from './errands';
 
 export const NPC_NAME: Record<NpcId, string> = { maud: 'Maud', anselin: 'Père Anselin', lise: 'Lise', tobin: 'Tobin' };
 
@@ -29,6 +29,53 @@ const LISE = [
   'Elle sonne tout près, maintenant. Celui qui la porte monte avec eux. Il s’appelait Vorgar.',
   'La montagne est calme. Vous pouvez y remonter, si vous aimez vérifier.',
 ];
+/** Ce que chacun dit de la nuit passée, une fois par retour. Accords neutres : le héros peut être une femme. */
+export type Teller = NpcId | 'odile' | 'bremond' | 'rebouteuse' | 'banc';
+export const NEWS_LINES: Readonly<Record<Teller, Readonly<Record<News, string>>>> = {
+  maud: {
+    tenue: 'Vous rentrez debout. Le reste, ça se redresse au marteau.',
+    perdue: 'Posez l’arme. On regarde ce qui a cédé, et on recommence.',
+    avis: 'L’avis est payé, à ce qu’on dit. Ici, une parole tenue vaut une bonne trempe.',
+  },
+  lise: {
+    tenue: 'J’ai vu le jour se lever sur la Porte. Vous y étiez encore.',
+    perdue: 'J’ai perdu votre lanterne de vue, cette nuit. Je suis contente de m’être trompée.',
+    avis: 'Nuit tenue, promesse tenue. Je l’ai noté au registre.',
+  },
+  anselin: {
+    tenue: 'Personne ne m’a rien apporté ce matin. C’est la meilleure des nouvelles.',
+    perdue: 'J’avais préparé une place dans le coffre pour vos affaires. Reprenez-les.',
+    avis: 'On vous a payé ce qu’on vous devait. Cela arrive, vous voyez.',
+  },
+  tobin: {
+    tenue: 'Tu as tenu jusqu’au matin ! J’ai essayé aussi, mais je me suis endormi.',
+    perdue: 'Tu boites un peu. Moi aussi, quand je tombe, je dis que ça ne fait pas mal.',
+    avis: 'Tu as fait ce qui était écrit sur le papier ! D’habitude, les grands oublient.',
+  },
+  odile: {
+    tenue: 'La nuit a tenu, le pain aussi. Il est encore chaud.',
+    perdue: 'Vous voilà de retour, c’est tout ce que je demande au matin.',
+    avis: 'C’est vous, l’avis ? J’avais mis deux pièces dans la caisse. Je ne les regrette pas.',
+  },
+  bremond: {
+    tenue: 'Ils sont redescendus sans vous. Bien.',
+    perdue: 'La mine aussi, on y retournait le lendemain.',
+    avis: 'Un travail promis, un travail fait. Vous auriez plu au contremaître d’avant.',
+  },
+  rebouteuse: {
+    tenue: 'Rien de cassé ? Alors dormez, c’est le seul remède que je donne pour rien.',
+    perdue: 'Asseyez-vous. Non ? Alors respirez, au moins.',
+    avis: 'Vous tenez parole et vous tenez debout. Je vois rarement les deux.',
+  },
+  banc: {
+    tenue: 'Vos mains ont cessé de trembler. Vous ne savez pas depuis quand.',
+    perdue: 'Vous comptez ce qui vous fait mal, puis vous arrêtez de compter.',
+    avis: 'Au tableau, il reste un clou nu à la place de votre avis.',
+  },
+};
+/** Portes qui ont un mot sur la nuit, par numéro de maison. */
+export const DOOR_TELLERS: Readonly<Partial<Record<number, Teller>>> = { 0: 'odile', 2: 'bremond', 6: 'rebouteuse' };
+
 const pick = (l: readonly string[], i: number): string => l[Math.min(l.length - 1, Math.max(0, i))] ?? '';
 
 export const maudLine = (won: number, discount: boolean): string => (discount ? 'Le marchand m’a laissé de l’acier pour rien. Trente pour cent de moins, jusqu’à la prochaine nuit.' : pick(MAUD, won));

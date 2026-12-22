@@ -80,6 +80,8 @@ export const SHIELD_GUARDS: Record<Dir, Pose> = {
   left: facing([-0.36, -0.2, -0.66], [-0.5, 0.04, -0.86], [0.05, 1, 0]),
   right: facing([0.36, -0.22, -0.68], [0.5, 0.04, -0.86], [-0.05, 1, 0]),
 };
+/** Points de passage du bouclier : il change de garde en contournant le point de visée, par le bas ou par la gauche. */
+export const SHIELD_VIA = { below: new THREE.Vector3(-0.75, -0.9, -0.62), side: new THREE.Vector3(-0.75, 0.1, -0.55), above: new THREE.Vector3(-0.75, 0.3, -0.55) };
 /** Coude gauche, repère caméra : l'avant-bras vient toujours du bas du cadre. */
 export const SHIELD_ELBOW: Record<Dir | 'idle', V> = {
   idle: [-0.52, -0.62, -0.16], up: [-0.17, 0, -0.42], down: [-0.2, -0.72, -0.24], left: [-0.42, -0.6, -0.26], right: [0.08, -0.62, -0.34],
