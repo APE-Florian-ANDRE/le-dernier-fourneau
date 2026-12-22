@@ -216,6 +216,7 @@ export class Hero implements PlayerSystem {
     }
     // Lever la garde interrompt l'armement et le retour, jamais la lame en plein vol.
     if (this.guardPress > 0 && i.guard && this.swing.phase !== 'active') {
+      if (this.swing.busy) this.view.interrupt();
       this.swing.cancel(); this.bow.cancel(); this.queued = null; this.holding = false;
     }
     const want = i.guard && this.breath.canAct && !this.swing.busy && !this.queued && !this.anvil.busy && this.move.dodge <= 0 && !this.bow.drawing;
@@ -300,6 +301,7 @@ export class Hero implements PlayerSystem {
     if (this.dodgePress <= 0 || !this.move.canDodge() || this.swing.phase === 'active' || this.anvil.busy) return;
     this.dodgePress = 0;
     if (!this.pay(STAMINA.dodge)) return;
+    if (this.swing.busy) this.view.interrupt();
     this.swing.cancel(); this.lower(); this.dodgedFrom = -1;
     this.move.startDodge(this.input.strafe, this.input.forward, this.yaw);
     this.ctx.bus.emit('player:dodge', {});
