@@ -1,5 +1,5 @@
 /**
- * Caméra du héros. Règle de confort : l'horizon ne penche jamais en jeu et le champ de vision ne bouge pas tout seul.
+ * Caméra du héros. Règle de confort : l'horizon ne penche jamais, même à la mort, et le champ de vision ne bouge pas tout seul.
  * Le poids des coups se lit dans l'arme, l'ennemi, le sang et le son ; la vue ne fait que tressaillir.
  */
 import * as THREE from 'three';
@@ -20,6 +20,7 @@ export class CameraRig {
   private trauma = 0;
   private readonly kick = new Spring3(120, 14);
   private fov = 0;
+  /** Chute du héros : l'œil descend tout droit, le regard reste au joueur. */
   private fall = 0;
   private clock = 0;
 
@@ -53,9 +54,9 @@ export class CameraRig {
       eye.z - Math.sin(yaw) * swayX,
     );
     cam.rotation.set(
-      clamp(pitch, -MOVE.pitchLimit, MOVE.pitchLimit) + cap(k.x * scale + n * (Math.sin(t) + Math.sin(t * 1.7 + 2)) * 0.6) + this.fall * 0.2,
+      clamp(pitch, -MOVE.pitchLimit, MOVE.pitchLimit) + cap(k.x * scale + n * (Math.sin(t) + Math.sin(t * 1.7 + 2)) * 0.6),
       yaw + cap(k.y * scale + n * (Math.sin(t * 1.13 + 1) + Math.sin(t * 2.1)) * 0.6),
-      this.fall * 0.3,
+      0,
     );
     this.fov = damp(this.fov, m.running ? 4 * m.pace * sway : 0, 8, dt);
     const fov = this.ctx.settings.fov + this.fov;

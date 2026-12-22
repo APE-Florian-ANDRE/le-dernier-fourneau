@@ -7,6 +7,7 @@ import { bowFlex, NOCK, REST } from './bowflex';
 import { FallbackArms } from './fallbackArms';
 import { ArmHold } from './hold';
 import { Spring3 } from './spring';
+import { BOW } from './tuning';
 import type { SwingMachine } from './swing';
 import {
   BOW_AIM, BOW_AWAY, BOW_ELBOW, BOW_IDLE, CUTS, FIST, FIST_ELBOW, GUARDS, HAFT_GRIP, IDLE, RAISED, SHIELD_AWAY, SHIELD_ELBOW, SHIELD_GUARDS, SHIELD_IDLE,
@@ -140,6 +141,8 @@ export class ViewModel {
     this.arms?.play(m.kind === 'thrust' ? 'Thrust' : CLIP[m.dir], { loop: false, duration: m.duration, restart: true, fade: 0.06 });
     this.hold = m.duration;
   }
+  /** Coup abandonné avant son terme : le clip rend aussitôt la main à la garde ou au repos. */
+  interrupt(): void { this.hold = 0; }
   /** Le métal mord : l'arme est retenue à contre-sens. */
   impact(dir: Dir, power: number): void {
     const [x, y] = PUSH[dir];
@@ -166,6 +169,8 @@ export class ViewModel {
   castSkill(time: number): void {
     this.skill = 0; this.skillFor = time;
     this.arms?.play('Skill', { loop: false, duration: time, restart: true, fade: 0.08 }); this.hold = time;
+    // La Volée part sans corde bandée au préalable : la main se pose sur la corde tirée, pas à l'origine de l'arc.
+    if (this.hero === 'sifa') this.nock.position.set(0, NOCK.y, NOCK.rest + NOCK.draw * BOW.volleyDraw);
   }
   act(what: HeroGesture): void { this.gesture = what; this.gestureAge = 0; if (what === 'strike') this.shift.kick(0, -0.5, 0.2); }
   refuse(): void { this.shift.kick(0.25, -0.5, 0.2); }

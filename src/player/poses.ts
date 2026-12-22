@@ -94,7 +94,8 @@ export const STRING_ELBOW: V = [0.36, -0.42, 0.1];
 export const FIST = {
   rest: facing([0.25, -0.3, -0.5], [-0.25, 0, -1], [-0.18, 1, -0.2]), reach: facing([0.07, -0.13, -0.64], [-0.2, 0, -1], [-0.75, 0.6, -0.1]),
   warm: facing([0.13, -0.15, -0.56], [-0.1, 0, -1], [-0.85, 0.5, 0]), drink: facing([0.055, -0.15, -0.36], [-0.3, 0, -1], [-0.1, 1, 0.25]),
-  forge: facing([0.24, -0.2, -0.5], [0, 0, -1], [0.1, 0.85, -0.5]), raised: facing([0.24, 0.06, -0.48], [0, 0, -1], [0.12, 0.95, 0.3]), struck: facing([0.12, -0.3, -0.58], [0, 0, -1], [-0.12, 0.05, -1]),
+  // Marteau de l'enclume : tenu comme une arme, il descend d'arrière en avant, sans balayer l'écran.
+  forge: blade([0.24, -0.2, -0.5], [0.1, 0.85, -0.5], [0, -0.5, -0.85]), raised: blade([0.24, 0.06, -0.48], [0.12, 0.95, 0.3], [0, 0.3, -0.95]), struck: blade([0.12, -0.3, -0.58], [-0.12, 0.05, -1], [0, -1, 0]),
 };
 export const FIST_ELBOW: V = [0.36, -0.56, -0.08];
 /** Deuxième main sur le manche du marteau, le long de la poignée. */
