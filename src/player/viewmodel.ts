@@ -71,6 +71,8 @@ export class ViewModel {
   private flex: ((k: number) => void) | null = null;
   private tension = 0;
   private twang = 9;
+  /** Âge de la bourrade en cours. */
+  private bash = 9;
   private readonly elbowL = new THREE.Vector3(...SHIELD_ELBOW.idle);
   /** Bras gauche : il rejoint la garde haute sans claquer d'une image à l'autre. */
   private readonly upperL = UPPER.l.clone();
@@ -120,7 +122,7 @@ export class ViewModel {
     if (arms.placeholder) { this.fallback = new FallbackArms(); this.rig.add(this.fallback.group); }
     else { this.calibrate(arms); this.armL = ArmHold.find(arms, 'l'); this.armR = ArmHold.find(arms, 'r'); }
     for (const g of [this.rig, this.held]) g.traverse((o) => { o.castShadow = false; o.frustumCulled = false; });
-    this.shift.reset(); this.turn.reset(); this.trail.clear(); this.skill = this.hold = this.takeR = this.tension = 0; this.lower = 1; this.twang = this.gestureAge = 9; this.gesture = 'rest';
+    this.shift.reset(); this.turn.reset(); this.trail.clear(); this.skill = this.hold = this.takeR = this.tension = 0; this.lower = 1; this.twang = this.bash = this.gestureAge = 9; this.gesture = 'rest';
   }
   private socket(x: number, root: THREE.Object3D): THREE.Object3D {
     const b = new THREE.Object3D(); b.position.set(x, -0.3, -0.6); root.add(b); return b;
@@ -165,6 +167,9 @@ export class ViewModel {
     const [x, y] = PUSH[dir];
     this.shift.kick(-x * 0.7 * power, -y * 0.5 * power - 0.4, 2.1 * power); this.turn.kick(2.5 * power, 0, -x * 3 * power);
   }
+  /** Bourrade : ce qui garde part droit devant et revient. Seule la profondeur change, le point de visée reste libre. */
+  shove(): void { this.bash = 0; this.shift.kick(0, 0, this.hero === 'oric' ? -3.6 : -2); }
+  private get thrustOut(): number { return this.bash < 0.12 ? 1 : Math.max(0, 1 - (this.bash - 0.12) / 0.16); }
   parried(): void {
     this.shift.kick(0.2, 0.7, -2.4); this.turn.kick(3, -2.5, 2);
     this.arms?.play('Parry', { loop: false, duration: 0.35, restart: true, fade: 0.04 }); this.hold = 0.35;
@@ -202,7 +207,7 @@ export class ViewModel {
     this.rig.visible = this.held.visible = this.lower < 0.97;
     this.hold = Math.max(0, this.hold - dt);
     this.skillFor = Math.max(0, this.skillFor - dt); this.skill += dt;
-    this.gestureAge += dt; this.blendAge += dt; this.twang += dt;
+    this.gestureAge += dt; this.blendAge += dt; this.twang += dt; this.bash += dt;
     this.shift.update(dt); this.turn.update(dt);
     this.breath = (this.breath + dt) % 1000;
     weapon.root.visible = !s.bare && (this.hero !== 'sifa' || s.swing.busy || s.guardUp);
@@ -313,7 +318,7 @@ export class ViewModel {
       copyPose(goalR, w.k < 0.3 ? p.end : IDLE[this.hero]);
       return 13;
     }
-    if (s.guardUp && this.hero !== 'brenna') { copyPose(goalR, GUARDS[s.guardDir]); return 22; }
+    if (s.guardUp && this.hero !== 'brenna') { copyPose(goalR, GUARDS[s.guardDir]); goalR.p.z -= 0.2 * this.thrustOut; return 22; }
     copyPose(goalR, IDLE[this.hero]);
     if (s.guardUp) { goalR.p.x += 0.05; goalR.p.z += 0.08; }
     return 11;
@@ -322,9 +327,11 @@ export class ViewModel {
     if (this.hero === 'sifa') {
       // Entre deux tirs rapprochés, l'arc reste en visée au lieu de balayer le centre.
       copyPose(goalL, s.drawing ? BOW_AIM : s.swing.busy || s.guardUp ? BOW_AWAY : this.twang < 0.6 ? BOW_AIM : BOW_IDLE);
+      if (s.guardUp) goalL.p.z -= 0.22 * this.thrustOut;
       return s.drawing ? 16 : 10;
     }
     copyPose(goalL, s.guardUp ? SHIELD_GUARDS[s.guardDir] : s.swing.busy ? SHIELD_AWAY : SHIELD_IDLE);
+    if (s.guardUp) goalL.p.z -= 0.22 * this.thrustOut;
     return this.hero === 'brenna' && this.detour(s.guardUp && s.guardDir === 'up') ? 36 : s.guardUp ? 24 : 10;
   }
   /**

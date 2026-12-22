@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import type { Ctx, Dir, Foe } from '../core/types';
 import { BOW } from './tuning';
 
-export interface ArrowHit { foe: Foe; head: boolean; damage: number; push: THREE.Vector3; point: THREE.Vector3; dir: Dir }
+export interface ArrowHit { foe: Foe; head: boolean; damage: number; push: THREE.Vector3; point: THREE.Vector3; dir: Dir; /** Première cible de ce trait. */ first: boolean }
 interface Arrow {
   object: THREE.Object3D; velocity: THREE.Vector3; state: 'free' | 'fly' | 'stuck'; life: number; damage: number;
   shot: number; pierce: boolean; last: number;
@@ -98,7 +98,7 @@ export class Arrows {
     const point = new THREE.Vector3().lerpVectors(from, to, at);
     const head = best.height > 1.2 && point.y - best.position.y > best.height * 0.82;
     const push = a.velocity.clone().setY(0).normalize().multiplyScalar(BOW.push);
-    const killed = this.strike({ foe: best, head, damage: a.damage * (head ? BOW.headBonus : 1), push, point, dir: 'up' });
+    const killed = this.strike({ foe: best, head, damage: a.damage * (head ? BOW.headBonus : 1), push, point, dir: 'up', first: a.last < 0 });
     a.last = best.id;
     // Pleinement bandé, le trait traverse celui qu'il tue et garde l'essentiel de sa force.
     if (killed && a.pierce) { a.pierce = false; a.damage *= 0.75; return false; }

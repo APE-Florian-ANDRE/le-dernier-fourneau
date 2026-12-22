@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import type { Ctx, Foe, HeroStats } from '../core/types';
 import { clamp } from '../core/math';
+import { blow } from './combo';
 import { GUARD, type WeaponTuning } from './tuning';
 import { bearing } from './guard';
 import { bladeAngle, sweepHits, type Sweep, type SwingMachine, type Target } from './swing';
@@ -11,7 +12,7 @@ const BURN = 3;
 
 export interface StrikeHooks {
   /** Premier contact du coup, puis contacts suivants. */
-  contact(first: boolean, killed: boolean, crit: boolean, foe: Foe): void;
+  contact(first: boolean, killed: boolean, crit: boolean, foe: Foe, finished: boolean, point: THREE.Vector3): void;
   clang(): void;
 }
 
@@ -58,12 +59,13 @@ export class Striker {
     const push = new THREE.Vector3((nx + Math.cos(yaw) * side) * force, vertical ? (m.dir === 'up' ? 1.2 : -0.8) : 0, (nz - Math.sin(yaw) * side) * force);
     const low = f.position.y + Math.min(0.3, f.height * 0.4), high = f.position.y + f.height - 0.08;
     const point = new THREE.Vector3(f.position.x - nx * f.radius * 0.75, clamp(eye.y - 0.2 + Math.tan(pitch) * d, low, high), f.position.z - nz * f.radius * 0.75);
+    const finish = f.finishable === true;
     f.takeHit({
-      amount: st.damage * power * (thrust ? w.thrustFactor : vertical ? w.verticalFactor : 1) * (this.riposte ? GUARD.riposteBonus : 1),
+      amount: blow(f, st.damage * power * (thrust ? w.thrustFactor : vertical ? w.verticalFactor : 1) * (this.riposte ? GUARD.riposteBonus : 1)),
       dir: m.dir, kind: thrust ? 'thrust' : w.heavy ? 'heavy' : 'light', point, push, source: 'hero',
       stagger: w.stagger > 0 && !thrust ? w.stagger : undefined, burn: st.flaming ? BURN : undefined, crit: this.riposte,
     });
-    this.hooks.contact(first, !f.alive, this.riposte, f);
+    this.hooks.contact(first, !f.alive, this.riposte, f, finish && !f.alive, point);
   }
   /** La pointe rencontre la pierre. */
   private wall(m: SwingMachine, w: WeaponTuning, reach: number, eye: THREE.Vector3, yaw: number, pitch: number): void {
