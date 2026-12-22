@@ -107,3 +107,8 @@ export const liseTopics = (won: number): Topic[] => {
     : { ask: 'Comment survivre là-haut ?', answer: 'Buvez, réchauffez-vous, passez à l’enclume de Maud. Ça ne fait pas une armée, mais ça fait une nuit. Et lisez le tableau : le village paie ses promesses.' });
   return t;
 };
+
+/* ---------- quêtes ---------- */
+/** Ce qu'on dit pour aborder une quête : la proposer, la rappeler, la rendre. On vouvoie les adultes, on tutoie Tobin. */
+export const questAsk = (npc: NpcId, title: string, state: 'offerte' | 'active' | 'prete'): string => (state === 'prete' ? `C’est fait : « ${title} »` : state === 'active' ? `Et « ${title} » ?` : npc === 'tobin' ? 'Tu voulais me demander quelque chose ?' : 'Vous vouliez me demander quelque chose ?');
+export const QUEST_YES: Readonly<Record<NpcId, string>> = { maud: 'Je m’en charge', anselin: 'J’y veillerai', lise: 'Comptez sur moi', tobin: 'Promis' };

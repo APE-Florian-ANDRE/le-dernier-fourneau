@@ -1,12 +1,15 @@
-import type { Card, ChestLoot, Ctx, Foe, HeroId, HeroStats, NightReport, Profile, Progress, RunState, ShopItem, VillageEvent } from '../core/types';
+import { NEUTRAL } from '../core/mods';
+import type { Card, ChestLoot, Ctx, Foe, GearSetId, GearState, HeroId, HeroStats, NightMods, NightReport, OathId, OathView, Profile, Progress, QuestView, RunState, ShopItem, VillageEvent } from '../core/types';
 import { Arsenal } from './arsenal';
-import { BANISHES, GOLD_BY_KIND, HERO_BASE, NIGHT_COUNT, REROLLS, nightBonus, xpToNext } from './balance';
+import { BANISHES, ELITE_GOLD, GOLD_BY_KIND, HERO_BASE, NIGHT_COUNT, REROLLS, nightBonus, xpToNext } from './balance';
+import { computeMods, isOath, nightShards, oathRank, oathViews, VIGIL, VIGIL_PAYS, vigilGold, vigilShards } from './challenge';
+import { QuestBook } from './quests';
 import { applyCard, drawCards, readyUniques, RECIPES, type CardKey } from './cards';
-import { chestCost, DUPLICATE_GOLD, EVENT_COST, EVENT_DISCOUNT, EVENT_IDS, EVENTS, rollGear, shopItems, sumBonus } from './economy';
+import { chestCost, DUPLICATE_GOLD, DUPLICATE_SHARDS, EVENT_COST, EVENT_DISCOUNT, EVENT_IDS, EVENTS, gearById, gearLevel, gearViews, levelCost, rollGear, setCount, setViews, shopItems, sumBonus, SURGE, type Gear } from './economy';
 import { BOONS, CONTRACTS, DOOR_GIFT, doorLine, edgeBoon, giftDoor, MARBLES, posted, type BoonId, type ContractId } from './errands';
 import { browserStore, defaultProfile, defaultVillage, loadSave, writeSave, type Store, type VillageMemory } from './profile';
 import { defeatHint, NightWatch } from './report';
-import { arsenalPower, computeStats } from './stats';
+import { arsenalPower, computeStats, type StatsInput, type Surge } from './stats';
 
 /** Sourds abattus à partir desquels une nuit perdue compte comme un vrai retour. */
 const REAL_NIGHT_KILLS = 10;
@@ -59,8 +62,14 @@ export class ProgressImpl implements GameProgress {
   private goldFrac = 0;
   private xpMul = 1;
   private goldMul = 1;
+  /** Règles de la nuit, figées à son départ ; neutres au village. */
+  private rules: NightMods = { ...NEUTRAL };
+  private readonly surge: Surge = { flame: false, swift: false, tier: 0 };
+  private flameLeft = 0;
+  private swiftLeft = 0;
   private readonly watch: NightWatch;
   private readonly arsenal: Arsenal;
+  private readonly book: QuestBook;
   private readonly off: (() => void)[] = [];
 
   constructor(private readonly ctx: Ctx, private readonly store: Store | null = browserStore()) {
@@ -72,8 +81,15 @@ export class ProgressImpl implements GameProgress {
     this.village = s.village;
     this.hero = s.profile.hero;
     this.watch = new NightWatch(ctx.bus);
+    this.book = new QuestBook(ctx.bus, this.profile, () => this.inRun);
     this.arsenal = new Arsenal(ctx, this.run);
-    this.off.push(ctx.bus.on('foe:death', (e) => this.onKill(e.foe)));
+    this.off.push(
+      ctx.bus.on('foe:death', (e) => this.onKill(e.foe)),
+      ctx.bus.on('player:skill', () => this.ignite()),
+      ctx.bus.on('player:perfect', () => this.quicken()),
+      ctx.bus.on('player:hurt', (e) => { if (e.result === 'parried') this.quicken(); }),
+      ctx.bus.on('player:combo', (e) => { if (!this.inRun || this.surge.tier === e.tier) return; this.surge.tier = e.tier; if (this.full('sourd')) this.recompute(); }),
+    );
     this.recompute();
   }
 
@@ -83,43 +99,64 @@ export class ProgressImpl implements GameProgress {
     this.arsenal.clear();
     Object.assign(this.run, emptyRun());
     this.run.weapons.push({ id: 'arme_heros', level: 1, cooldown01: 0 });
-    this.run.rerolls = REROLLS + sumBonus(this.profile.upgrades, this.profile.gear).reroll;
+    this.run.rerolls = REROLLS + sumBonus(this.profile.upgrades).reroll;
     this.run.banishes = BANISHES;
     this.banned.clear(); this.hand = []; this.xpFrac = 0; this.goldFrac = 0;
     this.blessed = this.village.blessed; this.village.blessed = false;
     this.boons = this.village.boons; this.village.boons = [];
     // Les préparatifs partent avec la nuit : recharger la page en plein combat ne doit pas bloquer le puits.
     this.village.used = this.village.used.filter((u) => u === 'cadeau');
-    this.watch.reset();
+    this.watch.reset(); this.calm();
+    this.rules = computeMods(this.unlocked('serments') ? this.profile.oaths : {});
     this.inRun = true;
+    this.book.begin();
     this.recompute();
     this.save();
   }
 
   endRun(won: boolean, night: number): NightReport {
-    const r = this.run; const p = this.profile;
-    if (this.inRun && won) this.addGold(nightBonus(night));
+    const r = this.run, p = this.profile, l = this.watch.log, heat = this.rules.heat, vigil = night === VIGIL;
+    if (vigil) won = false;
+    // La ferveur se paie à l'arrivée : quitter une nuit difficile à peine entamée ne rapporte pas plus qu'une nuit simple.
+    const kept = won || (vigil && l.waves >= VIGIL_PAYS);
+    if (this.inRun && kept) {
+      this.addGold(won ? nightBonus(night) : vigilGold(l.waves));
+      r.gold += Math.round(r.gold * (this.rules.gold - 1));
+    }
     const before = p.best[night];
-    const record = this.inRun && won && (before === undefined || r.time < before);
+    const record = this.inRun && (vigil ? l.waves > p.bestVigil : won && (before === undefined || r.time < before));
     const report: NightReport = { won, night, time: r.time, kills: r.kills, level: r.level, gold: r.gold, record };
-    if (!won) report.hint = defeatHint(this.watch.log, r);
+    if (!won) report.hint = defeatHint(l, r);
     if (this.inRun) {
+      report.bestCombo = l.combo; report.executions = l.executions;
+      if (heat > 0) report.heat = heat;
+      let shards = 0;
+      if (vigil) { report.vigil = l.waves; shards = vigilShards(l.waves); p.bestVigil = Math.max(p.bestVigil, l.waves); }
+      else if (won) {
+        const old = p.heatBest[night] ?? 0;
+        shards = nightShards(heat, old);
+        if (heat > old) { p.heatBest[night] = heat; report.heatRecord = true; }
+      }
+      if (shards > 0) { p.shards += shards; report.shards = shards; }
       p.gold += r.gold;
-      if (record) p.best[night] = r.time;
+      if (won && record) p.best[night] = r.time;
       if (won) p.nightsWon = Math.min(NIGHT_COUNT, Math.max(p.nightsWon, night));
       this.village.discount = false;
       const v = this.village;
       if (v.contract) {
-        const c = CONTRACTS[v.contract], done = won && c.done(this.watch.log, r);
+        const c = CONTRACTS[v.contract], done = won && c.done(l, r);
         report.contract = { text: `${c.title} : ${c.text}`, done, gold: c.gold };
         if (done) p.gold += c.gold;
         // Un avis manqué reste au clou tant que la nuit n'est pas tenue.
         if (won) v.contract = null;
       }
+      const moved = this.book.end({ won, night, heat, kills: r.kills, hp01: Math.max(0, l.low) });
+      if (moved.length) report.quests = moved;
       this.counted = won || r.kills >= REAL_NIGHT_KILLS;
-      if (this.counted) { v.used = []; v.turn++; v.news = report.contract?.done ? 'avis' : won ? 'tenue' : 'perdue'; } else v.used = v.used.filter((u) => u === 'cadeau');
+      if (this.counted) { v.used = []; v.turn++; v.news = report.contract?.done ? 'avis' : kept ? 'tenue' : 'perdue'; } else v.used = v.used.filter((u) => u === 'cadeau');
     }
     this.inRun = false; this.blessed = false; this.boons = []; this.hand = [];
+    this.rules = { ...NEUTRAL }; this.calm();
     this.arsenal.clear();
     this.recompute();
     this.save();
@@ -129,7 +166,12 @@ export class ProgressImpl implements GameProgress {
   update(dt: number, time: number): void {
     if (!this.inRun) return;
     this.run.time += dt;
-    this.watch.log.low = Math.min(this.watch.log.low, this.ctx.player().hp / this.cached.maxHp);
+    const l = this.watch.log, hero = this.ctx.player();
+    l.low = Math.min(l.low, hero.hp / this.cached.maxHp);
+    // Entre deux paliers, l'élan monte sans événement.
+    if (hero.combo && hero.combo.count > l.combo) l.combo = hero.combo.count;
+    if (this.flameLeft > 0 && (this.flameLeft -= dt) <= 0) { this.surge.flame = false; this.recompute(); }
+    if (this.swiftLeft > 0 && (this.swiftLeft -= dt) <= 0) { this.surge.swift = false; this.recompute(); }
     this.arsenal.update(dt, time);
   }
 
@@ -154,10 +196,24 @@ export class ProgressImpl implements GameProgress {
     this.run.gold += whole;
   }
 
+  /* ---------- ensembles complets ---------- */
+  private full(set: GearSetId): boolean { return setCount(this.profile.equipped, set) >= 3; }
+  private ignite(): void {
+    if (!this.inRun || !this.full('fondeur')) return;
+    this.flameLeft = SURGE.flameTime;
+    if (!this.surge.flame) { this.surge.flame = true; this.recompute(); }
+  }
+  private quicken(): void {
+    if (!this.inRun || !this.full('guetteur')) return;
+    this.swiftLeft = SURGE.swiftTime;
+    if (!this.surge.swift) { this.surge.swift = true; this.recompute(); }
+  }
+  private calm(): void { this.surge.flame = this.surge.swift = false; this.surge.tier = 0; this.flameLeft = this.swiftLeft = 0; }
+
   private onKill(foe: Foe): void {
     if (!this.inRun) return;
     this.run.kills++;
-    this.addGold(GOLD_BY_KIND[foe.kind]);
+    this.addGold(GOLD_BY_KIND[foe.kind] * (foe.elite ? ELITE_GOLD : 1));
   }
 
   /* ---------- cartes ---------- */
@@ -200,12 +256,13 @@ export class ProgressImpl implements GameProgress {
   stats(): HeroStats { return this.cached; }
 
   private recompute(): void {
-    const input = { hero: this.hero, run: this.run, upgrades: this.profile.upgrades, gear: this.profile.gear, blessed: this.blessed, boons: this.boons };
+    const { upgrades, equipped, gearLevels } = this.profile;
+    const input: StatsInput = { hero: this.hero, run: this.run, upgrades, equipped, gearLevels, blessed: this.blessed, boons: this.boons, mods: this.rules, surge: this.surge };
     computeStats(this.cached, input);
     const p = arsenalPower(input);
     this.arsenal.setPower(p.damage, p.area);
-    const b = sumBonus(this.profile.upgrades, this.profile.gear);
-    this.xpMul = 1 + b.xp; this.goldMul = 1 + b.gold;
+    const b = sumBonus(upgrades, equipped, gearLevels);
+    this.xpMul = (1 + b.xp) * this.rules.xp; this.goldMul = 1 + b.gold;
   }
 
   setHero(h: HeroId): void { this.hero = h; this.profile.hero = h; this.recompute(); this.save(); }
@@ -232,15 +289,28 @@ export class ProgressImpl implements GameProgress {
     if (this.village.freeChests > 0) this.village.freeChests--;
     else { this.profile.gold -= price; this.ctx.bus.emit('gold:spent', { amount: price }); }
     const g = rollGear(this.ctx.rng, this.profile.gear);
-    const loot: ChestLoot = { id: g.id, name: g.name, text: g.text, rarity: g.rarity };
-    if (this.profile.gear.includes(g.id)) {
-      const back = DUPLICATE_GOLD[g.rarity];
-      this.profile.gold += back;
-      loot.text = `Vous l’aviez déjà : le père Anselin vous en rend ${back} or.`;
-    } else this.profile.gear.push(g.id);
+    const loot: ChestLoot = { id: g.id, name: g.name, text: g.text, rarity: g.rarity, slot: g.slot };
+    const back = this.receive(g);
+    if (back) {
+      loot.shards = back.shards;
+      loot.text = `Vous l’aviez déjà : le père Anselin vous en rend ${back.gold} or et ${back.shards} éclat${back.shards > 1 ? 's' : ''}.`;
+    }
     this.recompute(); this.save();
     this.ctx.bus.emit('chest:open', { rarity: g.rarity });
     return loot;
+  }
+
+  /** Range une pièce, portée tout de suite si son emplacement est libre ; rend ce que vaut un doublon. */
+  private receive(g: Gear): { gold: number; shards: number } | null {
+    const p = this.profile;
+    if (p.gear.includes(g.id)) {
+      const back = { gold: DUPLICATE_GOLD[g.rarity], shards: DUPLICATE_SHARDS[g.rarity] };
+      p.gold += back.gold; p.shards += back.shards;
+      return back;
+    }
+    p.gear.push(g.id);
+    p.equipped[g.slot] ??= g.id;
+    return null;
   }
 
   rollVillageEvent(): void {
@@ -324,14 +394,67 @@ export class ProgressImpl implements GameProgress {
     return this.inRun && id ? `Avis : ${CONTRACTS[id].text}, ${CONTRACTS[id].at(this.watch.log)}` : null;
   }
 
+  /* ---------- défi ---------- */
+  oaths(): OathView[] { return oathViews(this.profile.oaths); }
+  setOath(id: OathId, rank: number): void {
+    if (this.inRun || !this.unlocked('serments') || !isOath(id) || !Number.isFinite(rank)) return;
+    const r = oathRank(id, rank), o = this.profile.oaths;
+    if (r > 0) o[id] = r; else delete o[id];
+    this.save();
+  }
+  /** Lu à chaque image par les Sourds : toujours le même objet pendant une nuit. */
+  mods(): NightMods { return this.rules; }
+  unlocked(what: 'serments' | 'veille'): boolean { return this.profile.nightsWon >= (what === 'serments' ? 1 : NIGHT_COUNT); }
+
+  /* ---------- équipement ---------- */
+  gear(): GearState { const p = this.profile; return { shards: p.shards, items: gearViews(p, this.discount()), sets: setViews(p.equipped), stats: this.cached }; }
+  equip(id: string): boolean {
+    const g = gearById(id), p = this.profile;
+    if (this.inRun || !g || !p.gear.includes(id)) return false;
+    const on = p.equipped[g.slot] !== id;
+    if (on) p.equipped[g.slot] = id; else delete p.equipped[g.slot];
+    this.recompute(); this.save();
+    this.ctx.bus.emit('gear:equip', { id, slot: g.slot, on });
+    return true;
+  }
+  improveGear(id: string): boolean {
+    const g = gearById(id), p = this.profile;
+    if (this.inRun || !g || !p.gear.includes(id)) return false;
+    const level = gearLevel(p.gearLevels, id), cost = levelCost(g, level, this.discount());
+    if (!cost || p.gold < cost.gold || p.shards < cost.shards) return false;
+    p.gold -= cost.gold; p.shards -= cost.shards; p.gearLevels[id] = level + 1;
+    this.recompute(); this.save();
+    this.ctx.bus.emit('gold:spent', { amount: cost.gold });
+    this.ctx.bus.emit('gear:improve', { id, level: level + 1 });
+    return true;
+  }
+
+  /* ---------- quêtes : elles se prennent et se rendent de vive voix, jamais en pleine nuit ---------- */
+  quests(): QuestView[] { return this.book.views(); }
+  acceptQuest(id: string): boolean {
+    if (this.inRun || !this.book.accept(id)) return false;
+    this.save();
+    return true;
+  }
+  claimQuest(id: string): string | null {
+    const c = this.inRun ? null : this.book.claim(id);
+    if (!c) return null;
+    const { gold = 0, shards = 0, gear, chests = 0 } = c.reward, g = gear ? gearById(gear) : undefined;
+    this.profile.gold += gold; this.profile.shards += shards; this.village.freeChests += chests;
+    if (g) this.receive(g);
+    this.recompute(); this.save();
+    return c.thanks;
+  }
+
   resetProfile(): void {
     Object.assign(this.profile, defaultProfile(this.ctx.settings));
     Object.assign(this.village, defaultVillage());
-    this.inRun = false; this.counted = true; this.recompute(); this.save();
+    this.inRun = false; this.counted = true; this.rules = { ...NEUTRAL }; this.calm();
+    this.recompute(); this.save();
   }
   save(): void { writeSave(this.store, { profile: this.profile, village: this.village }); }
   clearArsenal(): void { this.arsenal.clear(); }
-  dispose(): void { for (const f of this.off) f(); this.off.length = 0; this.watch.dispose(); this.arsenal.dispose(); }
+  dispose(): void { for (const f of this.off) f(); this.off.length = 0; this.watch.dispose(); this.book.dispose(); this.arsenal.dispose(); }
 }
 
 export const createGameProgress = (ctx: Ctx, store?: Store | null): GameProgress => new ProgressImpl(ctx, store);

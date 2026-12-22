@@ -6,8 +6,9 @@ export interface NightLog {
   taken: number; blocked: number; wrongSide: number; parried: number; dodged: number;
   exhausted: number; refused: number; killer: FoeKind | null; skills: number;
   /** Part de vie la plus basse atteinte. */ low: number;
+  /** Vagues tenues, plus long élan, mises à mort. */ waves: number; combo: number; executions: number;
 }
-export const emptyLog = (): NightLog => ({ taken: 0, blocked: 0, wrongSide: 0, parried: 0, dodged: 0, exhausted: 0, refused: 0, killer: null, skills: 0, low: 1 });
+export const emptyLog = (): NightLog => ({ taken: 0, blocked: 0, wrongSide: 0, parried: 0, dodged: 0, exhausted: 0, refused: 0, killer: null, skills: 0, low: 1, waves: 0, combo: 0, executions: 0 });
 
 /** Du plus précis au plus général : le premier motif avéré l'emporte. */
 export function defeatHint(l: NightLog, run: RunState): string {
@@ -40,6 +41,9 @@ export class NightWatch {
       bus.on('player:exhausted', () => { this.log.exhausted++; }),
       bus.on('player:refused', () => { this.log.refused++; }),
       bus.on('player:skill', () => { this.log.skills++; }),
+      bus.on('wave:end', () => { this.log.waves++; }),
+      bus.on('player:combo', (e) => { this.log.combo = Math.max(this.log.combo, e.count); }),
+      bus.on('player:execute', () => { this.log.executions++; }),
       bus.on('player:death', (e) => { this.log.killer = e.by; }),
     );
   }

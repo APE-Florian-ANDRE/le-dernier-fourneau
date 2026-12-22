@@ -2,11 +2,17 @@
 import type { AttackKind, Card, Dir, Foe } from '../core/types';
 import type { Game } from './game';
 
-interface Threat { foe: Foe; kind: AttackKind; dir: Dir; left: number }
+interface Threat { foe: Foe; kind: AttackKind; dir: Dir; left: number; /** Reste à courir au moment d'esquiver ; 0 : il gardera. */ hop: number }
 type Key = 'KeyW' | 'KeyS' | 'KeyA' | 'KeyD' | 'Space' | 'KeyE' | 'ShiftLeft';
 const PUSH: Record<Dir, readonly [number, number]> = { up: [0, -40], down: [0, 40], left: [-40, 0], right: [40, 0] };
 const DIRS: readonly Dir[] = ['left', 'right', 'up', 'down'];
 const SIDED: ReadonlySet<AttackKind> = new Set(['light', 'heavy', 'thrust']);
+/** Un coup de côté sur cinq est esquivé plutôt que gardé, d'une main inégale : trop tôt, juste, un peu tard. */
+const HOPS = [0.27, 0.13, 0.21, 0.1] as const; const HOP_EVERY = 5;
+/** Bourrade : pas avant ce délai, seulement s'ils sont deux de front ; garde levée un instant, puis clic. */
+const SHOVE = { every: 6, crowd: 2, range: 2.1, raise: 0.22, end: 0.36 } as const;
+/** Il lui faut ce temps pour voir qu'un Sourd vacille, et il n'en remarque que deux sur trois. */
+const NOTICE = 0.3;
 
 export class Bot {
   on = false;
@@ -16,10 +22,15 @@ export class Bot {
   private clock = 0;
   private draw = 0;
   private side = 1;
+  private seen = 0;
+  private shoveAt: number = SHOVE.every;
+  private shoving = -1;
+  private prey = -1;
+  private preyFor = 0;
 
   constructor(private readonly game: Game) {
     const bus = game.ctx.bus;
-    bus.on('foe:windup', (e) => { if (this.on) this.threats.push({ foe: e.foe, kind: e.kind, dir: e.dir, left: e.time }); });
+    bus.on('foe:windup', (e) => { if (this.on) this.threats.push({ foe: e.foe, kind: e.kind, dir: e.dir, left: e.time, hop: SIDED.has(e.kind) ? this.hop() : 0 }); });
     bus.on('telegraph:cancel', (e) => { this.threats = this.threats.filter((t) => t.foe.id !== e.ownerId); });
   }
   enable(on: boolean): void { this.on = on; if (!on) this.releaseAll(); }
@@ -27,8 +38,9 @@ export class Bot {
   releaseAll(): void {
     for (const k of [...this.down]) this.key(k, false);
     for (const b of [...this.mouse]) this.button(b, false);
-    this.threats.length = 0; this.draw = 0;
+    this.threats.length = 0; this.draw = 0; this.shoving = -1;
   }
+  private hop(): number { const n = ++this.seen; return n % HOP_EVERY ? 0 : HOPS[(n / HOP_EVERY) % HOPS.length] ?? 0; }
   /** Prend une unique si elle est là, sinon renforce ce qu'il possède. */
   choose(cards: readonly Card[]): Card | undefined {
     return cards.find((c) => c.kind === 'unique') ?? [...cards].sort((a, b) => b.level - a.level)[0];
@@ -43,19 +55,27 @@ export class Bot {
       const t = this.threats[i] as Threat;
       if ((t.left -= dt) < -0.1 || !t.foe.alive) this.threats.splice(i, 1);
     }
-    const foe = this.nearest();
+    const foe = this.wounded(dt) ?? this.nearest();
     this.tap('KeyE', !!foe && this.dist(foe) < 3.5 && p.skill.cooldown <= 0);
     if (!foe) { this.walk(0, 0); this.button(0, false); this.button(2, false); return; }
     const d = this.dist(foe); const sifa = this.game.ctx.stats().hero === 'sifa';
     const danger = this.danger();
     this.face(danger && SIDED.has(danger.kind) ? danger.foe : foe, dt, danger ? 14 : 8, sifa);
+    if (danger && danger.hop > 0 && p.stamina > 30) {
+      this.shoving = -1;
+      this.button(0, false); this.button(2, false); this.walk(0, this.side); this.tap('Space', danger.left < danger.hop);
+      return;
+    }
     if (danger && SIDED.has(danger.kind) && !p.exhausted) {
+      this.shoving = -1;
       this.button(0, false);
       const [x, y] = PUSH[danger.dir];
       if (p.guard.dir !== danger.dir || !p.guard.up) this.nudge(x, y);
       this.button(2, true); this.walk(0, 0); this.tap('Space', false);
       return;
     }
+    if (!danger && this.shove(dt)) return;
+    this.shoving = -1;
     this.button(2, false);
     if (danger && p.stamina > 25) {
       if (danger.left > 0.2) this.side = Math.floor(this.clock) % 2 ? 1 : -1;
@@ -77,6 +97,37 @@ export class Bot {
     this.button(0, hit);
   }
 
+  /** Lève la garde, puis pousse d'un clic ; vrai tant que le geste dure. */
+  private shove(dt: number): boolean {
+    if (this.shoving < 0) {
+      if (this.clock < this.shoveAt || this.game.ctx.player().stamina < 45 || this.crowd() < SHOVE.crowd) return false;
+      this.shoving = 0; this.shoveAt = this.clock + SHOVE.every;
+    }
+    this.shoving += dt;
+    this.walk(0, 0); this.tap('Space', false);
+    this.button(0, this.shoving > SHOVE.raise && this.shoving < SHOVE.end); this.button(2, true);
+    if (this.shoving >= SHOVE.end) { this.shoving = -1; this.button(0, false); this.button(2, false); }
+    return true;
+  }
+  /** Sourds légers à portée de bourrade, devant lui. */
+  private crowd(): number {
+    const p = this.game.ctx.player(); let n = 0;
+    for (const f of this.game.ctx.foes().list) {
+      if (!f.alive || f.kind === 'enclume' || f.kind === 'sonneur') continue;
+      const x = f.position.x - p.position.x, z = f.position.z - p.position.z, d = Math.hypot(x, z);
+      if (d < SHOVE.range && -(x * Math.sin(p.yaw) + z * Math.cos(p.yaw)) > d * 0.5) n++;
+    }
+    return n;
+  }
+  /** Sourd à achever, tout proche, une fois qu'il l'a remarqué. */
+  private wounded(dt: number): Foe | null {
+    let best: Foe | null = null; let d = 3.2;
+    for (const f of this.game.ctx.foes().list) { if (!f.alive || !f.finishable || f.id % 3 === 0) continue; const k = this.dist(f); if (k < d) { d = k; best = f; } }
+    if (!best) { this.prey = -1; return null; }
+    if (best.id !== this.prey) { this.prey = best.id; this.preyFor = 0; }
+    return (this.preyFor += dt) > NOTICE ? best : null;
+  }
+
   private dist(f: Foe): number { const p = this.game.ctx.player().position; return Math.hypot(f.position.x - p.x, f.position.z - p.z); }
   private nearest(): Foe | null {
     let best: Foe | null = null; let d = Infinity;
@@ -88,7 +139,7 @@ export class Bot {
     let best: Threat | null = null;
     for (const t of this.threats) {
       const r = t.kind === 'arrow' ? 30 : SIDED.has(t.kind) ? 3.6 : 5.5;
-      if (t.left > (SIDED.has(t.kind) ? 0.16 : 0.6) || this.dist(t.foe) > r) continue;
+      if (t.left > (t.hop > 0 ? t.hop + 0.05 : SIDED.has(t.kind) ? 0.16 : 0.6) || this.dist(t.foe) > r) continue;
       if (!best || t.left < best.left) best = t;
     }
     return best;

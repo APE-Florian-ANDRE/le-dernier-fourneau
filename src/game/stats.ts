@@ -1,37 +1,44 @@
-import type { HeroId, HeroStats, RunState } from '../core/types';
+import type { HeroId, HeroStats, NightMods, Profile, RunState } from '../core/types';
 import { ARMOR_CAP, GIFT, HERO_BASE, HERO_WEAPON } from './balance';
 import { giftLevel, weaponLevel } from './cards';
-import { applyBlessing, sumBonus } from './economy';
+import { applyBlessing, setCount, sumBonus, SURGE } from './economy';
 import { BOONS, type BoonId } from './errands';
 
-export interface StatsInput { hero: HeroId; run: RunState; upgrades: Record<string, number>; gear: readonly string[]; blessed: boolean; boons?: readonly BoonId[] }
+/** Ce que les ensembles complets réveillent en plein combat : coups embrasés, vivacité, palier d'élan. */
+export interface Surge { flame: boolean; swift: boolean; tier: number }
+export interface StatsInput { hero: HeroId; run: RunState; upgrades: Record<string, number>; equipped: Profile['equipped']; gearLevels: Profile['gearLevels']; blessed: boolean; boons?: readonly BoonId[];
+  /** Règles de la nuit. */ mods?: Readonly<NightMods>; surge?: Readonly<Surge> }
 
 /** Recalcule tout dans `out`, objet stable que le joueur peut garder en référence. */
 export function computeStats(out: HeroStats, i: StatsInput): HeroStats {
   Object.assign(out, HERO_BASE[i.hero]);
-  const b = sumBonus(i.upgrades, i.gear);
+  const b = sumBonus(i.upgrades, i.equipped, i.gearLevels);
   const g = (id: Parameters<typeof giftLevel>[1]) => giftLevel(i.run, id);
+  const s = i.surge, on = (id: Parameters<typeof setCount>[1]) => setCount(i.equipped, id) >= 3;
+  const swift = s?.swift === true && on('guetteur');
   const w = Math.max(0, weaponLevel(i.run, 'arme_heros') - 1);
   out.maxHp += b.hp + GIFT.coeurHp * g('coeur');
   out.maxStamina += b.stamina + GIFT.souffleStamina * g('souffle');
   out.staminaRegen *= 1 + b.regen + GIFT.souffleRegen * g('souffle');
-  out.armor = Math.min(ARMOR_CAP, out.armor + b.armor + GIFT.cuirArmor * g('cuir_bouilli'));
-  out.speed *= 1 + b.speed + GIFT.pasSpeed * g('pas_leger');
-  out.runCost *= 1 - GIFT.pasRunCost * g('pas_leger');
+  out.armor = Math.min(ARMOR_CAP, out.armor + b.armor + GIFT.cuirArmor * g('cuir_bouilli') + (s && s.tier > 0 && on('sourd') ? SURGE.tierArmor * s.tier : 0));
+  out.speed *= 1 + b.speed + GIFT.pasSpeed * g('pas_leger') + (swift ? SURGE.swiftSpeed : 0);
+  out.runCost *= (1 - GIFT.pasRunCost * g('pas_leger')) * (1 - b.run);
   out.damage *= (1 + b.damage + GIFT.poingDamage * g('poing')) * (1 + HERO_WEAPON.damage * w);
   out.reach *= 1 + b.reach + GIFT.allongeReach * g('allonge') + HERO_WEAPON.reach * w;
-  out.swingTime *= 1 - HERO_WEAPON.haste * w;
+  out.swingTime *= (1 - HERO_WEAPON.haste * w) * (1 - b.haste) * (swift ? 1 - SURGE.swiftHaste : 1);
   out.parryWindow += b.parry;
   out.guardEfficiency *= 1 + b.guard;
   out.skillCooldown *= 1 - b.skill;
-  out.flaming = i.run.weapons.some((k) => k.unique === 'lame_mere_fonte');
+  out.flaming = i.run.weapons.some((k) => k.unique === 'lame_mere_fonte') || (s?.flame === true && on('fondeur'));
   if (i.blessed) applyBlessing(out);
   for (const b of i.boons ?? []) BOONS[b].apply(out);
+  // Les niveaux donnent des demi-points : les jauges restent entières.
+  out.maxHp = Math.round(out.maxHp * (i.mods?.heroHp ?? 1)); out.maxStamina = Math.round(out.maxStamina * (i.mods?.stamina ?? 1));
   return out;
 }
 
 /** Multiplicateurs appliqués aux armes automatiques. */
 export function arsenalPower(i: StatsInput): { damage: number; area: number } {
-  const b = sumBonus(i.upgrades, i.gear);
+  const b = sumBonus(i.upgrades, i.equipped, i.gearLevels);
   return { damage: 1 + b.damage + GIFT.poingDamage * giftLevel(i.run, 'poing'), area: 1 + GIFT.allongeArea * giftLevel(i.run, 'allonge') };
 }

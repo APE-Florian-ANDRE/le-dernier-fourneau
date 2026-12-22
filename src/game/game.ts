@@ -5,7 +5,7 @@ import { EventBus } from '../core/events';
 import { mulberry32 } from '../core/math';
 import type { Audio, Card, Ctx, FoeSystem, Fx, GameActions, HeroId, LevelId, NightDirector, NightSpec, PlayerSystem, Settings, Ui } from '../core/types';
 import { createAudio } from '../audio';
-import { createDirector, createFoes, NIGHTS } from '../foes';
+import { createDirector, createFoes, NIGHTS, VIGIL_SPEC } from '../foes';
 import { createFx } from '../fx';
 import { createPlayer } from '../player';
 import { createUi } from '../ui';
@@ -24,7 +24,7 @@ import { VillageTalk } from './village';
 export type Phase = 'loading' | 'title' | 'village' | 'night' | 'report';
 type Mood = Parameters<Audio['setMood']>[0];
 /** Écrans derrière lesquels le village continue de vivre. */
-const LIVE_PANELS: ReadonlySet<string> = new Set(['play', 'dialog', 'shop', 'chest', 'nights', 'anvil']);
+const LIVE_PANELS: ReadonlySet<string> = new Set(['play', 'dialog', 'shop', 'chest', 'nights', 'anvil', 'gear', 'journal']);
 
 export class Game {
   phase: Phase = 'loading';
@@ -73,6 +73,7 @@ export class Game {
       scene, camera, bus: new EventBus(), assets: new AssetLibrary(), settings,
       level: () => this.places.current(), player: () => this.player, foes: () => this.foes, stats: () => this.progress.stats(),
       rng: () => this.random(),
+      mods: () => this.progress.mods(),
     };
     this.ctx = ctx;
     // La progression d'abord : elle recopie les réglages sauvegardés dans ctx.settings.
@@ -125,7 +126,7 @@ export class Game {
       pick: (c) => this.pick(c),
       reroll: () => { const c = this.progress.reroll(); if (c) this.ui.show('cards', { cards: c }); },
       banish: (c) => { const l = this.progress.banish(c); if (l) this.ui.show('cards', { cards: l }); },
-      closePanel: () => this.resume(),
+      closePanel: () => this.closePanel(),
       applySettings: (s) => this.applySettings(s),
     };
   }
@@ -143,6 +144,11 @@ export class Game {
     if (this.phase !== 'night' && this.phase !== 'village') return;
     this.ui.show('play');
     this.lock.request();
+  }
+  /** En pleine nuit, le journal et l'équipement ne s'ouvrent que depuis la pause : les fermer y ramène. */
+  private closePanel(): void {
+    const s = this.ui.screen;
+    if (this.phase === 'night' && (s === 'journal' || s === 'gear')) this.ui.show('pause'); else this.resume();
   }
   private pause(): void {
     if (this.busy || this.ui.screen !== 'play' || (this.phase !== 'night' && this.phase !== 'village')) return;
@@ -190,12 +196,13 @@ export class Game {
   private async toTitle(): Promise<void> {
     this.lock.release();
     if (this.phase === 'title') { this.ui.show('title'); return; }
+    if (this.leaveVigil()) return;
     if (this.progress.inRun && this.night) this.progress.endRun(false, this.night.index);
     if (await this.travel('village')) this.enterTitle();
   }
 
   async toVillage(): Promise<void> {
-    if (this.busy) return;
+    if (this.busy || this.leaveVigil()) return;
     this.lock.request();
     const back = this.phase === 'night' || this.phase === 'report';
     if (this.progress.inRun && this.night) this.progress.endRun(false, this.night.index);
@@ -208,9 +215,18 @@ export class Game {
     this.timers.after(0.8, () => { if (this.phase === 'village' && this.ui.screen === 'play') this.talk.arrive(); });
   }
 
+  /** La veille ne se gagne pas : on la quitte en passant par le bilan, qui paie les vagues tenues. */
+  private get vigil(): boolean { return this.night === VIGIL_SPEC; }
+  private leaveVigil(): boolean {
+    if (this.busy || this.phase !== 'night' || !this.vigil) return false;
+    this.finish(false);
+    return true;
+  }
+
   async startNight(n: number, force = false): Promise<void> {
-    const spec = NIGHTS.find((k) => k.index === n);
-    if (this.busy || !spec || (!force && n > this.progress.profile.nightsWon + 1)) return;
+    const vigil = n === VIGIL_SPEC.index, spec = vigil ? VIGIL_SPEC : NIGHTS.find((k) => k.index === n);
+    const open = vigil ? this.progress.unlocked('veille') : n <= this.progress.profile.nightsWon + 1;
+    if (this.busy || !spec || (!force && !open)) return;
     this.lock.request();
     if (this.progress.inRun && this.night) this.progress.endRun(false, this.night.index);
     if (!(await this.travel('forge'))) return;
@@ -247,10 +263,13 @@ export class Game {
   private listen(): void {
     const b = this.ctx.bus;
     b.on('hitstop', (e) => this.warp.hitstop(e.ms));
+    b.on('slowmo', (e) => this.warp.slowmo(e.rate, e.time));
     b.on('level:up', () => { this.levelUps++; this.cardDelay = Math.max(this.cardDelay, FLOW.cardDelay); });
     b.on('foe:death', (e) => { if (e.foe.kind !== 'sonneur') return;
       // La nuit est gagnée : aucune carte ne doit couper sa chute.
-      if (this.player.alive) { this.settled = true; this.levelUps = 0; }
+      // En veille, elle continue : les cartes attendent seulement qu'il soit à terre.
+      if (this.vigil) this.cardDelay = Math.max(this.cardDelay, FLOW.bossHold + FLOW.bossEase + FLOW.cardDelay);
+      else if (this.player.alive) { this.settled = true; this.levelUps = 0; }
       this.warp.slow(FLOW.bossSlow, FLOW.bossHold, FLOW.bossEase);
     });
     b.on('player:death', () => this.onDeath());
@@ -268,10 +287,20 @@ export class Game {
     addEventListener('keydown', (e) => {
       this.audio.unlock();
       // Avec la souris capturée, Échap est avalée par le navigateur et la perte de capture met en pause.
-      if (e.code === 'Escape' && !e.defaultPrevented && !e.repeat) this.pause();
+      if (e.defaultPrevented || e.repeat) return;
+      const s = this.ui.screen;
+      if (e.code === 'Escape') { if (s === 'journal' || s === 'gear') this.closePanel(); else this.pause(); }
+      else if (e.code === 'KeyJ' && !e.ctrlKey && !e.metaKey && !e.altKey) this.toggleJournal();
     });
     addEventListener('pointerdown', () => this.audio.unlock());
     this.gfx.renderer.domElement.addEventListener('webglcontextlost', (e: Event) => { e.preventDefault(); this.pause(); });
+  }
+
+  /** Touche J, au village seulement : ouvre le journal, ou le referme. */
+  private toggleJournal(): void {
+    if (this.busy || this.phase !== 'village') return;
+    if (this.ui.screen === 'journal') this.closePanel();
+    else if (this.ui.screen === 'play') { this.lock.release(); this.ui.show('journal'); }
   }
 
   private onDeath(): void {
@@ -411,6 +440,8 @@ export class Game {
       case 'night': {
         if (!this.player.alive) return 'silence';
         const s = this.director.state;
+        // En veille, Vorgar passe au milieu d'une vague : le directeur ne change pas d'état, la musique si.
+        if (s === 'wave' && this.vigil && this.foes.list.some((f) => f.alive && f.kind === 'sonneur')) return 'boss';
         return s === 'wave' ? 'combat' : s === 'boss' ? 'boss' : s === 'dawn' || s === 'done' ? 'dawn' : 'calm';
       }
     }

@@ -8,7 +8,12 @@ import { TimeWarp } from '../src/game/timewarp';
 import { createPlayer } from '../src/player';
 import { CameraRig, VIEW_LIMIT } from '../src/player/camerarig';
 import type { Movement } from '../src/player/movement';
-import { fakeWorld } from './aide';
+import { Bank } from '../src/audio/bank';
+import { createFx } from '../src/fx';
+import { eliteName, milestone, tracked, waveLabel } from '../src/ui/hud/texts';
+import { Tips, TIPS_KEY } from '../src/ui/hud/tips';
+import type { Foe, PlayerSystem, QuestView } from '../src/core/types';
+import { FakeFoe, fakeWorld, MemoryStore } from './aide';
 
 const DIRS: Dir[] = ['left', 'right', 'up', 'down'];
 function worst(shake: 0 | 0.5 | 1, sway: boolean) {
@@ -84,5 +89,53 @@ describe('banc', () => {
   it('repartir du banc par un autre chemin remet debout tout de suite', () => {
     const { hero, step } = sit(); step(); hero.teleport(new THREE.Vector3(), 0); expect(hero.eye.y).toBeCloseTo(STAND, 6); expect(step()).toBeCloseTo(STAND, 6);
     hero.teleport(bench, 0); hero.setCombat(true); expect(step()).toBeCloseTo(STAND, 6); hero.dispose();
+  });
+});
+
+describe('retours en jeu', () => {
+  afterAll(() => { vi.restoreAllMocks(); });
+  it('compte des vagues, noms des élites et quêtes suivies', () => {
+    expect(waveLabel(7, 0)).toBe('Vague 7'); expect(waveLabel(2, 5)).toBe('Vague 2 sur 5'); expect(eliteName('enclume', 'ardent')).toBe('Porte-enclume ardent');
+    const q = (id: string, state: QuestView['state']): QuestView => ({ id, state, npc: 'maud', title: id, text: '', goalText: '', count: 0, goal: 1, reward: '', step: 1, steps: 4 });
+    expect(tracked([q('a', 'active'), q('b', 'offerte'), q('c', 'prete'), q('d', 'active')], 'd').map((x) => x.id)).toEqual(['d', 'a']);
+    let shown = 0; for (let n = 1; n <= 60; n++) if (milestone(n, 60, n === 60)) shown++;
+    expect(shown).toBe(4); expect(milestone(2, 3, false)).toBe(true);
+  });
+  it('chaque geste nouveau est expliqué une fois, au bon moment, et retenu d’une partie à l’autre', () => {
+    const { ctx, foes } = fakeWorld(), store = new MemoryStore();
+    Object.assign(ctx.player(), { guard: { up: false, dir: 'up', since: 0 } } satisfies Partial<PlayerSystem>);
+    const run = (t: Tips, s: number): string[] => { const out: string[] = []; for (let i = 0; i < s * 20; i++) { t.update(0.05, true); if (t.current && out.at(-1) !== t.current) out.push(t.current); } return out; };
+    const tips = new Tips(ctx, store); tips.start(true); expect(run(tips, 10)).toEqual([]);
+    const foe = new FakeFoe(ctx.bus, 2, 0); (foe as { finishable?: boolean }).finishable = true; foes.push(foe);
+    expect(run(tips, 1)).toEqual(['achever']);
+    ctx.bus.emit('player:execute', { foe: foe as Foe, point: foe.position, heal: 4 }); expect(tips.ok).toBe(true);
+    ctx.bus.emit('player:combo', { count: 6, tier: 1, lost: false });
+    expect(run(tips, 40)).toEqual(['achever', 'elan']);
+    ctx.bus.emit('player:shove', { hits: 1 });
+    expect(JSON.parse(store.getItem(TIPS_KEY)!)).toEqual(['achever', 'elan', 'bourrade']);
+    const again = new Tips(ctx, store); again.start(false); ctx.bus.emit('player:combo', { count: 6, tier: 1, lost: false }); expect(run(again, 30)).toEqual([]);
+    store.setItem(TIPS_KEY, '{abîmé'); expect(() => new Tips(ctx, store)).not.toThrow();
+  });
+  it('les effets ne touchent ni à la caméra ni à l’aléa du jeu, et le sang coupé reste coupé', () => {
+    const { ctx } = fakeWorld(); ctx.settings.blood = 'off'; ctx.rng = () => { throw new Error('aléa du jeu consommé'); };
+    const fx = createFx(ctx), at = new THREE.Vector3(0, 1.2, -1.5), foe = new FakeFoe(ctx.bus, 0, -1.5) as Foe;
+    const pose = (): number[] => [...ctx.camera.position.toArray(), ...ctx.camera.quaternion.toArray(), ctx.camera.fov], before = pose();
+    fx.update(1 / 60, 0);
+    const pools = ctx.scene.children.filter((o) => o.name === 'fx_particules');
+    ctx.bus.emit('player:execute', { foe, point: at, heal: 4 }); fx.update(1 / 60, 0);
+    expect(pools.map((o) => o.visible)).toEqual([false, true]);
+    ctx.bus.emit('player:perfect', { at }); ctx.bus.emit('player:shove', { hits: 2 }); ctx.bus.emit('player:combo', { count: 26, tier: 3, lost: false }); ctx.bus.emit('elite:burst', { at, radius: 3 });
+    fx.update(1 / 60, 0); expect(pose()).toEqual(before);
+    ctx.settings.blood = 'full'; ctx.bus.emit('settings:changed', {}); ctx.bus.emit('player:execute', { foe, point: at, heal: 4 }); fx.update(1 / 60, 0);
+    expect(pools[0]!.visible).toBe(true); fx.clear();
+  });
+  it('les nouveaux sons se fabriquent, audibles et sans valeur folle', () => {
+    vi.stubGlobal('AudioBuffer', class { data: Float32Array; constructor(o: { length: number }) { this.data = new Float32Array(o.length); } getChannelData(): Float32Array { return this.data; } });
+    const bank = new Bank();
+    for (const n of ['instant', 'elan', 'bourrade', 'acheve', 'plume', 'sangle'] as const) {
+      const d = bank.variant(n, 0, true)!.getChannelData(0); let top = 0; for (const x of d) top = Math.max(top, Math.abs(x));
+      expect(top, n).toBeGreaterThan(0.5); expect(top, n).toBeLessThanOrEqual(1); expect(d.every(Number.isFinite), n).toBe(true);
+    }
+    vi.unstubAllGlobals();
   });
 });
