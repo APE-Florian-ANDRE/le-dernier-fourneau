@@ -1,0 +1,133 @@
+/** Réglages des Sourds : tout ce qui se règle à la main est ici. */
+import type { AttackKind, FoeClip, FoeKind, ModelId } from '../core/types';
+
+export type Shape = 'melee' | 'slam' | 'ring' | 'leap' | 'bolt' | 'bell';
+
+export interface AttackSpec {
+  name: string; shape: Shape; clip: FoeClip; kind: AttackKind;
+  /** Durée d'annonce : le coup tombe exactement à la fin. */
+  windup: number;
+  recover: number;
+  /** Distance au héros permettant de déclencher le coup. */
+  min: number; range: number;
+  /** Portée réelle au moment de l'impact (rayon pour slam, ring et bell, longueur pour leap). */
+  reach: number;
+  /** Cosinus du demi-angle touché devant le Sourd. */
+  arc: number;
+  damage: number;
+  /** Poids de tirage : haut, bas, côté de l'arme, revers. */
+  dirs: readonly [number, number, number, number];
+  /** Pas en avant au moment du coup (m/s). */
+  lunge: number;
+  /** Instant de l'impact dans le clip (0-1). */
+  impactAt: number;
+  unblockable?: boolean;
+}
+
+export interface FoeSpec {
+  model: ModelId; name: string;
+  hp: number; radius: number; height: number; mass: number;
+  walk: number; run: number; turn: number;
+  /** Distance de menace quand le Sourd n'a pas de jeton d'attaque. */
+  ring: number;
+  /** Repos entre deux attaques : minimum, maximum (s). */
+  rest: readonly [number, number];
+  /** Dégâts d'un coup unique qui interrompent un armement. Infinity : seule la parade l'arrête. */
+  poise: number;
+  /** Multiplie la durée des chancellements. */
+  staggerK: number;
+  /** Multiplie la durée de la peur. 0 : insensible. */
+  fearK: number;
+  /** Vitesses au sol pour lesquelles Walk et Run ont été animés. */
+  clipWalk: number; clipRun: number;
+  attacks: Record<string, AttackSpec>;
+}
+
+const COS60 = 0.5;
+const melee = (a: Partial<AttackSpec> & Pick<AttackSpec, 'name' | 'windup' | 'recover' | 'range' | 'reach' | 'damage'>): AttackSpec => ({
+  shape: 'melee', clip: 'Attack_A', kind: 'light', min: 0, arc: COS60, dirs: [2, 1, 4, 2], lunge: 2.2, impactAt: 0.5, ...a,
+});
+
+export const SPECS: Record<FoeKind, FoeSpec> = {
+  rodeur: {
+    model: 'f_rodeur', name: 'Rôdeur', hp: 30, radius: 0.36, height: 1.75, mass: 0.8,
+    walk: 1.9, run: 4.5, turn: 9, ring: 3.3, rest: [1.3, 2.6], poise: 1, staggerK: 1.15, fearK: 1.2, clipWalk: 1.5, clipRun: 4.2,
+    attacks: { lame: melee({ name: 'lame', windup: 0.55, recover: 0.6, range: 1.9, reach: 2.25, damage: 8, dirs: [1, 1, 5, 3], lunge: 3 }) },
+  },
+  piocheur: {
+    model: 'f_piocheur', name: 'Piocheur', hp: 48, radius: 0.4, height: 1.85, mass: 1,
+    walk: 1.5, run: 3.3, turn: 6, ring: 3.6, rest: [1.5, 3], poise: 11, staggerK: 1, fearK: 1, clipWalk: 1.4, clipRun: 3.6,
+    attacks: {
+      pic: melee({ name: 'pic', windup: 0.7, recover: 0.75, range: 2.05, reach: 2.4, damage: 13, kind: 'heavy', dirs: [4, 1, 3, 2] }),
+      // Second coup, seulement si le héros est resté à portée.
+      reprise: melee({ name: 'reprise', windup: 0.5, recover: 0.95, range: 2.5, reach: 2.4, damage: 10, dirs: [1, 1, 4, 4] }),
+    },
+  },
+  arbaletrier: {
+    model: 'f_arbaletrier', name: 'Arbalétrier', hp: 34, radius: 0.36, height: 1.8, mass: 0.85,
+    walk: 1.6, run: 3.4, turn: 6, ring: 13, rest: [2.4, 4], poise: 1, staggerK: 1.1, fearK: 1.2, clipWalk: 1.5, clipRun: 3.8,
+    attacks: {
+      trait: melee({ name: 'trait', shape: 'bolt', clip: 'Attack_B', kind: 'arrow', windup: 0.9, recover: 0.8, min: 5, range: 18, reach: 30, damage: 12, dirs: [1, 0, 0, 0], lunge: 0 }),
+      crosse: melee({ name: 'crosse', windup: 0.6, recover: 0.8, range: 1.7, reach: 1.95, damage: 6, dirs: [0, 1, 3, 3], lunge: 1.5 }),
+    },
+  },
+  fouisseur: {
+    model: 'f_fouisseur', name: 'Fouisseur', hp: 40, radius: 0.5, height: 0.95, mass: 0.95,
+    walk: 2.6, run: 5.6, turn: 8, ring: 5.2, rest: [2, 3.4], poise: 9, staggerK: 1.2, fearK: 1.4, clipWalk: 1.8, clipRun: 5,
+    attacks: {
+      bond: melee({ name: 'bond', shape: 'leap', clip: 'Attack_B', kind: 'leap', windup: 0.8, recover: 1.05, min: 1.9, range: 4.3, reach: 4, damage: 14, dirs: [1, 0, 0, 0], lunge: 0 }),
+      morsure: melee({ name: 'morsure', windup: 0.55, recover: 0.7, range: 1.8, reach: 2, damage: 8, dirs: [0, 1, 0, 0], lunge: 2 }),
+    },
+  },
+  enclume: {
+    model: 'f_enclume', name: 'Porte-enclume', hp: 150, radius: 0.66, height: 2.4, mass: 3,
+    walk: 1.4, run: 2.1, turn: 2.6, ring: 4.6, rest: [1.2, 2.2], poise: 34, staggerK: 0.7, fearK: 0.4, clipWalk: 1.3, clipRun: 2.2,
+    attacks: {
+      bloc: melee({ name: 'bloc', shape: 'slam', clip: 'Attack_B', kind: 'slam', windup: 1.1, recover: 1.5, range: 4, reach: 3.2, damage: 30, dirs: [1, 0, 0, 0], lunge: 0, unblockable: true }),
+      chaine: melee({ name: 'chaine', windup: 0.95, recover: 1.15, range: 2.9, reach: 3.3, damage: 20, kind: 'heavy', dirs: [0, 0, 3, 2], lunge: 1 }),
+    },
+  },
+  sonneur: {
+    model: 'f_sonneur', name: 'Vorgar, le Sonneur', hp: 620, radius: 0.75, height: 2.9, mass: 7,
+    walk: 1.7, run: 3, turn: 3.6, ring: 3, rest: [0.7, 1.3], poise: Infinity, staggerK: 0.6, fearK: 0, clipWalk: 1.4, clipRun: 2.8,
+    attacks: {
+      battant: melee({ name: 'battant', windup: 0.9, recover: 0.8, range: 3, reach: 3.5, damage: 20, kind: 'heavy', dirs: [3, 1, 3, 3], lunge: 2.4 }),
+      cercle: melee({ name: 'cercle', shape: 'ring', clip: 'Attack_B', kind: 'spin', windup: 1.1, recover: 1.1, range: 3.8, reach: 4, damage: 28, dirs: [0, 0, 1, 0], lunge: 0, unblockable: true }),
+      cloche: melee({ name: 'cloche', shape: 'bell', clip: 'Stagger', kind: 'area', windup: 2.6, recover: 1, range: 99, reach: 10, damage: 6, dirs: [1, 0, 0, 0], lunge: 0, impactAt: 0.9, unblockable: true }),
+    },
+  },
+};
+
+/** Règles communes au groupe. */
+export const PACK = {
+  /** Jetons d'attaque, chef compris. */
+  attackers: 3,
+  /** Nuit 1 : deux attaquants seulement. */
+  attackersEasy: 2, easyBelow: 0.95,
+  /** Écart minimal entre deux armements, pour que chaque coup reste lisible. */
+  windupGap: 0.32,
+  /** Pire délai avant qu'un Sourd avec jeton abandonne sa charge. */
+  engageMax: 4,
+  /** Un Sourd hors du champ de vision attend plus longtemps avant de frapper. */
+  behindChance: 0.3,
+  /** Chancellement après une parade réussie. */
+  parryStagger: 1.5,
+  /** Dégâts reçus par seconde de brûlure. */
+  burnDps: 4,
+  boltSpeed: 23,
+  /** Immobile ou injoignable au-delà de ce délai : renvoyé à une porte. */
+  stuckAfter: 6,
+  corpseTime: 3.2, corpseMax: 14,
+};
+
+export const BOSS = {
+  calls: [0.66, 0.33] as const, called: 4,
+  /** Dégâts à infliger pendant la sonnerie pour l'interrompre (multipliés par la dureté). */
+  bellBreak: 42, bellBreakStagger: 2.4,
+  /** Étourdissement si la sonnerie aboutit. */
+  daze: 1.1,
+  /** Intervalles par phase : coup circulaire, cloche (Infinity : jamais hors appel). */
+  ringEvery: [13, 9, 6.5] as const, bellEvery: [Infinity, 24, 18] as const,
+  /** Nombre de coups enchaînés et facteur d'armement par phase. */
+  combo: [1, 2, 3] as const, tempo: [1, 0.9, 0.8] as const,
+};

@@ -1,0 +1,217 @@
+/** Population des Sourds : apparition, mise à jour, contacts, cadavres, déroute. */
+import * as THREE from 'three';
+import type { Ctx, Foe, FoeKind, FoeSystem, GateId } from '../core/types';
+import { damp } from '../core/math';
+import { PACK } from './specs';
+import { BodyPool } from './body';
+import { Bolts } from './bolts';
+import { Tokens, distXZ, type Pack } from './shared';
+import { FoeUnit } from './unit';
+import { advance } from './attacks';
+import { think } from './brain';
+
+const GATES: readonly GateId[] = ['col', 'galerie', 'corniche'];
+/** Renforts appelés par le chef, au premier puis au second appel. */
+const CALLED: readonly (readonly FoeKind[])[] = [['rodeur', 'piocheur', 'rodeur', 'piocheur'], ['piocheur', 'fouisseur', 'arbaletrier', 'fouisseur']];
+const HERO_GAP = 0.5, MAX_ALIVE = 28;
+
+export class Foes implements FoeSystem, Pack {
+  /** Vivants seulement ; les morts passent dans `corpses` à l'image suivante. */
+  readonly units: FoeUnit[] = [];
+  readonly tokens = new Tokens();
+  readonly bolts: Bolts;
+  private corpses: FoeUnit[] = [];
+  private pool: BodyPool;
+  private queue: { kind: FoeKind; in: number; hardness: number }[] = [];
+  private frame = 0;
+  private dazed = 0; private breath = 0;
+
+  constructor(readonly ctx: Ctx) {
+    this.pool = new BodyPool(ctx.assets, ctx.scene);
+    this.bolts = new Bolts(ctx);
+  }
+
+  get list(): readonly Foe[] { return this.units; }
+  aliveCount(): number {
+    let n = 0;
+    for (const u of this.units) if (u.alive) n++;
+    return n + this.queue.length;
+  }
+
+  spawn(kind: FoeKind, at: THREE.Vector3, hardness = 1): Foe {
+    const u = new FoeUnit(kind, at, hardness, this.pool.take(kind), this);
+    this.tokens.limit = hardness < PACK.easyBelow ? PACK.attackersEasy : PACK.attackers;
+    if (kind === 'sonneur') this.tokens.setBoss(u.id);
+    // Les bêtes de sape sortent du sol.
+    if (kind === 'fouisseur') u.body.sink = 1.1;
+    this.units.push(u);
+    u.body.update(0, 0, u.position, u.heading, 0, false, false, true);
+    this.ctx.bus.emit('foe:spawn', { foe: u });
+    return u;
+  }
+
+  near(p: THREE.Vector3, r: number): Foe[] {
+    const out: Foe[] = [];
+    for (const u of this.units) if (u.alive && distXZ(u.position, p) <= r + u.radius) out.push(u);
+    return out;
+  }
+
+  call(boss: FoeUnit, count: number): void {
+    const kinds = CALLED[Math.min(CALLED.length, Math.max(1, boss.calls)) - 1];
+    const room = Math.min(count, MAX_ALIVE - this.aliveCount());
+    for (let i = 0; i < room; i++) this.queue.push({ kind: kinds[i % kinds.length], in: 0.8 + i * 0.5, hardness: boss.hardness });
+  }
+
+  /** Souffle coupé : ni coup ni garde, pas lourds. La caméra reste libre. */
+  daze(seconds: number): void {
+    const hero = this.ctx.player();
+    if (!hero.alive) return;
+    if (this.dazed <= 0) this.breath = hero.stamina;
+    this.dazed = Math.max(this.dazed, seconds);
+  }
+  private dazeStep(dt: number): void {
+    if (this.dazed <= 0) return;
+    const hero = this.ctx.player();
+    this.dazed -= dt;
+    const over = this.dazed <= 0;
+    // Reflect.set : sans effet, et sans exception, si le héros n'expose qu'un accesseur en lecture.
+    Reflect.set(hero, 'stamina', over ? Math.max(30, this.breath * 0.6) : 0);
+    Reflect.set(hero, 'exhausted', !over);
+    const k = Math.exp(-5 * dt);
+    hero.velocity.x *= k; hero.velocity.z *= k;
+  }
+
+  /** Porte la plus éloignée du héros, avec un peu d'aléa ; null si le niveau n'en a pas. */
+  private farGate(): THREE.Vector3 | null {
+    const gates = this.ctx.level().gates, h = this.ctx.player().position;
+    let best: THREE.Vector3 | null = null, score = -1;
+    for (const id of GATES) for (const p of gates[id] ?? []) {
+      const s = distXZ(p, h) + this.ctx.rng() * 9;
+      if (s > score) { score = s; best = p; }
+    }
+    return best;
+  }
+  private nearGate(from: THREE.Vector3): THREE.Vector3 | null {
+    const gates = this.ctx.level().gates;
+    let best: THREE.Vector3 | null = null, score = Infinity;
+    for (const id of GATES) for (const p of gates[id] ?? []) { const d = distXZ(p, from); if (d < score) { score = d; best = p; } }
+    return best;
+  }
+
+  rout(): void {
+    this.queue.length = 0;
+    for (const u of this.units) {
+      if (!u.alive) continue;
+      u.aim.copy(this.nearGate(u.position) ?? u.position);
+      // flee() n'écrit pas aim : la destination tient jusqu'à la sortie.
+      u.flee();
+    }
+  }
+
+  clear(): void {
+    this.queue.length = 0;
+    for (const u of this.units) { if (u.alive && u.attack) this.ctx.bus.emit('telegraph:cancel', { ownerId: u.id }); u.alive = false; this.pool.give(u.body); }
+    for (const u of this.corpses) this.pool.give(u.body);
+    this.units.length = this.corpses.length = 0;
+    this.tokens.clear(); this.bolts.clear();
+    if (this.dazed > 0) { this.dazed = 1e-6; this.dazeStep(1); }
+  }
+
+  update(dt: number, time: number): void {
+    if (dt <= 0) return;
+    dt = Math.min(dt, 0.1);
+    this.frame++;
+    this.tokens.update(dt);
+    this.callStep(dt);
+    this.sweep();
+    const hero = this.ctx.player();
+    // Longueur figée : un Sourd apparu pendant la boucle attend l'image suivante.
+    for (let i = 0, n = this.units.length; i < n; i++) {
+      const u = this.units[i];
+      if (!u.alive) continue;
+      const dist = distXZ(u.position, hero.position);
+      if (u.state === 'move' || u.state === 'fear' || u.state === 'rout') think(u, dt, dist, time);
+      else if (u.state === 'windup' || u.state === 'leap' || u.state === 'recover') advance(u, dt);
+      if (u.body.sink > 0 && u.alive) u.body.sink = u.body.sink < 0.01 ? 0 : damp(u.body.sink, 0, 4, dt);
+      u.step(dt, time, dist, this.mixNow(u, dist));
+      if (u.state === 'rout') this.routStep(u, dist); else this.unstick(u, dt, dist);
+    }
+    this.contacts();
+    for (const u of this.corpses) { const d = distXZ(u.position, hero.position); u.step(dt, time, d, u.t < 2 && this.mixNow(u, d)); }
+    this.bolts.update(dt);
+    this.dazeStep(dt);
+  }
+
+  /** Mixer à chaque image de près ou pendant un coup, une image sur deux ou trois au loin. */
+  private mixNow(u: FoeUnit, dist: number): boolean {
+    if (dist < 13 || u.state === 'windup' || u.state === 'leap') return true;
+    return (this.frame + u.id) % (dist < 24 ? 2 : 3) === 0;
+  }
+
+  private callStep(dt: number): void {
+    for (let i = this.queue.length - 1; i >= 0; i--) {
+      const q = this.queue[i];
+      if ((q.in -= dt) > 0) continue;
+      this.queue.splice(i, 1);
+      const at = this.farGate();
+      if (at) this.spawn(q.kind, at, q.hardness);
+    }
+  }
+
+  /** Range les morts et rend les corps au stock. */
+  private sweep(): void {
+    for (let i = this.units.length - 1; i >= 0; i--) {
+      const u = this.units[i];
+      if (u.alive) continue;
+      this.units.splice(i, 1);
+      this.tokens.release(u.id);
+      if (u.kind === 'sonneur') this.tokens.setBoss(-1);
+      if (u.gone) this.pool.give(u.body); else this.corpses.push(u);
+    }
+    for (let i = this.corpses.length - 1; i >= 0; i--) {
+      if (!this.corpses[i].gone) continue;
+      this.pool.give(this.corpses[i].body);
+      this.corpses.splice(i, 1);
+    }
+    for (let i = 0, extra = this.corpses.length - PACK.corpseMax; i < extra; i++) this.corpses[i].span = Math.min(this.corpses[i].span, this.corpses[i].t);
+  }
+
+  private routStep(u: FoeUnit, dist: number): void {
+    const out = distXZ(u.position, u.aim) < 1.6;
+    if (!out && u.t < u.span && !(u.t > 3 && dist > 30)) return;
+    u.alive = false; u.gone = true;
+  }
+
+  /** Immobile ou injoignable loin du héros : ressort par une porte. Jamais sous ses yeux. */
+  private unstick(u: FoeUnit, dt: number, dist: number): void {
+    const moved = distXZ(u.position, u.anchor);
+    const close = dist < u.spec.ring + 3.5 || (u.kind === 'arbaletrier' && u.seesHero && dist < 18);
+    if (moved > 1.6 || close || u.busy || !this.ctx.player().alive) { u.anchor.copy(u.position); u.stuck = 0; return; }
+    u.stuck += dt;
+    if (u.stuck < PACK.stuckAfter) return;
+    if (u.seesHero && dist < 12) { u.orbit = -u.orbit; u.stuck = PACK.stuckAfter - 2; return; }
+    const at = this.farGate();
+    if (at) { u.drop(); u.place(at); u.thinkIn = 0; } else u.stuck = 0;
+  }
+
+  /** Corps solides : ni superposés entre eux, ni dans le héros. */
+  private contacts(): void {
+    const L = this.units, h = this.ctx.player().position;
+    for (let i = 0; i < L.length; i++) {
+      const a = L[i];
+      if (!a.alive || a.state === 'leap') continue;
+      const hx = a.position.x - h.x, hz = a.position.z - h.z, hr = a.radius + HERO_GAP, hd = Math.hypot(hx, hz);
+      if (hd < hr && hd > 1e-3 && Math.abs(a.position.y - h.y) < 2) { a.position.x += hx / hd * (hr - hd) * 0.5; a.position.z += hz / hd * (hr - hd) * 0.5; }
+      for (let j = i + 1; j < L.length; j++) {
+        const b = L[j];
+        if (!b.alive || b.state === 'leap') continue;
+        const r = a.radius + b.radius, dx = b.position.x - a.position.x, dz = b.position.z - a.position.z, d2 = dx * dx + dz * dz;
+        if (d2 >= r * r) continue;
+        const d = Math.sqrt(d2), nx = d > 1e-3 ? dx / d : 1, nz = d > 1e-3 ? dz / d : 0;
+        const over = (r - d) * 0.4, ma = a.spec.mass, mb = b.spec.mass, k = over / (ma + mb);
+        a.position.x -= nx * k * mb; a.position.z -= nz * k * mb;
+        b.position.x += nx * k * ma; b.position.z += nz * k * ma;
+      }
+    }
+  }
+}
