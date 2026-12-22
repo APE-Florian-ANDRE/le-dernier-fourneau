@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Card } from '../src/core/types';
 import { HERO_BASE, xpToNext } from '../src/game/balance';
-import { EVENT_COST, GEAR, UPGRADES } from '../src/game/economy';
+import { CHEST_GEAR, EVENT_COST, UPGRADES } from '../src/game/economy';
 import { BROKEN_KEY, cleanSave, defaultProfile, loadSave, SAVE_KEY, writeSave } from '../src/game/profile';
 import { ProgressImpl } from '../src/game/progress';
 import { defeatHint, emptyLog } from '../src/game/report';
@@ -70,7 +70,7 @@ describe('village', () => {
   it('coffre : payant, puis doublon remboursé', () => {
     const { p } = setup(); expect(p.openChest()).toBeNull(); p.profile.gold = 1e6;
     for (let i = 0; i < 400; i++) expect(p.openChest()).not.toBeNull();
-    expect(p.profile.gear).toHaveLength(GEAR.length); expect(new Set(p.profile.gear).size).toBe(GEAR.length);
+    expect(p.profile.gear).toHaveLength(CHEST_GEAR.length); expect(new Set(p.profile.gear).size).toBe(CHEST_GEAR.length);
     const gold = p.profile.gold; const loot = p.openChest(); expect(loot?.text).toMatch(/déjà/); expect(p.profile.gold).toBeLessThan(gold);
   });
   it('marchand : rabais jusqu’à la nuit suivante', () => {

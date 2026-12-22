@@ -1,0 +1,199 @@
+/** Sourds sous serment : règles de nuit, élites, mise à mort, veille sans fin. */
+import * as THREE from 'three';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { NEUTRAL } from '../src/core/mods';
+import type { GameEvents } from '../src/core/events';
+import { mulberry32 } from '../src/core/math';
+import type { EliteId, Foe, FoeKind, HitResult, IncomingHit, NightMods, OutgoingHit, PlayerSystem } from '../src/core/types';
+import { createDirector, createFoes, NIGHTS, VIGIL_SPEC } from '../src/foes';
+import { fakeWorld } from './aide';
+import { realModels } from './modeles';
+
+afterEach(() => { vi.restoreAllMocks(); });
+const DT = 1 / 60;
+interface Unit extends Foe { state: string; heading: number; pace: number; plated: boolean; body: { root: THREE.Object3D; size: number } }
+interface Pop { spawn(kind: FoeKind, at: THREE.Vector3, hardness?: number, elite?: EliteId | true): Unit; tokens: { limit: number } }
+
+function stage(mods?: Partial<NightMods>, seed = 3, make = createFoes) {
+  const { ctx } = fakeWorld(seed), rng = mulberry32(seed), hits: IncomingHit[] = [], log: { [K in keyof GameEvents]?: GameEvents[K][] } = {};
+  const n = { rng: 0 }; let result: () => HitResult = () => 'hit';
+  const hero = { position: new THREE.Vector3(), velocity: new THREE.Vector3(), eye: new THREE.Vector3(0, 1.65, 0), yaw: 0, stamina: 100, hp: 100, alive: true, exhausted: false,
+    receiveHit: (h: IncomingHit) => { hits.push(h); return result(); } } as unknown as PlayerSystem;
+  ctx.rng = () => { n.rng++; return rng(); };
+  ctx.player = () => hero;
+  if (mods) { const m = { ...NEUTRAL, ...mods }; ctx.mods = () => m; }
+  const foes = make(ctx); ctx.foes = () => foes;
+  const keep = <K extends keyof GameEvents>(...ks: K[]): void => { for (const k of ks) ctx.bus.on(k, (e) => { ((log[k] ??= []) as GameEvents[K][]).push(e); }); };
+  let t = 0;
+  const run = (s: number, each?: () => void): void => { for (let i = Math.round(s / DT); i > 0; i--) { t += DT; each?.(); foes.update(DT, t); } };
+  return { ctx, foes, pop: foes as unknown as Pop, hero, hits, log, keep, n, run, answer: (f: () => HitResult) => { result = f; } };
+}
+const V = (x: number, z: number): THREE.Vector3 => new THREE.Vector3(x, 0, z);
+/** Coup porté par le héros, placé à l'origine, ou par `from`. */
+function blow(u: Foe, o: Partial<OutgoingHit> = {}, from = V(0, 0)): number {
+  return u.takeHit({ amount: 10, dir: 'left', kind: 'light', point: u.position.clone(), push: u.position.clone().sub(from).setY(0).normalize(), source: 'hero', ...o });
+}
+
+/** Une nuit scénarisée ; rend le nombre d'appels à l'aléa et l'empreinte de tout ce qui s'est passé. */
+async function script(night: number, mods?: Partial<NightMods>): Promise<{ rng: number; print: number; kills: number }> {
+  // Modules neufs : les numéros des Sourds repartent de 1 et comptent dans leur ronde.
+  vi.resetModules(); const fresh = await import('../src/foes');
+  const w = stage(mods, 3, fresh.createFoes), d = fresh.createDirector(w.ctx); let print = 7, kills = 0, t = 0, k = 0, r = 0;
+  const mix = (v: number): void => { print = Math.imul(print ^ Math.round(v * 1000), 16777619) >>> 0; };
+  w.ctx.bus.on('foe:windup', (e) => { mix(e.time); mix(e.foe.position.x); });
+  w.ctx.bus.on('foe:hit', (e) => { mix(e.amount); mix(e.foe.position.z); });
+  w.ctx.bus.on('foe:spawn', (e) => { mix(e.foe.maxHp); mix(t); });
+  w.ctx.bus.on('foe:death', () => { kills++; });
+  w.ctx.bus.on('wave:start', (e) => mix(e.total * 10 + e.index));
+  w.answer(() => { mix(w.hits[w.hits.length - 1]!.amount); return (['hit', 'hit', 'parried', 'blocked', 'dodged'] as const)[r++ % 5]!; });
+  d.start(NIGHTS[night - 1]!);
+  while (d.state !== 'done' && t < 900) {
+    t += DT; d.update(DT, t); w.foes.update(DT, t);
+    if (Math.floor(t / 0.4) === Math.floor((t - DT) / 0.4)) continue;
+    let best: Foe | null = null;
+    for (const f of w.foes.list) if (f.alive && f.position.length() < (f.kind === 'arbaletrier' ? 99 : 3.5) && (!best || f.position.length() < best.position.length())) best = f;
+    if (best) { k++; blow(best, { amount: best.kind === 'sonneur' ? 60 : 17, kind: k % 3 ? 'light' : 'heavy', stagger: k % 7 ? undefined : 0.4, fear: k % 11 ? undefined : 1 }); }
+  }
+  return { rng: w.n.rng, print, kills };
+}
+
+describe('sans serment', () => {
+  // Empreintes relevées sur le code d'avant les serments et les élites : à ne changer que si l'équilibre change exprès.
+  it.each([[1, 1420, 2505992687], [2, 1605, 2844348423], [3, 1712, 3909198806], [4, 2331, 32641105], [5, 3051, 3874179168]])('nuit %i : même déroulé, mêmes tirages', async (night, rng, print) => {
+    const bare = await script(night), neutral = await script(night, {});
+    expect(neutral).toEqual(bare);
+    expect([bare.rng, bare.print]).toEqual([rng, print]);
+  }, 60_000);
+});
+
+describe('serments', () => {
+  it('PV, dégâts, allure et attaquants suivent les règles de la nuit', () => {
+    const a = stage(), b = stage({ foeHp: 1.24, foeDamage: 1.5, foeSpeed: 1.2, attackers: 1 }), way: number[] = [];
+    for (const w of [a, b]) {
+      const u = w.foes.spawn('piocheur', V(0, 15)); w.run(1); way.push(15 - u.position.z);
+      u.position.set(0, 0, 1.6); w.run(6);
+    }
+    expect(b.foes.list[0]!.maxHp).toBe(Math.round(a.foes.list[0]!.maxHp * 1.24));
+    expect(way[1]! / way[0]!).toBeCloseTo(1.2, 1);
+    expect(b.hits[0]!.amount / 13).toBeCloseTo(1.5); expect(a.hits[0]!.amount).toBe(13);
+    expect(b.pop.tokens.limit).toBe(a.pop.tokens.limit + 1);
+  });
+  it('une annonce raccourcie dit sa vraie durée, au sol comme sur le bus', () => {
+    const w = stage({ windup: 0.86 }); let t = 0, from = 0, landed = 0;
+    w.keep('telegraph', 'foe:windup');
+    w.ctx.bus.on('foe:windup', () => { from ||= t; }); w.answer(() => { landed ||= t; return 'hit'; });
+    w.foes.spawn('fouisseur', V(0, 3)); w.run(8, () => { t += DT; });
+    const time = 0.8 * 0.86;
+    expect(w.log['foe:windup']![0]!.time).toBeCloseTo(time); expect(w.log.telegraph![0]!.time).toBeCloseTo(time);
+    expect(landed - from).toBeGreaterThanOrEqual(time - DT); expect(landed - from).toBeLessThan(time + 0.4);
+  });
+  it('les groupes grossissent, le plafond de vivants tient, le répit raccourcit sans perdre la flèche', () => {
+    const count = (mods?: Partial<NightMods>): { n: number; peak: number; rest: number; warn: number } => {
+      const w = stage(mods), d = createDirector(w.ctx); let n = 0, peak = 0, t = 0, end = 0, rest = 0, warn = 0;
+      w.ctx.bus.on('foe:spawn', () => { n++; }); w.ctx.bus.on('wave:end', () => { end = t; });
+      w.ctx.bus.on('wave:warn', () => { warn = t; }); w.ctx.bus.on('wave:start', (e) => { if (e.index === 1) { rest = t - end; warn = t - warn; } });
+      d.start(NIGHTS[0]!);
+      while (!rest && t < 200) { t += DT; d.update(DT, t); w.foes.update(DT, t); peak = Math.max(peak, w.foes.aliveCount()); if (t > 45) for (const f of [...w.foes.list]) blow(f, { amount: 999 }); }
+      return { n, peak, rest, warn };
+    };
+    const a = count(), b = count({ count: 2, respite: 0.3 });
+    expect([a.n, b.n]).toEqual([11, 22]); expect(b.peak).toBeLessThanOrEqual(12);
+    expect(a.rest).toBeCloseTo(9, 1); expect(b.rest).toBeCloseTo(4, 1); expect(b.warn).toBeCloseTo(4, 1);
+  });
+});
+
+describe('élites', () => {
+  it('tirage : aucun appel à l’aléa si la chance est nulle, jamais le chef, PV ×1,8', () => {
+    const cost = (kind: FoeKind, eliteChance: number) => { const w = stage({ eliteChance }); w.keep('elite:spawn'); const u = w.foes.spawn(kind, V(0, 9)); return { rng: w.n.rng, u, said: w.log['elite:spawn'] ?? [] }; };
+    const none = cost('piocheur', 0), sure = cost('piocheur', 1), chief = cost('sonneur', 1);
+    expect(none.u.elite).toBeNull(); expect(sure.rng).toBe(none.rng + 2); expect(chief.rng).toBe(none.rng); expect(chief.u.elite).toBeNull();
+    expect(sure.u.elite).toBeTruthy(); expect(sure.said).toEqual([{ foe: sure.u, elite: sure.u.elite }]); expect(sure.u.maxHp).toBe(Math.round(48 * 1.8));
+  });
+  it('cuirassé : encaisse de face, pas de dos, et perd sa plaque', () => {
+    const w = stage(), make = (): Unit => w.pop.spawn('piocheur', V(0, 5), 1, 'cuirasse');
+    expect(blow(make())).toBeCloseTo(4); expect(blow(make(), {}, V(0, 9))).toBeCloseTo(10);
+    const heavy = make(), parried = make(), horn = make();
+    expect(blow(heavy, { kind: 'heavy' })).toBeCloseTo(10); expect(heavy.plated).toBe(false);
+    parried.stagger(0.5); expect(parried.plated).toBe(false);
+    blow(horn, { source: 'arsenal', stagger: 0.4 }); expect(horn.plated).toBe(true);
+  });
+  it('enragé : plus vif, et plus longtemps ébranlé par une parade', () => {
+    const w = stage(), a = w.pop.spawn('rodeur', V(0, 5)), b = w.pop.spawn('rodeur', V(2, 5), 1, 'enrage');
+    a.stagger(1); b.stagger(1);
+    expect(b.pace).toBeGreaterThan(a.pace); expect((b as unknown as { span: number }).span).toBeCloseTo((a as unknown as { span: number }).span * 1.5);
+  });
+  it('ardent : cercle annoncé, puis éclat qui blesse le héros et les Sourds proches', () => {
+    const w = stage(); w.keep('telegraph', 'elite:burst');
+    const u = w.pop.spawn('rodeur', V(0, 2), 1, 'ardent'), near = w.pop.spawn('enclume', V(2, 3)), far = w.pop.spawn('enclume', V(0, 14));
+    blow(u, { amount: 999 });
+    expect(w.log.telegraph).toHaveLength(1); const { time, radius } = w.log.telegraph![0]!;
+    w.run(time - 0.1); expect(w.log['elite:burst']).toBeUndefined(); expect(near.hp).toBe(near.maxHp);
+    w.run(0.2); expect(w.log['elite:burst']).toHaveLength(1); expect(w.log['elite:burst']![0]!.radius).toBe(radius);
+    expect(w.hits.filter((h) => h.kind === 'area' && h.sourceId === u.id)).toHaveLength(1);
+    expect(near.hp).toBeLessThan(near.maxHp); expect(far.hp).toBe(far.maxHp);
+  });
+  it('ardent : l’aube et le nettoyage étouffent l’éclat', () => {
+    for (const end of ['rout', 'clear'] as const) {
+      const w = stage(); w.keep('elite:burst', 'telegraph:cancel');
+      const u = w.pop.spawn('rodeur', V(0, 2), 1, 'ardent'); blow(u, { amount: 999 });
+      w.foes[end](); w.run(2);
+      expect(w.log['elite:burst']).toBeUndefined(); expect(w.log['telegraph:cancel']!.some((e) => e.ownerId === u.id)).toBe(true);
+    }
+  });
+  it('meneur : ses voisins à 7 m frappent plus fort et reculent moins, pas lui', () => {
+    const w = stage(), chief = w.pop.spawn('piocheur', V(0, 5), 1, 'meneur'), near = w.pop.spawn('piocheur', V(3, 5)), far = w.pop.spawn('piocheur', V(0, 15));
+    const k = (u: Unit): number => (u as unknown as { damageK: number }).damageK, knock = (u: Unit): number => { blow(u); return (u as unknown as { knock: THREE.Vector3 }).knock.length(); };
+    expect([k(chief), k(far)]).toEqual([1, 1]); expect(k(near)).toBeGreaterThan(1); expect(knock(near)).toBeLessThan(knock(far));
+    chief.alive = false; expect(k(near)).toBe(1);
+  });
+  it.each(['rodeur', 'piocheur', 'arbaletrier', 'fouisseur', 'enclume'] as const)('%s : accessoire porté par le buste, et rendu au recyclage du corps', async (kind) => {
+    const w = stage(); await realModels(w.ctx, [`f_${kind}`]);
+    const worn = (u: Unit): THREE.Object3D[] => { const l: THREE.Object3D[] = []; u.body.root.traverse((o) => { if (o.name.startsWith('elite_') && o.visible) l.push(o); }); return l; };
+    const bodies = new Set<unknown>();
+    for (const id of ['cuirasse', 'enrage', 'ardent', 'meneur', 'meneur'] as const) {
+      const u = w.pop.spawn(kind, V(4, 6), 1, id); bodies.add(u.body);
+      const [g, ...more] = worn(u); expect(more).toHaveLength(0); expect(g!.name).toBe(`elite_${id}`); expect(g!.parent!.name).toBe('chest'); expect(u.body.size).toBeGreaterThan(1);
+      u.body.root.updateMatrixWorld(true);
+      // Taille d'origine conservée malgré l'os, et posé au-dessus des hanches.
+      const box = new THREE.Box3().setFromObject(g!), size = box.getSize(new THREE.Vector3());
+      expect(box.max.y - u.body.root.position.y).toBeGreaterThan(u.height * 0.6); expect(Math.max(size.x, size.y, size.z)).toBeGreaterThan(0.5); expect(Math.max(size.x, size.y, size.z)).toBeLessThan(3.2);
+      w.foes.clear();
+    }
+    const plain = w.pop.spawn(kind, V(4, 6)); bodies.add(plain.body);
+    expect(bodies.size).toBe(1); expect(worn(plain)).toHaveLength(0); expect(plain.body.root.scale.x).toBe(1);
+  });
+});
+
+describe('mise à mort', () => {
+  it('seulement chancelant et sous 35 % de ses PV, jamais le chef', () => {
+    const w = stage(), u = w.foes.spawn('enclume', V(0, 3)), chief = w.foes.spawn('sonneur', V(0, 9));
+    u.stagger(2); expect(u.finishable).toBe(false);
+    u.hp = u.maxHp * 0.34; expect(u.finishable).toBe(true);
+    chief.stagger(2); chief.hp = 10; expect(chief.finishable).toBe(false);
+    w.run(2); expect(u.finishable).toBe(false);
+    u.stagger(2); blow(u, { amount: 999 }); expect(u.finishable).toBe(false);
+  });
+});
+
+describe('veille sans fin', () => {
+  const next = VIGIL_SPEC.next!;
+  it('suite déterministe, variée, de plus en plus dure, Vorgar toutes les dix vagues', () => {
+    const waves = Array.from({ length: 60 }, (_, i) => next(i)), size = (i: number): number => waves[i]!.groups.reduce((s, g) => s + g.count, 0);
+    expect(next(23)).toEqual(waves[23]);
+    waves.forEach((w, i) => {
+      expect(w.title && w.line).toBeTruthy(); expect(w.title + w.line).not.toMatch(/[—']/); expect(w.gates.length).toBeGreaterThan(0);
+      expect(w.groups.some((g) => g.kind === 'sonneur')).toBe(i % 10 === 9); expect(w.groups.every((g) => Number.isInteger(g.count) && g.count > 0)).toBe(true);
+      if (i) expect(w.title).not.toBe(waves[i - 1]!.title);
+    });
+    expect(new Set(waves.slice(0, 30).map((w) => w.title)).size).toBe(30); expect(size(25)).toBeGreaterThan(size(0));
+  });
+  it('douze vagues : total 0, un élite toutes les trois, le chef passe sans finir la nuit', () => {
+    const w = stage(), d = createDirector(w.ctx), elites = new Map<number, number>(); let t = 0, peak = 0;
+    w.keep('wave:start', 'boss:start', 'night:won', 'night:dawn'); w.ctx.bus.on('elite:spawn', () => { elites.set(d.wave, (elites.get(d.wave) ?? 0) + 1); });
+    d.start(VIGIL_SPEC);
+    while (d.wave < 12 && t < 1500) { t += DT; d.update(DT, t); w.foes.update(DT, t); peak = Math.max(peak, w.foes.aliveCount()); for (const f of [...w.foes.list]) if (f.position.length() < 6 || f.kind === 'arbaletrier') blow(f, { amount: 999 }); }
+    expect(d.wave).toBe(12); expect(d.state).toBe('respite'); expect(w.log['wave:start']!.every((e) => e.total === 0)).toBe(true);
+    expect([...elites]).toEqual([[2, 1], [5, 1], [8, 1], [11, 1]]); expect(w.log['boss:start']).toHaveLength(1);
+    expect(w.log['night:won'] ?? w.log['night:dawn']).toBeUndefined(); expect(peak).toBeLessThanOrEqual(28);
+  }, 60_000);
+});

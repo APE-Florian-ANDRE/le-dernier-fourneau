@@ -1,10 +1,13 @@
 /** Machine à états du jeu : rendu, interface, son et souris remplacés ; héros, Sourds et progression réels. */
-import { NIGHTS } from '../src/foes/nights';
+import { NIGHTS, VIGIL_SPEC } from '../src/foes/nights';
 import * as THREE from 'three';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { GameActions, Screen, Ui } from '../src/core/types';
 import type { Game } from '../src/game/game';
-import { flatLevel } from './aide';
+import { NEUTRAL } from '../src/core/mods';
+import { Pickups } from '../src/game/pickups';
+import { TimeWarp } from '../src/game/timewarp';
+import { FakeFoe, fakeWorld, flatLevel } from './aide';
 
 const h = vi.hoisted(() => ({
   actions: null as unknown, screen: 'title', data: undefined as unknown, moods: [] as string[], levels: [] as string[], disposed: [] as string[],
@@ -27,23 +30,40 @@ vi.mock('../src/game/pointer', () => ({ PointerLock: class { constructor(_e: unk
 
 let game: Game; const act = (): GameActions => h.actions as GameActions;
 const run = (s: number): void => { for (let i = Math.round(s * 60); i > 0; i--) game.advance(1 / 60, false); };
+const dispatchKey = (code: string): void => { window.dispatchEvent(Object.assign(new Event('keydown', { cancelable: true }), { code, repeat: false, ctrlKey: false, metaKey: false, altKey: false })); };
 const killAll = (): void => { for (const f of [...game.ctx.foes().list]) f.takeHit({ amount: 1e6, dir: 'up', kind: 'heavy', source: 'hero', point: new THREE.Vector3(), push: new THREE.Vector3(1, 0, 0) }); };
 const hurt = (n: number): void => { game.ctx.player().receiveHit({ amount: n, dir: 'up', kind: 'area', from: new THREE.Vector3(0, 0, 2), sourceId: -1, unblockable: true }); };
 
 beforeAll(() => {
-  const t = new EventTarget();
-  vi.stubGlobal('window', t); vi.stubGlobal('addEventListener', t.addEventListener.bind(t)); vi.stubGlobal('document', new EventTarget());
   vi.stubGlobal('innerWidth', 1280); vi.stubGlobal('innerHeight', 720); vi.stubGlobal('requestAnimationFrame', () => 0);
   vi.spyOn(console, 'warn').mockImplementation(() => undefined);
   vi.spyOn(THREE.ObjectLoader.prototype, 'load').mockImplementation(() => undefined);
 });
 afterAll(() => { vi.unstubAllGlobals(); vi.restoreAllMocks(); });
 beforeEach(async () => {
+  // Une fenêtre neuve à chaque essai : les jeux précédents n'entendent plus le clavier.
+  const t = new EventTarget();
+  vi.stubGlobal('window', t); vi.stubGlobal('addEventListener', t.addEventListener.bind(t)); vi.stubGlobal('document', new EventTarget());
   h.lock.ready = true; h.levels.length = h.disposed.length = h.moods.length = 0; h.announce.mockClear();
   const { AssetLibrary } = await import('../src/core/assets'); vi.spyOn(AssetLibrary.prototype, 'preload').mockResolvedValue(undefined);
   const { Game: G } = await import('../src/game/game');
   game = new G(new EventTarget() as unknown as HTMLElement, {} as HTMLElement); game.seed(7);
   await game.boot();
+});
+
+describe('ralenti bref', () => {
+  const dt = 1 / 60;
+  /** Temps réel passé au ralenti, et vitesse la plus basse. */
+  const measure = (w: TimeWarp, s = 3): [number, number] => { let slow = 0, low = 1; for (let i = 0; i < s * 60; i++) { const k = w.step(dt) / dt; if (k < 0.999) slow += dt; low = Math.min(low, k); } return [slow, low]; };
+  it('0,3 s au plus, même demandé plus long ou en rafale', () => {
+    const w = new TimeWarp(); w.slowmo(0.45, 0.22); let [slow, low] = measure(w); expect(slow).toBeLessThanOrEqual(0.3 + dt); expect(low).toBeCloseTo(0.45);
+    w.slowmo(0, 5); w.slowmo(0.1, 5); [slow, low] = measure(w); expect(slow).toBeLessThanOrEqual(0.3 + dt); expect(low).toBeGreaterThanOrEqual(0.22);
+    w.slowmo(Number.NaN, 1); expect(measure(w)).toEqual([0, 1]);
+  });
+  it('ne creuse ni n’allonge un grand ralenti, et laisse l’arrêt sur image entier', () => {
+    const a = new TimeWarp(), b = new TimeWarp(); for (const w of [a, b]) w.slow(0.22, 1, 0.8); b.slowmo(0.3, 0.3); expect(measure(b)).toEqual(measure(a));
+    const w = new TimeWarp(); w.slowmo(0.5, 0.2); w.hitstop(100); expect(w.step(0.05)).toBeCloseTo(0.05 * 0.03 * 0.5); expect(w.stolen).toBeCloseTo(0.05 * 0.97 * 0.5);
+  });
 });
 
 describe('machine à états', () => {
@@ -84,11 +104,45 @@ describe('machine à états', () => {
     act().toVillage(); await vi.waitFor(() => expect(game.phase).toBe('village')); await game.startNight(2); expect(game.phase).toBe('night');
     hurt(999); run(4); expect(h.screen).toBe('report');
   });
+  it('veille sans fin : fermée avant la nuit 5, et l’abandon mène au bilan', async () => {
+    await game.startNight(6); expect(game.phase).toBe('title');
+    game.progress.profile.nightsWon = 5; await game.startNight(6); expect(game.phase).toBe('night'); run(8); expect(game.ctx.foes().aliveCount()).toBeGreaterThan(0);
+    act().pause(); expect(h.screen).toBe('pause'); act().toVillage(); expect([game.phase, h.screen]).toEqual(['report', 'report']);
+    expect(h.data).toMatchObject({ won: false, night: VIGIL_SPEC.index }); expect(game.progress.inRun).toBe(false); expect(game.progress.profile.nightsWon).toBe(5);
+    act().toVillage(); await vi.waitFor(() => expect(game.phase).toBe('village'));
+    await game.startNight(6); run(1); hurt(999); run(4); expect(h.screen).toBe('report');
+  });
+  it('veille : la chute de Vorgar n’arrête pas la nuit', async () => {
+    game.progress.profile.nightsWon = 5; await game.startNight(6); run(8); const { ctx } = game;
+    expect(h.moods.at(-1)).toBe('combat'); ctx.foes().spawn('sonneur', new THREE.Vector3(0, 0, 8)); run(0.1); expect(h.moods.at(-1)).toBe('boss');
+    killAll(); run(0.1); expect(h.moods.at(-1)).not.toBe('boss'); game.progress.addXp(40); run(5); expect(h.screen).toBe('cards');
+  });
+  it('touche J : le journal s’ouvre au village, derrière lui la vie continue, Échap le ferme', async () => {
+    const press = (code: string): void => { dispatchKey(code); };
+    press('KeyJ'); expect(h.screen).toBe('title');
+    game.progress.profile.seenGuide = true; await game.toVillage(); run(1); press('KeyJ'); expect(h.screen).toBe('journal');
+    const seen = vi.fn(); game.onStep = seen; run(0.5); expect(seen).toHaveBeenCalled(); press('Escape'); expect(h.screen).toBe('play');
+    press('KeyJ'); press('KeyJ'); expect(h.screen).toBe('play');
+    await game.startNight(1); press('KeyJ'); expect(h.screen).toBe('play');
+  });
+  it('provisions et renommée : élite double, serment de disette, soin laissé au héros', () => {
+    const w = fakeWorld(3); const mods = { ...NEUTRAL }; w.ctx.mods = () => mods; let xp = 0; const p = new Pickups(w.ctx, (n) => { xp += n; });
+    const settle = (): void => { p.callAll(); for (let i = 0; i < 240; i++) p.update(1 / 60, i / 60); };
+    const die = (elite: 'enrage' | null): void => { const foe = new FakeFoe(w.ctx.bus, 0, 1, 1, 'piocheur'); w.ctx.bus.emit('foe:death', { foe: Object.assign(foe, { elite }), point: foe.position }); };
+    die(null); settle(); expect(xp).toBe(2); die('enrage'); settle(); expect(xp).toBe(6);
+    mods.food = 0; w.hero.hp = 10; w.heal.mockClear(); for (let i = 0; i < 80; i++) { die(null); settle(); } expect(w.heal).not.toHaveBeenCalled();
+    mods.healing = 0.5; const chief = new FakeFoe(w.ctx.bus, 0, 1, 1, 'sonneur'); w.ctx.bus.emit('boss:phase', { foe: chief, phase: 1 });
+    w.ctx.player().position.copy(chief.position); for (let i = 0; i < 600 && !w.heal.mock.calls.length; i++) { p.update(1 / 60, i / 60); const f = (p as unknown as { items: { on: boolean; food: boolean; p: THREE.Vector3 }[] }).items.find((k) => k.on && k.food); if (f) w.ctx.player().position.copy(f.p).setY(0); }
+    expect(w.heal).toHaveBeenCalledWith(18); p.dispose();
+  });
   it('window.__jeu : le robot joue une nuit entière par tick()', async () => {
     class Key extends Event { code: string; constructor(t: string, o: { code: string }) { super(t, { cancelable: true }); this.code = o.code; } }
     class Mouse extends Event { button: number; movementX: number; movementY: number; constructor(t: string, o: { button?: number; movementX?: number; movementY?: number }) { super(t, { cancelable: true }); this.button = o.button ?? 0; this.movementX = o.movementX ?? 0; this.movementY = o.movementY ?? 0; } }
     vi.stubGlobal('KeyboardEvent', Key); vi.stubGlobal('MouseEvent', Mouse); h.lock.ready = false;
     (await import('../src/game/dev')).install(game); const jeu = window.__jeu; if (!jeu) throw new Error('__jeu absent');
+    expect(jeu.serments({ fonte: 1 }).find((o) => o.id === 'fonte')?.rank).toBe(1); const piece = game.progress.gear().items[0]!.id; expect(jeu.equiper(piece)).toBe(true); expect(game.progress.gear().items[0]!.equipped).toBe(true); expect(jeu.equiper('rien')).toBe(false);
+    expect(jeu.quete('prete', 'maud').some((q) => q.npc === 'maud' && q.state === 'prete')).toBe(true); expect(jeu.quete('faite', 'maud').some((q) => q.npc === 'maud' && q.state === 'faite')).toBe(true);
+    await jeu.startNight(1); expect(jeu.etat.ferveur).toBe(1); const { mods, rng } = game.ctx; for (const t of ['cuirasse', 'enrage', 'ardent', 'meneur'] as const) expect(jeu.elite(t)).toBe(t); expect(jeu.etat.elites).toBe(4); expect([game.ctx.mods, game.ctx.rng]).toEqual([mods, rng]); await jeu.toVillage(); jeu.serments({ fonte: 0 });
     await jeu.startNight(2, 'brenna'); jeu.god(true); jeu.bot(true);
     expect(jeu.tick(20)).toMatchObject({ phase: 'night', lieu: 'forge', heros: 'brenna' }); expect(jeu['état'].temps).toBeGreaterThan(5);
     expect(jeu.tick(600)).toMatchObject({ phase: 'report', ecran: 'report', vivant: true }); expect(h.data).toMatchObject({ won: true, night: 2 });

@@ -1,10 +1,13 @@
 /** Interactions de Val-Tison : qui parle, et quel écran s'ouvre. */
 import type * as THREE from 'three';
-import type { Ctx, Ui } from '../core/types';
-import { NIGHTS } from '../foes';
+import type { Ctx, NpcId, QuestView, Ui } from '../core/types';
+import { NIGHTS, VIGIL_SPEC } from '../foes';
 import { BENCH_LINES, BOONS, CONTRACTS, MARBLES } from './errands';
 import type { GameProgress } from './progress';
-import { anselinLine, DOOR_TELLERS, liseLine, liseTopics, MARBLES_DONE, marblesLost, maudLine, NEWS_LINES, NPC_NAME, tobinLine, WELCOME, type Teller } from './villagers';
+import { anselinLine, DOOR_TELLERS, liseLine, liseTopics, MARBLES_DONE, marblesLost, maudLine, NEWS_LINES, NPC_NAME, QUEST_YES, questAsk, tobinLine, WELCOME, type Teller } from './villagers';
+
+/** Une réponse possible et sa suite ; sans suite, le dialogue se referme. */
+type Reply = [label: string, then?: () => void];
 
 export class VillageTalk {
   private greeted = false;
@@ -49,8 +52,8 @@ export class VillageTalk {
     this.freshen();
     switch (id) {
       // Un rabais ou un coffre offert s'annoncent d'abord : la nouvelle attend la visite suivante.
-      case 'maud': this.open('shop', { note: (village.discount ? null : this.news('maud')) ?? maudLine(profile.nightsWon, village.discount) }); break;
-      case 'anselin': this.open('chest', { note: (village.freeChests > 0 ? null : this.news('anselin')) ?? anselinLine(village.freeChests, this.visits.anselin++) }); break;
+      case 'maud': this.trade('maud', (village.discount ? null : this.news('maud')) ?? maudLine(profile.nightsWon, village.discount)); break;
+      case 'anselin': this.trade('anselin', (village.freeChests > 0 ? null : this.news('anselin')) ?? anselinLine(village.freeChests, this.visits.anselin++)); break;
       // Le conseil de Lise sert à la nuit suivante : la nouvelle le précède, sans le remplacer.
       case 'lise': { const n = this.news('lise'), tip = liseLine(profile.nightsWon); this.lise(n ? `${n}\n${tip}` : tip); break; }
       case 'tobin': this.tobin(); break;
@@ -59,6 +62,7 @@ export class VillageTalk {
       case 'foyer': this.prepare('foyer', 'warm', 'hearth', 'Vous remettez une bûche. La chaleur vous suit jusque dans les os.', 'Vous avez déjà chaud. Le feu, lui, se porte bien.'); break;
       case 'tableau': this.board(); break;
       case 'enclume': this.anvil(); break;
+      case 'mannequin': this.ctx.bus.emit('hero:gesture', { what: 'reach' }); this.open('gear', {}); break;
       default: this.spot(id);
     }
   }
@@ -113,22 +117,49 @@ export class VillageTalk {
       },
     });
   }
+  /* ---------- quêtes ---------- */
+  /** La quête en cours d'un personnage : proposée, acceptée ou prête ; null s'il n'a rien à demander. */
+  private quest(npc: NpcId): QuestView | null { return this.progress.quests().find((q) => q.npc === npc && q.state !== 'scellee' && q.state !== 'faite') ?? null; }
+  /** La réplique qui aborde la quête, à glisser parmi les autres. `back` : retour aux fonctions du personnage, `again` : le réaborder. */
+  private questReply(npc: NpcId, back: () => void, again: () => void): Reply[] {
+    const q = this.quest(npc);
+    if (!q) return [];
+    const say = (text: string, ...replies: Reply[]): void => this.menu(npc, text, replies);
+    const sum = `${q.goalText}\nRécompense : ${q.reward}.`;
+    if (q.state === 'offerte') return [[questAsk(npc, q.title, 'offerte'), () => say(`${q.text}\n\n${sum}`, [QUEST_YES[npc], () => { this.progress.acceptQuest(q.id); back(); }], ['Pas maintenant', back])]];
+    if (q.state === 'active') return [[questAsk(npc, q.title, 'active'), () => say(`${q.text}\n\n${sum}\nOù vous en êtes : ${q.count} sur ${q.goal}.`, ['Revenir', back])]];
+    // Une fois payé, le personnage peut avoir autre chose à demander.
+    return [[questAsk(npc, q.title, 'prete'), () => { const thanks = this.progress.claimQuest(q.id); if (thanks) say(`${thanks}\n\nReçu : ${q.reward}.`, ['Merci', again]); else back(); }]];
+  }
+  private menu(npc: NpcId, text: string, replies: Reply[]): void {
+    this.open('dialog', { speaker: NPC_NAME[npc], text, choices: replies.map((r) => r[0]), onChoice: (i: number) => { replies[i]?.[1]?.(); } });
+  }
+  /** Boutique ou coffre : ouverts aussitôt, sauf s'il y a une quête à proposer ou à rendre. */
+  private trade(npc: 'maud' | 'anselin', line: string): void {
+    const q = this.quest(npc), shop = (): void => {
+      // La boutique rappelle la promesse en cours, avec son compte du moment.
+      const now = this.quest(npc);
+      this.open(npc === 'maud' ? 'shop' : 'chest', { note: now?.state === 'active' ? `${line} « ${now.title} » : ${now.count} sur ${now.goal}.` : line });
+    };
+    if (!q || q.state === 'active') { shop(); return; }
+    this.menu(npc, line, [[npc === 'maud' ? 'Voir la forge' : 'Voir le coffre', shop], ...this.questReply(npc, shop, () => this.use(npc)), ['Plus tard']]);
+  }
+
   private lise(text: string): void {
-    const topics = liseTopics(this.progress.profile.nightsWon);
-    this.open('dialog', {
-      speaker: NPC_NAME.lise, text, choices: ['Voir le registre des nuits', ...topics.map((t) => t.ask), 'Plus tard'],
-      onChoice: (i: number) => { if (i === 0) this.nights(); else { const t = topics[i - 1]; if (t) this.lise(t.answer); } },
-    });
+    const back = (): void => this.lise(liseLine(this.progress.profile.nightsWon));
+    this.menu('lise', text, [
+      ['Voir le registre des nuits', () => this.nights()], ...this.questReply('lise', back, back),
+      ...liseTopics(this.progress.profile.nightsWon).map((t): Reply => [t.ask, () => this.lise(t.answer)]), ['Plus tard'],
+    ]);
   }
   private tobin(): void {
     if (this.progress.villageEvent()) { this.event(); return; }
     const { village } = this.progress, say = (text: string): void => this.open('dialog', { speaker: NPC_NAME.tobin, text });
     if (this.progress.payMarbles()) { say(MARBLES_DONE); return; }
-    if (village.marblesPaid) { say(this.news('tobin') ?? tobinLine(this.visits.tobin++)); return; }
-    this.open('dialog', {
-      speaker: NPC_NAME.tobin, text: this.news('tobin') ?? tobinLine(this.visits.tobin++), choices: ['Et tes billes ?', 'À plus tard'],
-      onChoice: (i: number) => { if (i === 0) say(marblesLost(village.marbles)); },
-    });
+    const text = this.news('tobin') ?? tobinLine(this.visits.tobin++), again = (): void => this.tobin();
+    const replies: Reply[] = [...this.questReply('tobin', again, again)];
+    if (!village.marblesPaid) replies.push(['Et tes billes ?', () => say(marblesLost(village.marbles))]);
+    if (replies.length) this.menu('tobin', text, [...replies, ['À plus tard']]); else say(text);
   }
 
   private event(): void {
@@ -139,8 +170,8 @@ export class VillageTalk {
       onChoice: (i: number) => { this.open('dialog', { speaker: e.speaker, text: this.progress.resolveEvent(i) }); },
     });
   }
-  private nights(): void { this.open('nights', { nights: NIGHTS.map((n) => ({ index: n.index, name: n.name, intro: n.intro })), ready: this.progress.ready() }); }
-  private open(screen: 'dialog' | 'shop' | 'chest' | 'nights' | 'anvil', data: unknown): void { this.freeMouse(); this.ui.show(screen, data); }
+  private nights(): void { const list = this.progress.unlocked('veille') ? [...NIGHTS, VIGIL_SPEC] : NIGHTS; this.open('nights', { nights: list.map((n) => ({ index: n.index, name: n.name, intro: n.intro })), ready: this.progress.ready() }); }
+  private open(screen: 'dialog' | 'shop' | 'chest' | 'nights' | 'anvil' | 'gear', data: unknown): void { this.freeMouse(); this.ui.show(screen, data); }
 }
 /** Numéro porté par l'identifiant : « porte:3 » → 3. */
 const index = (id: string): number => Number(id.slice(id.indexOf(':') + 1));

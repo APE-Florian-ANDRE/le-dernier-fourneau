@@ -10,7 +10,7 @@ import { VillageTalk } from '../src/game/village';
 import { anselinLine, liseLine, MARBLES_DONE, maudLine, NEWS_LINES, type Teller } from '../src/game/villagers';
 import { flexAt, isString, NOCK } from '../src/player/bowflex';
 import { ViewModel } from '../src/player/viewmodel';
-import { BARRELS, BENCHES, benchTurn, BOARD, doorstep, HEARTH, HOUSES, local, MARBLES_AT, SMITHY, solids, WELL } from '../src/world/village/plan';
+import { BARRELS, BENCHES, benchTurn, BOARD, doorstep, HEARTH, HOUSES, local, MANNEQUIN, MARBLES_AT, SMITHY, solids, WELL } from '../src/world/village/plan';
 import { mulberry32 } from '../src/core/math';
 import type { Interactable, Screen, Ui } from '../src/core/types';
 import { fakeWorld, flatLevel } from './aide';
@@ -139,7 +139,7 @@ describe('plan', () => {
   it('chaque point d’interaction s’atteint à pied', () => {
     const s = solids(); s.seal(); const at = new THREE.Vector3();
     const spots: [string, readonly [number, number], number][] = [
-      ['puits', [WELL.x, WELL.z], 2.5], ['foyer', [HEARTH.x, HEARTH.z], 3.35], ['enclume', local(SMITHY, 0.9, 1.7), 1.5], ['tableau', local(BOARD, -0.7, 0.6), 1.7],
+      ['puits', [WELL.x, WELL.z], 2.5], ['foyer', [HEARTH.x, HEARTH.z], 3.35], ['enclume', local(SMITHY, 0.9, 1.7), 1.5], ['mannequin', [MANNEQUIN.x, MANNEQUIN.z], MANNEQUIN.reach], ['tableau', local(BOARD, -0.7, 0.6), 1.7],
       ...BENCHES.map((b, i) => [`banc ${i}`, b, 1.15] as [string, readonly [number, number], number]), ...HOUSES.map((_h, i) => [`porte ${i}`, doorstep(i), 1.5] as [string, readonly [number, number], number]), ...MARBLES_AT.map((b, i) => [`bille ${i}`, b, 1.7] as [string, readonly [number, number], number]),
     ];
     for (const [name, [x, z], r] of spots) {

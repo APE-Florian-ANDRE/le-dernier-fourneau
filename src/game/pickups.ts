@@ -1,11 +1,14 @@
 /** Renommée (braises aimantées) et provisions laissées par les Sourds. */
 import * as THREE from 'three';
+import { modsOf } from '../core/mods';
 import type { Ctx } from '../core/types';
 import { PICKUP, XP_BY_KIND } from './balance';
 
 interface Item { on: boolean; food: boolean; value: number; age: number; pull: number; ground: number; p: THREE.Vector3; v: THREE.Vector3 }
 const m = new THREE.Matrix4(); const q = new THREE.Quaternion(); const e = new THREE.Euler(); const s = new THREE.Vector3(); const d = new THREE.Vector3();
 const GRAVITY = 14;
+/** Un élite vaut deux Sourds. */
+const ELITE_XP = 2;
 
 export class Pickups {
   private readonly items: Item[] = [];
@@ -26,19 +29,19 @@ export class Pickups {
       new THREE.RingGeometry(0.34, 0.4, 28).rotateX(-Math.PI / 2),
       new THREE.MeshBasicMaterial({ color: new THREE.Color(0.7, 1.5, 0.7), transparent: true, opacity: 0.7, depthWrite: false }), PICKUP.foodMax);
     for (const k of [this.embers, this.food, this.glow]) { k.count = 0; k.frustumCulled = false; k.instanceMatrix.setUsage(THREE.DynamicDrawUsage); this.group.add(k); }
-    this.off = ctx.bus.on('foe:death', (ev) => this.drop(XP_BY_KIND[ev.foe.kind], ev.foe.position, ev.foe.height));
+    this.off = ctx.bus.on('foe:death', (ev) => this.drop(XP_BY_KIND[ev.foe.kind] * (ev.foe.elite ? ELITE_XP : 1), ev.foe.position, ev.foe.height));
     const a = ctx.bus.on('boss:phase', (ev) => this.feed(ev.foe.position, ev.foe.height)), b = ctx.bus.on('boss:open', (ev) => { if (ev.why === 'bell') this.feed(ev.foe.position, ev.foe.height); });
     this.offBoss = () => { a(); b(); };
   }
 
-  /** Une provision sûre à chaque phase du chef, et une pour qui brise sa cloche. */
+  /** Une provision sûre à chaque phase du chef, et une pour qui brise sa cloche, même sous serment de disette. */
   private feed(at: THREE.Vector3, height: number): void { this.add(true, PICKUP.foodHeal, at, height); }
   private drop(xp: number, at: THREE.Vector3, height: number): void {
     // Quelques braises suffisent, même pour un chef.
     const n = Math.min(xp, 6);
     for (let i = 0; i < n; i++) this.add(false, Math.floor(xp / n) + (i < xp % n ? 1 : 0), at, height);
     const hp = this.ctx.player().hp / Math.max(1, this.ctx.stats().maxHp);
-    if (this.ctx.rng() < (hp < PICKUP.lowHp ? PICKUP.foodChanceLow : PICKUP.foodChance)) this.add(true, PICKUP.foodHeal, at, height);
+    if (this.ctx.rng() < (hp < PICKUP.lowHp ? PICKUP.foodChanceLow : PICKUP.foodChance) * modsOf(this.ctx).food) this.add(true, PICKUP.foodHeal, at, height);
   }
 
   private add(food: boolean, value: number, at: THREE.Vector3, height: number): void {
@@ -117,6 +120,7 @@ export class Pickups {
   private take(i: Item): void {
     i.on = false;
     this.ctx.bus.emit('pickup', { what: i.food ? 'food' : 'xp', at: i.p.clone() });
+    // heal() applique lui-même la règle de soin de la nuit.
     if (i.food) this.ctx.player().heal(i.value); else this.gain(i.value);
   }
 

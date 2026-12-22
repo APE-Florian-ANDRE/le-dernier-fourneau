@@ -1,7 +1,8 @@
 /** Sauvegarde `fourneau.v1` : chaque champ est vérifié, une donnée abîmée retombe sur sa valeur par défaut. */
-import type { HeroId, Profile, Settings, VillageEventId } from '../core/types';
+import type { HeroId, NpcId, Profile, Settings, VillageEventId } from '../core/types';
 import { HERO_IDS, NIGHT_COUNT } from './balance';
-import { EVENT_IDS, GEAR, UPGRADES } from './economy';
+import { cleanOaths, MAX_HEAT } from './challenge';
+import { dressUp, EVENT_IDS, GEAR, GEAR_MAX, gearById, SLOTS, UPGRADES } from './economy';
 import { CONTRACT_IDS, isBoon, MARBLES, NEWS_IDS, type BoonId, type ContractId, type News } from './errands';
 
 export const SAVE_KEY = 'fourneau.v1';
@@ -15,6 +16,7 @@ export interface VillageMemory { event: VillageEventId | null; last: VillageEven
   boons: BoonId[]; contract: ContractId | null;
   /** Billes de Tobin retrouvées. */ marbles: number[]; marblesPaid: boolean;
   /** Issue de la dernière nuit qui a compté : le village en parle. */ news: News | null }
+const NPCS: readonly NpcId[] = ['maud', 'anselin', 'lise', 'tobin'];
 export const USABLE = ['puits', 'foyer', 'enclume', 'cadeau'] as const;
 export interface SaveData { profile: Profile; village: VillageMemory }
 
@@ -24,6 +26,7 @@ export const defaultSettings = (): Settings => ({
 });
 export const defaultProfile = (settings: Settings = defaultSettings()): Profile => ({
   version: 1, gold: 0, hero: 'brenna', nightsWon: 0, best: {}, upgrades: {}, gear: [], seenGuide: false, settings,
+  equipped: {}, gearLevels: {}, shards: 0, oaths: {}, heatBest: {}, bestVigil: 0, quests: {},
 });
 export const defaultVillage = (): VillageMemory => ({ event: null, last: null, discount: false, blessed: false, freeChests: 0, turn: 0, used: [], boons: [], contract: null, marbles: [], marblesPaid: false, news: null });
 
@@ -48,6 +51,18 @@ export function cleanSettings(v: unknown): Settings {
   };
 }
 
+/** Tenue et niveaux. Avant l'équipement porté, toutes les pièces agissaient : ces sauvegardes sont habillées d'office. */
+function cleanGear(p: Profile, raw: Raw): void {
+  if (isObj(raw.gearLevels)) for (const id of p.gear) { const l = int(raw.gearLevels[id], 1, 1, GEAR_MAX); if (l > 1) p.gearLevels[id] = l; }
+  if (isObj(raw.equipped)) {
+    for (const s of SLOTS) { const id = raw.equipped[s]; if (typeof id === 'string' && p.gear.includes(id) && gearById(id)?.slot === s) p.equipped[s] = id; }
+    return;
+  }
+  const d = dressUp(p.gear);
+  p.equipped = d.equipped;
+  if (!isObj(raw.gearLevels)) p.gearLevels = d.gearLevels;
+}
+
 export function cleanSave(v: unknown): SaveData {
   const raw = isObj(v) ? v : {};
   const profile = defaultProfile(cleanSettings(raw.settings));
@@ -64,6 +79,15 @@ export function cleanSave(v: unknown): SaveData {
     if (l > 0) profile.upgrades[u.id] = l;
   }
   if (Array.isArray(raw.gear)) for (const g of GEAR) if (raw.gear.includes(g.id)) profile.gear.push(g.id);
+  cleanGear(profile, raw);
+  profile.shards = int(raw.shards, 0, 0, 99_999);
+  profile.oaths = cleanOaths(raw.oaths);
+  if (isObj(raw.heatBest)) for (let n = 1; n <= NIGHT_COUNT; n++) { const k = int(raw.heatBest[String(n)], 0, 0, MAX_HEAT); if (k > 0) profile.heatBest[n] = k; }
+  profile.bestVigil = int(raw.bestVigil, 0, 0, 9999);
+  if (isObj(raw.quests)) for (const id of NPCS) {
+    const q = raw.quests[id];
+    if (isObj(q)) profile.quests[id] = { step: int(q.step, 0, 0, 99), count: int(q.count, 0, 0, 99_999), accepted: bool(q.accepted, false) };
+  }
   const village = defaultVillage();
   const m = raw.village;
   if (isObj(m)) {

@@ -1,12 +1,12 @@
 /** Outils de développement : `window.__jeu`. Jamais inclus dans la version livrée. */
-import type { Card, HeroId } from '../core/types';
+import type { Card, EliteId, FoeKind, HeroId, NpcId, OathId, Oaths, OathView, QuestState, QuestView } from '../core/types';
 import { Bot } from './bot';
 import type { Game } from './game';
 
 export interface DevState {
   phase: string; ecran: string; lieu: string | null; heros: HeroId; pv: number; pvMax: number; endurance: number; vivant: boolean;
   position: [number, number, number]; vague: number; directeur: string; ennemis: number; niveau: number; renommee: string; victimes: number; or: number; temps: number;
-  armes: string[]; dons: string[]; images: number;
+  armes: string[]; dons: string[]; images: number; ferveur: number; elites: number; elan: number; eclats: number;
 }
 export interface DevApi {
   readonly game: Game;
@@ -25,10 +25,20 @@ export interface DevApi {
   graine(n: number): void;
   or(n: number): void;
   renommee(n: number): void;
+  /** Règle les serments donnés, sans toucher aux autres ; `{}` les relit. Ouvre le registre des serments au besoin. */
+  serments(o?: Oaths): OathView[];
+  /** Donne la pièce si besoin, puis la porte. */
+  equiper(id: string): boolean;
+  /** Amène la quête en cours de ce personnage (la première possible par défaut) à cet état. */
+  quete(etat?: QuestState, npc?: NpcId): QuestView[];
+  /** Fait apparaître un élite devant le héros ; rend son trait. */
+  elite(trait?: EliteId, kind?: FoeKind): EliteId | null;
 }
 declare global { interface Window { __jeu?: DevApi } }
 
 const STEP = 1 / 60;
+const ORDER: readonly QuestState[] = ['scellee', 'offerte', 'active', 'prete', 'faite'];
+const TRAITS: readonly EliteId[] = ['cuirasse', 'enrage', 'ardent', 'meneur'];
 const round = (v: number): number => Math.round(v * 100) / 100;
 
 export function install(game: Game): void {
@@ -50,6 +60,7 @@ export function install(game: Game): void {
       position: [round(x), round(y), round(z)], vague: game.director.wave + 1, directeur: game.director.state, ennemis: game.ctx.foes().aliveCount(),
       niveau: run.level, renommee: `${run.xp}/${run.xpNext}`, victimes: run.kills, or: run.gold, temps: round(run.time),
       armes: run.weapons.map((w) => `${w.unique ?? w.id} ${w.level}`), dons: run.gifts.map((g) => `${g.id} ${g.level}`), images: frames,
+      ferveur: game.progress.mods().heat, elites: game.ctx.foes().list.filter((f) => f.alive && f.elite).length, elan: p.combo?.count ?? 0, eclats: game.progress.profile.shards,
     };
   };
   /** Le robot choisit ses cartes ; la main courante est relue depuis l'écran affiché. */
@@ -97,5 +108,37 @@ export function install(game: Game): void {
     graine(n) { game.seed(n); },
     or(n) { game.progress.profile.gold += n; game.progress.save(); },
     renommee(n) { game.progress.addXp(n); },
+    serments(o = {}) {
+      const { profile } = game.progress; const list = Object.entries(o) as [OathId, number][];
+      if (list.length) profile.nightsWon = Math.max(1, profile.nightsWon);
+      for (const [id, rank] of list) game.progress.setOath(id, rank);
+      return game.progress.oaths();
+    },
+    equiper(id) {
+      const { profile } = game.progress; const piece = game.progress.gear().items.find((g) => g.id === id);
+      if (!piece) return false;
+      if (!profile.gear.includes(id)) profile.gear.push(id);
+      return piece.equipped || game.progress.equip(id);
+    },
+    quete(etat = 'prete', npc) {
+      const { progress } = game; const want = ORDER.indexOf(etat);
+      const q = progress.quests().find((k) => (!npc || k.npc === npc) && ORDER.indexOf(k.state) >= 1 && ORDER.indexOf(k.state) < want);
+      if (q) {
+        if (q.state === 'offerte') progress.acceptQuest(q.id);
+        const mem = progress.profile.quests[q.npc];
+        if (want >= 3 && mem) mem.count = q.goal;
+        if (want >= 4) progress.claimQuest(q.id);
+        progress.save();
+      }
+      return progress.quests();
+    },
+    elite(trait, kind = 'piocheur') {
+      const { ctx } = game; const p = ctx.player(); const { mods, rng } = ctx;
+      const at = p.position.clone(); at.x -= Math.sin(p.yaw) * 5; at.z -= Math.cos(p.yaw) * 5;
+      // Le contrat ne nomme pas le trait : on force la chance, puis le tirage.
+      if (mods) ctx.mods = () => ({ ...mods(), eliteChance: 1 });
+      if (trait) ctx.rng = () => (TRAITS.indexOf(trait) + 0.5) / TRAITS.length;
+      try { return ctx.foes().spawn(kind, at).elite ?? null; } finally { ctx.mods = mods; ctx.rng = rng; }
+    },
   };
 }

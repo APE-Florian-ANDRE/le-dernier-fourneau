@@ -29,6 +29,9 @@ export const GOLD_BY_KIND: Readonly<Record<FoeKind, number>> = {
   rodeur: 1, piocheur: 1, arbaletrier: 2, fouisseur: 2, enclume: 6, sonneur: 60,
 };
 
+/** Or d'un élite, en multiple de celui de son espèce. */
+export const ELITE_GOLD = 3;
+
 /** Renommée nécessaire pour quitter ce niveau : environ 7 niveaux la nuit 1, 13 la nuit 5. */
 export const xpToNext = (level: number): number => Math.round(4 + 2.3 * (level - 1));
 
