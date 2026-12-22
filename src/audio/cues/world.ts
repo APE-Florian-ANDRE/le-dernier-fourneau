@@ -1,0 +1,106 @@
+/** Sons du monde : impacts, projectiles, arsenal, annonces, récompenses, interface. */
+import type * as THREE from 'three';
+import type { Surface } from '../../core/types';
+import type { SoundName } from '../bank';
+import type { Voice } from '../mix/voices';
+import type { Kit } from './kit';
+
+const MATTER: Record<Surface, { n: SoundName; steel: number }> = {
+  stone: { n: 'pierre', steel: 0.32 }, metal: { n: 'fonte', steel: 0.6 }, wood: { n: 'bois', steel: 0.1 }, snow: { n: 'mou', steel: 0 }, dirt: { n: 'mou', steel: 0.06 },
+};
+interface Flight { object: THREE.Object3D; alive: () => boolean; voice: Voice; dist: number }
+const FLIGHTS = 6;
+
+export function worldCues(k: Kit): { update(dt: number): void; dispose(): void } {
+  const { ctx, voices, mix, later } = k, { bus } = ctx, off: (() => void)[] = [];
+  const flights: Flight[] = [];
+  /** Zones annoncées au sol : un choc qui tombe dedans est une masse, pas une pointe. */
+  const slams: { x: number; z: number; t: number }[] = [];
+  let clock = 0, anvil = -1;
+  const flat = (n: SoundName, gain = 1, delay = 0, rate = 1) => voices.play(n, { gain, delay, rate, prio: 3, spread: 0.02, send: 0.3 });
+
+  off.push(bus.on('telegraph', (e) => { if (e.shape === 'circle') { if (slams.length > 7) slams.shift(); slams.push({ x: e.at.x, z: e.at.z, t: clock + e.time + 0.4 }); } }));
+  off.push(bus.on('player:skill', () => { anvil = clock + 0.9; }));
+  off.push(bus.on('world:clang', ({ point, surface }) => {
+    const i = slams.findIndex((s) => s.t >= clock && Math.hypot(s.x - point.x, s.z - point.z) < 0.8);
+    let hero = false; try { hero = anvil >= clock && ctx.stats().hero === 'oric'; } catch { /* aucun héros */ }
+    if (i >= 0 || hero) {
+      if (i >= 0) slams.splice(i, 1); else anvil = -1;
+      voices.play('masse', { at: point, prio: 4, gain: hero ? 1.25 : 1.1, reach: 4.5, send: 0.7 });
+      voices.play(surface === 'snow' || surface === 'dirt' ? 'mou' : 'chute_gravats', { at: point, delay: 0.12, prio: 2 });
+      mix.duck(0.35, 0.35, 0.8);
+      return;
+    }
+    const m = MATTER[surface], near = voices.distance(point) < 3.6;
+    voices.play(m.n, { at: point, prio: near ? 3 : 1, gap: 0.05, max: 4, gain: near ? 1.1 : 0.9 });
+    if (near && m.steel > 0) voices.play('acier', { at: point, gain: m.steel, prio: 2, gap: 0.06 });
+  }));
+
+  off.push(bus.on('projectile', (e) => {
+    const p = e.object.position;
+    if (e.kind === 'bolt') voices.play('arbalete', { at: p, prio: 3, gap: 0.04, max: 4 });
+    else if (e.kind === 'javelin') voices.play('whoosh_dague', { at: p, rate: 0.75, gain: 1.3, gap: 0.05, max: 3 });
+    if (flights.length >= FLIGHTS) return;
+    const v = voices.play('trait', { at: p, hold: Infinity, fadeIn: 0.03, prio: e.kind === 'bolt' ? 3 : 1, gap: 0.05, rate: e.kind === 'javelin' ? 0.62 : 1, send: 0.1 });
+    if (v) flights.push({ object: e.object, alive: e.alive, voice: v, dist: voices.distance(p) });
+  }));
+
+  off.push(bus.on('arsenal:fire', ({ id, at, duration }) => {
+    if (id === 'braseros') {
+      voices.play('embrasement', { at, gap: 0.12, max: 3 });
+      voices.play('feu', { at, hold: Math.max(0.6, duration), fadeIn: 0.25, fadeOut: 0.6, prio: 1, gap: 0.1, max: 3 });
+    } else if (id === 'cor_de_brume') { voices.play('corne', { at, prio: 3, gain: 1.5, gap: 0.5, send: 0.9 }); mix.duck(0.6, 0.8, 0.8); }
+    else if (id === 'chaines') voices.play('chaine', { at, gap: 0.2, max: 2 });
+    else if (id === 'arme_heros') voices.play('embrasement', { at, gain: 0.6, rate: 1.3, gap: 0.2 });
+  }));
+  off.push(bus.on('pickup', ({ what }) => {
+    if (what === 'xp') voices.play('braise', { gap: 0.07, spread: 0.02, prio: 1, max: 4, rate: [1, 1.1225, 1.3348, 1.4983][Math.floor(voices.range(0, 4))]! });
+    else { flat('butin_commun', 0.7); flat('expire', 0.8, 0.1); }
+  }));
+
+  off.push(bus.on('night:start', () => { voices.play('cloche', { gain: 0.35, rate: 0.9, cut: 900, prio: 3, send: 1 }); }));
+  off.push(bus.on('wave:warn', ({ from }) => {
+    const p = from[0];
+    // La cloche d'en bas répond toujours du côté d'où ils viennent.
+    voices.play('cloche', { ...(p ? { at: p } : null), reach: 13, gain: 1, rate: 0.95, cut: 5000, prio: 4, send: 1 });
+    if (from[1]) voices.play('corne', { at: from[1], reach: 12, gain: 1, rate: 0.72, delay: 0.9, prio: 3, send: 0.9 });
+  }));
+  off.push(bus.on('wave:start', () => { flat('corne', 0.7, 0, 0.8); mix.duck(0.6, 0.5, 0.8); }));
+  off.push(bus.on('wave:end', () => { flat('butin_commun', 0.7, 0.2, 0.75); }));
+  off.push(bus.on('boss:start', ({ foe }) => {
+    voices.play('cloche', { at: foe.position, reach: 10, gain: 1.3, rate: 0.84, prio: 4, gap: 0, send: 1 }); flat('masse', 0.7, 0.05, 0.7);
+    mix.duck(0.15, 1.6, 2);
+  }));
+  off.push(bus.on('night:dawn', () => { flat('niveau', 0.6, 0.6, 0.5); }));
+  off.push(bus.on('night:won', () => { flat('butin_precieux', 0.8, 0.1, 0.75); }));
+  off.push(bus.on('level:up', () => { flat('niveau'); mix.duck(0.45, 0.9, 1); }));
+  off.push(bus.on('unique:forged', () => { flat('unique'); mix.duck(0.12, 2.4, 2); }));
+
+  const ui = (n: SoundName, gain = 1, rate = 1) => voices.play(n, { bus: 'ui', gain, rate, gap: 0.045, spread: 0.03, prio: 3 });
+  off.push(bus.on('ui:click', () => { ui('ui_clic'); }));
+  off.push(bus.on('ui:hover', () => { ui('ui_survol'); }));
+  off.push(bus.on('interact:near', (e) => { if (e) ui('ui_survol', 1.4, 0.8); }));
+  off.push(bus.on('interact:use', () => { ui('ui_clic', 1, 0.8); }));
+  off.push(bus.on('gold:spent', () => { flat('or'); }));
+  off.push(bus.on('chest:open', ({ rarity }) => {
+    flat('coffre'); mix.duck(0.4, 1.4, 1.2);
+    flat(/^pr[ée]cieux$/i.test(rarity) ? 'butin_precieux' : /^rare$/i.test(rarity) ? 'butin_rare' : 'butin_commun', 1, 0.62);
+    flat('or', 0.7, 0.9);
+  }));
+
+  return {
+    update(dt) {
+      clock += dt;
+      for (let i = flights.length - 1; i >= 0; i--) {
+        const f = flights[i]!, v = f.voice;
+        if (v.done || !f.alive()) { voices.stop(v, 0.05); flights[i] = flights[flights.length - 1]!; flights.pop(); continue; }
+        const p = f.object.position, d = voices.distance(p), t = mix.ac.currentTime;
+        if (v.panner) { v.panner.positionX.setTargetAtTime(p.x, t, 0.012); v.panner.positionY.setTargetAtTime(p.y, t, 0.012); v.panner.positionZ.setTargetAtTime(p.z, t, 0.012); }
+        // Effet Doppler : le trait siffle plus haut en approchant, retombe en passant.
+        if (dt > 0) v.src.playbackRate.setTargetAtTime(v.rate * Math.min(1.5, Math.max(0.68, 343 / (343 + (d - f.dist) / dt * 3))), t, 0.02);
+        f.dist = d;
+      }
+    },
+    dispose() { for (const f of off) f(); for (const f of flights) voices.stop(f.voice); flights.length = 0; later.clear(); },
+  };
+}
