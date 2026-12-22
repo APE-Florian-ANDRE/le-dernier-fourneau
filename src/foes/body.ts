@@ -2,7 +2,17 @@
 import * as THREE from 'three';
 import type { Assets, Dir, FoeClip, FoeKind, ModelInstance } from '../core/types';
 import { clamp, damp } from '../core/math';
+import { wrap } from './shared';
 import { SPECS, type FoeSpec } from './specs';
+
+type Step = 'Walk' | 'Back' | 'Side_L' | 'Side_R';
+/** Angle de chaque pas par rapport au regard (positif : vers la gauche du Sourd). */
+const STEP_ANGLE: Record<Step, number> = { Walk: 0, Side_L: Math.PI / 2, Side_R: -Math.PI / 2, Back: Math.PI };
+const STEPS: readonly Step[] = ['Walk', 'Side_L', 'Side_R', 'Back'];
+/** Il faut dépasser le pas voisin de cette marge pour en changer : évite les bascules en diagonale. */
+const STEP_HOLD = 0.2;
+/** Part du corps qui s'oriente vers le déplacement quand il tombe entre deux pas. */
+const STEP_TURN = 0.55;
 
 const HOT = new THREE.Color(0xff5a14), PALE = new THREE.Color(0xd8b4a4);
 interface Skin { mat: THREE.MeshStandardMaterial; color: THREE.Color; intensity: number }
@@ -25,6 +35,7 @@ export class FoeBody {
   private ry = 0; private vy = 0;
   private wind = 0; private hit = 0; private side = 0; private rise = 0;
   private sway = 0; private fall = 0; private flash = 0;
+  private step: Step = 'Walk'; private veer = 0; private veerTo = 0;
   sink = 0; lift = 0; spin = 0;
   /** Chaleur permanente du métal (0-1) : phases du chef. */
   heat = 0;
@@ -58,6 +69,7 @@ export class FoeBody {
   reset(): void {
     this.ry = this.vy = this.rx = this.rz = this.vx = this.vz = this.wind = this.hit = this.side = this.rise = 0;
     this.sway = this.fall = this.flash = this.sink = this.lift = this.spin = this.lean = this.pending = this.heat = 0;
+    this.veer = this.veerTo = 0; this.step = 'Walk';
     this.stride = 0; this.rate = 1; this.clip = '';
     this.model.mixer.stopAllAction();
     this.setGlow(0, PALE);
@@ -78,6 +90,18 @@ export class FoeBody {
     if (this.clip === name) return;
     this.clip = name;
     this.model.play(name, { fade, loop: true });
+  }
+
+  /** Marche dans la direction réelle du déplacement. `angle` : écart entre le regard et la vitesse, positif vers sa gauche. */
+  walk(angle: number, speed: number, clipSpeed: Record<Step, number>): void {
+    const off = (s: Step): number => Math.abs(wrap(angle - STEP_ANGLE[s]));
+    let best: Step = this.step;
+    for (const s of STEPS) if (off(s) < off(best) - (best === this.step ? STEP_HOLD : 0)) best = s;
+    // Modèle sans pas de côté (porte-enclume, fouisseur) : la marche ordinaire sert à tout.
+    if (best !== 'Walk' && !this.clipLength(best)) best = 'Walk';
+    this.step = best;
+    this.veerTo = best === 'Walk' && off(best) > 1 ? 0 : wrap(angle - STEP_ANGLE[best]) * STEP_TURN;
+    this.loop(best, clamp(speed / clipSpeed[best], 0.55, 1.9), 0.22);
   }
 
   /** Geste unique étiré à `duration`. */
@@ -151,8 +175,10 @@ export class FoeBody {
       pitch -= (0.2 + 0.08 * Math.sin(time * 5)) * a; roll += Math.sin(time * 3.7) * 0.14 * a;
     }
     if (dead && box) { this.fall = Math.min(1, this.fall + dt * 2.2); pitch -= this.fall * this.fall * 1.5; y += this.fall * 0.2; }
+    if (!this.clip.startsWith(this.step)) this.veerTo = 0;
+    this.veer = damp(this.veer, this.veerTo, 7, dt);
     const r = this.root;
-    r.rotation.set(pitch, heading + twist + this.spin + this.ry, roll);
+    r.rotation.set(pitch, heading + twist + this.veer + this.spin + this.ry, roll);
     r.position.set(pos.x + Math.sin(heading) * ahead, pos.y + y + this.lift - this.sink, pos.z + Math.cos(heading) * ahead);
   }
 }

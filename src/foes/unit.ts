@@ -235,7 +235,7 @@ export class FoeUnit implements Foe {
     const b = this.body, s = this.spec, sp = Math.hypot(this.vel.x, this.vel.z);
     if (this.state === 'move' || this.state === 'fear' || this.state === 'rout') {
       if (sp < 0.3) b.loop('Idle');
-      else if (sp < (s.walk + s.run) / 2) b.loop('Walk', Math.min(1.9, Math.max(0.55, sp / s.clipWalk)));
+      else if (sp < (s.walk + s.run) / 2) b.walk(wrap(Math.atan2(this.vel.x, this.vel.z) - this.heading), sp, { Walk: s.clipWalk, Back: s.clipBack, Side_L: s.clipSide, Side_R: s.clipSide });
       else b.loop('Run', Math.min(1.6, sp / s.clipRun));
       b.pose(0, 0, 'up');
     }

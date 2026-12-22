@@ -24,6 +24,8 @@ Au pied du col, le village de **Val-Tison** vit de la chaleur que la montagne lu
 | enclume | Porte-enclume | 150 | lourd, bloc de fonte au bout d'une chaîne | cercle rouge 3,2 m, 1,1 s |
 | sonneur | Vorgar, le Sonneur (chef) | 2800 | coiffé d'une cloche fêlée ; frappe directionnelle, coup circulaire 4 m (anneau rouge, 1,1 s), sonne pour appeler 4 Sourds à 66 % et 33 % (cloche à briser) ; phase 2 : charge en couloir ; phase 3 : la masse retombe après le cercle ; à découvert (+35 % de dégâts) après une parade, une cloche brisée ou un grand coup évité | barre de chef |
 
+Démarche : le pas joué suit la direction réelle du déplacement (Walk, Back, Side_L, Side_R ; choix dans `FoeBody.walk`, vitesses `clip*` dans `specs.ts`). Porte-enclume et Fouisseur n'ont que Walk.
+
 ## Combat
 - Clic gauche : le mouvement de souris des ~90 ms autour du clic choisit haut/bas/gauche/droite (sans mouvement : alterne gauche/droite). **Clic maintenu** : l'arme enchaîne, chaque coup suivant prend la direction courante de la souris, jusqu'au relâchement ou à l'épuisement. La caméra n'est jamais figée.
 - Estoc : clic molette ou F. Garde : clic droit maintenu, orientée par la souris. Parade : garde levée moins de 0,20 s avant l'impact ; elle fait chanceler l'attaquant et ouvre une riposte (+50 %).
@@ -64,6 +66,7 @@ Sauvegarde locale `fourneau.v1`.
 | Portes (7) | frapper | répliques selon l'avancée ; une maison donne 8 or par retour |
 | Billes (5) | ramasser | rapportées à Tobin : un coffre offert, une seule fois |
 | Lise, Tobin | sujets de conversation | conseils et histoire |
+| Habitants, trois portes, bancs | parler, frapper, s'asseoir | un mot sur la dernière nuit (tenue, perdue, avis payé), une fois par retour ; rabais, coffre offert, conseils et pièces passent d'abord |
 
 Les préparatifs servent une fois par retour et se lisent dans le registre des nuits.
 

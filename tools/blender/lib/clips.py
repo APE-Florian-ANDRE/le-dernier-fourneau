@@ -61,18 +61,22 @@ class Moves:
             return s.p(c)
         return T, f, True
 
-    def gait(s, v, T, duty, lift, run=False, bob=.018, sway=.016, twist=7, lean=None, arm=.06, limp=0.0, width=.75, pitch=(-16, 38), W=None, Sl=None, drop=None, nod=2.0, roll=3.0):
+    def gait(s, v, T, duty, lift, run=False, bob=.018, sway=.016, twist=7, lean=None, arm=.06, limp=0.0, width=.75, pitch=(-16, 38), W=None, Sl=None, drop=None, nod=2.0, roll=3.0, way='f'):
+        """way : f avant, b arrière (marche avant lue à rebours), l / r pas chassés vers sa gauche / sa droite."""
         lean = s.lean if lean is None else lean
+        side = {'l': 1, 'r': -1}.get(way, 0)
         W, Sl = W or s.W, Sl or s.S
 
         def f(t):
-            ph = t / T
+            ph = (1 - t / T) % 1 if way == 'b' else t / T
             c = s.base()
             c['wp'], c['wq'] = A(W[0], float), m2q(basis(W[1], W[2]))
             c['sp'], c['sq'] = A(Sl[0], float), m2q(basis(Sl[1], Sl[2]))
             for n, o, sx in (('l', 0.0, 1), ('r', .5, -1)):
                 d = duty - (limp if n == 'r' else -limp)
                 p, a = step((ph + o) % 1, v, T, d, lift * (1 - limp * 2 * (n == 'r')), *pitch)
+                if side:
+                    p = A([-p[1] * side, s.feet[0 if n == 'l' else 1][1] * s.H * .45, p[2]])
                 x0 = s.p.k.j['an_' + n][0]
                 c['foot_' + n] = p + A([-x0 * (1 - width), 0, 0])
                 c['fr_' + n] = A([a, 0, sx * (4 if run else 8)], float)
@@ -82,15 +86,24 @@ class Moves:
             up = math.cos(ph2)
             z = -(s.cr if drop is None else drop) * s.H + bob * s.H * (up if not run else -up) - limp * .10 * s.H * max(0, math.cos(a - mid - math.pi))
             c['hip'] = A([sway * s.H * math.cos(a - mid), 0, z])
-            c['hipr'] = A([lean * .45 + nod * .6 * math.sin(ph2), roll * math.cos(a - mid) * -1, twist * math.cos(a)])
-            c['spine'] = A([lean * .35, roll * .7 * math.cos(a - mid), -twist * .8 * math.cos(a)])
-            c['chest'] = A([lean * .4 - nod * math.sin(ph2 - .4), roll * .5 * math.cos(a - mid - .3), -twist * 1.1 * math.cos(a - .15)])
-            c['head'] = A([s.hx - lean * .9 + nod * .8 * math.sin(ph2 - .8), -roll * .3 * math.cos(a - mid - .5), twist * .85 * math.cos(a - .1)])
+            # Le bassin avance du côté de la jambe qui avance ; les épaules font l'inverse.
+            tw = 0 if side else -twist
+            c['hipr'] = A([lean * .45 + nod * .6 * math.sin(ph2), roll * math.cos(a - mid) * -1, tw * math.cos(a) + side * 12])
+            c['spine'] = A([lean * .35, roll * .7 * math.cos(a - mid), -tw * .8 * math.cos(a) - side * 6])
+            c['chest'] = A([lean * .4 - nod * math.sin(ph2 - .4), roll * .5 * math.cos(a - mid - .3), -tw * 1.1 * math.cos(a - .15) - side * 6])
+            c['head'] = A([s.hx - lean * .9 + nod * .8 * math.sin(ph2 - .8), -roll * .3 * math.cos(a - mid - .5), tw * .85 * math.cos(a - .1)])
             sw = math.cos(a - .25)
             c['wp'] = c['wp'] + A([0, arm * s.H * -sw * 1.0, arm * .35 * s.H * abs(sw) + .012 * s.H * math.sin(ph2 - .9)])
             c['sp'] = c['sp'] + A([0, arm * s.H * sw * 1.0, arm * .35 * s.H * abs(sw) + .012 * s.H * math.sin(ph2 - .9)])
             return s.p(c)
         return T, f, True
+
+    def around(s, out, back, side, lift=.07, **kw):
+        """Pas arrière et pas chassés : (vitesse, période) de chacun."""
+        kw = {'bob': .008, 'roll': 1.5, 'nod': 1.0, **kw}
+        out['Back'] = s.gait(*back, .66, lift, pitch=(-6, 26), sway=.012, twist=4, way='b', **kw)
+        for n, w in (('Side_L', 'l'), ('Side_R', 'r')):
+            out[n] = s.gait(*side, .64, lift, pitch=(0, 12), sway=.006, twist=0, width=1.25, way=w, **kw)
 
     def keyed(s, dur, ks, loop=False, noise=0.0):
         """ks : {canal: [(t01, valeur ou décalage)]}. Les canaux absolus (w, s) remplacent, les autres s'ajoutent au repos."""

@@ -25,7 +25,7 @@ export type ModelId =
 /** Clips fps_arms (os d'attache : 'weapon_r', 'shield_l'). */
 export type ArmsClip = 'Idle' | 'Run' | 'Swing_Left' | 'Swing_Right' | 'Swing_Up' | 'Swing_Down' | 'Thrust' | 'Block' | 'Parry' | 'Stagger' | 'Bow_Draw' | 'Bow_Release' | 'Skill';
 /** Clips des Sourds. Attack_A = coup normal, Attack_B = coup spécial (slam, bond, tir, circulaire). */
-export type FoeClip = 'Idle' | 'Walk' | 'Run' | 'Attack_A' | 'Attack_B' | 'Hit' | 'Stagger' | 'Death';
+export type FoeClip = 'Idle' | 'Walk' | 'Back' | 'Side_L' | 'Side_R' | 'Run' | 'Attack_A' | 'Attack_B' | 'Hit' | 'Stagger' | 'Death';
 /** Gestes à mains nues, au village. `forge` : marteau prêt, jusqu'au geste suivant. */
 export type HeroGesture = 'reach' | 'warm' | 'drink' | 'forge' | 'strike' | 'rest';
 export type NpcClip = 'Idle' | 'Talk';
