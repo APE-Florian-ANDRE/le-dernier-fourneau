@@ -117,7 +117,7 @@ export class ProgressImpl implements GameProgress {
         if (won) v.contract = null;
       }
       this.counted = won || r.kills >= REAL_NIGHT_KILLS;
-      if (this.counted) { v.used = []; v.turn++; } else v.used = v.used.filter((u) => u === 'cadeau');
+      if (this.counted) { v.used = []; v.turn++; v.news = report.contract?.done ? 'avis' : won ? 'tenue' : 'perdue'; } else v.used = v.used.filter((u) => u === 'cadeau');
     }
     this.inRun = false; this.blessed = false; this.boons = []; this.hand = [];
     this.arsenal.clear();

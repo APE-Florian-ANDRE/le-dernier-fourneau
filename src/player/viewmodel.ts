@@ -10,7 +10,7 @@ import { Spring3 } from './spring';
 import { BOW } from './tuning';
 import type { SwingMachine } from './swing';
 import {
-  BOW_AIM, BOW_AWAY, BOW_ELBOW, BOW_IDLE, CUTS, FIST, FIST_ELBOW, GUARDS, HAFT_GRIP, IDLE, RAISED, SHIELD_AWAY, SHIELD_ELBOW, SHIELD_GUARDS, SHIELD_IDLE,
+  BOW_AIM, BOW_AWAY, BOW_ELBOW, BOW_IDLE, CUTS, FIST, FIST_ELBOW, GUARDS, HAFT_GRIP, IDLE, RAISED, SHIELD_AWAY, SHIELD_ELBOW, SHIELD_GUARDS, SHIELD_IDLE, SHIELD_VIA,
   SLAMMED, STRING_ELBOW, THRUST, copyPose, mixPose, newPose, type Pose,
 } from './poses';
 
@@ -34,6 +34,8 @@ const foreDir = new THREE.Vector3(), elbow = new THREE.Vector3();
 const UPPER = { l: new THREE.Vector3(0.12, -0.3, -0.9), r: new THREE.Vector3(-0.12, -0.3, -0.9), haft: new THREE.Vector3(0.25, 0.35, -0.9), high: new THREE.Vector3(0.3, 0.75, -0.6) }, HAFT_FORE = new THREE.Vector3(0.5, 0.55, -0.68);
 /** Durée des gestes du village ; 0 : tenu jusqu'au suivant. */
 const GESTURE: Record<HeroGesture, number> = { reach: 0.6, warm: 3, drink: 1.7, forge: 0, strike: 0.4, rest: 0 };
+/** Montée d'un geste tenu, et fondu d'un geste au suivant. */
+const RAISE = 0.45, BLEND = 0.15;
 
 export class ViewModel {
   private readonly rig = new THREE.Group();
@@ -70,11 +72,17 @@ export class ViewModel {
   private tension = 0;
   private twang = 9;
   private readonly elbowL = new THREE.Vector3(...SHIELD_ELBOW.idle);
+  /** Bras gauche : il rejoint la garde haute sans claquer d'une image à l'autre. */
+  private readonly upperL = UPPER.l.clone();
   private readonly fists = [new THREE.Object3D(), new THREE.Object3D()] as const;
   private readonly nock = new THREE.Object3D();
   private tool: ModelInstance | null = null;
   private gesture: HeroGesture = 'rest';
   private gestureAge = 9;
+  /** Poings [gauche, droit] avant miroir : dernière pose affichée, et pose d'où part le geste en cours. */
+  private readonly shown = [newPose(), newPose()] as const;
+  private readonly start = [newPose(), newPose()] as const;
+  private blendAge = BLEND;
 
   constructor(private readonly ctx: Ctx) {
     this.rig.name = 'hero_view';
@@ -106,6 +114,9 @@ export class ViewModel {
     this.held.add(...this.fists, this.tool.root);
     copyPose(this.right, IDLE[id]);
     copyPose(this.left, id === 'sifa' ? BOW_IDLE : SHIELD_IDLE);
+    this.upperL.copy(UPPER.l);
+    for (const p of [...this.shown, ...this.start]) copyPose(p, FIST.rest);
+    this.blendAge = BLEND;
     if (arms.placeholder) { this.fallback = new FallbackArms(); this.rig.add(this.fallback.group); }
     else { this.calibrate(arms); this.armL = ArmHold.find(arms, 'l'); this.armR = ArmHold.find(arms, 'r'); }
     for (const g of [this.rig, this.held]) g.traverse((o) => { o.castShadow = false; o.frustumCulled = false; });
@@ -172,7 +183,16 @@ export class ViewModel {
     // La Volée part sans corde bandée au préalable : la main se pose sur la corde tirée, pas à l'origine de l'arc.
     if (this.hero === 'sifa') this.nock.position.set(0, NOCK.y, NOCK.rest + NOCK.draw * BOW.volleyDraw);
   }
-  act(what: HeroGesture): void { this.gesture = what; this.gestureAge = 0; if (what === 'strike') this.shift.kick(0, -0.5, 0.2); }
+  act(what: HeroGesture): void {
+    const t = this.gestureAge, long = GESTURE[what];
+    // Relancé en cours de route, un geste tenu reprend à la même hauteur : les mains ne replongent pas.
+    if ((what === 'warm' || what === 'drink') && what === this.gesture && t < long) { this.gestureAge = Math.max(0, Math.min(t, long - t, RAISE)); return; }
+    this.gesture = what; this.gestureAge = 0;
+    // La frappe reste nette : elle seule part sans fondu.
+    if (what === 'strike') { this.blendAge = BLEND; this.shift.kick(0, -0.5, 0.2); return; }
+    this.blendAge = 0;
+    for (const side of [0, 1] as const) copyPose(this.start[side], this.shown[side]);
+  }
   refuse(): void { this.shift.kick(0.25, -0.5, 0.2); }
 
   update(dt: number, s: ViewState): void {
@@ -182,7 +202,7 @@ export class ViewModel {
     this.rig.visible = this.held.visible = this.lower < 0.97;
     this.hold = Math.max(0, this.hold - dt);
     this.skillFor = Math.max(0, this.skillFor - dt); this.skill += dt;
-    this.gestureAge += dt; this.twang += dt;
+    this.gestureAge += dt; this.blendAge += dt; this.twang += dt;
     this.shift.update(dt); this.turn.update(dt);
     this.breath = (this.breath + dt) % 1000;
     weapon.root.visible = !s.bare && (this.hero !== 'sifa' || s.swing.busy || s.guardUp);
@@ -220,7 +240,9 @@ export class ViewModel {
     if (this.hero === 'oric') { this.armL.take(this.weapon!.root, HAFT_GRIP, HAFT_FORE, UPPER.haft, cam); return; }
     const e = this.hero === 'sifa' ? BOW_ELBOW : SHIELD_ELBOW[s.guardUp ? s.guardDir : 'idle'], k = 1 - Math.exp(-20 * dt);
     this.elbowL.x += (e[0] - this.elbowL.x) * k; this.elbowL.y += (e[1] - this.elbowL.y) * k; this.elbowL.z += (e[2] - this.elbowL.z) * k;
-    this.armL.take(this.off!.root, 0, this.from(this.off!.root, this.elbowL.x, this.elbowL.y, this.elbowL.z), s.guardUp && s.guardDir === 'up' ? UPPER.high : UPPER.l, cam);
+    // Seul le bouclier monte au-dessus du front : l'arc de Sifa ne change pas de place en garde.
+    this.upperL.lerp(this.hero === 'brenna' && s.guardUp && s.guardDir === 'up' ? UPPER.high : UPPER.l, k);
+    this.armL.take(this.off!.root, 0, this.from(this.off!.root, this.elbowL.x, this.elbowL.y, this.elbowL.z), this.upperL, cam);
   }
   /** Direction coude → main, repère caméra. */
   private from(item: THREE.Object3D, x: number, y: number, z: number): THREE.Vector3 {
@@ -245,14 +267,14 @@ export class ViewModel {
     const hammer = s.bare && (g === 'forge' || g === 'strike');
     if (tool) tool.visible = hammer;
     if (!s.bare) return;
-    const k = long > 0 ? Math.max(0, Math.sin(Math.PI * Math.min(1, t / long))) : 1, a = s.stride * Math.PI, wide = 0.05 * s.pace * (s.running ? 1.7 : 1);
+    const k = long > 0 ? Math.max(0, Math.sin(Math.PI * Math.min(1, t / long))) : 1, a = s.stride * Math.PI, b = Math.min(1, this.blendAge / BLEND), blend = b * b * (3 - 2 * b), wide = 0.05 * s.pace * (s.running ? 1.7 : 1);
     for (const side of [0, 1] as const) {
       const right = side === 1, sign = right ? 1 : -1, f = this.fists[side], step = Math.cos(a) * sign;
       copyPose(goalR, FIST.rest);
       goalR.p.z -= step * wide; goalR.p.y += Math.abs(step) * wide * 0.35 + (s.running ? 0.05 * s.pace : 0) + Math.sin(this.breath * 1.7) * 0.003;
       if (g === 'warm' || g === 'drink') {
         // Le geste monte, se tient, puis redescend.
-        const hold = Math.min(1, Math.min(t, long - t) / 0.45), e = hold <= 0 ? 0 : hold * hold * (3 - 2 * hold);
+        const hold = Math.min(1, Math.min(t, long - t) / RAISE), e = hold <= 0 ? 0 : hold * hold * (3 - 2 * hold);
         mixPose(goalR, goalR, FIST[g], e);
         if (g === 'warm') { goalR.p.x += Math.sin(t * 5) * 0.012 * e * sign; goalR.p.y += Math.cos(t * 5) * 0.008 * e; }
       } else if (g === 'reach' && right) mixPose(goalR, goalR, FIST.reach, k);
@@ -263,6 +285,8 @@ export class ViewModel {
         else if (u < 0.55) mixPose(goalR, FIST.raised, FIST.struck, ((u - 0.35) / 0.2) ** 2);
         else if (u < 1.6) mixPose(goalR, FIST.struck, FIST.forge, (u - 0.55) / 1.05); else copyPose(goalR, FIST.forge);
       }
+      if (blend < 1) mixPose(goalR, this.start[side], goalR, blend);
+      copyPose(this.shown[side], goalR);
       f.position.copy(goalR.p); f.quaternion.copy(goalR.q);
       if (!right) { f.position.x *= -1; f.quaternion.set(f.quaternion.x, -f.quaternion.y, -f.quaternion.z, f.quaternion.w); }
       else if (tool) { tool.quaternion.copy(f.quaternion); tool.position.copy(f.position).addScaledVector(tip.set(0, 1, 0).applyQuaternion(f.quaternion), -0.08); }
@@ -300,9 +324,24 @@ export class ViewModel {
       copyPose(goalL, s.drawing ? BOW_AIM : s.swing.busy || s.guardUp ? BOW_AWAY : this.twang < 0.6 ? BOW_AIM : BOW_IDLE);
       return s.drawing ? 16 : 10;
     }
-    if (s.guardUp) { copyPose(goalL, SHIELD_GUARDS[s.guardDir]); return 24; }
-    copyPose(goalL, s.swing.busy ? SHIELD_AWAY : SHIELD_IDLE);
-    return 10;
+    copyPose(goalL, s.guardUp ? SHIELD_GUARDS[s.guardDir] : s.swing.busy ? SHIELD_AWAY : SHIELD_IDLE);
+    return this.hero === 'brenna' && this.detour(s.guardUp && s.guardDir === 'up') ? 36 : s.guardUp ? 24 : 10;
+  }
+  /**
+   * Le chemin direct d'une garde à l'autre ferait passer la planche devant le point de visée : on vise d'abord un point de passage.
+   * Ne dépend que de la pose courante, donc un changement d'avis en plein trajet reste sûr. L'orientation, elle, ne dévie pas.
+   */
+  private detour(high: boolean): boolean {
+    const p = this.left.p, g = goalL.p;
+    if (high) {
+      if (p.y < -0.1 && p.x > -0.4) g.copy(SHIELD_VIA.below);
+      else if (p.y < 0.2) g.copy(SHIELD_VIA.above);
+      else return false;
+    } else if (p.y > 0 && p.x > -0.35) g.copy(SHIELD_VIA.side);
+    else if (p.y > -0.1 && p.x <= -0.2 && g.x > -0.3) g.copy(SHIELD_VIA.below);
+    else if (Math.abs(p.x - g.x) > 0.16 && (p.x > -0.3 || g.x > -0.3)) g.y = SHIELD_VIA.below.y;
+    else return false;
+    return true;
   }
   private loopClip(s: ViewState): void {
     if (this.hold > 0 || s.swing.busy) return;
@@ -324,15 +363,17 @@ export class ViewModel {
     this.run = damp(this.run, s.running && !s.swing.busy ? s.pace : 0, 8, dt);
     const calm = s.swing.busy || s.guardUp || s.drawing ? 0.35 : 1;
     const bob = s.pace * calm, a = s.stride * Math.PI;
+    // Au repos, la tête du marteau est juste au-dessus du réticule : baisser l'arme en course l'y amènerait.
+    const dip = this.hero === 'oric' ? 0 : this.run;
     const p = this.rig.position, sh = this.shift.value, t = this.turn.value;
     p.set(
       this.offset.x + sh.x + Math.cos(a) * 0.016 * bob - this.sway.x * 0.006,
       this.offset.y + sh.y - Math.abs(Math.sin(a)) * 0.02 * bob + Math.sin(this.breath * 1.7) * 0.004 * calm
-        + this.sway.y * 0.005 - this.lower * 0.75 - this.run * 0.05 - clamp(s.vy * 0.012, -0.05, 0.05) - this.retract * 0.05,
+        + this.sway.y * 0.005 - this.lower * 0.75 - dip * 0.05 - clamp(s.vy * 0.012, -0.05, 0.05) - this.retract * 0.05,
       this.offset.z + sh.z + this.retract * 0.2,
     );
     euler.set(
-      t.x * 0.22 - this.sway.y * 0.012 - this.run * 0.1 + this.retract * 0.25 - this.lower * 0.4,
+      t.x * 0.22 - this.sway.y * 0.012 - dip * 0.1 + this.retract * 0.25 - this.lower * 0.4,
       t.y * 0.22 - this.sway.x * 0.014 + this.run * 0.08,
       t.z * 0.22 + this.sway.x * 0.01 + Math.cos(a) * 0.012 * bob,
     );

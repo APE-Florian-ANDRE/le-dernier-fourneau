@@ -19,6 +19,8 @@ import { ViewModel, type ViewState } from './viewmodel';
 
 /** Durée pendant laquelle un appui trop précoce reste valable. */
 const BUFFER = { attack: 0.4, guard: 0.3, dodge: 0.2 };
+/** Distance au banc, en mètres, après laquelle le héros est tout à fait debout. */
+const RISE = 1.6;
 const aim = new THREE.Vector3(), muzzle = new THREE.Vector3(), probe = new THREE.Vector3();
 
 export class Hero implements PlayerSystem {
@@ -84,7 +86,7 @@ export class Hero implements PlayerSystem {
     this.striker = new Striker(ctx, { contact: (f, k, c, foe) => this.contact(f, k, c, foe), clang: () => this.clang() });
     this.arrows = new Arrows(ctx, (h) => this.arrowHit(h));
     this.anvil = new AnvilStrike(ctx, () => { this.shake(0.75); ctx.bus.emit('hitstop', { ms: 60 }); });
-    this.off.push(ctx.bus.on('shake', (e) => this.rig.shake(e.power)), ctx.bus.on('hero:gesture', (e) => this.view.act(e.what)), ctx.bus.on('hero:sit', () => { this.sitting = true; this.seatAt.copy(this.position); }));
+    this.off.push(ctx.bus.on('shake', (e) => this.rig.shake(e.power)), ctx.bus.on('hero:gesture', (e) => this.view.act(e.what)), ctx.bus.on('hero:sit', () => { this.sitting = true; this.seat = 1; this.seatAt.copy(this.position); this.placeEye(); }));
     this.viewState = {
       swing: this.swing, guardUp: false, guardDir: 'left', running: false, pace: 0, stride: 0, lookX: 0, lookY: 0,
       drawing: false, draw: 0, vy: 0, lowered: false, bare: false, nearWall: false, flaming: false, boosted: false,
@@ -123,6 +125,7 @@ export class Hero implements PlayerSystem {
     this.riposte = this.mercy = 0; this.lowered = 9; this.dodgedFrom = -1;
     this.move.reset(); this.rig.reset();
     this.refill(this.ctx.stats());
+    this.sitting = false; this.seat = 0;
     this.placeEye();
   }
   private refill(st: HeroStats): void { this.hp = st.maxHp; this.breath.reset(st.maxStamina); }
@@ -152,7 +155,7 @@ export class Hero implements PlayerSystem {
     if (active && this.combat && this.input.take('jump') && this.move.canJump() && this.pay(STAMINA.jump)) this.move.jump();
     this.advanceSwing(dt, st);
     this.walk(dt, st, active);
-    this.settle(dt); this.placeEye();
+    this.settle(); this.placeEye();
     if (this.combat && this.alive) this.striker.update(this.swing, w, st, this.power(), this.eye, this.yaw, this.pitch);
     this.anvil.update(dt, this.position, this.yaw, st.damage * this.power());
     this.arrows.update(dt);
@@ -186,10 +189,13 @@ export class Hero implements PlayerSystem {
     else this.skill.cooldown = Math.max(0, this.skill.cooldown - dt);
   }
   private placeEye(): void { this.eye.set(this.position.x, this.move.smoothY + MOVE.eyeHeight - this.seat * 0.6, this.position.z); }
-  /** Assis : le regard descend, le premier pas relève. */
-  private settle(dt: number): void {
-    if (this.sitting && (this.combat || Math.hypot(this.position.x - this.seatAt.x, this.position.z - this.seatAt.z) > 0.04)) this.sitting = false;
-    this.seat += ((this.sitting ? 1 : 0) - this.seat) * (1 - Math.exp(-5 * dt));
+  /** Assis d'un coup, sous le voile. Ce sont les pas qui relèvent, jamais le temps : l'œil ne bouge que si le joueur bouge. */
+  private settle(): void {
+    if (!this.sitting) return;
+    const u = this.combat ? 1 : Math.min(1, Math.hypot(this.position.x - this.seatAt.x, this.position.z - this.seatAt.z) / RISE);
+    // Le minimum empêche de se rasseoir en revenant sur ses pas.
+    this.seat = Math.min(this.seat, 1 - u * u * (3 - 2 * u));
+    if (u >= 1) { this.sitting = false; this.seat = 0; }
   }
   private power(): number { return this.breath.free ? SKILL.rallyDamage : 1; }
 
