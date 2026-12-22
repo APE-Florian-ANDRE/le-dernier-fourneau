@@ -1,0 +1,74 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import type { WeaponId } from '../src/core/types';
+import { Arsenal } from '../src/game/arsenal';
+import { WEAPON_IDS } from '../src/game/cards';
+import { Pickups } from '../src/game/pickups';
+import { FakeFoe, fakeWorld, makeRun } from './aide';
+
+afterEach(() => { vi.restoreAllMocks(); });
+
+function bench(id: WeaponId, level: number, unique = false) {
+  const w = fakeWorld(3); const run = makeRun({ weapons: [{ id, level, cooldown01: 0, ...(unique ? { unique: id === 'braseros' ? 'coulee_vive' as const : 'pluie_de_pointes' as const } : {}) }] });
+  const fired = vi.fn(); w.ctx.bus.on('arsenal:fire', fired);
+  // Un groupe serré, à portée de toutes les armes.
+  for (const [x, z] of [[1.6, 0], [-1.7, 0.4], [0.3, 2], [2.2, 2], [6, 5], [-5, 6]] as const) w.foes.push(new FakeFoe(w.ctx.bus, x, z));
+  const a = new Arsenal(w.ctx, run); let time = 0;
+  for (let i = 0; i < 40 * 60; i++) { time += 1 / 60; a.update(1 / 60, time); const c = run.weapons[0]?.cooldown01 ?? -1; expect(c >= 0 && c <= 1).toBe(true); }
+  const hits = w.foes.flatMap((f) => f.hits);
+  return { ...w, a, fired, hits, total: hits.reduce((s, h) => s + h.amount, 0) };
+}
+
+describe('arsenal', () => {
+  for (const id of WEAPON_IDS.filter((k) => k !== 'arme_heros')) it(`${id} : tire, blesse par la source arsenal, et progresse à chaque niveau`, () => {
+    let last = 0;
+    for (let l = 1; l <= 5; l++) {
+      const b = bench(id, l);
+      expect(b.fired).toHaveBeenCalled(); expect(b.fired.mock.calls[0]?.[0].id).toBe(id);
+      expect(b.hits.length).toBeGreaterThan(0); expect(b.hits.every((h) => h.source === 'arsenal')).toBe(true);
+      expect(b.total, `${id} niveau ${l}`).toBeGreaterThan(last); last = b.total;
+      if (id === 'cor_de_brume') expect(b.hits.every((h) => (h.fear ?? 0) > 0)).toBe(true);
+      b.a.dispose(); expect(b.ctx.scene.children).toHaveLength(0);
+    }
+  });
+  for (const id of ['braseros', 'javelots'] as const) it(`${id} : l’unique frappe nettement plus fort`, () => { expect(bench(id, 5, true).total).toBeGreaterThan(bench(id, 5).total * 1.25); });
+  it('javelots et carreaux annoncent leurs projectiles', () => {
+    for (const id of ['javelots', 'carreaux'] as const) {
+      const w = fakeWorld(); const shot = vi.fn(); w.ctx.bus.on('projectile', shot); w.foes.push(new FakeFoe(w.ctx.bus, 8, 0));
+      const a = new Arsenal(w.ctx, makeRun({ weapons: [{ id, level: 1, cooldown01: 0 }] }));
+      for (let i = 0; i < 100; i++) a.update(1 / 60, i / 60);
+      expect(shot).toHaveBeenCalled(); expect(shot.mock.calls[0]?.[0].alive()).toBe(false);
+      const n = shot.mock.calls.length; for (let i = 0; shot.mock.calls.length === n && i < 400; i++) a.update(1 / 60, i / 60);
+      const last = shot.mock.calls.at(-1)?.[0]; expect(last.alive()).toBe(true); a.clear(); expect(last.alive()).toBe(false);
+    }
+  });
+  it('ne tire pas sans ennemi', () => {
+    const w = fakeWorld(); const fired = vi.fn(); w.ctx.bus.on('arsenal:fire', fired);
+    const a = new Arsenal(w.ctx, makeRun({ weapons: WEAPON_IDS.map((id) => ({ id, level: 3, cooldown01: 0 })) }));
+    for (let i = 0; i < 900; i++) a.update(1 / 60, i / 60);
+    expect(fired).not.toHaveBeenCalled();
+  });
+});
+
+describe('ramassages', () => {
+  it('toute la renommée d’un ennemi parvient au héros, même loin, à l’appel de fin de vague', () => {
+    const w = fakeWorld(2); let xp = 0; const p = new Pickups(w.ctx, (n) => { xp += n; });
+    const f = new FakeFoe(w.ctx.bus, 12, 9, 1, 'sonneur'); w.ctx.bus.emit('foe:death', { foe: f, point: f.position });
+    for (let i = 0; i < 120; i++) p.update(1 / 60, i / 60);
+    expect(xp).toBe(0); p.callAll();
+    for (let i = 0; i < 300; i++) p.update(1 / 60, i / 60);
+    expect(xp).toBe(30); p.dispose();
+  });
+  it('une braise tombée à l’instant de l’appel n’est pas oubliée', () => {
+    const w = fakeWorld(2); let xp = 0; const p = new Pickups(w.ctx, (n) => { xp += n; });
+    const f = new FakeFoe(w.ctx.bus, 14, 0, 1, 'rodeur'); w.ctx.bus.emit('foe:death', { foe: f, point: f.position }); p.callAll();
+    for (let i = 0; i < 300; i++) p.update(1 / 60, i / 60);
+    expect(xp).toBe(1);
+  });
+  it('au-delà du plafond, la renommée fusionne au lieu de se perdre', () => {
+    const w = fakeWorld(4); let xp = 0; const p = new Pickups(w.ctx, (n) => { xp += n; });
+    const f = new FakeFoe(w.ctx.bus, 15, 0, 1, 'piocheur'); for (let i = 0; i < 120; i++) w.ctx.bus.emit('foe:death', { foe: f, point: f.position });
+    for (let i = 0; i < 40; i++) p.update(1 / 60, 0);
+    p.callAll(); for (let i = 0; i < 300; i++) p.update(1 / 60, 0);
+    expect(xp).toBe(240);
+  });
+});
