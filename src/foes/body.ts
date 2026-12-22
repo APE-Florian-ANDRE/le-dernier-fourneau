@@ -1,0 +1,170 @@
+/** Corps visible d'un Sourd : modèle, mixer, pose procédurale. Réutilisé d'un Sourd à l'autre. */
+import * as THREE from 'three';
+import type { Assets, Dir, FoeClip, FoeKind, ModelInstance } from '../core/types';
+import { clamp, damp } from '../core/math';
+import { SPECS, type FoeSpec } from './specs';
+
+const HOT = new THREE.Color(0xff5a14), PALE = new THREE.Color(0xd8b4a4);
+interface Skin { mat: THREE.MeshStandardMaterial; color: THREE.Color; intensity: number }
+
+export class FoeBody {
+  readonly model: ModelInstance;
+  readonly root: THREE.Object3D;
+  private spec: FoeSpec;
+  private skins: Skin[] = [];
+  private meshes: THREE.Mesh[] = [];
+  private clip = '';
+  private rate = 1;
+  private pending = 0;
+  private glow = -1;
+  private stride = 0;
+  private lean = 0;
+  /** Ressort de recul : inclinaison avant et latérale. */
+  private rx = 0; private rz = 0; private vx = 0; private vz = 0;
+  private wind = 0; private hit = 0; private side = 0; private rise = 0;
+  private sway = 0; private fall = 0; private flash = 0;
+  sink = 0; lift = 0; spin = 0;
+
+  constructor(readonly kind: FoeKind, assets: Assets) {
+    this.spec = SPECS[kind];
+    this.model = assets.spawn(this.spec.model);
+    this.root = this.model.root;
+    this.root.rotation.order = 'YXZ';
+    this.root.traverse((o) => {
+      const m = o as THREE.Mesh;
+      if (!m.isMesh) return;
+      this.meshes.push(m);
+      m.material = Array.isArray(m.material) ? m.material.map((k) => this.own(k)) : this.own(m.material);
+      // Évite le calcul sommet par sommet de three et laisse de la marge aux poses amples.
+      const s = o as THREE.SkinnedMesh;
+      if (s.isSkinnedMesh) {
+        if (!s.geometry.boundingSphere) s.geometry.computeBoundingSphere();
+        s.boundingSphere = (s.geometry.boundingSphere ?? new THREE.Sphere()).clone();
+        s.boundingSphere.radius *= 1.6;
+      }
+    });
+  }
+
+  private own(m: THREE.Material): THREE.Material {
+    const c = m.clone(), std = c as THREE.MeshStandardMaterial;
+    if (std.isMeshStandardMaterial) this.skins.push({ mat: std, color: std.emissive.clone(), intensity: std.emissiveIntensity });
+    return c;
+  }
+
+  reset(): void {
+    this.rx = this.rz = this.vx = this.vz = this.wind = this.hit = this.side = this.rise = 0;
+    this.sway = this.fall = this.flash = this.sink = this.lift = this.spin = this.lean = this.pending = 0;
+    this.stride = 0; this.rate = 1; this.clip = '';
+    this.model.mixer.stopAllAction();
+    this.setGlow(0, PALE);
+    this.root.visible = true;
+  }
+
+  dispose(): void {
+    this.model.mixer.stopAllAction();
+    for (const s of this.skins) s.mat.dispose();
+    this.root.removeFromParent();
+  }
+
+  clipLength(name: FoeClip): number { return this.model.clips.find((c) => c.name === name)?.duration ?? 0; }
+
+  /** Mouvement continu ; ne relance pas un clip déjà en cours. */
+  loop(name: FoeClip, rate = 1, fade = 0.18): void {
+    this.rate = rate;
+    if (this.clip === name) return;
+    this.clip = name;
+    this.model.play(name, { fade, loop: true });
+  }
+
+  /** Geste unique étiré à `duration`. */
+  act(name: FoeClip, duration: number, fade = 0.09): void {
+    this.rate = 1; this.clip = `!${name}`;
+    this.model.play(name, { fade, loop: false, duration: duration > 0 ? duration : undefined, restart: true });
+  }
+
+  /** Recul du buste. dx, dz : direction de poussée dans le repère du Sourd. */
+  recoil(dx: number, dz: number, power: number): void {
+    this.vx = clamp(this.vx + dz * power, -7, 7);
+    this.vz = clamp(this.vz - dx * power, -7, 7);
+    this.flash = 1;
+  }
+
+  /** wind 0-1 : armement ; hit 0-1 : passage du coup. */
+  pose(wind: number, hit: number, dir: Dir): void {
+    this.wind = wind; this.hit = hit;
+    // « left » = gauche du héros, donc droite (-X local) du Sourd qui lui fait face.
+    this.side = dir === 'left' ? 1 : dir === 'right' ? -1 : 0;
+    this.rise = dir === 'up' ? 1 : dir === 'down' ? -1 : 0;
+  }
+  setSway(k: number): void { this.sway = k; }
+  setShadow(on: boolean): void { if (this.meshes[0] && this.meshes[0].castShadow !== on) for (const m of this.meshes) m.castShadow = on; }
+
+  private setGlow(k: number, c: THREE.Color): void {
+    const q = Math.round(k * 24) / 24;
+    if (q === this.glow) return;
+    this.glow = q;
+    for (const s of this.skins) {
+      if (q <= 0) { s.mat.emissive.copy(s.color); s.mat.emissiveIntensity = s.intensity; }
+      else { s.mat.emissive.copy(s.color).multiplyScalar(s.intensity).lerp(c, q * 0.3); s.mat.emissiveIntensity = 1; }
+    }
+  }
+
+  /** `mix` : false saute le mixer cette image (le temps est gardé pour la suivante). */
+  update(dt: number, time: number, pos: THREE.Vector3, heading: number, speed: number, burning: boolean, dead: boolean, mix: boolean): void {
+    this.pending += dt * this.rate;
+    if (mix) { this.model.mixer.update(this.pending); this.pending = 0; }
+
+    // Ressort amorti du recul, par pas courts pour rester stable quand l'image rame.
+    for (let left = Math.min(dt, 0.1); left > 0; left -= 0.02) {
+      const h = Math.min(left, 0.02);
+      this.vx += (-150 * this.rx - 15 * this.vx) * h; this.rx += this.vx * h;
+      this.vz += (-150 * this.rz - 15 * this.vz) * h; this.rz += this.vz * h;
+    }
+    this.flash = Math.max(0, this.flash - dt * 9);
+    if (burning) this.setGlow(0.65 + 0.35 * Math.sin(time * 21 + pos.x), HOT); else this.setGlow(this.flash * 0.7, PALE);
+
+    const box = this.model.placeholder, k = box ? 1 : 0.42;
+    const w = this.wind, s = this.hit;
+    this.lean = damp(this.lean, dead ? 0 : clamp(speed / 5, 0, 1) * (box ? 0.2 : 0.05), 8, dt);
+    let pitch = this.lean + this.rx, roll = this.rz, y = 0, ahead = 0;
+    const twist = this.side * (-0.7 * w + 0.75 * s) * k;
+    roll += this.side * (0.16 * w - 0.14 * s) * k;
+    if (this.rise > 0) pitch += (-0.34 * w + 0.5 * s) * k;
+    else if (this.rise < 0) { pitch += (0.3 * w - 0.16 * s) * k; y -= 0.14 * w * k; }
+    else pitch += (-0.08 * w + 0.2 * s) * k;
+    if (box) {
+      this.stride += dt * speed * 3.2;
+      const g = clamp(speed / 2, 0, 1);
+      y += Math.abs(Math.sin(this.stride)) * 0.09 * g; roll += Math.sin(this.stride) * 0.07 * g;
+      ahead = -0.18 * w + 0.45 * s;
+      y += w * 0.02 * Math.sin(time * 40);
+    }
+    if (this.sway > 0) {
+      const a = this.sway * (box ? 1 : 0.35);
+      pitch -= (0.2 + 0.08 * Math.sin(time * 5)) * a; roll += Math.sin(time * 3.7) * 0.14 * a;
+    }
+    if (dead && box) { this.fall = Math.min(1, this.fall + dt * 2.2); pitch -= this.fall * this.fall * 1.5; y += this.fall * 0.2; }
+    const r = this.root;
+    r.rotation.set(pitch, heading + twist + this.spin, roll);
+    r.position.set(pos.x + Math.sin(heading) * ahead, pos.y + y + this.lift - this.sink, pos.z + Math.cos(heading) * ahead);
+  }
+}
+
+export class BodyPool {
+  private free = new Map<FoeKind, FoeBody[]>();
+  constructor(private assets: Assets, private scene: THREE.Scene) {}
+  take(kind: FoeKind): FoeBody {
+    let b = this.free.get(kind)?.pop();
+    // Un corps créé avant l'arrivée du vrai modèle n'est pas réutilisé : le GLB a pu être chargé depuis.
+    if (b?.model.placeholder) { b.dispose(); b = undefined; }
+    b ??= new FoeBody(kind, this.assets);
+    b.reset();
+    this.scene.add(b.root);
+    return b;
+  }
+  give(b: FoeBody): void {
+    b.root.removeFromParent();
+    const l = this.free.get(b.kind);
+    if (l) l.push(b); else this.free.set(b.kind, [b]);
+  }
+}

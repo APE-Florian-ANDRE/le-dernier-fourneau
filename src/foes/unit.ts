@@ -1,0 +1,231 @@
+/** Un Sourd : état, dégâts, réactions, mort. L'intention vient de brain.ts, les coups d'attacks.ts. */
+import * as THREE from 'three';
+import type { AttackKind, Dir, Foe, FoeKind, OutgoingHit } from '../core/types';
+import { damp } from '../core/math';
+import { PACK, SPECS, BOSS, type AttackSpec, type FoeSpec } from './specs';
+import type { FoeBody } from './body';
+import { wrap, type Pack } from './shared';
+
+export type State = 'move' | 'windup' | 'leap' | 'recover' | 'flinch' | 'stagger' | 'fear' | 'rout' | 'dead';
+const ZERO = new THREE.Vector3();
+let nextId = 1;
+
+export class FoeUnit implements Foe {
+  readonly id = nextId++;
+  readonly position = new THREE.Vector3();
+  readonly spec: FoeSpec;
+  readonly radius: number; readonly height: number; readonly maxHp: number;
+  hp: number; alive = true;
+
+  state: State = 'move';
+  /** Temps passé dans l'état et durée prévue. */
+  t = 0; span = 0;
+  /** Cap : avant = (sin, 0, cos). */
+  heading = 0;
+  readonly vel = new THREE.Vector3();
+  readonly knock = new THREE.Vector3();
+  /** Intention de déplacement (XZ normalisé) et allure, écrites par le cerveau. */
+  readonly wish = new THREE.Vector3();
+  wishSpeed = 0; faceHero = true;
+
+  /* cerveau */
+  thinkIn = 0; rest = 0; engaged = 0; orbit = 1; orbitFor = 0; seesHero = false; alerted = false; next: AttackSpec | null = null;
+  /* attaque en cours */
+  attack: AttackSpec | null = null; attackDir: Dir = 'left'; combo = 0; windupK = 1; struck = false;
+  readonly aim = new THREE.Vector3(); readonly leapFrom = new THREE.Vector3();
+  /* afflictions */
+  burn = 0; private burnTick = 0; private poiseLeft: number; private steady = 0;
+  /* chef */
+  phase = 0; ringIn = 6; bellIn = Infinity; calls = 0; pendingBell = false; bellDamage = 0;
+  /* blocage */
+  stuck = 0; readonly anchor = new THREE.Vector3();
+  gone = false; private groundY = 0;
+
+  constructor(readonly kind: FoeKind, at: THREE.Vector3, readonly hardness: number, readonly body: FoeBody, readonly pack: Pack) {
+    this.spec = SPECS[kind];
+    this.radius = this.spec.radius; this.height = this.spec.height;
+    this.maxHp = this.hp = Math.round(this.spec.hp * hardness);
+    this.poiseLeft = this.spec.poise * hardness;
+    const rng = pack.ctx.rng;
+    this.rest = 0.4 + rng() * 1.4;
+    this.orbit = rng() < 0.5 ? -1 : 1;
+    this.thinkIn = rng() * 0.2;
+    this.place(at);
+    const h = pack.ctx.player().position;
+    this.heading = Math.atan2(h.x - at.x, h.z - at.z);
+  }
+
+  get damageK(): number { return 1 + (this.hardness - 1) * 0.6; }
+  get busy(): boolean { return this.state !== 'move'; }
+
+  place(at: THREE.Vector3): void {
+    this.position.copy(at);
+    this.position.y = this.groundY = this.pack.ctx.level().heightAt(at.x, at.z);
+    this.anchor.copy(this.position); this.stuck = 0;
+    this.vel.set(0, 0, 0); this.knock.set(0, 0, 0);
+  }
+
+  enter(s: State, span: number): void { this.state = s; this.t = 0; this.span = span; }
+  rand(a: number, b: number): number { return a + (b - a) * this.pack.ctx.rng(); }
+
+  /** Interrompt l'attaque et rend le jeton. */
+  drop(rest = 0): void {
+    if (this.attack && (this.state === 'windup' || this.state === 'leap')) this.pack.ctx.bus.emit('telegraph:cancel', { ownerId: this.id });
+    this.attack = null; this.next = null; this.combo = 0; this.engaged = 0;
+    this.body.spin = 0;
+    this.pack.tokens.release(this.id);
+    this.rest = Math.max(this.rest, rest);
+  }
+
+  stagger(seconds: number): void {
+    if (!this.alive || this.state === 'rout') return;
+    const s = seconds * this.spec.staggerK;
+    if (s <= 0) return;
+    if (this.state === 'stagger') { this.span = Math.max(this.span, this.t + s); return; }
+    this.drop(0.5);
+    this.enter('stagger', s);
+    this.poiseLeft = this.spec.poise * this.hardness;
+    this.body.act('Stagger', Math.max(0.6, s));
+  }
+
+  private flinch(): void {
+    if (this.state === 'stagger' || this.state === 'rout' || this.state === 'leap') return;
+    this.drop(0.35);
+    this.enter('flinch', 0.34);
+    this.body.act('Hit', 0.42, 0.05);
+  }
+
+  takeHit(h: OutgoingHit): number {
+    if (!this.alive) return 0;
+    const dealt = Math.min(this.hp, Math.max(0, h.amount));
+    this.hp -= dealt;
+    const killed = this.hp <= 0.001;
+    const m = this.spec.mass;
+    this.knock.x += h.push.x / m; this.knock.z += h.push.z / m;
+    const kl = Math.hypot(this.knock.x, this.knock.z);
+    if (kl > 10) { this.knock.x *= 10 / kl; this.knock.z *= 10 / kl; }
+    this.jolt(h.push, Math.min(4.5, 1.6 + dealt * 0.09) / Math.sqrt(m));
+
+    const bus = this.pack.ctx.bus;
+    bus.emit('foe:hit', { foe: this, amount: dealt, point: h.point, push: h.push, dir: h.dir, kind: h.kind, crit: h.crit ?? false, killed, source: h.source });
+    if (killed) { this.die(h.point); return dealt; }
+    if (h.burn) this.burn = Math.max(this.burn, h.burn);
+    if (this.attack?.shape === 'bell' && this.state === 'windup') {
+      this.bellDamage += dealt;
+      if (this.bellDamage >= BOSS.bellBreak * this.hardness) { this.stagger(BOSS.bellBreakStagger / this.spec.staggerK); return dealt; }
+    }
+    if (h.stagger) this.stagger(h.stagger);
+    if (h.fear && this.spec.fearK > 0) this.scare(h.fear * this.spec.fearK);
+    if (!h.stagger && !h.fear) this.absorb(dealt, h.kind, h.source === 'hero');
+    if (this.pack.ctx.rng() < 0.45) bus.emit('foe:voice', { foe: this, what: 'pain' });
+    return dealt;
+  }
+
+  /** Équilibre : les lourds encaissent plusieurs coups avant de plier. */
+  private absorb(dealt: number, kind: AttackKind, hero: boolean): void {
+    // L'arsenal automatique ne doit pas figer un Sourd en boucle.
+    if (!hero && this.steady > 0) return;
+    this.poiseLeft -= dealt * (kind === 'heavy' || kind === 'slam' ? 1.5 : 1);
+    if (this.poiseLeft > 0) return;
+    this.poiseLeft = this.spec.poise * this.hardness;
+    this.steady = 1.8;
+    this.flinch();
+  }
+
+  private scare(s: number): void {
+    if (this.state === 'stagger' || this.state === 'rout') return;
+    this.drop(0.8);
+    this.enter('fear', s);
+    this.wishSpeed = this.spec.run; this.thinkIn = 0;
+  }
+
+  private jolt(push: THREE.Vector3, power: number): void {
+    const l = Math.hypot(push.x, push.z);
+    if (l < 1e-4) return;
+    const c = Math.cos(this.heading), s = Math.sin(this.heading), x = push.x / l, z = push.z / l;
+    this.body.recoil(x * c - z * s, x * s + z * c, power);
+  }
+
+  private die(point: THREE.Vector3): void {
+    this.hp = 0; this.alive = false;
+    this.drop();
+    this.enter('dead', PACK.corpseTime);
+    this.burn = Math.min(this.burn, 1.2);
+    this.body.act('Death', 0, 0.06);
+    this.body.pose(0, 0, 'up');
+    this.pack.ctx.bus.emit('foe:death', { foe: this, point });
+  }
+
+  /** Déroute : court vers `aim` puis disparaît. */
+  flee(): void {
+    if (!this.alive || this.state === 'rout') return;
+    this.drop(); this.enter('rout', 9); this.thinkIn = 0;
+  }
+
+  private burnStep(dt: number): void {
+    if (this.burn <= 0) return;
+    this.burn -= dt; this.burnTick += dt;
+    if (!this.alive || this.burnTick < 0.5) return;
+    this.burnTick -= 0.5;
+    const amount = Math.min(this.hp, PACK.burnDps * 0.5);
+    this.hp -= amount;
+    const killed = this.hp <= 0.001, point = this.position.clone();
+    point.y += this.height * 0.6;
+    this.pack.ctx.bus.emit('foe:hit', { foe: this, amount, point, push: ZERO, dir: 'up', kind: 'area', crit: false, killed, source: 'arsenal' });
+    if (killed) this.die(point);
+  }
+
+  /** Avance l'état, le corps et la physique. Le cerveau et l'attaque ont déjà parlé. */
+  step(dt: number, time: number, heroDist: number, mix: boolean): void {
+    this.t += dt;
+    this.rest -= dt; this.steady -= dt;
+    this.burnStep(dt);
+    const level = this.pack.ctx.level(), p = this.position;
+
+    if (this.state !== 'leap') {
+      const go = this.state === 'move' || this.state === 'fear' || this.state === 'rout';
+      const w = go ? this.wishSpeed : 0, rate = go ? 7 : 11;
+      this.vel.x = damp(this.vel.x, this.wish.x * w, rate, dt);
+      this.vel.z = damp(this.vel.z, this.wish.z * w, rate, dt);
+      p.x += (this.vel.x + this.knock.x) * dt; p.z += (this.vel.z + this.knock.z) * dt;
+      const f = Math.exp(-6 * dt); this.knock.x *= f; this.knock.z *= f;
+      if (go) this.turn(dt);
+    }
+    level.resolve(p, this.radius);
+    this.groundY = damp(this.groundY, level.heightAt(p.x, p.z), 16, dt);
+    p.y = this.groundY;
+
+    if (this.state === 'flinch' || this.state === 'stagger') { if (this.t >= this.span) this.enter('move', 0); }
+    else if (this.state === 'fear' && this.t >= this.span) { this.enter('move', 0); this.thinkIn = 0; }
+    this.animate(dt, time, heroDist, mix);
+  }
+
+  turnTo(angle: number, rate: number, dt: number): void {
+    const d = wrap(angle - this.heading), m = rate * dt;
+    this.heading = wrap(this.heading + Math.max(-m, Math.min(m, d)));
+  }
+  private turn(dt: number): void {
+    const hero = this.pack.ctx.player().position;
+    if (this.faceHero && this.state === 'move') this.turnTo(Math.atan2(hero.x - this.position.x, hero.z - this.position.z), this.spec.turn, dt);
+    else if (this.vel.x * this.vel.x + this.vel.z * this.vel.z > 0.09) this.turnTo(Math.atan2(this.vel.x, this.vel.z), this.spec.turn, dt);
+  }
+
+  private animate(dt: number, time: number, heroDist: number, mix: boolean): void {
+    const b = this.body, s = this.spec, sp = Math.hypot(this.vel.x, this.vel.z);
+    if (this.state === 'move' || this.state === 'fear' || this.state === 'rout') {
+      if (sp < 0.3) b.loop('Idle');
+      else if (sp < (s.walk + s.run) / 2) b.loop('Walk', Math.min(1.9, Math.max(0.55, sp / s.clipWalk)));
+      else b.loop('Run', Math.min(1.6, sp / s.clipRun));
+      b.pose(0, 0, 'up');
+    }
+    if (this.state !== 'leap' && b.lift > 0) b.lift = b.lift < 0.01 ? 0 : damp(b.lift, 0, 16, dt);
+    b.setSway(this.state === 'stagger' ? Math.min(1, (this.span - this.t) * 3) : 0);
+    if (this.state === 'dead') {
+      const late = this.t - this.span;
+      if (late > 0) b.sink += dt * (0.25 + late * 0.5);
+      if (b.sink > (b.model.placeholder ? 1.6 : 1)) this.gone = true;
+    }
+    b.setShadow(heroDist < 30 && b.sink < 0.3);
+    b.update(dt, time, this.position, this.heading, sp, this.burn > 0, this.state === 'dead', mix);
+  }
+}
