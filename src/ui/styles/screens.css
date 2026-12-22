@@ -1,0 +1,99 @@
+/* Écrans sombres : titre, pause, cartes. Le métal coule du titre vers le choix en cours. */
+
+/* Titre dessiné (logo.ts) */
+.lf .logo { display: block; width: calc(576 * var(--lu)); height: calc(228 * var(--lu)); overflow: visible; }
+.lf .logo path { fill: none; stroke-linecap: square; stroke-linejoin: miter; }
+.lf .logo .rim path, .lf .logo .rim-r { stroke: var(--iron-3); stroke-width: 16; }
+.lf .logo .bed path, .lf .logo .bed-r { stroke: #070504; stroke-width: 11.5; }
+.lf .logo .melt path, .lf .logo .melt-r { stroke: var(--melt-1); stroke-width: 6; stroke-linecap: butt; }
+.lf .logo .glow path { stroke: var(--melt-2); stroke-width: 15; stroke-linecap: butt; }
+.lf .logo .sm path { stroke-width: 21; }
+.lf .logo .bed .sm path { stroke-width: 16; }
+.lf .logo .melt .sm path { stroke: var(--melt-0); stroke-width: 10; }
+.lf .logo .glow { filter: blur(9px); opacity: .55; }
+.lf .logo .melt path, .lf .logo .glow path { stroke-dasharray: 1; animation: lf-pour .7s cubic-bezier(.45, 0, .4, 1) calc(.15s + var(--i) * .07s) both; }
+.lf .logo .melt-r { stroke-dasharray: 1; animation: lf-pour .35s ease-in .75s both; }
+.lf .logo .rim-r, .lf .logo .bed-r, .lf .logo .melt-r { stroke-linecap: butt; }
+.lf .logo .hearth { fill: var(--melt-0); transform-box: fill-box; transform-origin: 50% 100%; animation: lf-hearth 2.6s ease-in-out 1.4s infinite alternate; }
+@keyframes lf-pour { from { stroke-dashoffset: 1; opacity: 0; } 12% { opacity: 1; } to { stroke-dashoffset: 0; opacity: 1; } }
+@keyframes lf-hearth { 0% { transform: scale(1); } 40% { transform: scale(.94, 1.09); } 70% { transform: scale(1.05, .95); } 100% { transform: scale(.98, 1.05); } }
+
+.lf .title { display: grid; align-items: center; padding: 2rem 0 2rem 6.5rem; background: linear-gradient(90deg, rgb(12 9 7 / .95) 0, rgb(12 9 7 / .8) 42%, rgb(12 9 7 / .12) 85%); }
+.lf .title-foot { max-width: 30rem; margin: 2rem 0 0 calc(44 * var(--lu)); font-size: 1.05rem; font-style: italic; color: var(--ash); text-wrap: balance; }
+
+/* Rigole verticale et ses branches */
+.lf .spine { position: relative; display: flex; flex-direction: column; align-items: flex-start; padding: .6rem 0 .3rem; }
+.lf .spine::before {
+  content: ""; position: absolute; top: 0; bottom: 2.4rem; left: calc(4 * var(--lu)); width: calc(16 * var(--lu));
+  background: linear-gradient(90deg, var(--iron-3) 0 14%, #070504 14% 31%, var(--melt-1) 31% 69%, #070504 69% 86%, var(--iron-3) 86%);
+}
+.lf .gate { position: relative; display: block; padding: .6rem 1.4rem .6rem calc(74 * var(--lu)); }
+.lf .gate::before, .lf .gate::after { content: ""; position: absolute; left: calc(18 * var(--lu)); top: 1.45rem; }
+.lf .gate::before { width: calc(42 * var(--lu)); height: calc(16 * var(--lu)); margin-top: calc(-8 * var(--lu)); background: linear-gradient(var(--iron-3) 0 14%, #070504 14% 86%, var(--iron-3) 86%); }
+.lf .gate::after { width: calc(40 * var(--lu)); height: calc(6 * var(--lu)); margin-top: calc(-3 * var(--lu)); background: linear-gradient(90deg, var(--melt-1), var(--melt-0)); transform: scaleX(0); transform-origin: 0 50%; transition: transform .16s ease-out; }
+.lf .gate:hover::after, .lf .gate:focus::after { transform: scaleX(1); }
+.lf .gate-l { display: block; font-family: var(--stamp); font-size: 1.75rem; font-weight: 600; line-height: 1.15; color: var(--bone); }
+.lf .gate:hover .gate-l, .lf .gate:focus .gate-l { color: var(--melt-0); }
+.lf .gate-s { display: block; font-size: 1rem; color: var(--ash); }
+.lf .gate:focus-visible { outline-offset: -.1rem; }
+
+/* Pause */
+.lf .pause { display: grid; align-items: center; padding: 2rem 6.5rem; }
+.lf .pause-in { display: flex; justify-content: space-between; align-items: flex-start; gap: 4rem; }
+.lf .pause h1 { font-family: var(--stamp); font-size: 4.2rem; font-weight: 700; line-height: 1; }
+.lf .pause .spine { margin-top: .8rem; }
+.lf .pause-kit { min-width: 21rem; padding: 1.2rem 1.5rem; border: .1rem solid var(--iron-3); background: var(--iron-1); }
+.lf .pause-kit h2 { margin-bottom: .5rem; font-family: var(--stamp); font-size: 1.4rem; font-weight: 600; }
+.lf .pause-kit li { display: grid; grid-template-columns: 1.5rem 1fr auto; align-items: center; gap: .8rem; padding: .42rem 0; border-top: 1px solid var(--iron-3); }
+.lf .pause-kit .ic { color: var(--melt-1); }
+.lf .pause-kit small { font-family: var(--stamp); font-size: .95rem; color: var(--ash); }
+.lf .pause-tip { position: absolute; left: 6.5rem; bottom: 2rem; color: var(--ash); }
+.lf .pause-tip kbd { margin-right: .3rem; }
+
+/* Cartes : plaques de fonte. Arme : angles vifs et rivets ; don : épaules rondes ; pièce unique : double filet en fusion. */
+.lf .cards { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1.5rem; padding: 1.5rem; }
+.lf .cards header { text-align: center; }
+.lf .cards h1 { font-family: var(--stamp); font-size: 3.1rem; font-weight: 700; line-height: 1; color: var(--melt-0); }
+.lf .cards-line { margin-top: .4rem; font-size: 1.15rem; color: var(--bone); }
+.lf .cards-guide { max-width: 44rem; padding: .7rem 1.1rem; border: .1rem dashed var(--iron-4); background: var(--iron-1); text-align: center; text-wrap: balance; }
+.lf .plates { display: flex; justify-content: center; align-items: stretch; gap: 1.5rem; }
+.lf .cards footer { display: flex; gap: 1rem; }
+.lf .plate {
+  position: relative; display: flex; flex-direction: column; align-items: center; width: 17.5rem; min-height: 23rem; padding: 1.2rem 1.4rem 1.1rem; border: .16rem solid var(--iron-3);
+  background: linear-gradient(172deg, #332c27, #1d1917 45%, #14110f); text-align: center; color: var(--bone);
+  transition: transform .14s ease-out; animation: lf-rise .34s cubic-bezier(.2, .9, .3, 1) calc(var(--i) * .07s) backwards;
+}
+.lf .again .plate { animation-duration: .18s; animation-delay: 0s; }
+.lf .plate::before { content: ""; position: absolute; inset: .45rem; pointer-events: none; }
+.lf .k-weapon::before {
+  --r: radial-gradient(circle at 50% 50%, var(--iron-4) 0 .18rem, #070504 .2rem .27rem, transparent .29rem);
+  background: var(--r) 0 0, var(--r) 100% 0, var(--r) 0 100%, var(--r) 100% 100%; background-size: .7rem .7rem; background-repeat: no-repeat;
+}
+.lf .k-gift { border-radius: 4.2rem 4.2rem .3rem .3rem; }
+.lf .k-unique { border-color: var(--melt-1); }
+.lf .k-unique::before { border: .1rem solid var(--melt-2); }
+/* La plaque visée chauffe : seule l'opacité est animée. */
+.lf .plate::after { content: ""; position: absolute; inset: -.16rem; border: .16rem solid var(--melt-1); border-radius: inherit; background: radial-gradient(90% 60% at 50% 100%, rgb(217 80 26 / .5), transparent); opacity: 0; transition: opacity .14s; pointer-events: none; }
+.lf .plate > * { position: relative; z-index: 1; }
+.lf .plate:hover, .lf .plate:focus { transform: translateY(-.5rem); }
+.lf .plate:hover::after, .lf .plate:focus::after { opacity: 1; }
+.lf .plate.taken { transform: scale(1.05); }
+.lf .plate-k { font-family: var(--stamp); font-size: 1rem; font-weight: 600; color: var(--ash); }
+.lf .plate .ic { width: 4.4rem; height: 4.4rem; margin: .5rem 0 .6rem; color: var(--melt-1); }
+.lf .plate .ic svg { stroke-width: 1.25; }
+.lf .k-gift .ic { color: #d8cdb6; }
+.lf .k-unique .ic { color: var(--melt-0); }
+.lf .plate-n { font-family: var(--stamp); font-size: 1.55rem; font-weight: 700; line-height: 1.1; text-wrap: balance; }
+.lf .plate-l { margin-top: .25rem; font-size: 1rem; font-style: italic; color: var(--melt-0); }
+.lf .rivets { display: flex; gap: .4rem; margin: .55rem 0 0; }
+.lf .rivets i { width: .7rem; height: .7rem; border: .12rem solid var(--iron-4); border-radius: 50%; }
+.lf .rivets .on { background: var(--ash); border-color: var(--ash); }
+.lf .rivets .new { background: var(--melt-1); border-color: var(--melt-0); transform: scale(1.3); }
+.lf .plate-t { margin: .8rem 0 .7rem; font-size: 1.06rem; text-wrap: pretty; }
+.lf .plate-w { margin-bottom: .7rem; padding: .15rem .5rem; border: .08rem dashed var(--warn); font-size: .92rem; }
+.lf .plate-key { display: flex; align-items: center; gap: .55rem; margin-top: auto; font-family: var(--stamp); font-size: 1.1rem; font-weight: 600; }
+.lf .plate .v-ban, .lf .banning .plate .v-take { display: none; }
+.lf .banning .plate .v-ban { display: inline; }
+.lf .banning .plate { border-style: dashed; border-color: var(--danger); }
+.lf .banning .plate::after { border-color: var(--danger); background: repeating-linear-gradient(-45deg, rgb(0 0 0 / .45) 0 .5rem, transparent .5rem 1rem); }
+.lf .banning .cards-line, .lf .cards.banning .cards-line { font-weight: 700; }

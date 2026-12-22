@@ -1,0 +1,33 @@
+import type { ScreenEnv, ScreenView } from '../data';
+import { h, key } from '../dom';
+import { icon } from '../icons';
+import { GIFTS, UNIQUES, WEAPONS } from '../names';
+
+export function pauseScreen(env: ScreenEnv, inNight: boolean): ScreenView {
+  const run = env.progress.run;
+  const gate = (label: string, sub: string, fn: () => void) =>
+    h('button', { class: 'gate', type: 'button', onclick: fn }, h('span', { class: 'gate-l' }, label), h('span', { class: 'gate-s' }, sub));
+  const resume = gate('Reprendre', 'Entrée', () => env.actions.resume());
+  const menu = h('nav', { class: 'spine', 'aria-label': 'Menu de pause' }, resume, gate('Réglages', 'Image, son, souris et commandes', () => env.openSettings()));
+  // Quitter une nuit la perd : on demande confirmation sur place.
+  const ask = (label: string, what: string, fn: () => void) => {
+    const b = gate(label, what, () => {
+      if (!inNight) { fn(); return; }
+      const no = gate('Rester', 'La nuit continue', () => { yes.replaceWith(b); no.remove(); b.focus(); });
+      const yes = gate(`${label} et perdre la nuit`, 'Les cartes prises sont perdues', fn);
+      b.replaceWith(yes, no);
+      no.focus();
+    });
+    return b;
+  };
+  if (inNight) menu.append(ask('Rentrer à Val-Tison', 'Abandonner cette nuit', () => env.actions.toVillage()));
+  else menu.append(ask('Revenir au titre', 'La partie est sauvegardée', () => env.actions.toTitle()));
+  const gear = inNight && h('div', { class: 'pause-kit' }, h('h2', null, `Niveau ${run.level}`),
+    h('ul', null,
+      ...run.weapons.map((w) => h('li', null, icon(w.unique ?? w.id), h('span', null, w.unique ? UNIQUES[w.unique] : WEAPONS[w.id]), h('small', null, `niveau ${w.level}`))),
+      ...run.gifts.map((g) => h('li', null, icon(g.id), h('span', null, GIFTS[g.id]), h('small', null, `niveau ${g.level}`)))));
+  const el = h('section', { class: 'scr veil pause', 'aria-label': 'Pause' },
+    h('div', { class: 'pause-in' }, h('div', null, h('h1', null, 'Pause'), menu), gear),
+    h('p', { class: 'pause-tip' }, key('↑'), key('↓'), 'pour choisir, ', key('Entrée'), 'pour valider'));
+  return { el, focus: resume };
+}

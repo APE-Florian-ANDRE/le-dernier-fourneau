@@ -1,0 +1,71 @@
+/* Fonte, braise, papier de registre. Polices système uniquement.
+   Toutes les tailles sont en rem : 1rem vaut 16 px à 1280x720 et 32 px à 2560x1440. */
+:root { font-size: clamp(14px, min(1.25vw, 2.222vh), 40px); }
+body { margin: 0; overflow: hidden; background: radial-gradient(90% 70% at 78% 108%, #54200c 0, #22100a 42%, #0c0907 78%) #0c0907; }
+
+.lf {
+  --iron-0: #0d0b0a; --iron-1: #181513; --iron-2: #26211e; --iron-3: #4a413a; --iron-4: #8d7f72;
+  --bone: #efe4cf; --ash: #c2b4a0;
+  --melt-0: #ffe0a0; --melt-1: #ff9a3c; --melt-2: #d9501a;
+  --paper: #cfc5ad; --paper-hi: #ded6c1; --ink: #211913; --ink-2: #51412f; --rule: #a99c80; --oxide: #7f2712;
+  /* Sens de jeu : remplacés ensemble par le réglage « Couleurs contrastées ». */
+  --danger: #ff4a30; --danger-deep: #c4301a; --warn: #ffad33; --hp: #d63f27; --breath: #b9c6c9;
+  --stamp: "Avenir Next Condensed", "Roboto Condensed", "Arial Narrow", "Helvetica Neue", sans-serif;
+  --hand: "Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", "Noto Serif", Georgia, serif;
+  /* Unité du titre : 1/576 de sa largeur. Le menu la partage pour prolonger la rigole. */
+  --lu: calc(34rem / 576);
+  position: fixed; inset: 0; z-index: 10; pointer-events: none; overflow: hidden;
+  font-family: var(--hand); font-size: 1rem; line-height: 1.35; color: var(--bone);
+  -webkit-font-smoothing: antialiased; user-select: none; -webkit-user-select: none;
+}
+.lf.safe { --danger: #ffe14a; --danger-deep: #c79a00; --warn: #62b8ff; --hp: #e8c22c; --breath: #9fd0ff; }
+
+.lf *, .lf *::before, .lf *::after { box-sizing: border-box; }
+.lf [hidden] { display: none !important; }
+.lf h1, .lf h2, .lf p, .lf dl, .lf dd, .lf dt, .lf ul { margin: 0; padding: 0; }
+.lf ul { list-style: none; }
+.lf button { appearance: none; margin: 0; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.lf button[aria-disabled="true"], .lf button:disabled { cursor: not-allowed; }
+.lf .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+.lf .ic { display: inline-block; width: 1.5rem; height: 1.5rem; flex: none; }
+.lf .ic svg { display: block; width: 100%; height: 100%; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: square; stroke-linejoin: miter; }
+
+.lf kbd {
+  display: inline-block; min-width: 1.55em; padding: .06em .42em; border: .1em solid currentColor; border-bottom-width: .2em; border-radius: .2em;
+  font-family: var(--stamp); font-size: .86em; font-weight: 600; line-height: 1.35; text-align: center; white-space: nowrap;
+}
+
+/* Écrans */
+.lf .host { position: absolute; inset: 0; }
+.lf .scr { position: absolute; inset: 0; pointer-events: auto; animation: lf-fade .18s ease-out both; }
+.lf .veil { background: radial-gradient(120% 90% at 50% 45%, rgb(13 11 10 / .74), rgb(13 11 10 / .93)); }
+.lf .ledger { display: grid; place-items: center; padding: .8rem; background: rgb(13 10 8 / .72); }
+
+/* Focus : jamais porté par la seule couleur, toujours un cadre épais. */
+.lf :focus { outline: none; }
+.lf :focus-visible { outline: .2rem solid var(--melt-0); outline-offset: .2rem; }
+.lf .page :focus-visible { outline-color: var(--oxide); }
+
+/* Boutons de fonte (sur fond sombre) */
+.lf .iron {
+  display: inline-flex; align-items: center; gap: .6rem; padding: .55rem 1.1rem; border: .1rem solid var(--iron-4); border-radius: .15rem;
+  background: var(--iron-1); color: var(--bone); font-family: var(--stamp); font-size: 1.05rem; font-weight: 600;
+}
+.lf .iron:hover:not(:disabled), .lf .iron[aria-pressed="true"] { border-color: var(--melt-1); background: #3a1a0c; }
+.lf .iron:disabled { border-style: dashed; border-color: var(--iron-3); color: #a29586; }
+
+/* Chargement */
+.lf .loading { position: absolute; inset: 0; z-index: 5; display: grid; place-items: center; pointer-events: auto; background: radial-gradient(70% 60% at 50% 110%, #54200c, #0c0907 75%); }
+.lf .loading > div { width: 26rem; }
+.lf .loading p { font-size: 1.7rem; }
+.lf .loading .channel { height: .95rem; margin: .8rem 0 .5rem; padding: .28rem; border: .13rem solid var(--iron-3); background: #050403; }
+.lf .loading .fill { display: block; height: 100%; background: linear-gradient(90deg, var(--melt-2), var(--melt-1) 60%, var(--melt-0)); transform: scaleX(0); transform-origin: 0 50%; }
+.lf .loading span { font-family: var(--stamp); font-weight: 600; font-variant-numeric: tabular-nums; color: var(--ash); }
+
+@keyframes lf-fade { from { opacity: 0; } }
+@keyframes lf-rise { from { opacity: 0; transform: translateY(1.4rem); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .lf *, .lf *::before, .lf *::after { animation-duration: .01ms !important; animation-delay: 0s !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
+}

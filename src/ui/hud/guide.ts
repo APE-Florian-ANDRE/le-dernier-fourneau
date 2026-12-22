@@ -1,0 +1,105 @@
+/** Guide de la première nuit : bulles non bloquantes, une à la fois, validées par le geste lui-même. */
+import type { Ctx, Progress } from '../../core/types';
+import { FlagCell, h } from '../dom';
+
+interface Step { text: (sifa: boolean, swap: boolean) => string; done: () => boolean }
+/** Une étape ignorée laisse la place à la suivante après ce délai ; une étape réussie reste brièvement cochée. */
+const PATIENCE = 26, PRAISE = 0.9, MIN_SHOWN = 1.4, RESPITE_SHOWN = 7;
+
+export class Guide {
+  readonly el = h('div', { class: 'guide' });
+  private body = h('p', null);
+  private on: FlagCell; private ok: FlagCell;
+  private running = false; private step = 0; private age = 0; private praise = 0;
+  private walked = 0; private lx = 0; private lz = 0; private hasPos = false;
+  private dirs = new Set<string>(); private swings = 0; private chained = false; private arrows = 0; private thrust = false;
+  private guards = 0; private stopped = false; private dodged = false;
+  private cardsSeen = false; private respite = 0; private respiteSeen = false;
+
+  private steps: Step[] = [
+    { text: () => 'Déplacez-vous avec Z Q S D (W A S D en QWERTY). Maj pour courir.', done: () => this.walked > 5 },
+    {
+      text: (s, w) => (s ? `Maintenez le ${hit(w)} pour bander l’arc, relâchez pour tirer.` : `${cap(hit(w))} pour frapper. Donnez un mouvement de souris : le coup part dans ce sens.`),
+      done: () => this.arrows >= 2 || (this.swings >= 3 && this.dirs.size >= 2),
+    },
+    {
+      text: (s, w) => (s ? 'F pour un estoc de dague, quand ils sont au contact.' : `Maintenez le ${hit(w)} : les coups s’enchaînent tant que l’endurance suit.`),
+      done: () => this.chained || this.thrust,
+    },
+    {
+      text: (_s, w) => `Maintenez le ${hit(!w)} pour garder, du côté où le coup arrive. Levée juste avant l’impact, la garde devient une parade.`,
+      done: () => this.stopped || this.guards >= 4,
+    },
+    { text: () => 'Espace pour esquiver de côté. C’est la seule réponse aux zones rouges au sol.', done: () => this.dodged },
+  ];
+
+  constructor(private ctx: Ctx, private progress: Progress) {
+    this.el.append(h('i', { class: 'tick', 'aria-hidden': 'true' }), this.body);
+    this.on = new FlagCell(this.el, 'on'); this.ok = new FlagCell(this.el, 'ok');
+    const b = ctx.bus;
+    b.on('night:start', () => this.start());
+    b.on('player:swing', (e) => {
+      if (!this.running) return;
+      if (e.kind === 'arrow') { this.arrows++; return; }
+      if (e.kind === 'thrust') this.thrust = true;
+      this.swings++; this.dirs.add(e.dir);
+      if (e.chain >= 2) this.chained = true;
+    });
+    b.on('player:guard', (e) => { if (this.running && e.up) this.guards++; });
+    b.on('player:hurt', (e) => { if (e.result === 'blocked' || e.result === 'parried') this.stopped = true; });
+    b.on('player:dodge', () => { this.dodged = true; });
+    b.on('wave:end', () => { if (this.running && !this.respiteSeen) { this.respiteSeen = true; this.respite = RESPITE_SHOWN; } });
+    b.on('night:won', () => this.finish());
+  }
+
+  /** Texte à montrer dans l'écran des cartes, une seule fois. */
+  cardsNote(): string | null {
+    if (!this.running || this.cardsSeen) return null;
+    this.cardsSeen = true;
+    return 'Vos victoires font monter la renommée. À chaque niveau, une carte : arme automatique ou don. Une arme au niveau 5 et le bon don donnent une pièce unique.';
+  }
+
+  private start(): void {
+    this.running = !this.progress.profile.seenGuide;
+    this.step = this.age = this.praise = this.walked = this.swings = this.arrows = this.guards = this.respite = 0;
+    this.dirs.clear();
+    this.chained = this.thrust = this.stopped = this.dodged = this.cardsSeen = this.respiteSeen = this.hasPos = false;
+    this.on.set(false); this.ok.set(false);
+    if (this.running) this.write();
+  }
+  private finish(): void {
+    if (!this.running) return;
+    this.running = false; this.on.set(false);
+    this.progress.profile.seenGuide = true;
+    this.progress.save();
+  }
+  private write(): void {
+    const s = this.steps[this.step];
+    if (s) this.body.textContent = s.text(this.ctx.stats().hero === 'sifa', this.ctx.settings.swapMouse);
+  }
+
+  update(dt: number): void {
+    if (!this.running) return;
+    const p = this.ctx.player().position;
+    if (this.hasPos) this.walked += Math.min(0.5, Math.hypot(p.x - this.lx, p.z - this.lz));
+    this.lx = p.x; this.lz = p.z; this.hasPos = true;
+    // Le répit passe devant l'étape en cours, puis la rend.
+    if (this.respite > 0) {
+      if (this.respite === RESPITE_SHOWN) { this.body.textContent = 'Répit : votre endurance revient, pas votre vie. Placez-vous, la flèche ambre montrera d’où ils arrivent.'; this.ok.set(false); }
+      this.respite -= dt; this.on.set(true);
+      if (this.respite <= 0) { this.on.set(false); this.age = this.praise = 0; this.write(); }
+      return;
+    }
+    const s = this.steps[this.step];
+    if (!s) { this.on.set(false); if (this.respiteSeen && this.cardsSeen) this.finish(); return; }
+    this.age += dt;
+    this.on.set(true);
+    if (this.praise > 0) {
+      this.praise -= dt;
+      if (this.praise <= 0) { this.step++; this.age = 0; this.ok.set(false); this.write(); }
+    } else if (this.age > MIN_SHOWN && s.done()) { this.praise = PRAISE; this.ok.set(true); }
+    else if (this.age > PATIENCE) { this.step++; this.age = 0; this.write(); }
+  }
+}
+const hit = (swap: boolean): string => (swap ? 'clic droit' : 'clic gauche');
+const cap = (s: string): string => s.charAt(0).toUpperCase() + s.slice(1);
