@@ -1,0 +1,56 @@
+/** Tous les réglages de sensation du héros, au même endroit. Mètres, secondes, radians. */
+import type { HeroId } from '../core/types';
+
+export const MOVE = {
+  radius: 0.36, eyeHeight: 1.66,
+  runFactor: 1.5, guardFactor: 0.58, swingFactor: 0.82, drawFactor: 0.6, backFactor: 0.8, exhaustedFactor: 0.8,
+  accel: 11, brake: 9, airAccel: 2.2,
+  jumpSpeed: 3.7, jumpCooldown: 0.35, gravity: 13, coyote: 0.1,
+  dodgeSpeed: 8.6, dodgeTime: 0.3, dodgeInvulnerable: 0.28, dodgeCooldown: 0.42,
+  strideWalk: 1.05, strideRun: 1.45,
+  pitchLimit: 1.45, lookScale: 0.0022,
+};
+export const STAMINA = {
+  dodge: 22, jump: 6, parry: 4, guardPerSecond: 3, regenDelay: 0.5, recoverAt: 25,
+  /** Coût d'un blocage : base + part des dégâts encaissés. */
+  blockBase: 4, blockPerDamage: 0.65,
+};
+export const GUARD = {
+  /** Demi-angle couvert devant le héros. */
+  halfAngle: 1.45,
+  /** Une garde relâchée depuis moins longtemps ne peut pas parer : pas de martelage du bouton. */
+  rearm: 0.25,
+  wrongSide: 0.5, parryStagger: 1.25, riposteWindow: 1.3, riposteBonus: 1.5, mercy: 0.15,
+};
+export const AIM = {
+  /** Fenêtre glissante des mouvements de souris, et part écoulée après le clic. */
+  windowMs: 90, afterClick: 0.045, swingPixels: 7, guardPixels: 16,
+};
+export interface WeaponTuning {
+  /** Durée de référence d'un coup, si les stats n'en donnent pas. */
+  time: number; thrustTime: number; reach: number;
+  windup: number; active: number;
+  sideCost: number; verticalCost: number; thrustCost: number;
+  /** Demi-angle balayé par un coup latéral, puis vertical. */
+  sideArc: number; verticalArc: number;
+  push: number; stagger: number; thrustFactor: number; verticalFactor: number;
+  hitstop: number; shake: number; heavy: boolean;
+}
+export const WEAPONS: Record<HeroId, WeaponTuning> = {
+  brenna: { time: 0.55, thrustTime: 0.5, reach: 2.4, windup: 0.32, active: 0.3, sideCost: 8, verticalCost: 10, thrustCost: 7,
+    sideArc: 1.2, verticalArc: 1.05, push: 2.4, stagger: 0, thrustFactor: 1.05, verticalFactor: 1.15, hitstop: 48, shake: 0.22, heavy: false },
+  oric: { time: 0.85, thrustTime: 0.7, reach: 2.5, windup: 0.4, active: 0.25, sideCost: 12, verticalCost: 14, thrustCost: 10,
+    sideArc: 1.25, verticalArc: 1.1, push: 5, stagger: 0.45, thrustFactor: 0.7, verticalFactor: 1.2, hitstop: 74, shake: 0.42, heavy: true },
+  sifa: { time: 0.5, thrustTime: 0.42, reach: 2.0, windup: 0.3, active: 0.32, sideCost: 8, verticalCost: 8, thrustCost: 6,
+    sideArc: 1.1, verticalArc: 1, push: 1.8, stagger: 0, thrustFactor: 1, verticalFactor: 1.1, hitstop: 42, shake: 0.16, heavy: false },
+};
+export const BOW = {
+  drawTime: 0.72, minDraw: 0.28, recover: 0.26, cost: 8, speedMin: 20, speedMax: 46, gravity: 7.5,
+  damageMin: 0.5, damageMax: 1.35, headBonus: 1.5, pool: 28, life: 7, push: 2.6, zoom: 11,
+  volleyCount: 5, volleyStep: 0.105, volleyDraw: 0.85,
+};
+export const SKILL = {
+  rallyTime: 6, rallyDamage: 1.3,
+  anvilWindup: 0.42, anvilRadius: 5, anvilSpeed: 15, anvilDamage: 1.25, anvilPush: 7, anvilStagger: 1.8,
+  names: { brenna: 'Cri de ralliement', oric: "Coup d'enclume", sifa: 'Volée' } satisfies Record<HeroId, string>,
+};
