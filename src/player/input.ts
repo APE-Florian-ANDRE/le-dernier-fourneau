@@ -13,6 +13,9 @@ export class PlayerInput {
   lookX = 0;
   lookY = 0;
   private enabled = false;
+  /** Bouton qui tient la garde, -1 si aucun : le relâcher suffit, même si les boutons ont été intervertis entre-temps. */
+  private guardButton = -1;
+  /** Touches physiquement enfoncées, suivies même commandes coupées : la marche reprend sans nouvel appui. */
   private readonly down = new Set<string>();
   private pressed = { attack: false, thrust: false, guard: false, space: false, jump: false, use: false };
   private readonly ac = new AbortController();
@@ -21,16 +24,21 @@ export class PlayerInput {
     const o = { signal: this.ac.signal };
     window.addEventListener('keydown', (e) => {
       // Aucun raccourci avec Ctrl ou Cmd : ils appartiennent au navigateur.
-      if (!this.enabled || !KEYS.has(e.code) || e.ctrlKey || e.metaKey) return;
-      e.preventDefault();
+      if (!KEYS.has(e.code) || e.ctrlKey || e.metaKey) return;
+      if (this.enabled) e.preventDefault();
       if (e.repeat || this.down.has(e.code)) return;
       this.down.add(e.code);
+      if (!this.enabled) return;
       if (e.code === 'Space') this.pressed.space = true;
       else if (e.code === 'KeyC') this.pressed.jump = true;
       else if (e.code === 'KeyE') this.pressed.use = true;
       else if (e.code === 'KeyF') this.pressed.thrust = true;
     }, o);
-    window.addEventListener('keyup', (e) => { this.down.delete(e.code); }, o);
+    window.addEventListener('keyup', (e) => {
+      // macOS tait le relâchement d'une lettre tant que Cmd est tenue : on oublie tout plutôt que de laisser une touche collée.
+      if (e.code === 'MetaLeft' || e.code === 'MetaRight' || e.key === 'Meta') this.down.clear();
+      else this.down.delete(e.code);
+    }, o);
     window.addEventListener('blur', () => this.clear(), o);
     window.addEventListener('mousemove', (e) => {
       if (!this.enabled || Math.abs(e.movementX) > SPIKE || Math.abs(e.movementY) > SPIKE) return;
@@ -38,22 +46,28 @@ export class PlayerInput {
       this.trail.push(performance.now(), e.movementX, e.movementY);
     }, o);
     window.addEventListener('mousedown', (e) => {
-      if (!this.enabled) return;
-      if (e.button === 1) { e.preventDefault(); this.pressed.thrust = true; return; }
+      if (e.button === 1) { if (this.enabled) { e.preventDefault(); this.pressed.thrust = true; } return; }
       if (e.button !== 0 && e.button !== 2) return;
-      if ((e.button === 0) !== this.swapped()) { this.attack = true; this.pressed.attack = true; }
-      else { this.guard = true; this.pressed.guard = true; }
+      if ((e.button === 0) !== this.swapped()) { if (this.enabled) this.attack = this.pressed.attack = true; }
+      else { this.guard = true; this.guardButton = e.button; if (this.enabled) this.pressed.guard = true; }
     }, o);
     window.addEventListener('mouseup', (e) => {
       if (e.button !== 0 && e.button !== 2) return;
-      if ((e.button === 0) !== this.swapped()) this.attack = false; else this.guard = false;
+      if (e.button === this.guardButton) { this.guard = false; this.guardButton = -1; } else this.attack = false;
     }, o);
     dom.addEventListener('contextmenu', (e) => e.preventDefault(), o);
-    window.addEventListener('contextmenu', (e) => { if (this.enabled) e.preventDefault(); }, o);
+    window.addEventListener('contextmenu', (e) => {
+      if (this.enabled) e.preventDefault();
+      // Le menu du système avale le relâchement du bouton.
+      else if (!e.defaultPrevented) { this.guard = false; this.guardButton = -1; }
+    }, o);
   }
-  setEnabled(on: boolean): void { if (on !== this.enabled) { this.enabled = on; this.clear(); } }
-  clear(): void {
-    this.down.clear(); this.attack = this.guard = false; this.lookX = this.lookY = 0; this.trail.clear();
+  /** Coupe ou rend les commandes. Ce qui est tenu reste tenu, sauf l'attaque : elle demande un nouveau clic. */
+  setEnabled(on: boolean): void { if (on !== this.enabled) { this.enabled = on; this.forget(); } }
+  /** Oublie tout, y compris ce qui est tenu. */
+  clear(): void { this.down.clear(); this.guard = false; this.guardButton = -1; this.forget(); }
+  private forget(): void {
+    this.attack = false; this.lookX = this.lookY = 0; this.trail.clear();
     const p = this.pressed;
     p.attack = p.thrust = p.guard = p.space = p.jump = p.use = false;
   }

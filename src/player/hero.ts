@@ -60,6 +60,8 @@ export class Hero implements PlayerSystem {
   private holding = false;
   private lastDir: Dir = 'right';
   private riposte = 0;
+  /** L'aube est là : plus rien ne peut abattre le héros avant sa remise à neuf. */
+  private safe = false;
   private skillPress = 0;
   /* garde */
   private guardAge = Infinity;
@@ -103,7 +105,9 @@ export class Hero implements PlayerSystem {
       if (finished) this.execute(foe, at);
     });
     this.shove = new Shove(ctx, (hits) => this.shoved(hits));
-    this.off.push(ctx.bus.on('shake', (e) => this.rig.shake(e.power)), ctx.bus.on('hero:gesture', (e) => this.view.act(e.what)), ctx.bus.on('hero:sit', () => { this.sitting = true; this.seat = 1; this.seatAt.copy(this.position); this.placeEye(); }));
+    this.off.push(ctx.bus.on('shake', (e) => this.rig.shake(e.power)), ctx.bus.on('hero:gesture', (e) => this.view.act(e.what)), ctx.bus.on('hero:sit', () => { this.sitting = true; this.seat = 1; this.seatAt.copy(this.position); this.placeEye(); }),
+      ctx.bus.on('wave:end', () => this.combo.rest()), ctx.bus.on('wave:start', () => this.combo.arrive()), ctx.bus.on('boss:start', () => this.combo.arrive()),
+      ctx.bus.on('night:dawn', () => { this.safe = true; }));
     this.viewState = {
       swing: this.swing, guardUp: false, guardDir: 'left', running: false, pace: 0, stride: 0, lookX: 0, lookY: 0,
       drawing: false, draw: 0, vy: 0, lowered: false, bare: false, nearWall: false, flaming: false, boosted: false,
@@ -141,7 +145,7 @@ export class Hero implements PlayerSystem {
 
   /** Remet le héros à neuf : pleine santé, plus rien en cours. */
   private restore(): void {
-    this.alive = true; this.fill = true;
+    this.alive = true; this.fill = true; this.safe = false;
     this.release(); this.swing.cancel(); this.anvil.clear(); this.arrows.clear();
     this.endRally(); this.skill.cooldown = 0;
     this.riposte = this.mercy = 0; this.lowered = 9; this.dodgedFrom = -1; this.dodgeAge = Infinity;
@@ -277,7 +281,7 @@ export class Hero implements PlayerSystem {
   }
 
   receiveHit(hit: IncomingHit): HitResult {
-    if (!this.alive || !this.combat) return 'ignored';
+    if (!this.alive || !this.combat || this.safe) return 'ignored';
     const st = this.ctx.stats(), s = this.state;
     const angle = bearing(this.position.x, this.position.z, this.yaw, hit.from.x, hit.from.z);
     s.dodging = this.move.invulnerable > 0; s.guardUp = this.guard.up; s.guardDir = this.guard.dir; s.guardAge = this.guardAge;
@@ -432,21 +436,23 @@ export class Hero implements PlayerSystem {
     const power = this.bow.update(dt, this.input.attack);
     if (power < 0) return;
     this.spend(BOW.cost);
-    this.loose(st, power, 0);
+    // Une seule riposte par parade ou esquive parfaite : ce trait l'emporte.
+    this.loose(st, power, 0, this.riposte > 0);
+    this.riposte = 0;
     this.view.loosed(0.6 + 0.6 * power); this.shake(0.06 + 0.1 * power);
     this.ctx.bus.emit('player:swing', { dir: 'up', kind: 'arrow', chain: 0 });
   }
-  private loose(st: HeroStats, power: number, spread: number): void {
+  private loose(st: HeroStats, power: number, spread: number, riposte = false): void {
     const yaw = this.yaw + spread, c = Math.cos(this.pitch);
     aim.set(-Math.sin(yaw) * c, Math.sin(this.pitch), -Math.cos(yaw) * c);
     // Le trait part de l'arc et rejoint l'axe du regard à une quinzaine de mètres.
     muzzle.copy(this.eye).addScaledVector(aim, 0.3); muzzle.y -= 0.1;
     aim.multiplyScalar(15).add(this.eye).sub(muzzle);
-    this.arrows.shoot(muzzle, aim, arrowSpeed(power), st.damage * this.power() * arrowDamage(power), power > 0.97);
+    this.arrows.shoot(muzzle, aim, arrowSpeed(power), st.damage * this.power() * arrowDamage(power), power > 0.97, riposte);
   }
   private arrowHit(h: ArrowHit): boolean {
     const finish = h.foe.finishable === true;
-    const hit: OutgoingHit = { amount: blow(h.foe, h.damage), dir: h.dir, kind: 'arrow', point: h.point, push: h.push, source: 'hero', crit: h.head, burn: this.ctx.stats().flaming ? 3 : undefined };
+    const hit: OutgoingHit = { amount: blow(h.foe, h.damage), dir: h.dir, kind: 'arrow', point: h.point, push: h.push, source: 'hero', crit: h.head || h.riposte, burn: this.ctx.stats().flaming ? 3 : undefined };
     h.foe.takeHit(hit);
     const killed = !h.foe.alive;
     if (h.first) this.combo.gain(COMBO.hit);
@@ -468,7 +474,7 @@ export class Hero implements PlayerSystem {
     if (!engaged) return;
     this.lastDir = m.dir;
     const vertical = m.dir === 'up' || m.dir === 'down';
-    this.striker.begin(this.riposte > 0, this.yaw);
+    this.striker.begin(this.riposte > 0, this.eye, this.yaw, st.reach > 0 ? st.reach : w.reach);
     this.riposte = 0;
     this.reachOut(w, st, thrust);
     this.view.swing(m); this.rig.windup(m.dir, thrust ? 0.4 : w.heavy ? 1.5 : 0.9);
@@ -505,11 +511,11 @@ export class Hero implements PlayerSystem {
     this.ctx.bus.emit('player:execute', { foe, point, heal: this.hp - hp });
   }
   private contact(first: boolean, killed: boolean, crit: boolean, foe: Foe, finished: boolean, point: THREE.Vector3): void {
-    if (first) this.combo.gain(COMBO.hit);
     const w = WEAPONS[this.id ?? 'brenna'], hard = !killed && foe.height >= HARD_TARGET.height;
     // Un coup fatal traverse ; une carrure de fonte arrête la lame.
     this.swing.bite(w.bite * (first ? 1 : 0.45) * (hard ? HARD_TARGET.bite : killed ? 0.7 : 1), w.biteRate);
     if (first) {
+      this.combo.gain(w.heavy ? COMBO.heavy : COMBO.hit);
       const power = (w.heavy ? 1.5 : 1) * (crit ? 1.25 : 1) * (hard ? 1.2 : 1);
       this.view.impact(this.swing.dir, power); this.rig.impact(this.swing.dir, power);
     }

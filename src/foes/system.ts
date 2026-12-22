@@ -28,6 +28,8 @@ export class Foes implements FoeSystem, Pack {
   /** Ardents tombés, dont l'éclatement est annoncé au sol. */
   private fuses: { unit: FoeUnit; at: THREE.Vector3; left: number; force: number }[] = [];
   private frame = 0;
+  /** Nuit gagnée : un ardent qui tombe ne couve plus. */
+  private calm = false;
   private dazed = 0; private breath = 0;
 
   constructor(readonly ctx: Ctx) {
@@ -82,6 +84,7 @@ export class Foes implements FoeSystem, Pack {
   }
 
   ignite(u: FoeUnit): void {
+    if (this.calm) return;
     const at = u.position.clone();
     u.body.heat = 1;
     this.fuses.push({ unit: u, at, left: ELITE.fuse, force: u.damageK });
@@ -91,6 +94,8 @@ export class Foes implements FoeSystem, Pack {
     // À rebours : un ardent pris dans l'éclat s'ajoute en fin de liste, avec son propre délai.
     for (let i = this.fuses.length - 1; i >= 0; i--) {
       const f = this.fuses[i];
+      // L'éclat précédent a pu achever Vorgar : tout vient de s'éteindre.
+      if (!f) return;
       if ((f.left -= dt) > 0) continue;
       this.fuses.splice(i, 1);
       this.burst(f.unit, f.at, f.force);
@@ -151,9 +156,15 @@ export class Foes implements FoeSystem, Pack {
     return best;
   }
 
-  rout(): void {
+  /** Combat gagné : renforts annulés, carreaux ôtés du vol, ardents éteints. */
+  hush(): void {
+    this.calm = true;
     this.queue.length = 0;
-    this.douse();
+    this.douse(); this.bolts.clear();
+  }
+
+  rout(): void {
+    this.hush();
     for (const u of this.units) {
       if (!u.alive) continue;
       u.aim.copy(this.nearGate(u.position) ?? u.position);
@@ -163,7 +174,7 @@ export class Foes implements FoeSystem, Pack {
   }
 
   clear(): void {
-    this.queue.length = 0;
+    this.calm = false; this.queue.length = 0;
     this.douse();
     for (const u of this.units) { if (u.alive && u.attack) this.ctx.bus.emit('telegraph:cancel', { ownerId: u.id }); u.alive = false; this.pool.give(u.body); }
     for (const u of this.corpses) this.pool.give(u.body);
