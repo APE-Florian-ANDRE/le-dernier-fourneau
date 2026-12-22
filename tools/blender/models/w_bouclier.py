@@ -1,0 +1,90 @@
+"""Bouclier en écu : planches bombées, tôle rivetée, cerclage, umbo en gueule de fourneau à ailettes."""
+import math
+import numpy as np
+from lib import geo, mats
+from lib.bake import Kit, finish
+from lib.body import bvh, onto
+from lib.sdf import Noise
+
+A = np.array
+W, T, B = .30, .36, .42  # demi-largeur, haut, bas
+
+
+def half(z):
+    """Demi-largeur de l'écu à la hauteur z."""
+    if z > 0:
+        k = z / T
+        return W * (1 - .10 * k ** 2)
+    k = -z / B
+    return W * math.sqrt(max(0, 1 - k ** 2.1)) * (1 - .10 * k)
+
+
+def dome(x, z):
+    """Avancée de la face (vers -Y Blender)."""
+    return -.060 - .062 * (1 - (x / .34) ** 2) - .022 * (1 - (z / .48) ** 2)
+
+
+def surface(nx, nz, off, k=1.0, wob=0.0):
+    nzs = Noise(5)
+    zs = np.concatenate([np.linspace(-B * k, -B * .80 * k, 10)[:-1], np.linspace(-B * .80 * k, T * k, nz - 9)])
+    P = []
+    for z in zs:
+        h = max(half(z / k) * k, .012)
+        x = np.linspace(-1, 1, nx) * h
+        zz = z + (.028 * k * (1 - (x / W) ** 2) if z > 0 else 0) * max(0, z / T) ** 2
+        zz = zz + 0 * x
+        q = np.stack([x * 9, zz * 9, 0 * x], 1).astype(np.float32)
+        P.append(np.stack([x, dome(x, zz) + off + wob * nzs(q, 1.0, 2), zz], 1))
+    return A(P)
+
+
+def outline(n, k=1.0, off=0.0):
+    P = surface(41, 60, off, k)
+    e = np.concatenate([P[:, 0], P[-1, 1:-1], P[::-1, -1], P[0, ::-1][1:-1]])
+    d = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(np.concatenate([e, e[:1]]), axis=0), axis=1))])
+    e = np.concatenate([e, e[:1]])
+    s = np.linspace(0, d[-1], n, endpoint=False)
+    return np.stack([np.interp(s, d, e[:, i]) for i in range(3)], 1)
+
+
+def build():
+    k = Kit('w_bouclier', 2048, maxtri=14900)
+    wd = mats.wood('planches', (.13, .070, .034), plank=.085, soot=.5, wear=.5)
+    face = mats.iron('tole', (.105, .100, .100), rust=.36, wear=1.0, soot=.5, edge=.0025, rough=.46)
+    ir = mats.iron('cercle', (.17, .16, .15), rust=.30, wear=1.2, soot=.45, edge=.0025, rough=.40)
+    br = mats.bronze('umbo', (.42, .24, .10), patina=.45, soot=.6, edge=.002)
+    le = mats.leather('sangle', (.085, .042, .022), wear=.7, mud=0, edge=.002)
+    # bois vu de dos, tôle devant
+    k.add(geo.outward(geo.grid('planches', surface(22, 26, .009, .985), thick=.012, flip=False)), wd, den=.75)
+    F = geo.outward(geo.grid('tole', surface(30, 38, -.003, .99, .0022), thick=.0025))
+    k.add(F, face)
+    t = bvh(F)
+    rim = outline(104)
+    k.add(geo.sweep('cercle', rim, .0085, 8, (1, 1.35), up=(0, 1, 0), closed=True), ir)
+    fr = lambda x, z, off=.0: onto(t, (x, -.6, z), (0, 1, 0), off)
+    # deux ferrures en Y et une ceinture, rivetées
+    for pts in ([(0, .345), (0, .15), (0, 0)], [(0, -.05), (-.10, -.18), (-.155, -.285)], [(0, -.05), (.10, -.18), (.155, -.285)], [(-.268, .03), (-.12, .015), (0, .01)], [(.268, .03), (.12, .015), (0, .01)]):
+        p2 = geo.smooth_path(pts, 26)
+        h = [fr(x, z, .0008) for x, z in p2]
+        k.add(geo.strap('ferrure', [q[0] for q in h], .034, .0042, [q[1] for q in h]), ir)
+        for i in (3, 9, 15):
+            if np.hypot(*p2[i]) > .10:
+                k.add(geo.rivet(h[i][0] + h[i][1] * .0036, h[i][1], .0062, k=7), br)
+    o = outline(34, .925, -.004)
+    k.add([geo.rivet(*fr(p[0], p[2]), .0058, k=6) for p in o if fr(p[0], p[2])], ir)
+    # umbo : couronne, dôme fendu d'ouïes de fourneau
+    c, n = fr(0, .005)
+    M = geo.look(c + n * -.004, n, (1, 0, 0))
+    k.add(geo.xf(geo.lathe('couronne', [(.092, 0), (.092, .006), (.087, .0095), (.074, .0095), (.071, .013)], 44, cap=(False, False)), M), br)
+    k.add(geo.xf(geo.lathe('dome', [(.071, .008), (.069, .022), (.060, .037), (.046, .048), (.026, .055), (.008, .0575), (.0006, .058)], 40, cap=(False, False)), M), ir)
+    for i in range(8):
+        a = i / 8 * 2 * math.pi + .39
+        q = [(math.cos(a) * r, math.sin(a) * r, z + .0015) for r, z in ((.066, .028), (.054, .042), (.038, .052), (.022, .0565))]
+        k.add(geo.xf(geo.sweep('ailette', geo.smooth_path(q, 9), [.002, .0042, .005, .005, .005, .005, .0045, .004, .002], 8, (1.2, .7), up=(math.cos(a), math.sin(a), 1)), M), br)
+        k.add(geo.xf(geo.rivet((math.cos(a + .39) * .082, math.sin(a + .39) * .082, .009), (0, 0, 1), .0055, k=9), M), ir)
+    k.add(geo.xf(geo.lathe('bouton', [(.015, .054), (.015, .061), (.010, .066), (.0006, .068)], 18, cap=(False, False)), M), br)
+    # revers : poignée à l'origine, sangle d'avant-bras, traverses
+    k.add(geo.sweep('poignee', geo.smooth_path([(0, -.075, .085), (0, -.018, .072), (0, 0, .045), (0, 0, 0), (0, 0, -.045), (0, -.018, -.072), (0, -.075, -.085)], 40), [.007] * 8 + [.0125] * 24 + [.007] * 8, 14), le, den=.8)
+    for z in (.10, -.10):
+        k.add(geo.box('traverse', (0, -.080 + 0 * z, z), (.20, .008, .016), .003), wd, den=.7)
+    finish(k)

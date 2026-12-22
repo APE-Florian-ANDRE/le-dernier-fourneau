@@ -1,0 +1,210 @@
+"""L'Arbalétrier : haut et sec, long manteau, col relevé, couvercle de creuset en guise de chapeau, arbalète à cric."""
+import math
+import numpy as np
+from lib import geo, mats, mats2, mats3, gear, body, rig
+from lib.anim import Human
+from lib.bake import Kit, finish
+from lib.clips import Moves, write_all
+from lib.sdf import Solid, decimate, push
+from lib.rig import unit
+from lib.solve import about
+
+A = np.array
+UP = 30.5  # angle entre les phalanges de la main droite et le dessus de l'arbalète
+
+
+def mask():
+    """Plaque lisse, une seule lunette boulonnée devant l'œil droit, grille d'évent sur la bouche."""
+    so = Solid((-.13, -.19, -.19), (.13, .15, .17), .004)
+    so.ell((0, 0, 0), (.080, .102, .130), 0)
+    so.box((0, -.085, -.085), (.040, .034, .038), .014, .018)
+    so.cone((-.034, -.075, .020), (-.034, -.112, .020), .031, .029, .008)
+    so.box((.036, -.094, .022), (.026, .010, .016), .004, .006, rot=geo.R('Z', 18))
+    so.box((0, .085, 0), (.14, .10, .20), .02, .01, op='sub')
+    so.ell((0, .012, -.01), (.072, .094, .126), .004, op='sub')
+    so.cone((-.034, -.05, .020), (-.034, -.14, .020), .017, .020, .002, op='sub')
+    for i in range(5):
+        so.box((0, -.115, -.062 - i * .012), (.027, .03, .0030), .001, .001, op='sub')
+    ob = so.mesh('masque')
+    push(ob, lambda P, N: .0011 * body.NZ(P, 24, 2))
+    return decimate(ob, 1700)
+
+
+def crossbow():
+    """Visée +Z, dessus +X (repère d'arme), arc selon Y. Renvoie les pièces par matière et la noix (corde)."""
+    st = geo.box('fut', (.0, 0, .10), (.021, .019, .38), .006, 2, taper=(1.0, .85))
+    bt = geo.box('crosse', (-.022, 0, -.33), (.045, .021, .085), .010, 2, taper=(.62, .9))
+    rail = geo.box('rail', (.023, 0, .24), (.004, .010, .235), .0015, 1)
+    t = np.linspace(-1, 1, 23)
+    p = np.stack([.012 + 0 * t, t * .33, .455 - .115 * t ** 2 - .02 * np.abs(t) ** 6], 1)
+    prod = geo.sweep('arc', p, .0205 * (1 - .52 * np.abs(t) ** 1.5), 8, (1.05, .52), up=(1, 0, 0), power=3)
+    tips = [geo.lathe('poupee', [(.011, -.012), (.012, 0), (.011, .012)], 8) for _ in (0, 1)]
+    for o, s in zip(tips, (0, -1)):
+        geo.xf(o, geo.M4(geo.R('Y', 90), p[s]))
+    band = [geo.box('bride', (.004, 0, z), (.030, .026, .010), .003, 1) for z in (.452, .405, .02, -.19)]
+    stir = geo.sweep('etrier', geo.smooth_path([(-.005, -.035, .47), (-.005, -.045, .52), (-.005, 0, .555), (-.005, .045, .52), (-.005, .035, .47)], 15), .0055, 6)
+    wheel = geo.xf(geo.lathe('noix', [(.022, -.013), (.026, -.009), (.026, .009), (.022, .013)], 14), geo.M4(geo.R('X', 90), (.020, 0, .055)))
+    trig = geo.sweep('detente', geo.smooth_path([(-.02, 0, .02), (-.055, 0, .0), (-.062, 0, -.09)], 9), .0055, 6)
+    crank = [geo.xf(geo.lathe('treuil', [(.018, -.045), (.020, -.040), (.020, .040), (.018, .045)], 12), geo.M4(geo.R('X', 90), (-.005, 0, -.13)))]
+    crank += [geo.sweep('manivelle', geo.smooth_path([(-.005, s * .05, -.13), (.05, s * .058, -.13), (.055, s * .10, -.13)], 9), .0055, 6) for s in (-1, 1)]
+    yn = .062  # corde armée, au contact de la noix
+    e0, e1 = p[0], p[-1]
+    n0 = A([.030, 0, yn])
+    string = geo.sweep('corde', [e0 + (n0 - e0) * k for k in np.linspace(0, 1, 7)] + [e1 + (n0 - e1) * k for k in np.linspace(1, 0, 7)[1:]], .0032, 6)
+    bolt = geo.join([geo.sweep('trait', [(.036, 0, .065), (.036, 0, .42)], .0052, 7),
+                     geo.xf(geo.lathe('fer', [(.0052, 0), (.0115, .016), (.0095, .022), (.0004, .062)], 7), geo.M4(p=(.036, 0, .418))),
+                     *[geo.xf(geo.plate('penne', [(0, .0), (.017, .008), (.017, .05), (0, .07)], .0012), geo.M4(geo.R('Z', a), (.036, 0, .075))) for a in (0, 130, 230)]])
+    return [st, bt], [rail, prod, *tips, *band, stir, wheel, trig, *crank], string, bolt
+
+
+def build():
+    S = rig.human(H=1.90, shoulder=.98, hunch=.30, girth=.90, stance=1.1, leg=1.04)
+    J = S.j
+    Rw = S.b['weapon_r'].M @ geo.M4(geo.R('X', -90)) @ geo.M4(geo.R('Z', UP))
+    nut = (Rw @ A([.03, 0, .062, 1]))[:3]
+    S.add('corde', 'weapon_r', nut, nut + A([0, -.05, 0]))
+    S.add('trait', 'weapon_r', nut + A([0, -.05, 0]), nut + A([0, -.15, 0]))
+    k = Kit('f_arbaletrier', 1024, S, 17000)
+    fonte = mats.iron('fonte', (.14, .135, .13), rust=.35, wear=1.1, soot=.4, edge=.004, rough=.45)
+    plaque = mats.iron('plaque', (.12, .112, .105), rust=.6, wear=1.2, soot=.4, edge=.003)
+    manteau = mats.cloth('manteau', (.052, .056, .058), weave=130, twill=True, soot=.45, mud=.9, var=.5)
+    doubl = mats.cloth('toile', (.095, .080, .062), weave=120, soot=.5, mud=.5)
+    cuir = mats.leather('cuir', (.070, .037, .021), wear=.8, soot=.45, mud=.3, edge=.005)
+    bottes = mats.leather('bottes', (.040, .027, .020), wear=.8, soot=.4, mud=1.0, edge=.005)
+    bois = mats.wood('fut', (.12, .062, .030), soot=.4, wear=1.0, edge=.004)
+    plume = mats2.feather('plume', (.32, .29, .25))
+    corde = mats2.rope('corde', (.26, .21, .14), turns=60)
+
+    sh = body.shirt(S, .98, .020, to=.93, tri=2700, amp=.008, seed=11)
+    k.add(sh, manteau, rig.UPPER, soft=.2, it=4)
+    k.add(body.trousers(S, .95, .012, tri=1200, seed=5), doubl, rig.LOWER)
+    bt, so = body.boots(S, .98, top=.24, tri=800)
+    for ob, s2, n in zip(bt, so, 'lr'):
+        k.add(ob, bottes, ['shin_' + n, 'foot_' + n, 'toe_' + n], soft=.5)
+        k.add(s2, bottes, ['foot_' + n, 'toe_' + n], it=2)
+    zb = J['hips'][2] + .055 * S.H
+    # manteau fendu devant et derrière, ourlet usé
+    for a0, a1, sd in ((.025, .49, 3), (.51, .975, 9)):
+        pan = body.skirt(S, zb + .02, .36, .168, .275, (a0, a1), 32, 11, .008, .020, 7, .09, sd, sq=(1, .86), flare=1.15, freq=10)
+        k.add(pan, manteau, body.skirt_bind(S, zb, 1.05), it=4)
+    b = gear.belt(S, sh, zb + .01, .048, .007, (0, .02, 0), off=.012)
+    k.add(b[0], cuir, 'hips'); k.add(b[1:], plaque, 'hips')
+    # rabats du manteau et rangée de fermoirs
+    for sx in (-1, 1):
+        bb = gear.bib(S, sh, zb + .02, J['neck'][2] - .035, .055, .085, .006, .006, 7, 10)
+        k.add(geo.xf(bb, geo.M4(p=(sx * .046, .004 * (sx > 0), 0))), manteau, ['hips', 'spine', 'chest'])
+    t = body.bvh(sh)
+    for i in range(5):
+        h = body.onto(t, (.0, -1, zb + .07 + i * .072), (0, 1, 0), .016)
+        k.add(geo.box('fermoir', h[0], (.030, .004, .008), .002, 1), plaque, ['spine', 'chest'], it=0)
+    # col montant
+    H = S.H
+    u = np.linspace(.045, .955, 34)
+    rows = []
+    for q, r in ((0, .082), (.35, .080), (.7, .096), (1, .112)):
+        a = u * 2 * math.pi
+        top = .010 * np.sin(a * 5) + .03 * np.cos(a) * -q
+        c0 = J['neck'] + A([0, .012, .005])
+        rows.append(np.stack([c0[0] + np.sin(a) * r * H / 1.8 * 1.05, c0[1] - np.cos(a) * r * H / 1.8, c0[2] - .02 + q * .115 + top * q], 1))
+    k.add(geo.outward(geo.grid('col', A(rows), thick=.007)), manteau, lambda P: {'chest': np.clip(1 - (P[:, 2] - J['neck'][2]) / .10, .35, 1), 'neck': np.clip((P[:, 2] - J['neck'][2]) / .10, 0, .65)}, it=2)
+    # collet court de cuir
+    k.add(gear.cape(S, J['chest'][2] + .02, (.08, .92), .062, .222, 44, 8, .05, 5, waves=6, wave=.006, freq=8), cuir, gear.cape_bind(S), it=4)
+    for n in 'lr':
+        k.add(body.fist(S, n, .0205, 1.02, tri=950, thick=.0022, cuff=.008), cuir, 'hand_' + n)
+        k.add(gear.bracer(S, n, .40, 1.0, .046, .004, .006, 5, 14), cuir, 'forearm_' + n)
+    # tête : cagoule, masque, couvercle de creuset
+    hd = gear.hood(S, True, .003, .02, tri=900, shoulders=0, open_=1.16)
+    k.add(hd, doubl, gear.HOOD_BIND(S), it=4)
+    m = gear.head_piece(S, mask())
+    k.add(m, fonte, 'head', den=1.5, keep=True)
+    lens = gear.head_piece(S, geo.xf(geo.lathe('lunette', [(.019, -.004), (.019, .004), (.012, .009), (.0004, .010)], 16), geo.look((-.034, -.098, .020), (0, -1, 0))))
+    k.add(lens, plaque, 'head')
+    k.add(body.studs(m, gear.head_rays(S, [(.058, None, .062), (-.058, None, .062), (.058, None, -.055), (-.058, None, -.055), (.016, None, .022), (.056, None, .022), (.0, None, .088)]), .0062, 6), plaque, 'head')
+    k.add(body.studs(m, gear.head_rays(S, [(-.034 + .025 * math.cos(a), None, .020 + .025 * math.sin(a)) for a in np.linspace(0, 6.28, 6, endpoint=False)]), .0036, 5), plaque, 'head')
+    w = lambda P: P + np.stack([0 * P[..., 0], 0 * P[..., 0], .010 * body.NZ(P.astype(np.float32), 9, 2)], -1)
+    hat = geo.lathe('couvercle', [(.075, .070), (.150, .066), (.208, .046), (.216, .044), (.217, .052), (.208, .058), (.150, .080), (.096, .092), (.084, .100), (.080, .130), (.066, .140), (.020, .143), (.018, .160), (.034, .166), (.034, .176), (.012, .182), (.0005, .183)], 32, wob=w)
+    k.add(gear.head_piece(S, geo.xf(hat, geo.M4(geo.R('X', 7), (0, .004, -.012)))), fonte, 'head', den=1.1, keep=True)
+    hb = body.bvh(k.obs[-1])
+    c = gear.hc(S)[0]
+    rv = [body.onto(hb, c + A([math.sin(a) * .185, -math.cos(a) * .185, .5]), (0, 0, -1)) for a in np.linspace(0, 6.28, 12, endpoint=False)]
+    k.add(geo.rivets([q[0] for q in rv if q], [q[1] for q in rv if q], .0085, 6), plaque, 'head')
+    # carquois au creux des reins, traits empennés
+    Q = geo.look(J['chest'] + A([-.04, .205, .02]), (-.42, .10, .90), (0, 1, 0))
+    a = np.linspace(0, 2 * math.pi, 18, endpoint=False)
+    sq = lambda v: np.sign(v) * np.abs(v) ** .6
+    qv = geo.outward(geo.grid('carquois', A([np.stack([sq(np.cos(a)) * .045 * s, sq(np.sin(a)) * .075 * s, 0 * a + z], 1) for z, s in ((-.20, .86), (-.19, .95), (.10, 1.0), (.13, 1.06), (.14, 1.06))]), True, cap=(True, True)))
+    k.add(geo.xf(qv, Q), cuir, ['chest', 'spine'], it=2)
+    for i in range(7):
+        x, y = (-.018 + .036 * (i % 2)), -.055 + .018 * i
+        o = [geo.sweep('fut', [(x, y, .10), (x * 1.3, y * 1.05, .23 + .012 * (i % 3))], .0048, 6)]
+        o += [geo.xf(geo.plate('penne', [(0, 0), (.015, .008), (.015, .05), (0, .06)], .0012), geo.M4(geo.R('Z', a + i * 40), (x * 1.25, y * 1.04, .165 + .012 * (i % 3)))) for a in (0, 120, 240)]
+        k.add(geo.xf(o[0], Q), bois, 'chest')
+        k.add([geo.xf(q, Q) for q in o[1:]], plume, 'chest')
+    k.add(body.wrap_strap(sh, J['chest'] + A([0, .02, .03]), (-.62, .05, .78), 0, 1, .034, .006, (0, 0, 0), 32, .012), cuir, ['spine', 'chest', 'clavicle_r'], it=3)
+    pc, pr = gear.pouch(A([.165, -.09, zb - .05]), (1, -.5, 0), .08, .09, .05)
+    k.add(pc, cuir, 'hips'); k.add(pr, plaque, 'hips')
+    wo, me, st, bo = crossbow()
+    for o in wo:
+        k.add(geo.xf(o, Rw), bois, 'weapon_r')
+    for o in me:
+        k.add(geo.xf(o, Rw), plaque, 'weapon_r')
+    c3 = nut
+    k.add(geo.xf(st, Rw), corde, lambda P: {'corde': _mid(P, c3, Rw), 'weapon_r': 1 - _mid(P, c3, Rw)}, it=0)
+    k.add(geo.xf(bo, Rw), plume, 'trait')
+    finish(k, lambda arm: write_all(arm, S, clips(S)))
+
+
+def _mid(P, c, Rw):
+    """1 au centre de la corde, 0 aux poupées."""
+    return np.clip(1 - np.abs((P - c) @ Rw[:3, 1]) / .33, 0, 1)
+
+
+def clips(S):
+    J, H = S.j, S.H
+    P = Human(S, two=(.27, geo.R('Y', 50)))
+    P.tips = ((0, .50, 0, .05),)
+    aim0 = S.b['weapon_r'].M[:3, 1]
+    P.extra = {'corde': lambda D, c: D['weapon_r'] @ about((0, 0, 0), np.eye(3), aim0 * .27 * float(c.get('tir', [0])[0])),
+               'trait': lambda D, c: D['weapon_r'] @ about((0, 0, 0), np.eye(3), S.b['weapon_r'].M[:3, 0] * -.05 * float(c.get('vide', [0])[0]) - aim0 * .10 * float(c.get('vide', [0])[0]))}
+    c = J['chest']
+    W = (A([-.10, -.30, c[2] - .13]), (.52, -.80, -.12), (.42, .12, .90))
+    L = (A([.28, -.25, c[2] - .15]), (0, -1, .1), (.3, -.2, -1))
+    m = Moves(P, W, L, H, feet=((.02, -.12, 0), (-.03, .11, 0)), crouch=.025, lean=7)
+    out = {'Idle': m.idle(3.4, .9, 12)}
+    out['Walk'] = m.gait(1.5, 1.04, .62, .09, bob=.013, sway=.014, twist=6, lean=9, arm=.012)
+    Wr = (A([-.12, -.26, c[2] - .08]), (.62, -.55, .50), (.20, .60, .75))
+    out['Run'] = m.gait(3.8, .66, .36, .17, True, bob=.022, sway=.008, twist=10, lean=22, arm=.018, W=Wr, pitch=(-10, 54), drop=.045)
+    sh = (A([-.105, -.27, c[2] + .195]), (.06, -1, .03), (.50, .05, .86))
+    aim = (A([-.105, -.27, c[2] + .200]), (.05, -1, -.02), (.50, .0, .86))
+    kick = (A([-.105, -.185, c[2] + .225]), (.05, -.96, .22), (.50, .20, .84))
+    down = (A([-.06, -.34, c[2] - .20]), (.10, -.55, -.83), (.45, -.70, .50))
+    # Mise en joue, visée tenue, tir exactement à la moitié, réarmement de la corde.
+    out['Attack_B'] = m.keyed(1.8, {
+        'w': [(0, W), (.13, sh), (.20, m.dw(aim, (0, .004, .004), (1.5, 0, 0))), (.32, aim), (.495, m.dw(aim, (0, .003, 0)), True), (.525, kick), (.60, m.dw(aim, (0, .01, -.01), (-3, 0, 0))), (.70, down), (.80, m.dw(down, (0, .0, .05), (3, 0, 0))), (.88, m.dw(down, (0, 0, .01))), (1, W, True)],
+        'tir': [(0, (0,)), (.497, (0,), True), (.505, (1,), True), (.72, (1,), True), (.86, (0,), True), (1, (0,))],
+        'vide': [(0, (0,)), (.497, (0,), True), (.503, (1,), True), (.88, (1,), True), (.95, (0,), True), (1, (0,))],
+        'slide': [(0, (0,)), (.70, (0,)), (.76, (-.14,)), (.88, (-.25,)), (1, (0,))],
+        'hip': [(0, (0, 0, 0)), (.20, (0, .02, -.02)), (.49, (0, .015, -.022)), (.53, (0, .05, -.018)), (.70, (0, 0, -.03)), (1, (0, 0, 0), True)],
+        'hipr': [(0, (0, 0, 0)), (.20, (0, 0, -16)), (.50, (0, 0, -16)), (.70, (0, 0, 0)), (1, (0, 0, 0), True)],
+        'spine': [(0, (0, 0, 0)), (.20, (-3, 0, 4)), (.50, (-3, 0, 4)), (.53, (-8, 0, 0)), (.72, (12, 0, 0)), (.88, (13, 0, 0)), (1, (0, 0, 0), True)],
+        'chest': [(0, (0, 0, 0)), (.20, (-3, 0, 12)), (.50, (-3, 0, 12)), (.53, (-10, 0, 4)), (.72, (16, 0, 0)), (.88, (16, 0, 0)), (1, (0, 0, 0), True)],
+        'head': [(0, (0, 0, 0)), (.20, (6, -12, 0)), (.50, (6, -12, 0)), (.54, (-6, -6, 0)), (.72, (4, 0, 0)), (1, (0, 0, 0), True)],
+        'foot_r': [(0, (0, 0, 0)), (.08, (0, .03, .03)), (.16, (-.02, .07, 0), True), (.86, (-.02, .07, 0), True), (.93, (0, .03, .03)), (1, (0, 0, 0), True)],
+        'el_r': [(0, (-.55, .45, -.75)), (.2, (-.85, .35, -.40)), (.5, (-.85, .35, -.40)), (.72, (-.55, .45, -.75)), (1, (-.55, .45, -.75))]})
+    # Coup de crosse montant de droite à gauche.
+    bk = (A([-.24, .0, c[2] - .10]), (.35, -.35, .87), (.30, .92, .25))
+    ht = (A([-.05, -.42, c[2] + .10]), (-.55, .55, .62), (.80, .20, .56))
+    fo = (A([.10, -.40, c[2] + .16]), (-.80, .30, .52), (.55, .10, .83))
+    out['Attack_A'] = m.keyed(1.2, {
+        'w': [(0, W), (.30, bk), (.42, m.dw(bk, (-.02, .03, 0), (-4, 0, -4)), True), (.50, ht), (.58, fo), (.70, m.dw(fo, (0, .02, 0))), (1, W, True)],
+        'hip': [(0, (0, 0, 0)), (.38, (-.01, .04, -.03)), (.50, (.01, -.09, -.03)), (.70, (.01, -.09, -.03)), (1, (0, 0, 0), True)],
+        'hipr': [(0, (0, 0, 0)), (.38, (0, 0, -20)), (.52, (2, 0, 14)), (.62, (2, 0, 18)), (1, (0, 0, 0), True)],
+        'spine': [(0, (0, 0, 0)), (.38, (0, 0, -14)), (.52, (6, 0, 12)), (.62, (6, 0, 14)), (1, (0, 0, 0), True)],
+        'chest': [(0, (0, 0, 0)), (.38, (-2, 0, -22)), (.52, (8, 0, 18)), (.62, (8, 0, 24)), (1, (0, 0, 0), True)],
+        'head': [(0, (0, 0, 0)), (.38, (0, 0, 42)), (.52, (-6, 0, -28)), (.62, (-6, 0, -36)), (1, (0, 0, 0), True)],
+        'foot_l': [(0, (0, 0, 0)), (.34, (0, 0, 0), True), (.43, (0, -.08, .06)), (.50, (0, -.15, 0), True), (.74, (0, -.15, 0), True), (.86, (0, -.06, .04)), (.96, (0, 0, 0), True)],
+        'fr_r': [(0, (0, 0, 0)), (.42, (0, 0, 0)), (.54, (26, 0, 0)), (.70, (26, 0, 0)), (.9, (0, 0, 0))]})
+    out['Hit'] = m.hit(.5)
+    out['Stagger'] = m.stagger(1.5)
+    out['Death'] = m.death_back(1.6)
+    return out

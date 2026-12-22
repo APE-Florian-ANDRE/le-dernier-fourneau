@@ -1,0 +1,29 @@
+#!/bin/zsh
+# Régénère tous les GLB de public/models, un modèle à la fois.
+#   ./build_all.sh                    tout, qualité finale, avec aperçus et contrôle
+#   ./build_all.sh --fast             cuisson brouillon (textures au quart)
+#   ./build_all.sh w_epee n_lise      seulement ces modèles
+set -e
+cd "${0:A:h}"
+export FOURNEAU_TMP="${FOURNEAU_TMP:-$(mktemp -d)}"
+fast=()
+ids=()
+for a in "$@"; do
+  if [[ "$a" == "--fast" ]]; then fast=(--fast); else ids+=("$a"); fi
+done
+if (( ! ${#ids} )); then
+  ids=(w_epee w_bouclier fps_arms f_piocheur f_rodeur f_arbaletrier f_fouisseur f_enclume f_sonneur
+       w_marteau w_arc w_fleche w_dague w_javelot n_maud n_anselin n_lise n_tobin
+       p_enclume p_coffre p_brasero p_soufflet p_tonneau p_charrette)
+fi
+for m in "${ids[@]}"; do
+  echo "== $m"
+  frames=()
+  case $m in
+    f_*) frames=(--frames "Walk:.25;Attack_A:.3,.5;Attack_B:.5;Death:1") ;;
+    n_*) frames=(--frames "Talk:.3") ;;
+    fps_arms) frames=(--frames "Swing_Left:.3,.5;Block:.5;Bow_Draw:1" --fps --r w_epee --l w_bouclier) ;;
+    p_soufflet) frames=(--frames "Souffle:.5") ;;
+  esac
+  ./run.sh "$m" "${fast[@]}" -- "${frames[@]}"
+done
