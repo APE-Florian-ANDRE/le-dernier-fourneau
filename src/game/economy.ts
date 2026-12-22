@@ -72,7 +72,7 @@ export const EVENTS: Readonly<Record<VillageEventId, VillageEvent>> = {
   },
   blesse_du_col: {
     id: 'blesse_du_col', speaker: 'Tobin',
-    text: `Il y a un homme couché près du lavoir. Il descend du col, il a du sang plein la manche. Le rebouteux demande ${EVENT_COST} pièces, et l’homme jure qu’il connaît leurs galeries.`,
+    text: `Il y a un homme couché près du lavoir. Il descend du col, il a du sang plein la manche. La rebouteuse demande ${EVENT_COST} pièces, et l’homme jure qu’il connaît leurs galeries.`,
     choices: [`Payer ${EVENT_COST} or`, 'Refuser'],
   },
   fete_du_feu: {

@@ -4,7 +4,7 @@ import type { Ctx, Ui } from '../core/types';
 import { NIGHTS } from '../foes';
 import { BENCH_LINES, BOONS, CONTRACTS, MARBLES } from './errands';
 import type { GameProgress } from './progress';
-import { anselinLine, liseLine, liseTopics, MARBLES_DONE, MARBLES_LOST, maudLine, NPC_NAME, tobinLine, WELCOME } from './villagers';
+import { anselinLine, liseLine, liseTopics, MARBLES_DONE, marblesLost, maudLine, NPC_NAME, tobinLine, WELCOME } from './villagers';
 
 export class VillageTalk {
   private greeted = false;
@@ -55,7 +55,8 @@ export class VillageTalk {
       const r = this.progress.knock(i);
       bus.emit('hero:gesture', { what: 'reach' }); bus.emit('village:act', { what: 'knock' });
       if (r.gold) bus.emit('village:act', { what: 'gift' });
-      this.note(r.name, r.gold ? `${r.line} Une main vous tend ${r.gold} pièces.` : r.line, 5);
+      // Le don remplace la réplique : on ne refuse pas d'ouvrir en tendant de l'or.
+      this.note(r.name, r.gold > 0 ? `La porte s’entrouvre. Une main vous tend ${r.gold} pièces, puis se retire.` : r.line, 5);
     } else if (id.startsWith('bille:')) {
       const n = this.progress.marble(i);
       bus.emit('hero:gesture', { what: 'reach' }); bus.emit('village:act', { what: 'marble' });
@@ -107,7 +108,7 @@ export class VillageTalk {
     if (village.marblesPaid) { say(tobinLine(this.visits.tobin++)); return; }
     this.open('dialog', {
       speaker: NPC_NAME.tobin, text: tobinLine(this.visits.tobin++), choices: ['Et tes billes ?', 'À plus tard'],
-      onChoice: (i: number) => { if (i === 0) say(MARBLES_LOST(MARBLES - village.marbles.length)); },
+      onChoice: (i: number) => { if (i === 0) say(marblesLost(village.marbles)); },
     });
   }
 

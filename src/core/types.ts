@@ -155,6 +155,8 @@ export interface Progress {
   update(dt: number, time: number): void;
   shop(): ShopItem[]; buy(id: string): boolean; openChest(): ChestLoot | null; chestPrice(): number;
   villageEvent(): VillageEvent | null; resolveEvent(choice: number): string; save(): void;
+  /** Avancement de l'avis accepté ; null hors nuit ou sans avis. */
+  pledge?(): string | null;
 }
 export interface Profile { version: 1; gold: number; hero: HeroId; nightsWon: number; best: Record<number, number>; upgrades: Record<string, number>; gear: string[]; seenGuide: boolean; settings: Settings }
 export interface ShopItem { id: string; name: string; text: string; price: number; level: number; max: number }

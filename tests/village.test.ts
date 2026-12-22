@@ -2,10 +2,12 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import { BOON_IDS, BOONS, CONTRACT_IDS, CONTRACTS, DOOR_GIFT, DOORS, doorLine, giftDoor, MARBLES, posted } from '../src/game/errands';
+import { EVENTS } from '../src/game/economy';
 import { cleanSave, loadSave, type Store } from '../src/game/profile';
 import { createGameProgress } from '../src/game/progress';
 import { emptyLog } from '../src/game/report';
 import { VillageTalk } from '../src/game/village';
+import { anselinLine, liseLine, MARBLES_DONE, maudLine, NEWS_LINES, type Teller } from '../src/game/villagers';
 import { flexAt, isString, NOCK } from '../src/player/bowflex';
 import { ViewModel } from '../src/player/viewmodel';
 import { BARRELS, BENCHES, benchTurn, BOARD, doorstep, HEARTH, HOUSES, local, MARBLES_AT, SMITHY, solids, WELL } from '../src/world/village/plan';
@@ -71,6 +73,56 @@ describe('billes, portes et bancs', () => {
     expect(DOORS).toHaveLength(HOUSES.length); expect(new Set([0, 2, 5].map((n) => doorLine(0, n).line)).size).toBe(3);
   });
   it('le banc fait asseoir', () => { const { talk, notes, level, seats } = setup(); level.interactables.push({ id: 'banc:1', label: '', position: new THREE.Vector3(), radius: 1, seat: { at: new THREE.Vector3(1, 0, 2), yaw: 1 } }); talk.use('banc:1'); expect(seats).toEqual([1]); expect(notes).toHaveLength(1); });
+});
+
+describe('nouvelles de la nuit', () => {
+  const kills = (p: ReturnType<typeof setup>['p'], n: number): void => { (p.run as { kills: number }).kills = n; };
+  const outcome = { tenue: (s: ReturnType<typeof setup>) => { s.p.startRun('brenna'); s.p.endRun(true, 1); }, perdue: (s: ReturnType<typeof setup>) => { s.p.startRun('brenna'); kills(s.p, 10); s.p.endRun(false, 1); },
+    avis: (s: ReturnType<typeof setup>) => { s.p.accept('sans_faiblir'); s.p.startRun('brenna'); s.p.endRun(true, 1); } };
+  const ISSUES = ['tenue', 'perdue', 'avis'] as const;
+  /** Ce que dit un habitant, un seuil ou un banc quand on s'adresse à lui. */
+  const hear = (s: ReturnType<typeof setup>, id: string): string => {
+    const a = s.shown.length, b = s.notes.length; s.talk.use(id);
+    return s.shown.length > a ? String(s.shown.at(-1)!.d.text ?? s.shown.at(-1)!.d.note) : s.notes.length > b ? s.notes.at(-1)!.line : '';
+  };
+  const WHERE: [Teller, string][] = [['maud', 'maud'], ['anselin', 'anselin'], ['lise', 'lise'], ['tobin', 'tobin'], ['odile', 'porte:0'], ['bremond', 'porte:2'], ['rebouteuse', 'porte:6'], ['banc', 'banc:0']];
+
+  it('tenue, perdue ou avis payé ; un abandon ne change rien', () => {
+    for (const k of ISSUES) {
+      const s = setup(); expect(s.p.village.news).toBeNull(); outcome[k](s); expect(s.p.village.news).toBe(k); expect(loadSave(s.store).village.news).toBe(k);
+      s.p.startRun('brenna'); kills(s.p, 3); s.p.endRun(false, 1); expect(s.p.village.news).toBe(k);
+    }
+    // Un avis manqué n'empêche pas la nuit d'être tenue.
+    const s = setup(); s.p.accept('parades'); s.p.startRun('brenna'); s.p.endRun(true, 1); expect(s.p.village.news).toBe('tenue');
+  });
+  it('chacun la dit une fois par retour, puis retrouve ses répliques', () => {
+    for (const k of ISSUES) {
+      const s = setup(); for (const [who, id] of WHERE) expect(hear(s, id), who).not.toContain(NEWS_LINES[who][k]);
+      for (let back = 0; back < 2; back++) {
+        outcome[k](s); s.p.village.used.push('cadeau');
+        for (const [who, id] of WHERE) { expect(hear(s, id), who).toContain(NEWS_LINES[who][k]); for (let n = 0; n < 2; n++) { const l = hear(s, id); expect(l, who).not.toBe(''); expect(l, who).not.toContain(NEWS_LINES[who][k]); } }
+        expect(hear(s, 'banc:1')).not.toBe(NEWS_LINES.banc[k]);
+      }
+    }
+  });
+  it('jamais à la place d’une information utile', () => {
+    const s = setup(), v = s.p.village as { discount: boolean; freeChests: number; event: string | null; turn: number; marbles: number[] }; outcome.tenue(s);
+    expect(hear(s, 'lise')).toBe(`${NEWS_LINES.lise.tenue}\n${liseLine(1)}`); expect(hear(s, 'lise')).toBe(liseLine(1));
+    v.discount = true; expect(hear(s, 'maud')).toBe(maudLine(1, true)); v.discount = false; expect(hear(s, 'maud')).toBe(NEWS_LINES.maud.tenue);
+    v.freeChests = 1; expect(hear(s, 'anselin')).toBe(anselinLine(1, 0)); v.freeChests = 0; expect(hear(s, 'anselin')).toBe(NEWS_LINES.anselin.tenue);
+    v.event = 'fete_du_feu'; expect(hear(s, 'tobin')).toBe(EVENTS.fete_du_feu.text); v.event = null;
+    v.marbles = [0, 1, 2, 3, 4]; expect(hear(s, 'tobin')).toBe(MARBLES_DONE); expect(hear(s, 'tobin')).toBe(NEWS_LINES.tobin.tenue);
+    v.turn = Array.from({ length: 9 }, (_, t) => t).find((t) => giftDoor(t) === 2)!; expect(hear(s, 'porte:2')).toContain(`${DOOR_GIFT} pièces`); expect(hear(s, 'porte:2')).toBe(NEWS_LINES.bremond.tenue);
+  });
+  it('partie effacée : les nouvelles repartent de zéro', () => {
+    const s = setup(); outcome.tenue(s); hear(s, 'maud'); s.p.resetProfile(); expect(s.p.village.news).toBeNull();
+    s.talk.arrive(); outcome.perdue(s); expect(hear(s, 'maud')).toBe(NEWS_LINES.maud.perdue);
+  });
+  it('vouvoiement partout, sauf Tobin ; valeurs inconnues écartées', () => {
+    for (const [who] of WHERE) for (const k of ISSUES) { const tu = /(^|[^\p{L}])(tu|te|toi|ton|ta|tes)([^\p{L}]|$)/iu, l = NEWS_LINES[who][k]; if (who === 'tobin') expect(l).not.toMatch(/vous/i); else expect(l).not.toMatch(tu); }
+    for (const news of ['gagnée', 3, undefined]) expect(cleanSave({ village: { news } }).village.news).toBeNull();
+    expect(cleanSave({ village: { event: null } }).village.news).toBeNull(); expect(cleanSave({ village: { news: 'perdue' } }).village.news).toBe('perdue');
+  });
 });
 
 describe('sauvegarde du village', () => {

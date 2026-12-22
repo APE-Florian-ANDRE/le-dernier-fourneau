@@ -19,13 +19,16 @@ export const edgeBoon = (hits: number): BoonId | null => (hits >= 3 ? 'fil3' : h
 
 /* ---------- avis du tableau : une promesse pour la nuit suivante ---------- */
 export type ContractId = 'parades' | 'sans_faiblir' | 'souffle' | 'talent' | 'esquives';
-interface Contract { title: string; text: string; gold: number; done(l: NightLog, r: RunState): boolean }
+interface Contract { title: string; text: string; gold: number; done(l: NightLog, r: RunState): boolean;
+  /** Où en est la promesse, pendant la nuit. */ at(l: NightLog): string }
+const tally = (n: number, goal: number): string => `${Math.min(n, goal)} sur ${goal}`;
+const kept = (ok: boolean): string => (ok ? 'tenu jusqu’ici' : 'manqué');
 export const CONTRACTS: Readonly<Record<ContractId, Contract>> = {
-  parades: { title: 'Rendre les coups', text: 'parer 5 attaques', gold: 30, done: (l) => l.parried >= 5 },
-  sans_faiblir: { title: 'Rester debout', text: 'ne jamais passer sous le tiers de ses PV', gold: 40, done: (l) => l.low >= 1 / 3 },
-  souffle: { title: 'Garder son souffle', text: 'ne pas tomber à bout de souffle plus d’une fois', gold: 25, done: (l) => l.exhausted <= 1 },
-  talent: { title: 'Ne rien garder pour soi', text: 'employer sa compétence 4 fois', gold: 20, done: (l) => l.skills >= 4 },
-  esquives: { title: 'Pieds légers', text: 'esquiver 8 fois', gold: 20, done: (l) => l.dodged >= 8 },
+  parades: { title: 'Rendre les coups', text: 'parer 5 attaques', gold: 30, done: (l) => l.parried >= 5, at: (l) => tally(l.parried, 5) },
+  sans_faiblir: { title: 'Rester debout', text: 'ne jamais passer sous le tiers de ses PV', gold: 40, done: (l) => l.low >= 1 / 3, at: (l) => kept(l.low >= 1 / 3) },
+  souffle: { title: 'Garder son souffle', text: 'ne pas tomber à bout de souffle plus d’une fois', gold: 25, done: (l) => l.exhausted <= 1, at: (l) => kept(l.exhausted <= 1) },
+  talent: { title: 'Ne rien garder pour soi', text: 'employer sa compétence 4 fois', gold: 20, done: (l) => l.skills >= 4, at: (l) => tally(l.skills, 4) },
+  esquives: { title: 'Pieds légers', text: 'esquiver 8 fois', gold: 20, done: (l) => l.dodged >= 8, at: (l) => tally(l.dodged, 8) },
 };
 export const CONTRACT_IDS = Object.keys(CONTRACTS) as ContractId[];
 export const CONTRACTS_SHOWN = 3;
