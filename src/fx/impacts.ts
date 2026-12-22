@@ -136,6 +136,29 @@ export class Impacts {
   }
   dodge(): void { p.copy(this.kit.ctx.player().position); this.puff(p, this.kit.surface(p.x, p.z), 6, 1.1); }
 
+  /** Esquive parfaite : un anneau pâle au sol et le givre qu'il soulève, rien à hauteur d'yeux. */
+  perfect(at: THREE.Vector3): void {
+    const k = this.kit, y = k.ground(at.x, at.z);
+    k.matter.emit(M.shockHorn, at.x, y + 0.08, at.z, 0, 0, 0, 3.4, 0.8);
+    for (let i = k.n(16), t = i; i > 0; i--) {
+      const a = i / t * 6.283, c = Math.cos(a), s = Math.sin(a);
+      k.matter.emit(M.flake, at.x + c * 0.6, y + 0.1, at.z + s * 0.6, c * k.r(1.6, 3), k.r(0.8, 2), s * k.r(1.6, 3), k.r(0.8, 1.4), k.r(0.6, 1));
+    }
+  }
+  /** Bourrade : poussière chassée devant le héros, éclats seulement si elle a porté. */
+  shove(hits: number): void {
+    const k = this.kit, q = k.ctx.player().position, l = Math.hypot(k.forward.x, k.forward.z) || 1, fx = k.forward.x / l, fz = k.forward.z / l;
+    n.set(q.x + fx * 0.8, 0, q.z + fz * 0.8); n.y = k.ground(n.x, n.z);
+    const snow = k.surface(n.x, n.z) === 'snow';
+    for (let i = k.n(hits > 0 ? 9 : 4); i > 0; i--) {
+      const v = k.r(1.5, 4), w = k.r(-1.1, 1.1);
+      k.matter.emit(snow ? M.snow : M.dust, n.x, n.y + 0.1, n.z, fx * v - fz * w, k.r(0.2, 0.9), fz * v + fx * w, k.r(0.6, 1.1), k.r(0.6, 1));
+    }
+    if (hits <= 0) return;
+    p.set(q.x + fx * 1.1, k.eye.y - 0.45, q.z + fz * 1.1);
+    this.sparks(p, fx * 0.7, 0.2, fz * 0.7, 10, 3.4); this.chips(M.splinter, p, 3, 1.2);
+  }
+
   update(dt: number): void {
     if (this.anvilIn < 0) return;
     this.anvilIn -= dt;

@@ -45,7 +45,7 @@ export class WeaponFx {
   private weapon: THREE.Object3D | null = null;
   private off: THREE.Object3D | null = null;
   private coats: Coat[] = [];
-  private seek = 0; private low = 0.2; private high = 1; private swing = 0; private flames = 0; private known = false;
+  private seek = 0; private low = 0.2; private high = 1; private swing = 0; private flames = 0; private cinders = 0; private known = false;
   private readonly u = { blood: { value: 0 }, offBlood: { value: 0 }, dry: { value: 0 }, heat: { value: 0 }, time: { value: 0 }, span: { value: new THREE.Vector2(0.15, 0.6) }, offSpan: { value: new THREE.Vector2(-0.4, 0.4) } };
   constructor(private readonly kit: FxKit, private readonly blood: Blood) {}
 
@@ -102,6 +102,8 @@ export class WeaponFx {
     this.u.blood.value = Math.min(0.92, this.u.blood.value + k); this.u.offBlood.value = Math.min(0.55, this.u.offBlood.value + k * 0.3);
     this.u.dry.value *= 0.35;
   }
+  /** L'élan gagne un palier : une poignée de braises quitte la lame. */
+  kindle(tier: number): void { this.cinders = Math.max(this.cinders, 3 + tier * 3); }
   swung(): void { this.swing = 0.6; }
 
   update(dt: number): void {
@@ -109,16 +111,16 @@ export class WeaponFx {
     const w = this.weapon, k = this.kit, u = this.u;
     u.time.value = k.clock;
     if (k.gore <= 0) u.blood.value = u.offBlood.value = 0;
-    const flaming = k.ctx.stats().flaming;
+    const flaming = k.ctx.stats().flaming, tier = flaming ? 0 : k.ctx.player().combo?.tier ?? 0;
     // Sur une lame brûlante, le sang cuit et disparaît plus vite.
     const fade = Math.exp(-dt * (flaming ? 0.16 : 0.055));
     u.blood.value *= fade; u.offBlood.value *= fade;
     if (u.blood.value < 0.02) u.blood.value = 0;
     u.dry.value = Math.min(1, u.dry.value + dt / 14);
-    u.heat.value = damp(u.heat.value, flaming ? 1 : 0, 4, dt);
+    u.heat.value = damp(u.heat.value, flaming ? 1 : tier * 0.06, 4, dt);
     if (u.heat.value < 0.01) u.heat.value = 0;
     this.swing = Math.max(0, this.swing - dt);
-    if (!w || dt <= 0 || (!flaming && this.swing <= 0)) { this.known = false; return; }
+    if (!w || dt <= 0 || (!flaming && this.swing <= 0 && !tier && this.cinders < 1)) { this.known = false; return; }
     const item = w.visible || !this.off ? w : this.off, bow = item !== w;
     if (!this.shown(item)) { this.known = false; return; }
     item.updateWorldMatrix(true, false);
@@ -129,7 +131,15 @@ export class WeaponFx {
     const speed = vel.length();
     if (speed > 60) { vel.set(0, 0, 0); } // téléportation
     else if (!bow && this.swing > 0 && speed > 5 && u.blood.value > 0.2 && k.r() < dt * 55 * u.blood.value) { vel.multiplyScalar(0.4); this.blood.fling(tip, vel); }
-    if (!flaming) return;
+    if (!flaming) {
+      this.cinders += dt * tier * 2.2 * k.budget.density;
+      for (; this.cinders >= 1; this.cinders--) {
+        p.lerpVectors(base, tip, k.r(0.35, 1));
+        k.matter.emit(M.ember, p.x, p.y, p.z, k.r(-0.25, 0.25) + vel.x * 0.06, k.r(0.1, 0.5), k.r(-0.25, 0.25) + vel.z * 0.06, 0.28, k.r(0.3, 0.55));
+      }
+      return;
+    }
+    this.cinders = 0;
     k.fireGlow(tip.x, tip.y, tip.z, 3.2);
     this.flames = Math.min(6, this.flames + dt * (bow ? 26 : 75) * k.budget.density);
     for (; this.flames >= 1; this.flames--) {
@@ -142,6 +152,6 @@ export class WeaponFx {
     for (; o; o = o.parent) if (!o.visible) return false;
     return true;
   }
-  clear(): void { this.u.blood.value = this.u.offBlood.value = this.u.dry.value = 0; this.swing = this.flames = 0; }
+  clear(): void { this.u.blood.value = this.u.offBlood.value = this.u.dry.value = 0; this.swing = this.flames = this.cinders = 0; }
   dispose(): void { this.release(); }
 }

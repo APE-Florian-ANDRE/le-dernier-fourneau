@@ -64,6 +64,38 @@ export const BODY = recipes({
       return finish(o, sr, 0.8);
     },
   },
+  /** Bourrade : l'épaule et le cuir d'abord, puis le poids du corps repoussé. */
+  bourrade: {
+    n: 4, make: (sr, r) => {
+      const o = buf(sr, 0.42);
+      burst(o, sr, r, { dur: 0.12, type: 'bp', f: [500, 1100, 600], q: 0.9, gain: 0.7, env: 'swell', peak: 0.4, crackle: 0.4 });
+      thump(o, sr, 0.05, span(r, 125, 145), 48, 0.2, 1.4);
+      burst(o, sr, r, { at: 0.05, dur: 0.09, type: 'lp', f: [1000, 520, 240], gain: 1.2, attack: 0.002 });
+      modes(o, sr, 0.052, bar(r, span(r, 240, 290), 0.14, 0.6, [1, 1.52, 2.4]), 0.18);
+      return finish(drive(finish(o, sr, 1), 1.5), sr);
+    },
+  },
+  /** Mise à mort : poussée grave, étoffe et fonte qui cèdent. */
+  acheve: {
+    n: 3, make: (sr, r) => {
+      const o = buf(sr, 0.8);
+      thump(o, sr, 0, 105, 34, 0.34, 1.5);
+      burst(o, sr, r, { at: 0.01, dur: 0.26, type: 'bp', f: [1300, 2100, 600], q: 1, gain: 0.8, env: 'swell', peak: 0.2, crackle: 0.8 });
+      grains(o, sr, r, { at: 0.03, dur: 0.3, count: 18, f: [260, 1300], t: [0.012, 0.04], gain: 0.4, chirp: 0.6 });
+      modes(o, sr, 0.05, bar(r, span(r, 170, 200), 0.5, 0.7, [1, 1.52, 2.08, 2.74]), 0.25);
+      return finish(drive(finish(o, sr, 1), 1.6), sr, 0.9, 0.05);
+    },
+  },
+  /** Pièce d'équipement portée : sangle tirée, boucle qui se ferme. */
+  sangle: {
+    n: 3, make: (sr, r) => {
+      const o = buf(sr, 0.45);
+      burst(o, sr, r, { dur: 0.2, type: 'bp', f: [600, 1400, 1000], q: 1.3, gain: 0.8, env: 'swell', peak: 0.6, crackle: 0.65 });
+      modes(o, sr, 0.21, bar(r, span(r, 1050, 1250), 0.12, 0.4, [1, 1.7, 2.6]), 0.4);
+      thump(o, sr, 0.21, 190, 100, 0.07, 0.8);
+      return finish(o, sr, 0.8);
+    },
+  },
   refus: {
     n: 3, make: (sr, r) => {
       const o = buf(sr, 0.22);

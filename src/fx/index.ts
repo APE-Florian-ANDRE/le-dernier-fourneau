@@ -55,6 +55,15 @@ export function createFx(ctx: Ctx): Fx & { dispose(): void } {
       blood.hero(e.from, e.amount * bite, e.dir);
       edges.hurt(e.from.x, e.from.z, clamp(0.35 + e.amount / 40, 0.35, 1) * bite);
     }),
+    bus.on('player:perfect', (e) => impacts.perfect(e.at)),
+    bus.on('player:shove', (e) => impacts.shove(e.hits)),
+    bus.on('player:execute', (e) => {
+      blood.execute(e); weapon.stain(40);
+      if (kit.gore === 0) impacts.puff(e.point, 'dirt', 6, 1);
+      if (e.foe.kind !== 'fouisseur') impacts.sparks(e.point, kit.forward.x * 0.5, 0.4, kit.forward.z * 0.5, 12, 4);
+    }),
+    bus.on('player:combo', (e) => { if (!e.lost && e.tier > 0) weapon.kindle(e.tier); }),
+    bus.on('elite:burst', (e) => fires.burst(e.at, e.radius)),
     bus.on('player:swing', () => weapon.swung()),
     bus.on('player:step', (e) => impacts.step(e)),
     bus.on('player:dodge', () => impacts.dodge()),

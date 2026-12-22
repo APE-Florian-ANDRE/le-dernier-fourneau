@@ -35,6 +35,19 @@ export class Fires {
     for (let i = k.n(4); i > 0; i--) k.matter.emit(M.ember, at.x, at.y, at.z, k.r(-0.8, 0.8), k.r(0.5, 2), k.r(-0.8, 0.8), k.r(0.5, 1), k.r(0.4, 0.9));
     k.matter.emit(M.smoke, at.x, at.y + 0.2, at.z, 0, 0.5, 0, 0.6, 0.7);
   }
+  /** Éclatement d'un élite ardent : souffle au ras du sol sur tout le rayon touché, puis braises et fumée. */
+  burst(at: THREE.Vector3, r: number): void {
+    const k = this.kit, y = k.ground(at.x, at.z);
+    k.matter.emit(M.shockFire, at.x, y + 0.08, at.z, 0, 0, 0, r * 2.1);
+    k.matter.emit(M.scorch, at.x, y + 0.06, at.z, 0, 0, 0, r * 1.8, 1.4);
+    for (let i = k.n(22), t = i; i > 0; i--) {
+      const a = i / t * 6.283 + k.r(-0.1, 0.1), c = Math.cos(a), s = Math.sin(a), v = r * k.r(0.6, 1.5);
+      k.matter.emit(M.flame, at.x + c * 0.3, y + 0.25, at.z + s * 0.3, c * v, k.r(0.5, 1.6), s * v, k.r(0.8, 1.4), k.r(0.7, 1.1));
+    }
+    for (let i = k.n(34); i > 0; i--) k.matter.emit(M.ember, at.x, y + 0.6, at.z, k.r(-3.2, 3.2), k.r(1.2, 4.5), k.r(-3.2, 3.2), k.r(0.7, 1.5), k.r(0.5, 1.1));
+    for (let i = k.n(5); i > 0; i--) k.matter.emit(M.smoke, at.x + k.r(-0.6, 0.6), y + 0.7, at.z + k.r(-0.6, 0.6), k.r(-0.4, 0.4), 0.8, k.r(-0.4, 0.4), k.r(0.8, 1.2), 0.9);
+    now.set(at.x, y + 0.8, at.z); k.flash(now, 0xff8a3c, 14, 0.35);
+  }
   track(e: GameEvents['projectile']): void {
     for (const s of this.shots) if (!s.e) { s.e = e; s.seen = false; return; }
   }

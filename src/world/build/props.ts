@@ -7,7 +7,7 @@ import type { Materials } from './materials';
 export type PropId = Extract<ModelId, `p_${string}`>;
 export interface PropAt { x: number; y: number; z: number; ry?: number; scale?: number }
 /** Taille visée : [axe mesuré, mètres]. Le modèle garde ses proportions. */
-const FIT: Record<PropId, ['x' | 'y' | 'z', number]> = { p_enclume: ['y', 0.95], p_coffre: ['x', 1.1], p_brasero: ['y', 1.15], p_soufflet: ['y', 1.25], p_tonneau: ['y', 1.0], p_charrette: ['y', 1.5] };
+const FIT: Record<PropId, ['x' | 'y' | 'z', number]> = { p_enclume: ['y', 0.95], p_coffre: ['x', 1.1], p_brasero: ['y', 1.15], p_soufflet: ['y', 1.25], p_tonneau: ['y', 1.0], p_charrette: ['y', 1.5], p_mannequin: ['y', 1.85] };
 
 function fallback(id: PropId, kit: Kit): void {
   const ring = (r: number, y: number, t = 0.03) => { const g = new THREE.TorusGeometry(r, t, 6, 20); kit.add('fer', g, place(0, y, 0, 0, Math.PI / 2)); };
@@ -26,6 +26,11 @@ function fallback(id: PropId, kit: Kit): void {
     case 'p_enclume':
       kit.cyl('rondins', 0.33, 0.31, 0.55, 0, 0.275, 0, 14, 0.02); ring(0.33, 0.42, 0.02);
       kit.box('fer', 0.32, 0.1, 0.24, 0, 0.6, 0).box('fer', 0.2, 0.14, 0.15, 0, 0.72, 0).box('fer', 0.52, 0.16, 0.2, 0, 0.87, 0).add('fer', cylGeo(0.09, 0.015, 0.34, 10), place(0.42, 0.88, 0, 0, 0, -Math.PI / 2)); break;
+    case 'p_mannequin':
+      kit.box('bois', 0.62, 0.07, 0.08, 0, 0.055, 0).box('bois', 0.08, 0.07, 0.56, 0, 0.056, 0).add('rondins', cylGeo(0.035, 0.03, 0.8, 10), place(0, 0.48, 0)).add('bois', new THREE.SphereGeometry(0.085, 14, 10), place(0, 1.64, 0)).add('bois', cylGeo(0.06, 0.05, 0.16, 12), place(0, 1.52, 0));
+      { const g = new THREE.LatheGeometry([[0, 0.85], [0.2, 0.86], [0.17, 1.02], [0.2, 1.22], [0.21, 1.36], [0.15, 1.45], [0.06, 1.49]].map(([x, y]) => new THREE.Vector2(x, y)), 20); g.scale(1, 1, 0.7); kit.add('fer', g); }
+      kit.add('cuir', new THREE.TorusGeometry(0.175, 0.022, 6, 22).scale(1, 0.72, 1), place(0, 1.02, 0, 0, Math.PI / 2)).add('toile', new THREE.CylinderGeometry(0.13, 0.27, 0.68, 18, 1, true, Math.PI * 0.6, Math.PI * 0.8).scale(1, 1, 0.8), place(0, 1.15, -0.02));
+      kit.add('fer', new THREE.CylinderGeometry(0.12, 0.125, 0.18, 18, 1, true), place(0, 1.61, 0)).add('fer', new THREE.SphereGeometry(0.121, 18, 8, 0, 6.283, 0, Math.PI / 2), place(0, 1.73, 0)).box('noir', 0.17, 0.016, 0.03, 0, 1.69, 0.112); break;
     case 'p_soufflet':
       kit.box('bois', 0.7, 0.05, 1.1, 0, 0.75, 0, 0, 0, 0.1).box('bois', 0.7, 0.05, 1.1, 0, 1.15, 0, 0, 0, -0.14).box('cuir', 0.62, 0.34, 0.95, 0, 0.95, 0.04).beam('fer', [0, 0.92, -0.5], [0, 0.85, -1], 0.08, 0.08, true);
       for (const x of [-0.36, 0.36]) kit.box('bois', 0.08, 1.2, 0.1, x, 0.6, 0.2); break;
