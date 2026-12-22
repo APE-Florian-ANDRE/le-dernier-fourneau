@@ -1,0 +1,65 @@
+/** Bus typé : les systèmes se parlent par événements, jamais par import croisé. Propriété de l'intégrateur. */
+import type * as THREE from 'three';
+import type { AttackKind, Dir, Foe, FoeKind, GateId, HitResult, Surface, WeaponId } from './types';
+
+export interface GameEvents {
+  /* héros */
+  'player:swing': { dir: Dir; kind: AttackKind; chain: number };
+  'player:guard': { up: boolean; dir: Dir };
+  'player:hurt': { amount: number; from: THREE.Vector3; dir: Dir; result: HitResult };
+  'player:exhausted': Record<string, never>;
+  'player:refused': Record<string, never>;
+  'player:dodge': Record<string, never>;
+  'player:step': { surface: Surface; run: boolean };
+  'player:skill': { name: string; duration: number };
+  'player:death': { by: FoeKind | null };
+  /* contact */
+  'foe:hit': { foe: Foe; amount: number; point: THREE.Vector3; push: THREE.Vector3; dir: Dir; kind: AttackKind; crit: boolean; killed: boolean; source: 'hero' | 'arsenal' };
+  'foe:death': { foe: Foe; point: THREE.Vector3 };
+  'foe:spawn': { foe: Foe };
+  'foe:windup': { foe: Foe; kind: AttackKind; dir: Dir; time: number };
+  'foe:voice': { foe: Foe; what: 'alert' | 'attack' | 'pain' | 'bell' };
+  'world:clang': { point: THREE.Vector3; surface: Surface };
+  /** Annonce au sol. line : de `at` vers `dir` sur `length`. circle/ring : rayon `radius`. */
+  'telegraph': { shape: 'line' | 'circle' | 'ring' | 'charge'; at: THREE.Vector3; dir?: THREE.Vector3; length?: number; width?: number; radius?: number; time: number; ownerId: number };
+  'telegraph:cancel': { ownerId: number };
+  'projectile': { kind: 'bolt' | 'arrow' | 'javelin'; object: THREE.Object3D; alive: () => boolean };
+  /* arsenal */
+  'arsenal:fire': { id: WeaponId; at: THREE.Vector3; radius: number; duration: number };
+  'pickup': { what: 'xp' | 'food'; at: THREE.Vector3 };
+  /* nuit */
+  'night:start': { name: string; intro: string };
+  'wave:warn': { gates: GateId[]; from: THREE.Vector3[]; time: number };
+  'wave:start': { index: number; total: number; title: string; line: string };
+  'wave:end': { index: number };
+  'boss:start': { foe: Foe; name: string };
+  'night:dawn': Record<string, never>;
+  'night:won': Record<string, never>;
+  'level:up': { level: number };
+  'unique:forged': { name: string };
+  /* village et interface */
+  'interact:near': { id: string; label: string } | null;
+  'interact:use': { id: string };
+  'ui:click': Record<string, never>;
+  'ui:hover': Record<string, never>;
+  'gold:spent': { amount: number };
+  'chest:open': { rarity: string };
+  /** Secousse et arrêt sur image demandés par le combat. */
+  'shake': { power: number };
+  'hitstop': { ms: number };
+  'settings:changed': Record<string, never>;
+}
+type Fn<K extends keyof GameEvents> = (e: GameEvents[K]) => void;
+export class EventBus {
+  private map = new Map<keyof GameEvents, Set<(e: never) => void>>();
+  on<K extends keyof GameEvents>(k: K, fn: Fn<K>): () => void {
+    let s = this.map.get(k);
+    if (!s) this.map.set(k, (s = new Set()));
+    s.add(fn as (e: never) => void);
+    return () => { s.delete(fn as (e: never) => void); };
+  }
+  emit<K extends keyof GameEvents>(k: K, e: GameEvents[K]): void {
+    const s = this.map.get(k);
+    if (s) for (const fn of [...s]) (fn as unknown as Fn<K>)(e);
+  }
+}
