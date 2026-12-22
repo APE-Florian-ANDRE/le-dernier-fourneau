@@ -192,6 +192,7 @@ def clips(S):
     m = Moves(P, W, L, H, feet=((.02, -.08, 0), (-.03, .09, 0)), crouch=.028, lean=9, rest={'lh': (0,)})
     out = {'Idle': m.idle(4.2, 1.5, 8)}
     out['Walk'] = m.gait(1.4, 1.42, .63, .075, bob=.012, sway=.024, twist=8, lean=11, arm=.030, width=1.0, roll=4, pitch=(-13, 32))
+    m.around(out, (1.2, 1.34), (1.05, .98), lean=9, arm=.015)
     out['Run'] = m.gait(2.8, .96, .46, .12, True, bob=.014, sway=.016, twist=12, lean=20, arm=.045, width=.9, roll=4, pitch=(-10, 46), drop=.04)
     step = lambda y, a=.36, b=.50, c_=.76: {
         'foot_l': [(0, (0, 0, 0)), (a, (0, 0, 0), True), ((a + b) / 2, (0, y * .5, .05)), (b, (.01, y, 0), True), (c_, (.01, y, 0), True), ((c_ + .97) / 2, (0, y * .4, .035)), (.97, (0, 0, 0), True)],

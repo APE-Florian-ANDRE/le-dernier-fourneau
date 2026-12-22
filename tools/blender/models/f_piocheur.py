@@ -133,13 +133,15 @@ def clips(S):
     P = Human(S, two=(.40, geo.R('Y', 20)))
     P.tips = ((0, .76, 0, .03), (.31, .60, 0, .01), (-.17, .665, 0, .02))
     c = J['chest']
-    W = (A([-.20, -.24, c[2] - .20]), (.60, -.22, .77), (-.1, -1, -.25))
+    # Manche tenu loin du ventre et coude gauche écarté : sinon l'avant-bras disparaît dans le torse.
+    W = (A([-.19, -.33, c[2] - .25]), (.56, -.36, .74), (-.1, -1, -.35))
     L = (A([.30, -.22, c[2] - .20]), (0, -1, .1), (.3, -.1, -1))
-    m = Moves(P, W, L, H, feet=((.02, -.12, 0), (-.03, .12, 0)), crouch=.035, lean=13)
+    m = Moves(P, W, L, H, feet=((.02, -.12, 0), (-.03, .12, 0)), crouch=.035, lean=13, rest={'el_l': (1, .05, -.45)})
     m.S = L
     out = {'Idle': m.idle(3.2, 1.0, 9)}
     out['Walk'] = m.gait(1.4, 1.12, .62, .10, bob=.013, sway=.020, twist=8, lean=15, arm=.022, limp=.03)
-    Wr = (A([-.24, -.16, c[2] - .13]), (.52, -.38, .76), (-.1, -.95, -.4))
+    m.around(out, (1.1, 1.06), (.95, .74), lean=11, arm=.010)
+    Wr = (A([-.19, -.33, c[2] - .23]), (.52, -.50, .69), (-.1, -.95, -.45))
     out['Run'] = m.gait(3.6, .70, .37, .17, True, bob=.022, sway=.010, twist=12, lean=26, arm=.035, W=Wr, pitch=(-10, 52), drop=.055)
     # Coup de pic : armé haut à droite, impact exactement à la moitié du clip.
     up = (A([-.17, .03, c[2] + .56]), (.20, .72, .66), (.08, -.72, .69))
