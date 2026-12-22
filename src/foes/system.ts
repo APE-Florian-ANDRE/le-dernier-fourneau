@@ -1,10 +1,12 @@
 /** Population des Sourds : apparition, mise à jour, contacts, cadavres, déroute. */
 import * as THREE from 'three';
-import type { Ctx, Foe, FoeKind, FoeSystem, GateId } from '../core/types';
+import type { Ctx, EliteId, Foe, FoeKind, FoeSystem, GateId } from '../core/types';
 import { damp } from '../core/math';
+import { modsOf } from '../core/mods';
 import { PACK } from './specs';
 import { BodyPool } from './body';
 import { Bolts } from './bolts';
+import { ELITE, ELITE_IDS } from './elites';
 import { Tokens, distXZ, type Pack } from './shared';
 import { FoeUnit } from './unit';
 import { advance } from './attacks';
@@ -23,6 +25,8 @@ export class Foes implements FoeSystem, Pack {
   private corpses: FoeUnit[] = [];
   private pool: BodyPool;
   private queue: { kind: FoeKind; in: number; hardness: number }[] = [];
+  /** Ardents tombés, dont l'éclatement est annoncé au sol. */
+  private fuses: { unit: FoeUnit; at: THREE.Vector3; left: number; force: number }[] = [];
   private frame = 0;
   private dazed = 0; private breath = 0;
 
@@ -38,15 +42,25 @@ export class Foes implements FoeSystem, Pack {
     return n + this.queue.length;
   }
 
-  spawn(kind: FoeKind, at: THREE.Vector3, hardness = 1): Foe {
-    const u = new FoeUnit(kind, at, hardness, this.pool.take(kind), this);
-    this.tokens.limit = hardness < PACK.easyBelow ? PACK.attackersEasy : PACK.attackers;
+  /** `elite` : trait imposé, `true` pour un trait au sort ; sinon la chance de la nuit décide. Jamais le chef. */
+  spawn(kind: FoeKind, at: THREE.Vector3, hardness = 1, elite?: EliteId | true): Foe {
+    const mods = modsOf(this.ctx), rng = this.ctx.rng;
+    let trait: EliteId | null = null;
+    if (kind !== 'sonneur') {
+      if (typeof elite === 'string') trait = elite;
+      else if (elite || (mods.eliteChance > 0 && rng() < mods.eliteChance)) trait = ELITE_IDS[Math.floor(rng() * ELITE_IDS.length)];
+    }
+    const body = this.pool.take(kind);
+    if (trait) body.dress(trait);
+    const u = new FoeUnit(kind, at, hardness, body, this, trait);
+    this.tokens.limit = (hardness < PACK.easyBelow ? PACK.attackersEasy : PACK.attackers) + mods.attackers;
     if (kind === 'sonneur') this.tokens.setBoss(u.id);
     // Les bêtes de sape sortent du sol.
     if (kind === 'fouisseur') u.body.sink = 1.1;
     this.units.push(u);
     u.body.update(0, 0, u.position, u.heading, 0, false, false, true);
     this.ctx.bus.emit('foe:spawn', { foe: u });
+    if (trait) this.ctx.bus.emit('elite:spawn', { foe: u, elite: trait });
     return u;
   }
 
@@ -60,6 +74,45 @@ export class Foes implements FoeSystem, Pack {
     const kinds = CALLED[Math.min(CALLED.length, Math.max(1, boss.calls)) - 1];
     const room = Math.min(count, MAX_ALIVE - this.aliveCount());
     for (let i = 0; i < room; i++) this.queue.push({ kind: kinds[i % kinds.length], in: 0.8 + i * 0.5, hardness: boss.hardness });
+  }
+
+  led(u: FoeUnit): boolean {
+    for (const o of this.units) if (o.elite === 'meneur' && o !== u && o.alive && distXZ(o.position, u.position) <= ELITE.lead) return true;
+    return false;
+  }
+
+  ignite(u: FoeUnit): void {
+    const at = u.position.clone();
+    u.body.heat = 1;
+    this.fuses.push({ unit: u, at, left: ELITE.fuse, force: u.damageK });
+    this.ctx.bus.emit('telegraph', { shape: 'circle', at: at.clone(), radius: ELITE.burst, time: ELITE.fuse, ownerId: u.id });
+  }
+  private fuseStep(dt: number): void {
+    // À rebours : un ardent pris dans l'éclat s'ajoute en fin de liste, avec son propre délai.
+    for (let i = this.fuses.length - 1; i >= 0; i--) {
+      const f = this.fuses[i];
+      if ((f.left -= dt) > 0) continue;
+      this.fuses.splice(i, 1);
+      this.burst(f.unit, f.at, f.force);
+    }
+  }
+  private burst(u: FoeUnit, at: THREE.Vector3, force: number): void {
+    u.body.heat = 0;
+    this.ctx.bus.emit('elite:burst', { at: at.clone(), radius: ELITE.burst });
+    const hero = this.ctx.player();
+    if (hero.alive && distXZ(hero.position, at) <= ELITE.burst && Math.abs(hero.position.y - at.y) < 2)
+      hero.receiveHit({ amount: ELITE.burstHero * force, dir: 'up', kind: 'area', from: at.clone(), sourceId: u.id, unblockable: true });
+    for (const o of this.near(at, ELITE.burst)) {
+      const push = o.position.clone().sub(at).setY(0), point = o.position.clone();
+      if (push.lengthSq() > 1e-6) push.setLength(4);
+      point.y += o.height * 0.6;
+      o.takeHit({ amount: ELITE.burstFoes, dir: 'up', kind: 'area', point, push, source: 'arsenal', stagger: 0.6 });
+    }
+  }
+  /** Fin de combat : ce qui couvait s'éteint sans blesser personne. */
+  private douse(): void {
+    for (const f of this.fuses) { f.unit.body.heat = 0; this.ctx.bus.emit('telegraph:cancel', { ownerId: f.unit.id }); }
+    this.fuses.length = 0;
   }
 
   /** Souffle coupé : ni coup ni garde, pas lourds. La caméra reste libre. */
@@ -100,6 +153,7 @@ export class Foes implements FoeSystem, Pack {
 
   rout(): void {
     this.queue.length = 0;
+    this.douse();
     for (const u of this.units) {
       if (!u.alive) continue;
       u.aim.copy(this.nearGate(u.position) ?? u.position);
@@ -110,6 +164,7 @@ export class Foes implements FoeSystem, Pack {
 
   clear(): void {
     this.queue.length = 0;
+    this.douse();
     for (const u of this.units) { if (u.alive && u.attack) this.ctx.bus.emit('telegraph:cancel', { ownerId: u.id }); u.alive = false; this.pool.give(u.body); }
     for (const u of this.corpses) this.pool.give(u.body);
     this.units.length = this.corpses.length = 0;
@@ -139,6 +194,7 @@ export class Foes implements FoeSystem, Pack {
     this.contacts();
     for (const u of this.corpses) { const d = distXZ(u.position, hero.position); u.step(dt, time, d, u.t < 2 && this.mixNow(u, d)); }
     this.bolts.update(dt);
+    if (this.fuses.length) this.fuseStep(dt);
     this.dazeStep(dt);
   }
 

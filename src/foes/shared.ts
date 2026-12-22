@@ -11,6 +11,10 @@ export interface Pack {
   call(boss: FoeUnit, count: number): void;
   /** Étourdit brièvement le héros. */
   daze(seconds: number): void;
+  /** Vrai si un meneur se tient près de ce Sourd. */
+  led(u: FoeUnit): boolean;
+  /** Un élite ardent vient de tomber : cercle annoncé, puis éclatement. */
+  ignite(u: FoeUnit): void;
 }
 
 /** Jetons d'attaque : au plus trois Sourds frappent en même temps. */
