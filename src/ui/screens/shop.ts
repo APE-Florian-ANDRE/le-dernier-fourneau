@@ -43,9 +43,10 @@ export function shopScreen(env: ScreenEnv, data: unknown): ScreenView {
     h('div', { class: 'page' },
       h('header', { class: 'page-h split' }, h('div', null, h('h1', null, 'La forge de Maud'), h('p', null, note ?? 'Ce qu’elle forge reste acquis, nuit après nuit.')), h('p', { class: 'purse' }, icon('coin'), purse)),
       list,
-      h('footer', { class: 'page-f' }, h('button', { class: 'ink', type: 'button', onclick: () => env.actions.closePanel() }, 'Quitter la forge', key('Échap')), status)));
+      h('footer', { class: 'page-f' }, h('button', { class: 'ink', type: 'button', onclick: () => env.actions.closePanel() }, 'Quitter la forge', key('Échap')),
+        h('button', { class: 'ink', type: 'button', 'data-open': 'gear', onclick: () => env.openGear() }, 'Équipement', key('G')), status)));
   return {
     el, focus: list.querySelector<HTMLElement>('button:not([aria-disabled])') ?? list.querySelector('button'),
-    onKey(code) { if (code === 'Escape') { env.actions.closePanel(); return true; } return false; },
+    onKey(code) { if (code === 'Escape') { env.actions.closePanel(); return true; } if (code === 'KeyG') { env.openGear(); return true; } return false; },
   };
 }

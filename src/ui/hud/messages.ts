@@ -2,7 +2,7 @@
 import type { Ctx, Foe } from '../../core/types';
 import { FlagCell, h, OpacityCell, ScaleCell, TextCell } from '../dom';
 
-interface Msg { rank: number; title: string; line: string; time: number; wait: number }
+interface Msg { rank: number; title: string; line: string; time: number; wait: number; keep: boolean }
 /** Une annonce qui a attendu plus longtemps n'a plus de sens : elle est jetée. */
 const STALE = 5;
 const IN = 0.18, OUT = 0.35;
@@ -16,9 +16,9 @@ export class Announcer {
     this.alpha = new OpacityCell(this.el);
     this.alpha.set(0);
   }
-  /** rank : 0 information, 1 répit, 2 vague, 3 nuit ou pièce unique, 4 chef ou aube. */
-  push(rank: number, title: string, line = '', time = 2.6): void {
-    this.queue.push({ rank, title, line, time, wait: 0 });
+  /** rank : 0 information, 1 répit, 2 vague, 3 nuit ou pièce unique, 4 chef ou aube. `keep` : attend son tour sans se périmer. */
+  push(rank: number, title: string, line = '', time = 2.6, keep = false): void {
+    this.queue.push({ rank, title, line, time, wait: 0, keep });
     this.queue.sort((a, b) => b.rank - a.rank);
     // Un message plus important coupe l'actuel sans attendre.
     if (this.cur && rank > this.cur.rank) this.age = Math.max(this.age, this.cur.time - OUT);
@@ -28,7 +28,7 @@ export class Announcer {
     for (const m of this.queue) m.wait += dt;
     if (!this.cur) {
       let m = this.queue.shift();
-      while (m && m.wait > STALE && m.rank < 3) m = this.queue.shift();
+      while (m && m.wait > STALE && m.rank < 3 && !m.keep) m = this.queue.shift();
       if (!m) return;
       this.cur = m; this.age = 0;
       this.title.textContent = m.title; this.line.textContent = m.line;

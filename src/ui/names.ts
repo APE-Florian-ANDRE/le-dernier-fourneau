@@ -1,5 +1,5 @@
 /** Textes d'interface tirés de docs/DESIGN.md. */
-import type { FoeKind, GateId, GiftId, HeroId, HeroStats, UniqueId, WeaponId } from '../core/types';
+import type { FoeKind, GateId, GearSlot, GiftId, HeroId, HeroStats, NpcId, UniqueId, WeaponId } from '../core/types';
 
 export interface HeroText { id: HeroId; name: string; role: string; weapon: string; hp: number; skill: string; skillText: string; passive: string; note: string }
 export const HEROES: HeroText[] = [
@@ -23,11 +23,27 @@ export const heroOf = (id: HeroId): HeroText => HEROES.find((x) => x.id === id) 
 
 export interface NightText { n: number; name: string; waves: string; text: string; foe: string }
 export const NIGHT_TEXTS: NightText[] = [
-  { n: 1, name: 'La Première Cloche', waves: '4 vagues', text: 'Ils montent pour la première fois.', foe: 'Rôdeurs et piocheurs' },
-  { n: 2, name: 'Neige rouge', waves: '5 vagues', text: 'Des traits partent du col.', foe: 'Les arbalétriers arrivent' },
-  { n: 3, name: 'Ce qui creuse', waves: '5 vagues', text: 'Le sol de la galerie bouge.', foe: 'Les fouisseurs arrivent' },
+  { n: 1, name: 'La Première Cloche', waves: '5 vagues', text: 'Ils montent pour la première fois.', foe: 'Rôdeurs et piocheurs' },
+  { n: 2, name: 'Neige rouge', waves: '6 vagues', text: 'Des traits partent du col.', foe: 'Les arbalétriers arrivent' },
+  { n: 3, name: 'Ce qui creuse', waves: '6 vagues', text: 'Le sol de la galerie bouge.', foe: 'Les fouisseurs arrivent' },
   { n: 4, name: 'Le poids de la fonte', waves: '6 vagues', text: 'On entend traîner des chaînes.', foe: 'Les porte-enclume arrivent' },
   { n: 5, name: 'Le Sonneur', waves: '6 vagues et un chef', text: 'La cloche marche à leur tête.', foe: 'Vorgar, le Sonneur' },
+];
+export const VIGIL: NightText = { n: 6, name: 'La veille sans fin', waves: 'Vagues sans fin', text: 'Personne n’a dit quand cela s’arrête.', foe: 'Vorgar toutes les dix vagues' };
+export const nightName = (n: number): string => (n === VIGIL.n ? VIGIL.name : NIGHT_TEXTS[n - 1]?.name ?? '');
+
+export const SLOTS: { id: GearSlot; name: string }[] = [
+  { id: 'arme', name: 'Arme' }, { id: 'torse', name: 'Torse' }, { id: 'mains', name: 'Mains' },
+  { id: 'ceinture', name: 'Ceinture' }, { id: 'pieds', name: 'Pieds' }, { id: 'talisman', name: 'Talisman' },
+];
+export const slotName = (s: GearSlot): string => SLOTS.find((x) => x.id === s)?.name ?? '';
+
+/** Où trouver chacun, à Val-Tison. */
+export const VILLAGERS: { id: NpcId; name: string; role: string; where: string }[] = [
+  { id: 'maud', name: 'Maud', role: 'armurière', where: 'à la forge, à l’est de la place' },
+  { id: 'anselin', name: 'Père Anselin', role: 'coffrier', where: 'près du chariot, à l’ouest de la place' },
+  { id: 'lise', name: 'Lise', role: 'guetteuse', where: 'au tableau, sur le chemin du portail' },
+  { id: 'tobin', name: 'Tobin', role: 'enfant du village', where: 'près du foyer, au milieu de la place' },
 ];
 
 export const WEAPONS: Record<WeaponId, string> = {
@@ -56,9 +72,11 @@ export function commands(swap: boolean): Command[] {
     { keys: [`${hit} maintenu`], what: "Enchaîner les coups ; bander l'arc avec Sifa" },
     { keys: ['F', 'Clic molette'], what: 'Estoc' },
     { keys: [`${guard} maintenu`], what: 'Garder, du côté visé par la souris' },
+    { keys: [guard, hit], what: 'Bourrade : repousser, garde levée' },
     { keys: ['Espace'], what: 'Esquiver la nuit, sauter au village' },
     { keys: ['C'], what: 'Sauter pendant la nuit' },
     { keys: ['E'], what: 'Compétence la nuit, interagir au village' },
+    { keys: ['J'], what: 'Journal des quêtes, au village' },
     { keys: ['Échap'], what: 'Pause' },
     { keys: ['1', '2', '3'], what: 'Prendre une carte' },
     { keys: ['R', 'B'], what: 'Relancer ou bannir des cartes' },

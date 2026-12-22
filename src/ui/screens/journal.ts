@@ -1,0 +1,80 @@
+/** Journal : à gauche les quatre suites, à droite la quête visée en détail. */
+import type { NpcId, QuestView } from '../../core/types';
+import type { ScreenEnv, ScreenView } from '../data';
+import { digit, questOf } from '../data';
+import { h, key } from '../dom';
+import { icon } from '../icons';
+import { VILLAGERS } from '../names';
+
+type Who = (typeof VILLAGERS)[number];
+const STATE: Record<QuestView['state'], string> = { prete: 'À rendre', active: 'En cours', offerte: 'Proposée', scellee: 'Scellée', faite: 'Rendue' };
+const counted = (q: QuestView): boolean => q.state === 'active' || q.state === 'prete';
+
+const where = (q: QuestView, who: Who): string => {
+  switch (q.state) {
+    case 'prete': return `Allez la rendre : ${who.name} vous attend ${who.where}.`;
+    case 'active': return 'Elle avance pendant les nuits. Choisissez-en une au registre.';
+    case 'offerte': return `Pour l’accepter, parlez à ${who.name}, ${who.where}.`;
+    // Une quête scellée dit elle-même ce qui l'ouvre.
+    default: return q.goalText || `${who.name} n’en parle pas encore. Tenez d’autres nuits.`;
+  }
+};
+const gauge = (q: QuestView) => h('span', { class: 'jr-bar' },
+  h('span', { class: 'jr-track', 'aria-hidden': 'true' }, h('i', { style: `transform:scaleX(${Math.min(1, Math.max(0, q.count / Math.max(1, q.goal))).toFixed(3)})` })),
+  h('span', { class: 'jr-count' }, `${Math.min(q.count, q.goal)} sur ${q.goal}`));
+
+export function journalScreen(env: ScreenEnv): ScreenView {
+  const all = env.progress.quests();
+  const lines = VILLAGERS.map((who) => ({ who, ...questOf(all, who.id) }));
+  const detail = h('div', { class: 'jr-detail', id: 'jr-detail', role: 'region', 'aria-live': 'polite', 'aria-label': 'Quête choisie' });
+
+  const show = (id: NpcId): void => {
+    const l = lines.find((x) => x.who.id === id);
+    if (!l) return;
+    const { who, now, done } = l, sealed = now?.state === 'scellee';
+    for (const r of rows) r.setAttribute('aria-pressed', String(r.dataset['npc'] === id));
+    detail.replaceChildren(
+      h('p', { class: 'jr-who' }, `${who.name}, ${who.role}`),
+      ...(now ? [
+        h('h2', null, sealed ? 'Quête à venir' : now.title),
+        h('p', { class: 'jr-step' }, `${STATE[now.state]}, quête ${now.step} sur ${now.steps}`),
+        // Le personnage dit sa demande de vive voix : le journal ne la rappelle qu'ensuite.
+        counted(now) && now.text ? h('blockquote', { class: 'jr-text' }, now.text) : '',
+        sealed ? '' : h('p', { class: 'jr-goal' }, h('b', null, 'Objectif'), h('span', null, now.goalText)),
+        counted(now) ? gauge(now) : '',
+        sealed ? '' : h('p', { class: 'jr-goal' }, h('b', null, 'Récompense'), h('span', null, now.reward)),
+        h('p', { class: 'jr-hint' }, where(now, who)),
+      ] : [
+        h('h2', null, done.length ? 'Tout est rendu' : 'Rien pour l’instant'),
+        h('p', { class: 'jr-hint' }, done.length ? `${who.name} ne vous demande plus rien.` : `Passez voir ${who.name}, ${who.where}.`),
+      ]),
+      done.length ? h('p', { class: 'jr-done' }, h('b', null, 'Déjà rendues : '), done.map((q) => q.title).join(', '), '.') : '');
+  };
+
+  const rows = lines.map(({ who, now, done }, i) => {
+    const mark = now?.state === 'prete' ? icon('check') : now?.state === 'scellee' ? icon('lock') : null;
+    const b = h('button', { class: `jr-row${now ? ` jr-${now.state}` : ''}`, type: 'button', 'data-npc': who.id, 'aria-controls': 'jr-detail', onclick: () => show(who.id), onfocus: () => show(who.id) },
+      h('span', { class: 'jr-row-h' }, key(String(i + 1)), h('strong', null, who.name), h('span', { class: 'jr-state' }, mark, now ? STATE[now.state] : done.length ? 'Tout est rendu' : 'Rien')),
+      h('span', { class: 'jr-row-t' }, now ? (now.state === 'scellee' ? 'Quête à venir' : now.title) : ''),
+      now && counted(now) ? gauge(now) : null);
+    return b;
+  });
+  const turnIn = lines.filter((l) => l.now?.state === 'prete').length;
+  const best = lines.find((l) => l.now?.state === 'prete') ?? lines.find((l) => l.now?.state === 'active') ?? lines.find((l) => l.now?.state === 'offerte') ?? lines[0]!;
+  show(best.who.id);
+  const quit = h('button', { class: 'ink', type: 'button', onclick: () => env.back() }, 'Refermer', key('Échap'));
+  const el = h('section', { class: 'scr ledger', 'aria-label': 'Journal des quêtes' },
+    h('div', { class: 'page wide' },
+      h('header', { class: 'page-h' }, h('h1', null, 'Journal'), h('p', null, turnIn > 1 ? `${turnIn} quêtes sont à rendre au village.` : turnIn ? 'Une quête est à rendre au village.' : 'Ce que Val-Tison attend de vous.')),
+      h('div', { class: 'jr-body' }, h('div', { class: 'jr-list' }, ...rows), detail),
+      h('footer', { class: 'page-f' }, quit)));
+  return {
+    el, focus: rows[lines.indexOf(best)],
+    onKey(code) {
+      const r = rows[digit(code)];
+      if (r) { r.focus(); return true; }
+      if (code === 'Escape' || code === 'KeyJ') { env.back(); return true; }
+      return false;
+    },
+  };
+}
