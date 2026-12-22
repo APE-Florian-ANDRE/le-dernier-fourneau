@@ -37,9 +37,9 @@ Démarche : le pas joué suit la direction réelle du déplacement (Walk, Back, 
 
 ## Nuits (5), lieu « La Porte des Soufflets »
 Terrasse fortifiée : au nord la halle des forges (intérieur jouable, coulées de métal, enclumes, soufflets géants), au sud le col enneigé. Portes d'entrée des vagues : `col`, `galerie`, `corniche`.
-1. La Première Cloche : 4 vagues, rodeur et piocheur. Apprentissage, « Encore debout » une fois.
-2. Neige rouge : 5 vagues, + arbaletrier.
-3. Ce qui creuse : 5 vagues, + fouisseur.
+1. La Première Cloche : 5 vagues, rodeur et piocheur. Apprentissage, « Encore debout » une fois.
+2. Neige rouge : 6 vagues, + arbaletrier.
+3. Ce qui creuse : 6 vagues, + fouisseur.
 4. Le poids de la fonte : 6 vagues, + enclume.
 5. Le Sonneur : 6 vagues, puis Vorgar.
 Répit de 9 s sans soin. Flèche ambre 4 s avant la vague. Aube après la dernière. 12-28 ennemis vivants au plus. Une nuit dure 4 à 8 min.
@@ -62,6 +62,8 @@ Sauvegarde locale `fourneau.v1`.
 | Foyer | se réchauffer | PV +6, la nuit suivante |
 | Enclume de Maud | trois frappes à placer | dégâts +2, +3 ou +5 %, la nuit suivante |
 | Tableau | prendre un avis parmi trois | promesse payée 20 à 40 or si la nuit est tenue ; gardée après une défaite |
+| Mannequin d'armure | s'équiper | écran d'équipement : porter, retirer, améliorer |
+| Maud, Père Anselin, Lise, Tobin | prendre ou rendre une quête | voir « Quêtes » |
 | Bancs (3) | s'asseoir | une pensée ; bref fondu, jamais de rotation forcée |
 | Portes (7) | frapper | répliques selon l'avancée ; une maison donne 8 or par retour |
 | Billes (5) | ramasser | rapportées à Tobin : un coffre offert, une seule fois |
@@ -78,3 +80,45 @@ Les préparatifs servent une fois par retour et se lisent dans le registre des n
 
 ## Rendu
 Réaliste poussé, PBR, textures cuites dans Blender ou générées par code : aucun modèle ni texture téléchargés. ACES, bloom, GTAO, ombres, brume, neige, braises. Cible 60 images/s sur Mac M4. Sang : gerbe directionnelle, gouttes, taches au sol persistantes (plafonnées), éclaboussures sur l'arme ; réglage « Sang : plein, réduit, aucun ».
+
+## Défi, quêtes, équipement, élan (contrat commun)
+Types dans `src/core/types.ts`, événements dans `src/core/events.ts`, règles de nuit lues par `modsOf(ctx)` (`src/core/mods.ts`). Sans serment, les cinq nuits gardent exactement leurs vagues, leurs PV et leurs dégâts.
+
+### Serments (`src/game/challenge.ts`)
+Choisis au registre, ouverts après la nuit 1, sauvegardés. Chaque rang ajoute de la ferveur.
+| id | Nom | Par rang | Rangs | Ferveur par rang |
+|---|---|---|---|---|
+| fonte | Serment de fonte | PV des Sourds +12 % | 3 | 1 |
+| tranchant | Serment du tranchant | dégâts des Sourds +12 % | 3 | 1 |
+| hate | Serment de hâte | Sourds +6 % plus vifs, annonces 7 % plus courtes (jamais sous 0,8) | 2 | 2 |
+| meute | Serment de la meute | groupes +20 % ; un attaquant simultané de plus au rang 2 | 2 | 2 |
+| elites | Serment des masques | 7 % des Sourds sont des élites | 3 | 1 |
+| disette | Serment de disette | provisions deux fois plus rares, puis aucune hors chef | 2 | 1 |
+| fragile | Serment de chair | PV du héros -12 % | 2 | 1 |
+| relache | Serment sans relâche | répits raccourcis de 30 % | 2 | 1 |
+Récompenses : or +7 % et renommée +2 % par point ; à la victoire, 2 éclats + 1 par point de ferveur ; nouveau record de ferveur sur une nuit : +3 éclats par point gagné sur l'ancien record. Une nuit perdue ne rend pas d'éclats, sauf la veille. La renommée est majorée au fil de la nuit, l'or seulement au bilan, si la nuit est tenue ou si la veille a duré 3 vagues.
+`NightMods.healing` et `NightMods.stamina` sont lus par le jeu mais aucun serment ne les règle encore : réservés, toujours à 1. `healing` n'est appliqué que par `Hero.heal`.
+
+### Élites
+Quatre traits (`cuirasse`, `enrage`, `ardent`, `meneur`), lisibles de loin par la silhouette ou la lueur, jamais par la seule couleur. PV ×1,8, or ×3. Jamais le chef. La plaque du cuirassé cède à une parade, à une bourrade (sauf porte-enclume) ou à un coup lourd ; elle ne protège pas le dos. Un élite ardent annonce son éclatement par un cercle au sol.
+
+### Veille sans fin (nuit 6, `VIGIL_SPEC`, ouverte après la nuit 5)
+Vagues tirées par `next(wave)`, dureté croissante (`vigilHardness` : +2,5 % par vague, puis un terme quadratique passé la dixième, pour qu'une veille finisse toujours), un élite garanti toutes les 3 vagues, Vorgar toutes les 10. Se termine par la mort ou par l'abandon : or et éclats selon les vagues tenues (1 éclat par vague à partir de la 3e). N'entre ni dans `nightsWon` ni dans `best` ; son record est `bestVigil`. Vorgar y passe au milieu d'une vague : musique du chef, mais la veille continue.
+
+### Équipement
+Six emplacements : arme, torse, mains, ceinture, pieds, talisman. Une pièce portée par emplacement ; seules les pièces portées agissent. Les 13 pièces d'origine gardent leur `id` et leur effet ; on en ajoute pour que chaque emplacement ait au moins 3 choix aux usages différents. Niveaux 1 à 5 (effet +25 % par niveau), payés en or et en éclats. Un doublon de coffre rend des éclats (1, 2, 4) en plus de l'or. Trois ensembles de 3 pièces, paliers à 2 et 3 pièces, le palier 3 changeant la façon de jouer : `fondeur` (feu et dégâts), `guetteur` (parade, esquive, vitesse), `sourd` (robustesse, élan). Vieille sauvegarde : la meilleure pièce possédée de chaque emplacement est portée d'office.
+Lieu : un mannequin d'armure près de la forge de Maud (`mannequin`), écran `gear` ; accessible aussi depuis le registre et la boutique.
+
+### Quêtes (`src/game/quests.ts`)
+Une suite de 4 ou 5 quêtes par personnage : Maud, Père Anselin, Lise, Tobin. Une quête active au plus par personnage. L'avancement ne compte que pendant une nuit et se garde d'une nuit à l'autre, sauf mention « en une nuit ». Une nuit entamée puis abandonnée avant 10 Sourds abattus ne compte pas. On accepte et on rend la quête en parlant au personnage. Journal : écran `journal`, touche J au village et bouton dans la pause. Le HUD annonce les étapes et l'objectif atteint.
+
+### Élan, mises à mort, esquive parfaite, bourrade (`src/player`)
+- **Élan** : chaque coup du héros qui touche ajoute 1, une parade ou une esquive parfaite 2. Paliers à 6, 14 et 26 : dégâts +4, +8, +12 %, récupération d'endurance +5, +10, +15 %. Il tient 4 s sans coup ; être blessé fait perdre un palier. `player:combo` porte `lost` à chaque baisse, blessure ou expiration.
+- **Mise à mort** : un Sourd chancelant sous 35 % de ses PV est `finishable` ; le coup suivant l'achève, rend 4 PV et 15 d'endurance, avec le plus long arrêt sur image déjà permis. Aucune prise de contrôle de la caméra.
+- **Esquive parfaite** : esquive entamée moins de 0,16 s avant l'impact évité. Ralenti `slowmo` bref (0,45 pendant 0,22 s), riposte ouverte, endurance de l'esquive rendue.
+- **Bourrade** : clic gauche en garde levée. Repousse et fait chanceler 0,5 s les légers de face, 14 d'endurance, 1,2 s de délai. Aucun effet sur porte-enclume et chef, sauf un petit recul.
+- **Fluidité** : un appui pendant la fin d'un geste est retenu ; l'esquive annule l'armement et le retour, la garde annule le retour ; une cible déjà visée et à portée juste au-delà de l'allonge attire légèrement le pas du héros, jamais sa vue.
+- Confort : ni roulis, ni zoom, ni balancement, ni rotation forcée. Le poids des coups (arrêts, morsure, secousses) reste celui déjà validé.
+
+### Mesurer l'équilibre
+`BILAN=1 npx vitest run tests/nuit.test.ts` fait jouer un robot ; `BILAN=brenna|oric|sifa` un seul héros. `GRAINES=40` nuits par case (5 par défaut, trop peu pour juger une case seule), `FERVEUR=fonte:2,meute:1` des serments, `TENUE=3` une tenue complète au niveau donné, `VEILLE=1` la veille. Les coutures entre systèmes sont vérifiées par `tests/coutures.test.ts`.

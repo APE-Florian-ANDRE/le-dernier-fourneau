@@ -1,6 +1,6 @@
 /** Bus typé : les systèmes se parlent par événements, jamais par import croisé. Propriété de l'intégrateur. */
 import type * as THREE from 'three';
-import type { AttackKind, Dir, Foe, FoeKind, GateId, HeroGesture, HitResult, Surface, WeaponId } from './types';
+import type { AttackKind, Dir, EliteId, Foe, FoeKind, GateId, HeroGesture, HitResult, Surface, WeaponId } from './types';
 
 export interface GameEvents {
   /* héros */
@@ -13,6 +13,14 @@ export interface GameEvents {
   'player:step': { surface: Surface; run: boolean };
   'player:skill': { name: string; duration: number };
   'player:death': { by: FoeKind | null };
+  /** Esquive au tout dernier instant : bref ralenti et riposte renforcée. */
+  'player:perfect': { at: THREE.Vector3 };
+  /** Bourrade : clic gauche en garde levée ; repousse sans blesser vraiment. */
+  'player:shove': { hits: number };
+  /** Mise à mort d'un ennemi chancelant ; `heal` : PV rendus. */
+  'player:execute': { foe: Foe; point: THREE.Vector3; heal: number };
+  /** L'élan change de palier (0 à 3) ; `lost` : il vient de se briser. */
+  'player:combo': { count: number; tier: number; lost: boolean };
   /** L'arc commence à se bander. */
   'player:draw': { time: number };
   'hero:gesture': { what: HeroGesture };
@@ -27,6 +35,9 @@ export interface GameEvents {
   'telegraph': { shape: 'line' | 'circle' | 'ring' | 'charge'; at: THREE.Vector3; dir?: THREE.Vector3; length?: number; width?: number; radius?: number; time: number; ownerId: number };
   'telegraph:cancel': { ownerId: number };
   'projectile': { kind: 'bolt' | 'arrow' | 'javelin'; object: THREE.Object3D; alive: () => boolean };
+  'elite:spawn': { foe: Foe; elite: EliteId };
+  /** Un élite ardent a éclaté. */
+  'elite:burst': { at: THREE.Vector3; radius: number };
   /* arsenal */
   'arsenal:fire': { id: WeaponId; at: THREE.Vector3; radius: number; duration: number };
   'pickup': { what: 'xp' | 'food'; at: THREE.Vector3 };
@@ -60,8 +71,16 @@ export interface GameEvents {
   'hero:sit': Record<string, never>;
   'ui:click': Record<string, never>;
   'ui:hover': Record<string, never>;
+  /** Une quête avance ; `ready` : l'objectif est atteint, reste à la rendre. */
+  'quest:progress': { id: string; title: string; count: number; goal: number; ready: boolean };
+  'quest:accepted': { id: string; title: string };
+  'quest:claimed': { id: string; title: string; reward: string };
+  'gear:equip': { id: string; slot: string; on: boolean };
+  'gear:improve': { id: string; level: number };
   'gold:spent': { amount: number };
   'chest:open': { rarity: string };
+  /** Bref ralenti du monde (part de vitesse, durée réelle), sans toucher à la caméra. */
+  'slowmo': { rate: number; time: number };
   /** Secousse et arrêt sur image demandés par le combat. */
   'shake': { power: number };
   'hitstop': { ms: number };
