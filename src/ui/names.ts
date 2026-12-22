@@ -76,6 +76,7 @@ export function commands(swap: boolean): Command[] {
     { keys: ['Espace'], what: 'Esquiver la nuit, sauter au village' },
     { keys: ['C'], what: 'Sauter pendant la nuit' },
     { keys: ['E'], what: 'Compétence la nuit, interagir au village' },
+    { keys: ['G'], what: 'Appeler la vague suivante pendant un répit' },
     { keys: ['J'], what: 'Journal des quêtes, au village' },
     { keys: ['Échap'], what: 'Pause' },
     { keys: ['1', '2', '3'], what: 'Prendre une carte' },

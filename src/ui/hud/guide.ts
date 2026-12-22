@@ -9,6 +9,10 @@ const PATIENCE = 26, PRAISE = 0.9, MIN_SHOWN = 1.4, RESPITE_SHOWN = 7;
 
 export class Guide {
   readonly el = h('div', { class: 'guide' });
+  /** Place du panneau à l’écran, en pixels, relevée quand son texte change ; `rem` : taille de base. */
+  readonly box = { left: 0, top: 0, right: 0, bottom: 0, rem: 16 };
+  /** Le panneau est affiché. */
+  shown = false;
   private body = h('p', null);
   private on: FlagCell; private ok: FlagCell;
   private running = false; private step = 0; private age = 0; private praise = 0;
@@ -42,6 +46,7 @@ export class Guide {
     let store: Storage | null = null;
     try { store = window.localStorage; } catch { /* stockage refusé */ }
     this.tips = new Tips(ctx, store);
+    window.addEventListener('resize', () => this.measure());
     const b = ctx.bus;
     b.on('night:start', () => this.start());
     b.on('player:swing', (e) => {
@@ -55,7 +60,8 @@ export class Guide {
     b.on('player:hurt', (e) => { if (e.result === 'blocked' || e.result === 'parried') this.stopped = true; });
     b.on('player:dodge', () => { this.dodged = true; });
     b.on('wave:end', () => { if (this.running && !this.respiteSeen) { this.respiteSeen = true; this.respite = RESPITE_SHOWN; } });
-    b.on('night:won', () => this.finish());
+    // Dès l’aube, et non à la victoire : une nuit tenue peut se quitter avant.
+    b.on('night:dawn', () => this.finish());
   }
 
   /** Texte à montrer dans l'écran des cartes, une seule fois. */
@@ -70,19 +76,28 @@ export class Guide {
     this.step = this.age = this.praise = this.walked = this.swings = this.arrows = this.guards = this.respite = 0;
     this.dirs.clear();
     this.chained = this.thrust = this.stopped = this.dodged = this.cardsSeen = this.respiteSeen = this.hasPos = false;
-    this.on.set(false); this.ok.set(false);
+    this.show(false); this.ok.set(false);
     this.tips.start(this.running); this.tip = null;
     if (this.running) this.write();
   }
   private finish(): void {
     if (!this.running) return;
-    this.running = false; this.on.set(false);
+    this.running = false; this.show(false);
     this.progress.profile.seenGuide = true;
     this.progress.save();
   }
   private write(): void {
     const s = this.steps[this.step];
-    if (s) this.body.textContent = s.text(this.ctx.stats().hero === 'sifa', this.ctx.settings.swapMouse);
+    if (s) this.put(s.text(this.ctx.stats().hero === 'sifa', this.ctx.settings.swapMouse));
+  }
+  private put(text: string): void { this.body.textContent = text; this.measure(); }
+  private show(on: boolean): void { this.shown = on; this.on.set(on); }
+  /** `offset*` ignore le glissement d’entrée : c’est la place finale. */
+  private measure(): void {
+    const { offsetLeft: x, offsetTop: y, offsetWidth: w, offsetHeight: t } = this.el, b = this.box;
+    if (!w) { b.left = b.top = b.right = b.bottom = 0; return; }
+    b.left = x; b.top = y; b.right = x + w; b.bottom = y + t;
+    b.rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
   }
 
   update(dt: number): void {
@@ -90,8 +105,8 @@ export class Guide {
     this.tips.update(dt, !busy);
     if (busy) { this.tip = null; return; }
     const t = this.tips.current;
-    if (t !== this.tip) { this.tip = t; if (t) this.body.textContent = this.tips.text(t, this.ctx.settings.swapMouse); }
-    this.on.set(!!t);
+    if (t !== this.tip) { this.tip = t; if (t) this.put(this.tips.text(t, this.ctx.settings.swapMouse)); }
+    this.show(!!t);
     if (t) this.ok.set(this.tips.ok);
   }
   /** Leçon de la première nuit ; faux quand elle n’a rien à montrer. */
@@ -101,15 +116,15 @@ export class Guide {
     this.lx = p.x; this.lz = p.z; this.hasPos = true;
     // Le répit passe devant l'étape en cours, puis la rend.
     if (this.respite > 0) {
-      if (this.respite === RESPITE_SHOWN) { this.body.textContent = 'Répit : votre endurance revient, pas votre vie. Placez-vous, la flèche ambre montrera d’où ils arrivent.'; this.ok.set(false); }
-      this.respite -= dt; this.on.set(true);
-      if (this.respite <= 0) { this.on.set(false); this.age = this.praise = 0; this.write(); }
+      if (this.respite === RESPITE_SHOWN) { this.put('Répit : votre endurance revient, pas votre vie. Placez-vous, la flèche ambre montrera d’où ils arrivent.'); this.ok.set(false); }
+      this.respite -= dt; this.show(true);
+      if (this.respite <= 0) { this.show(false); this.age = this.praise = 0; this.write(); }
       return true;
     }
     const s = this.steps[this.step];
     if (!s) { if (this.respiteSeen && this.cardsSeen) this.finish(); return false; }
     this.age += dt;
-    this.on.set(true);
+    this.show(true);
     if (this.praise > 0) {
       this.praise -= dt;
       if (this.praise <= 0) { this.step++; this.age = 0; this.ok.set(false); this.write(); }

@@ -7,8 +7,11 @@ export interface NightsData { nights?: { index: number; name: string; intro?: st
 export interface AnvilData { onDone(hits: number): string }
 export interface DialogData { speaker: string; text: string; choices?: string[]; onChoice?: (index: number) => void }
 export interface ShopData { note?: string }
-export interface ChestData { loot?: ChestLoot; note?: string }
-export type ReportData = NightReport;
+export interface ChestData { loot?: ChestLoot; note?: string; /** Identifiants des pièces que les coffres peuvent contenir. */ pool?: string[] }
+export interface ReportData extends NightReport {
+  /** Pages du registre ouvertes par cette nuit. */ opened?: ('serments' | 'veille')[];
+  /** Nuit perdue avec des préparatifs, conservés pour un nouvel essai immédiat. */ prepared?: boolean;
+}
 /** Emplacement montré à l'ouverture. */
 export interface GearData { slot?: GearSlot }
 
@@ -18,7 +21,9 @@ export interface ScreenEnv {
   openSettings(): void;
   /** Équipement et journal s'ouvrent aussi par-dessus l'écran courant. */
   openGear(slot?: GearSlot): void; openJournal(): void;
-  /** Quitte réglages, équipement ou journal : écran d'origine, ou retour au jeu. */
+  /** Registre ouvert depuis le bilan ; `back` y ramène. */
+  openNights(): void;
+  /** Quitte réglages, équipement, journal ou registre : écran d'origine, ou retour au jeu. */
   back(): void;
   screen(): Screen;
   /** Message lu par les lecteurs d'écran. */
@@ -45,8 +50,8 @@ export const digit = (code: string): number => {
 /* ---------- serments ---------- */
 /** `heat` d'une vue vaut pour un rang. */
 export const heatOf = (l: readonly OathView[]): number => l.reduce((n, o) => n + o.rank * o.heat, 0);
-/** Récompenses annoncées pour une ferveur : progress.mods() ne vaut que pendant la nuit. Or et renommée en pour cent. */
-export const heatPays = (heat: number): { gold: number; xp: number; shards: number } => ({ gold: 7 * heat, xp: 2 * heat, shards: 2 + heat });
+/** Récompenses annoncées pour une ferveur : progress.mods() ne vaut que pendant la nuit. Or et renommée en pour cent ; éclats de la nuit `night`, au plus haut la cinquième. */
+export const heatPays = (heat: number, night = 5): { gold: number; xp: number; shards: number } => ({ gold: 7 * heat, xp: 2 * heat, shards: 2 + Math.ceil((heat * night) / 5) });
 /** Éclats de plus si cette ferveur bat le record de la nuit. */
 export const recordPays = (heat: number, best: number | undefined): number => 3 * Math.max(0, heat - (best ?? 0));
 

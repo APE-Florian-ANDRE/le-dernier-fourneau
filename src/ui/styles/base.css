@@ -42,7 +42,7 @@ body { margin: 0; overflow: hidden; background: radial-gradient(90% 70% at 78% 1
 .lf .host { position: absolute; inset: 0; }
 .lf .scr { position: absolute; inset: 0; pointer-events: auto; animation: lf-fade .18s ease-out both; }
 .lf .veil { background: radial-gradient(120% 90% at 50% 45%, rgb(13 11 10 / .74), rgb(13 11 10 / .93)); }
-.lf .ledger { display: grid; place-items: center; padding: .8rem; background: rgb(13 10 8 / .72); }
+.lf .ledger { display: grid; place-items: center; grid-template: minmax(0, 1fr) / minmax(0, 1fr); padding: .8rem; background: rgb(13 10 8 / .72); }
 
 /* Focus : jamais porté par la seule couleur, toujours un cadre épais. */
 .lf :focus { outline: none; }

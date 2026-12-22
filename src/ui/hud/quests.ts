@@ -1,7 +1,7 @@
-/** Suivi des quêtes : deux lignes au répit, et un bref rappel quand l’une d’elles avance. */
+/** Suivi des quêtes : deux lignes au répit et un bref rappel quand l’une d’elles avance ; au village, qui aller voir. */
 import type { Ctx, Progress } from '../../core/types';
 import { FlagCell, h, TextCell } from '../dom';
-import { milestone, tracked } from './texts';
+import { errands, milestone, tracked } from './texts';
 
 const REMIND = 4;
 
@@ -41,5 +41,30 @@ export class QuestTrack {
       r.text.set(q.goalText); r.ready.set(q.state === 'prete');
       r.count.set(q.state === 'prete' ? 'à rendre' : `${Math.min(q.count, q.goal)} / ${q.goal}`);
     });
+  }
+}
+
+/** Au village : à qui rendre une quête, qui en propose une, et la touche du journal tant qu’il n’a pas servi. */
+export class Errands {
+  readonly el: HTMLElement;
+  private rows = [0, 1].map(() => { const el = h('div', { class: 'errand' }); return { text: new TextCell(el), on: new FlagCell(el, 'on') }; });
+  private tip: FlagCell; private stale = true; private opened = false;
+  constructor(ctx: Ctx, private progress: Progress) {
+    const tip = h('div', { class: 'errand tip' }, 'J : journal');
+    this.el = h('div', { class: 'errands' }, ...this.rows.map((r) => r.text.el), tip);
+    this.tip = new FlagCell(tip, 'on');
+    ctx.bus.on('quest:accepted', () => this.refresh()); ctx.bus.on('quest:claimed', () => this.refresh());
+    // Quel que soit le chemin qui y mène, on ne quitte le journal que par une touche ou un clic : c’est là qu’on constate qu’il a servi.
+    const look = (): void => { if (this.el.parentElement?.parentElement?.dataset['screen'] === 'journal') this.opened = true; };
+    window.addEventListener('keydown', look, true); window.addEventListener('click', look, true);
+  }
+  /** À l’arrivée, et quand une quête change de main : les quêtes ne sont jamais relues à chaque image. */
+  refresh(): void { this.stale = true; }
+  update(): void {
+    this.tip.set(!this.opened);
+    if (!this.stale) return;
+    this.stale = false;
+    const list = errands(this.progress.quests());
+    this.rows.forEach((r, i) => { const t = list[i]; r.on.set(!!t); if (t) r.text.set(t); });
   }
 }
