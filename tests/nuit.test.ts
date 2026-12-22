@@ -4,7 +4,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { AssetLibrary } from '../src/core/assets';
 import { EventBus } from '../src/core/events';
 import { mulberry32 } from '../src/core/math';
-import type { Ctx, FoeSystem, HeroId, OathId, PlayerSystem } from '../src/core/types';
+import type { Ctx, FoeSystem, HeroId, NpcId, OathId, PlayerSystem, Progress, QuestView } from '../src/core/types';
 import { createDirector, createFoes, NIGHTS, VIGIL_SPEC } from '../src/foes';
 import { Bot } from '../src/game/bot';
 import type { Game } from '../src/game/game';
@@ -12,7 +12,10 @@ import { Pickups } from '../src/game/pickups';
 import { defaultSettings } from '../src/game/profile';
 import { ProgressImpl } from '../src/game/progress';
 import { createPlayer } from '../src/player';
-import { flatLevel, MemoryStore } from './aide';
+import { PACE } from '../src/foes/director';
+import { errands } from '../src/ui/hud/texts';
+import { FakeFoe, fakeWorld, flatLevel, MemoryStore } from './aide';
+import { type El, fakeDocument } from './fauxdom';
 
 class Key extends Event { code: string; repeat = false; ctrlKey = false; metaKey = false; constructor(t: string, o: { code: string }) { super(t, { cancelable: true }); this.code = o.code; } }
 class Mouse extends Event { button: number; movementX: number; movementY: number; constructor(t: string, o: { button?: number; movementX?: number; movementY?: number }) { super(t, { cancelable: true }); this.button = o.button ?? 0; this.movementX = o.movementX ?? 0; this.movementY = o.movementY ?? 0; } }
@@ -116,4 +119,72 @@ describe('nuit simulée', () => {
       console.log(h, n, l.map((r) => `${r.won ? 'GAGNE' : 'mort'} v${r.wave + 1} ${Math.round(r.t)}s niv${r.levels + 1} élan${r.tier} ${JSON.stringify({ ...r.results, ...r.acts })}`).join(' | '));
     }
   }, 3_000_000);
+});
+
+describe('affichage en jeu', () => {
+  type Hud = import('../src/ui/hud').Hud;
+  /** Vrai HUD sur un faux DOM ; `size` : fenêtre, et panneau du guide tel que la feuille de style l'y pose. */
+  async function stage(quests: Partial<QuestView>[] = [], [w, tall] = [1440, 900]) {
+    vi.resetModules();
+    const rem = Math.min(40, Math.max(14, Math.min(w * 0.0125, tall * 0.02222))), win = Object.assign(new EventTarget(), { innerWidth: w, innerHeight: tall, matchMedia: () => ({ matches: true }), localStorage: new MemoryStore() });
+    vi.stubGlobal('window', win); vi.stubGlobal('document', Object.assign(fakeDocument(), { documentElement: {} })); vi.stubGlobal('getComputedStyle', () => ({ fontSize: `${rem}px` }));
+    const { ctx, foes } = fakeWorld(), list = quests as QuestView[], read = vi.fn(() => list), said: string[] = [];
+    Object.assign(ctx.player(), { guard: { up: false, dir: 'up', since: 0 }, skill: { cooldown: 0, active: 0 }, draw: 0, exhausted: false }); Object.assign(ctx.camera, { fov: 80, aspect: w / tall }); ctx.camera.updateProjectionMatrix();
+    const progress = { run: { level: 1, xp: 0, xpNext: 4, weapons: [], gifts: [] }, profile: { gold: 12, shards: 3, seenGuide: false }, quests: read, save: () => undefined } as unknown as Progress;
+    const { Hud } = await import('../src/ui/hud'), hud: Hud = new Hud(ctx, progress, (t) => said.push(t)), el = hud.el as unknown as El;
+    const box = { offsetLeft: 2 * rem, offsetTop: 0.34 * tall, offsetWidth: 21 * rem, offsetHeight: 7.6 * rem }; Object.assign(hud.guide.el, box);
+    return { ctx, foes, hud, list, read, rem, win, el, q: (s: string): El => el.querySelector(s)!, go: (s: number): void => { for (let i = Math.round(s * 60); i > 0; i--) hud.update(1 / 60); } };
+  }
+  const quest = (npc: NpcId, state: QuestView['state']): Partial<QuestView> => ({ id: `${npc}_1`, npc, state, title: 't', goalText: 'g', count: 0, goal: 1 });
+
+  it('G : du répit à l’annonce, jamais en combat, sans clignoter quand la suite est immédiate', async () => {
+    const { ctx, hud, q, go } = await stage(), { bus } = ctx, on = (): boolean => q('.wave-call').classes.includes('on'), warn = { gates: [], from: [], time: 4 };
+    hud.setPlace('forge'); bus.emit('night:start', { name: 'N', intro: 'I' }); go(0.2); expect(on()).toBe(false); go(0.2); expect(on()).toBe(true); expect(q('.wave-call').textContent).toBe('G : appeler la vague');
+    bus.emit('wave:warn', warn); expect(on()).toBe(false); go(1); bus.emit('wave:start', { index: 0, total: 2, title: 'T', line: 'L' }); go(3); expect(on()).toBe(false);
+    bus.emit('wave:end', { index: 0 }); go(0.5); expect(on()).toBe(true); expect(q('.wave-call').textContent).toBe(`G : appeler la vague, +${PACE.callGold} or`);
+    bus.emit('wave:warn', warn); bus.emit('wave:start', { index: 1, total: 2, title: 'T', line: 'L' }); go(1);
+    bus.emit('wave:end', { index: 1 }); go(1 / 60); bus.emit('wave:warn', warn); go(2); expect(on()).toBe(false);
+    bus.emit('wave:end', { index: 1 }); bus.emit('night:dawn', {}); go(2); expect(on()).toBe(false);
+  });
+  it('village : à rendre d’abord, puis les demandes, deux lignes, sans relire les quêtes à chaque image', async () => {
+    const w = await stage([quest('maud', 'offerte'), quest('anselin', 'offerte'), quest('lise', 'prete'), quest('tobin', 'active')]), { hud, el, go, ctx } = w;
+    const lines = (): string[] => el.querySelectorAll('.errand').filter((k) => k.classes.includes('on')).map((k) => k.textContent);
+    hud.setPlace('village'); go(1); expect(lines()).toEqual(['À rendre : Lise, au tableau', 'Maud a quelque chose à vous demander', 'J : journal']); expect(w.read).toHaveBeenCalledOnce();
+    w.list.splice(0, 4, quest('maud', 'active') as QuestView, quest('anselin', 'offerte') as QuestView); go(1); expect(w.read).toHaveBeenCalledOnce();
+    ctx.bus.emit('quest:accepted', { id: 'maud_1', title: 't' }); go(1); expect(lines()).toEqual(['Le père Anselin a quelque chose à vous demander', 'J : journal']);
+    // Le journal s'ouvre ; la touche ou le clic qui le ferme suffit à le savoir lu.
+    const root: { dataset: Record<string, string> } = { dataset: { screen: 'play' } }; Object.assign(q0(w.q('.errands')).parentElement, { parentElement: root });
+    w.win.dispatchEvent(new Event('keydown')); go(0.1); expect(lines()).toContain('J : journal');
+    root.dataset['screen'] = 'journal'; w.win.dispatchEvent(new Event('keydown')); go(0.1); expect(lines()).not.toContain('J : journal');
+    w.read.mockClear(); hud.setPlace('forge'); hud.setPlace('village'); go(1); expect(w.read).toHaveBeenCalledOnce();
+  });
+  const q0 = (e: El): { parentElement: object } => { const p = e as unknown as { parentElement: object }; p.parentElement = {}; return p; };
+  it('phrases des quatre personnages', () => {
+    const all = (s: QuestView['state']): string[] => errands((['maud', 'anselin', 'lise', 'tobin'] as const).map((n) => quest(n, s) as QuestView), 9);
+    expect(all('prete')).toEqual(['À rendre : Maud, à la forge', 'À rendre : Père Anselin, près du chariot', 'À rendre : Lise, au tableau', 'À rendre : Tobin, près du foyer']);
+    expect(all('offerte')[1]).toBe('Le père Anselin a quelque chose à vous demander'); expect(all('active')).toEqual([]);
+  });
+  it('invite E : dit ce qu’attend le personnage, et change quand la quête change', async () => {
+    const { ctx, hud, q, list } = await stage([quest('maud', 'prete'), quest('lise', 'offerte')]); hud.setPlace('village');
+    const near = (id: string, label: string): string => { ctx.bus.emit('interact:near', { id, label }); return q('.prompt').querySelectorAll('span')[0]!.textContent; };
+    expect(near('lise', 'Consulter')).toBe('Consulter, une demande pour vous'); expect(near('puits', 'Boire')).toBe('Boire'); expect(near('tobin', 'Écouter Tobin')).toBe('Écouter Tobin');
+    expect(near('maud', 'Parler à Maud')).toBe('Parler à Maud, quête à rendre'); list[0] = quest('maud', 'faite') as QuestView; ctx.bus.emit('quest:claimed', { id: 'maud_1', title: 't', reward: '' });
+    expect(q('.prompt').textContent).toBe('EParler à Maud');
+  });
+  it.each([[1024, 768], [1440, 900]])('à %i×%i, aucune marque ne couvre le guide', async (w, tall) => {
+    const { ctx, hud, foes, el, go, rem } = await stage([], [w, tall]); hud.setPlace('forge'); ctx.bus.emit('night:start', { name: 'N', intro: 'I' }); go(0.1);
+    const b = hud.guide.box; expect(hud.guide.shown).toBe(true); expect(b.right).toBeCloseTo(23 * rem); ctx.camera.position.set(0, 1.65, 0);
+    const foe = Object.assign(new FakeFoe(ctx.bus, 0, 0), { finishable: true, elite: null as string | null }); foes.push(foe);
+    const mark = (): { on: boolean; x: number; y: number } => { hud.update(0); const m = el.querySelectorAll('.mark-f')[0]!, [, x, y] = /translate\((-?[\d.]+)px,(-?[\d.]+)px/.exec(String(m.style['transform'])) ?? []; return { on: m.style['opacity'] === '1', x: Number(x), y: Number(y) }; };
+    let moved = 0, hidden = 0, free = 0;
+    for (let x = -7; x <= 5; x += 0.25) for (const z of [-2, -3.5, -5]) for (const kill of [true, false]) {
+      foe.position.set(x, 0, z); foe.finishable = kill; foe.elite = kill ? null : 'ardent'; const v = foe.position.clone().setY(foe.height + 0.22); ctx.camera.updateMatrixWorld(); v.project(ctx.camera);
+      if (foe.position.length() > 8 || Math.abs(v.x) >= 0.94 || Math.abs(v.y) >= 0.94) continue;
+      const m = mark(), sx = (v.x * 0.5 + 0.5) * w; if (!m.on) { expect(kill).toBe(false); hidden++; continue; }
+      const half = (kill ? 2.4 : 2.6) * rem, high = (kill ? 3.6 : 1.5) * rem;
+      expect(m.x - half >= b.right || m.x + half <= b.left || m.y <= b.top || m.y - high >= b.bottom, `${x} ${z} ${kill}`).toBe(true);
+      if (Math.abs(m.x - sx) > 0.2) { expect(m.x).toBeCloseTo(b.right + 3 * rem, 0); moved++; } else free++;
+    }
+    expect(moved).toBeGreaterThan(0); expect(hidden).toBeGreaterThan(0); expect(free).toBeGreaterThan(20);
+  });
 });

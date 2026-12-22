@@ -12,13 +12,13 @@ export const emptyLog = (): NightLog => ({ taken: 0, blocked: 0, wrongSide: 0, p
 
 /** Du plus précis au plus général : le premier motif avéré l'emporte. */
 export function defeatHint(l: NightLog, run: RunState): string {
-  if (l.killer === 'arbaletrier') return 'Un arbalétrier vous a abattu. Quand le trait rouge se fixe, un pas de côté (Espace) suffit ; puis courez sur lui, il recule mal.';
+  if (l.killer === 'arbaletrier') return 'Un trait d’arbalète a eu raison de vous. Quand le trait rouge se fixe, un pas de côté (Espace) suffit ; puis courez sur le tireur, il recule mal.';
   if (l.killer === 'enclume') return 'Le bloc de fonte ne se pare pas : sortez du cercle rouge, puis frappez pendant que le Porte-enclume ramène sa chaîne.';
   if (l.killer === 'fouisseur') return 'Le Fouisseur bondit en ligne droite. Attendez le trait rouge, esquivez de côté, frappez-le à la réception.';
   if (l.killer === 'sonneur') return 'Vorgar annonce tout. Anneau : reculez de cinq pas. Couloir : écartez-vous. Bras levé : gardez du même côté. Quand il sonne, frappez-le pour briser sa cloche.';
   if (l.exhausted >= 3) return 'Vous avez fini à bout de souffle plusieurs fois. Relâchez le clic après deux ou trois coups : l’endurance remonte dès que l’arme et la garde se reposent.';
-  if (l.wrongSide >= 4) return 'Votre garde était levée du mauvais côté. Suivez le bras de l’ennemi et poussez la souris dans cette direction en gardant le clic droit.';
-  if (l.blocked + l.parried + l.dodged < 4) return 'Vous avez presque tout encaissé. Le clic droit pare du côté où va la souris, Espace esquive : une attaque évitée vaut mieux qu’un coup de plus.';
+  if (l.wrongSide >= 4) return 'Votre garde était levée du mauvais côté. Suivez le bras de l’ennemi et poussez la souris dans cette direction sans baisser la garde.';
+  if (l.blocked + l.parried + l.dodged < 4) return 'Vous avez presque tout encaissé. La garde arrête les coups du côté où va la souris, Espace esquive : une attaque évitée vaut mieux qu’un coup de plus.';
   if (l.parried === 0) return 'Levez la garde au dernier instant, juste avant l’impact : la parade fait chanceler l’ennemi et votre riposte frappe moitié plus fort.';
   if (run.weapons.length < 3) return 'Votre arsenal est resté mince. Deux ou trois armes automatiques tôt dans la nuit tiennent la foule à distance pendant que vous frappez.';
   if (l.skills === 0) return 'Vous n’avez pas utilisé votre compétence. Touche E, dès que trois Sourds vous serrent : elle revient vite.';
@@ -44,7 +44,8 @@ export class NightWatch {
       bus.on('wave:end', () => { this.log.waves++; }),
       bus.on('player:combo', (e) => { this.log.combo = Math.max(this.log.combo, e.count); }),
       bus.on('player:execute', () => { this.log.executions++; }),
-      bus.on('player:death', (e) => { this.log.killer = e.by; }),
+      // Tomber, c'est passer sous tous les seuils, même si le feu relève le héros ensuite.
+      bus.on('player:death', (e) => { this.log.killer = e.by; this.log.low = 0; }),
     );
   }
   reset(): void { this.log = emptyLog(); }

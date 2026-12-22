@@ -102,8 +102,8 @@ describe('événements', () => {
   it('les gains annoncés au registre sont ceux que verse la progression', async () => {
     const { heatPays, recordPays } = await import('../src/ui/data');
     for (const o of [{}, { fonte: 2 }, { hate: 2, meute: 1, elites: 3 }] as Oaths[]) {
-      const m = computeMods(o), p = heatPays(m.heat); expect([p.gold, p.xp]).toEqual([Math.round((m.gold - 1) * 100), Math.round((m.xp - 1) * 100)]);
-      for (const best of [0, 4, 30]) expect(p.shards + recordPays(m.heat, best)).toBe(nightShards(m.heat, best));
+      const m = computeMods(o), p = heatPays(m.heat, 5); expect([p.gold, p.xp]).toEqual([Math.round((m.gold - 1) * 100), Math.round((m.xp - 1) * 100)]);
+      for (const night of [1, 2, 3, 4, 5]) for (const best of [0, 4, 30]) expect(heatPays(m.heat, night).shards + recordPays(m.heat, best)).toBe(nightShards(m.heat, best, night));
     }
   });
 });
@@ -116,14 +116,14 @@ describe('serment, nuit, récompense, bilan', () => {
     expect(w.said).toEqual([]); expect(w.player.hp).toBe(Math.round(110 * 0.88)); expect(plain.player.hp).toBe(110); expect(w.q('.wave').textContent).toContain('Ferveur 7');
     for (const x of [plain, w]) x.play({ until: () => x.of('foe:spawn').some((e) => !e.foe.elite) });
     const a = plain.of('foe:spawn')[0]!.foe, b = w.of('foe:spawn').find((e) => !e.foe.elite)!.foe;
-    expect(b.maxHp / a.maxHp).toBeCloseTo(1.24, 1); // `might` et non `damageK` : l'aura d'un meneur voisin fausserait la mesure.
+    expect(b.maxHp / a.maxHp).toBeCloseTo(1.16, 1); // `might` et non `damageK` : l'aura d'un meneur voisin fausserait la mesure.
     expect((b as unknown as { might: number }).might / (a as unknown as { might: number }).might).toBeCloseTo(1.12, 5);
     w.progress.setOath('fonte', 0); expect(w.progress.mods()).toEqual(m);
     w.play({ god: true }); expect(w.end).toMatchObject({ won: true, dead: false }); expect(w.of('elite:spawn').length).toBeGreaterThan(0);
     const base = w.progress.run.gold, r = w.finish(true, 1), waves = NIGHTS[0]!.waves.flatMap((x) => x.groups).reduce((n, g) => n + g.count, 0);
-    expect(r).toMatchObject({ won: true, night: 1, kills: waves, heat: 7, heatRecord: true, shards: 2 + 7 + 21, record: true });
+    expect(r).toMatchObject({ won: true, night: 1, kills: waves, heat: 7, heatRecord: true, shards: 2 + 2 + 21, record: true });
     expect(r.gold).toBe(Math.round((base + nightBonus(1)) * m.gold)); expect(r.bestCombo).toBeGreaterThan(5); expect(r.executions).toBe(w.of('player:execute').length);
-    expect(w.saved()).toMatchObject({ gold: r.gold, shards: 30, heatBest: { 1: 7 }, oaths: o, nightsWon: 1 }); expect(w.progress.mods().heat).toBe(0);
+    expect(w.saved()).toMatchObject({ gold: r.gold, shards: 25, heatBest: { 1: 7 }, oaths: o, nightsWon: 1 }); expect(w.progress.mods().heat).toBe(0);
   }, 60_000);
 });
 

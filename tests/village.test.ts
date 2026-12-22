@@ -77,8 +77,8 @@ describe('billes, portes et bancs', () => {
 
 describe('nouvelles de la nuit', () => {
   const kills = (p: ReturnType<typeof setup>['p'], n: number): void => { (p.run as { kills: number }).kills = n; };
-  const outcome = { tenue: (s: ReturnType<typeof setup>) => { s.p.startRun('brenna'); s.p.endRun(true, 1); }, perdue: (s: ReturnType<typeof setup>) => { s.p.startRun('brenna'); kills(s.p, 10); s.p.endRun(false, 1); },
-    avis: (s: ReturnType<typeof setup>) => { s.p.accept('sans_faiblir'); s.p.startRun('brenna'); s.p.endRun(true, 1); } };
+  const outcome = { tenue: (s: ReturnType<typeof setup>) => { s.p.startRun('brenna'); s.p.endRun(true, 1); s.p.takeOpened(); }, perdue: (s: ReturnType<typeof setup>) => { s.p.startRun('brenna'); kills(s.p, 10); s.p.endRun(false, 1); },
+    avis: (s: ReturnType<typeof setup>) => { s.p.accept('sans_faiblir'); s.p.startRun('brenna'); s.p.endRun(true, 1); s.p.takeOpened(); } };
   const ISSUES = ['tenue', 'perdue', 'avis'] as const;
   /** Ce que dit un habitant, un seuil ou un banc quand on s'adresse à lui. */
   const hear = (s: ReturnType<typeof setup>, id: string): string => {

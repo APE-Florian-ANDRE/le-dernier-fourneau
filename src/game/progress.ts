@@ -14,12 +14,21 @@ import { arsenalPower, computeStats, type StatsInput, type Surge } from './stats
 /** Sourds abattus à partir desquels une nuit perdue compte comme un vrai retour. */
 const REAL_NIGHT_KILLS = 10;
 
+type Opening = 'serments' | 'veille';
+/** Le bilan, plus ce que la nuit vient d'ouvrir et les préparatifs qui resserviront si l'on retente aussitôt. */
+export interface NightOutcome extends NightReport { opened?: Opening[]; prepared?: boolean }
+
 /** Le contrat Progress, plus ce dont la boucle de jeu a besoin. */
 export interface GameProgress extends Progress {
   readonly village: Readonly<VillageMemory>;
   readonly inRun: boolean;
   addXp(n: number): void;
   addGold(n: number): void;
+  endRun(won: boolean, night: number): NightOutcome;
+  /** Retour au village, d'où qu'on vienne : les préparatifs d'une nuit perdue sont oubliés. */
+  comeHome(): void;
+  /** Ce qui s'est ouvert et que Lise n'a pas encore annoncé ; la liste se vide en la lisant. */
+  takeOpened(): Opening[];
   /** Tire éventuellement un événement au retour au village. */
   rollVillageEvent(): void;
   setHero(h: HeroId): void;
@@ -43,6 +52,7 @@ export interface GameProgress extends Progress {
   dispose(): void;
 }
 
+const OPENINGS: readonly Opening[] = ['serments', 'veille'];
 const emptyRun = (): RunState => ({ level: 1, xp: 0, xpNext: xpToNext(1), gold: 0, kills: 0, time: 0, weapons: [], gifts: [], rerolls: 0, banishes: 0 });
 
 export class ProgressImpl implements GameProgress {
@@ -58,6 +68,9 @@ export class ProgressImpl implements GameProgress {
   /** La dernière nuit a compté : entrer puis abandonner ne fait pas tourner le village. */
   private counted = true;
   private boons: BoonId[] = [];
+  /** Préparatifs de la nuit qu'on vient de perdre, pour la retenter aussitôt. Jamais sauvegardés. */
+  private lost: { boons: BoonId[]; blessed: boolean } | null = null;
+  private opened: Opening[] = [];
   private xpFrac = 0;
   private goldFrac = 0;
   private xpMul = 1;
@@ -104,6 +117,9 @@ export class ProgressImpl implements GameProgress {
     this.banned.clear(); this.hand = []; this.xpFrac = 0; this.goldFrac = 0;
     this.blessed = this.village.blessed; this.village.blessed = false;
     this.boons = this.village.boons; this.village.boons = [];
+    // Retenter sans repasser au village : mêmes préparatifs, jamais ajoutés à de nouveaux.
+    if (this.lost && !this.boons.length && !this.blessed) { this.boons = this.lost.boons; this.blessed = this.lost.blessed; }
+    this.lost = null;
     // Les préparatifs partent avec la nuit : recharger la page en plein combat ne doit pas bloquer le puits.
     this.village.used = this.village.used.filter((u) => u === 'cadeau');
     this.watch.reset(); this.calm();
@@ -114,7 +130,7 @@ export class ProgressImpl implements GameProgress {
     this.save();
   }
 
-  endRun(won: boolean, night: number): NightReport {
+  endRun(won: boolean, night: number): NightOutcome {
     const r = this.run, p = this.profile, l = this.watch.log, heat = this.rules.heat, vigil = night === VIGIL;
     if (vigil) won = false;
     // La ferveur se paie à l'arrivée : quitter une nuit difficile à peine entamée ne rapporte pas plus qu'une nuit simple.
@@ -125,22 +141,27 @@ export class ProgressImpl implements GameProgress {
     }
     const before = p.best[night];
     const record = this.inRun && (vigil ? l.waves > p.bestVigil : won && (before === undefined || r.time < before));
-    const report: NightReport = { won, night, time: r.time, kills: r.kills, level: r.level, gold: r.gold, record };
+    const report: NightOutcome = { won, night, time: r.time, kills: r.kills, level: r.level, gold: r.gold, record };
     if (!won) report.hint = defeatHint(l, r);
     if (this.inRun) {
+      const died = !won && !this.ctx.player().alive, shut = OPENINGS.filter((w) => !this.unlocked(w));
       report.bestCombo = l.combo; report.executions = l.executions;
       if (heat > 0) report.heat = heat;
       let shards = 0;
       if (vigil) { report.vigil = l.waves; shards = vigilShards(l.waves); p.bestVigil = Math.max(p.bestVigil, l.waves); }
       else if (won) {
         const old = p.heatBest[night] ?? 0;
-        shards = nightShards(heat, old);
+        shards = nightShards(heat, old, night);
         if (heat > old) { p.heatBest[night] = heat; report.heatRecord = true; }
       }
       if (shards > 0) { p.shards += shards; report.shards = shards; }
       p.gold += r.gold;
       if (won && record) p.best[night] = r.time;
       if (won) p.nightsWon = Math.min(NIGHT_COUNT, Math.max(p.nightsWon, night));
+      const opened = shut.filter((w) => this.unlocked(w));
+      if (opened.length) { report.opened = opened; this.opened.push(...opened); }
+      this.lost = died && !vigil && (this.boons.length > 0 || this.blessed) ? { boons: this.boons, blessed: this.blessed } : null;
+      if (this.lost) report.prepared = true;
       this.village.discount = false;
       const v = this.village;
       if (v.contract) {
@@ -150,7 +171,7 @@ export class ProgressImpl implements GameProgress {
         // Un avis manqué reste au clou tant que la nuit n'est pas tenue.
         if (won) v.contract = null;
       }
-      const moved = this.book.end({ won, night, heat, kills: r.kills, hp01: Math.max(0, l.low) });
+      const moved = this.book.end({ won, died, night, heat, kills: r.kills, hp01: Math.max(0, l.low) });
       if (moved.length) report.quests = moved;
       this.counted = won || r.kills >= REAL_NIGHT_KILLS;
       if (this.counted) { v.used = []; v.turn++; v.news = report.contract?.done ? 'avis' : kept ? 'tenue' : 'perdue'; } else v.used = v.used.filter((u) => u === 'cadeau');
@@ -265,7 +286,7 @@ export class ProgressImpl implements GameProgress {
     this.xpMul = (1 + b.xp) * this.rules.xp; this.goldMul = 1 + b.gold;
   }
 
-  setHero(h: HeroId): void { this.hero = h; this.profile.hero = h; this.recompute(); this.save(); }
+  setHero(h: HeroId): void { this.lost = null; this.hero = h; this.profile.hero = h; this.recompute(); this.save(); }
 
   /* ---------- village ---------- */
   private discount(): number { return this.village.discount ? EVENT_DISCOUNT : 0; }
@@ -313,7 +334,11 @@ export class ProgressImpl implements GameProgress {
     return null;
   }
 
+  comeHome(): void { this.lost = null; }
+  takeOpened(): Opening[] { return this.opened.splice(0); }
+
   rollVillageEvent(): void {
+    this.comeHome();
     const v = this.village;
     if (!this.counted || v.event || this.profile.nightsWon < 1 || this.ctx.rng() > 0.65) return;
     const c = EVENT_IDS.filter((id) => id !== v.last && !(id === 'marchand_ambulant' && v.discount));
@@ -449,7 +474,7 @@ export class ProgressImpl implements GameProgress {
   resetProfile(): void {
     Object.assign(this.profile, defaultProfile(this.ctx.settings));
     Object.assign(this.village, defaultVillage());
-    this.inRun = false; this.counted = true; this.rules = { ...NEUTRAL }; this.calm();
+    this.inRun = false; this.counted = true; this.lost = null; this.opened = []; this.rules = { ...NEUTRAL }; this.calm();
     this.recompute(); this.save();
   }
   save(): void { writeSave(this.store, { profile: this.profile, village: this.village }); }

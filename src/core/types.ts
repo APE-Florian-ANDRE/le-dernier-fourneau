@@ -21,6 +21,8 @@ export type ModelId =
   | 'fps_arms' | 'w_epee' | 'w_bouclier' | 'w_marteau' | 'w_arc' | 'w_fleche' | 'w_dague' | 'w_javelot'
   | 'f_rodeur' | 'f_piocheur' | 'f_arbaletrier' | 'f_fouisseur' | 'f_enclume' | 'f_sonneur'
   | 'n_maud' | 'n_anselin' | 'n_lise' | 'n_tobin'
+  /** Attributs d'élite, attachés à l'os « chest » (repère de l'os, mètres). */
+  | 'e_plaque' | 'e_fers' | 'e_hotte' | 'e_fanion'
   | 'p_mannequin' | 'p_enclume' | 'p_coffre' | 'p_brasero' | 'p_soufflet' | 'p_tonneau' | 'p_charrette';
 /** Clips fps_arms (os d'attache : 'weapon_r', 'shield_l'). */
 export type ArmsClip = 'Idle' | 'Run' | 'Swing_Left' | 'Swing_Right' | 'Swing_Up' | 'Swing_Down' | 'Thrust' | 'Block' | 'Parry' | 'Stagger' | 'Bow_Draw' | 'Bow_Release' | 'Skill';

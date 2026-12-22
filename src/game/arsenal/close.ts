@@ -50,8 +50,15 @@ const m = new THREE.Matrix4(); const q = new THREE.Quaternion(); const e = new T
 export class BurningChains implements ArsenalWeapon {
   private left = 0; private wait = 1; private angle = 0; private grow = 0;
   private readonly last = new Map<number, number>();
-  private mesh: THREE.InstancedMesh | null = null; private light: THREE.PointLight | null = null;
-  constructor(private readonly kit: ArsenalKit) {}
+  private mesh: THREE.InstancedMesh | null = null;
+  /** Posée dans la scène dès la construction et pour de bon, éteinte par l'intensité : si le nombre de lumières changeait, toutes les matières éclairées seraient recompilées en plein combat. */
+  private readonly light = new THREE.PointLight(0xff6a22, 0, 6, 2);
+  constructor(private readonly kit: ArsenalKit) {
+    this.light.name = 'chaines_lueur';
+    // Certains essais n'ont pas de scène.
+    const scene = kit.ctx.scene as THREE.Scene | undefined;
+    if (scene?.isScene) scene.add(this.light);
+  }
 
   update(dt: number, time: number, level: number): number {
     const rest = at(CHAIN.rest, level);
@@ -94,13 +101,11 @@ export class BurningChains implements ArsenalWeapon {
     const mat = new THREE.MeshStandardMaterial({ color: 0x2a1c16, roughness: 0.55, metalness: 0.9, emissive: 0xff5a14, emissiveIntensity: 1.9 });
     this.mesh = new THREE.InstancedMesh(new THREE.TorusGeometry(0.075, 0.021, 7, 14).scale(1.5, 1, 1), mat, LINKS * MAX_CHAINS);
     this.mesh.frustumCulled = false; this.mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-    // Allumée et éteinte par l'intensité : le nombre de lumières ne change pas, aucun shader n'est recompilé.
-    this.light = new THREE.PointLight(0xff6a22, 0, 6, 2);
-    this.kit.group.add(this.mesh, this.light);
+    this.kit.group.add(this.mesh);
   }
 
   private draw(p: THREE.Vector3, R: number, n: number, time: number): void {
-    if (!this.mesh || !this.light) return;
+    if (!this.mesh) return;
     this.mesh.visible = this.grow > 0.02;
     this.light.intensity = 7 * this.grow * (0.9 + 0.1 * Math.sin(time * 23));
     this.light.position.set(p.x, p.y + 0.9, p.z);
@@ -119,9 +124,9 @@ export class BurningChains implements ArsenalWeapon {
     this.mesh.instanceMatrix.needsUpdate = true;
   }
 
-  clear(): void { this.left = 0; this.wait = 1; this.grow = 0; this.last.clear(); if (this.mesh) this.mesh.visible = false; if (this.light) this.light.intensity = 0; }
+  clear(): void { this.left = 0; this.wait = 1; this.grow = 0; this.last.clear(); if (this.mesh) this.mesh.visible = false; this.light.intensity = 0; }
   dispose(): void {
     if (this.mesh) { this.mesh.removeFromParent(); this.mesh.geometry.dispose(); (this.mesh.material as THREE.Material).dispose(); this.mesh.dispose(); this.mesh = null; }
-    this.light?.removeFromParent(); this.light?.dispose(); this.light = null;
+    this.light.removeFromParent(); this.light.dispose();
   }
 }

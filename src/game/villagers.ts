@@ -82,7 +82,12 @@ export const maudLine = (won: number, discount: boolean): string => (discount ? 
 export const anselinLine = (free: number, visits: number): string => (free > 0 ? 'Celui-ci est déjà payé. Ne me remerciez pas, je n’ai fait que m’asseoir dessus.' : pick(ANSELIN, visits % ANSELIN.length));
 export const liseLine = (won: number): string => pick(LISE, won);
 export const tobinLine = (visits: number): string => pick(TOBIN, visits % TOBIN.length);
-export const WELCOME = 'Vous arrivez à temps. La montagne a sonné cette nuit, et ce qui en descend n’a plus de visage. Faites le tour du village si vous voulez ; quand vous serez prêt, le portail mène à la Porte des Soufflets.';
+export const WELCOME = 'Vous arrivez à temps. La montagne a sonné cette nuit, et ce qui en descend n’a plus de visage. Faites le tour du village : Maud, Tobin et moi avons chacun quelque chose à vous demander, et la touche J ouvre votre journal. Le moment venu, le portail mène à la Porte des Soufflets.';
+/** Ce qui vient de s'ouvrir au registre, dit une seule fois par Lise. */
+export const OPENED_LINES: Readonly<Record<'serments' | 'veille', string>> = {
+  serments: 'Vous avez tenu une nuit : le registre vous ouvre la page des serments. Chacun rend la nuit plus dure, et la Porte paie en conséquence. Rien ne vous y oblige.',
+  veille: 'Vous avez fait taire la cloche, et pourtant il en monte encore. J’ai ajouté une page au registre : la veille sans fin. On n’y attend pas le jour, on y compte les vagues.',
+};
 
 /** Un indice par bille, dans l'ordre de MARBLES_AT (plan du village). */
 const MARBLE_HINTS = [

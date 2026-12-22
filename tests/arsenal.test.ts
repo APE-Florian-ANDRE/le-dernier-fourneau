@@ -1,3 +1,4 @@
+import type * as THREE from 'three';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { WeaponId } from '../src/core/types';
 import { Arsenal } from '../src/game/arsenal';
@@ -40,6 +41,17 @@ describe('arsenal', () => {
       const n = shot.mock.calls.length; for (let i = 0; shot.mock.calls.length === n && i < 400; i++) a.update(1 / 60, i / 60);
       const last = shot.mock.calls.at(-1)?.[0]; expect(last.alive()).toBe(true); a.clear(); expect(last.alive()).toBe(false);
     }
+  });
+  it('chaînes : autant de lumières avant, pendant et après, et une seule une fois rangées', () => {
+    const w = fakeWorld(3), run = makeRun({ weapons: [] }), a = new Arsenal(w.ctx, run); let time = 0;
+    const lamps = (): THREE.PointLight[] => { const l: THREE.PointLight[] = []; w.ctx.scene.traverseVisible((o) => { if ((o as THREE.PointLight).isPointLight) l.push(o as THREE.PointLight); }); return l; };
+    const go = (s: number): number => { let top = 0; for (let i = 0; i < s * 60; i++) { time += 1 / 60; a.update(1 / 60, time); expect(lamps()).toHaveLength(1); top = Math.max(top, lamps()[0]!.intensity); } return top; };
+    expect(lamps()).toHaveLength(1); expect(go(1)).toBe(0);
+    run.weapons.push({ id: 'chaines', level: 5, cooldown01: 0 }); w.foes.push(new FakeFoe(w.ctx.bus, 1.6, 0)); expect(go(4)).toBeGreaterThan(5);
+    w.foes.length = 0; go(12); expect(lamps()[0]!.intensity).toBeLessThan(0.01);
+    a.clear(); expect(lamps()).toHaveLength(1); expect(lamps()[0]!.intensity).toBe(0); expect(w.ctx.scene.children).toHaveLength(1);
+    a.dispose(); expect(lamps()).toHaveLength(0);
+    expect(() => new Arsenal({ ...w.ctx, scene: {} } as unknown as typeof w.ctx, run)).not.toThrow();
   });
   it('ne tire pas sans ennemi', () => {
     const w = fakeWorld(); const fired = vi.fn(); w.ctx.bus.on('arsenal:fire', fired);

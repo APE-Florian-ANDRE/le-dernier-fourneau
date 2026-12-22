@@ -57,6 +57,8 @@ describe('nuit', () => {
     const base = { ...emptyLog(), blocked: 9 };
     const hints = [defeatHint({ ...base, exhausted: 3 }, makeRun()), defeatHint({ ...base, wrongSide: 5 }, makeRun()), defeatHint(emptyLog(), makeRun()), defeatHint(base, makeRun()), defeatHint({ ...base, parried: 1 }, makeRun())];
     expect(new Set(hints).size).toBe(5);
+    // Les boutons de la souris peuvent être échangés, et le héros peut être une femme.
+    const all = [...hints, ...(['arbaletrier', 'enclume', 'fouisseur', 'sonneur'] as const).map((killer) => defeatHint({ ...base, killer }, makeRun()))]; for (const t of all) expect(t).not.toMatch(/clic droit|abattu|[—–']/);
   });
 });
 
