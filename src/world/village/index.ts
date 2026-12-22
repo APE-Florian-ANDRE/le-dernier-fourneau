@@ -7,7 +7,7 @@ import { commonMaterials, Stage } from '../stage';
 import { noiseTexture } from '../tex/surfaces';
 import { buildVillage, chimney, treeGeometry } from './houses';
 import { Villagers } from './npcs';
-import { BARRELS, BENCHES, benchTurn, BOARD, CHEST, doorstep, HALF, heightAt, HEARTH, HOUSES, INNER_TREES, local, MARBLES_AT, PORTAL, SMITHY, snowAt, solids, spawn, surfaceAt, TREES, WAGON, WELL } from './plan';
+import { BARRELS, BENCHES, benchTurn, BOARD, CHEST, doorstep, HALF, heightAt, HEARTH, HOUSES, INNER_TREES, local, MANNEQUIN, MARBLES_AT, PORTAL, SMITHY, snowAt, solids, spawn, surfaceAt, TREES, WAGON, WELL } from './plan';
 
 /** Matin d'hiver clair ; setDawn(1) le dore. Le village n'a pas de nuit. */
 export const DAY: SkyState = {
@@ -17,7 +17,7 @@ export const DAY: SkyState = {
 export const GOLDEN: SkyState = { ...DAY, zenith: 0x5a80b4, horizon: 0xf0cba4, glow: 0xffb468, sun: [0.6, 0.42, 0.5], sunColor: 0xffd2a0, sunPower: 2.9, hemiSky: 0xb8c6e0, fog: 0xd6c2b0, haze: 0xd8bfae };
 
 export async function createVillage(ctx: Ctx): Promise<Level> {
-  await ctx.assets.preload(['n_maud', 'n_anselin', 'n_lise', 'n_tobin', 'p_enclume', 'p_coffre', 'p_soufflet', 'p_tonneau', 'p_charrette']);
+  await ctx.assets.preload(['n_maud', 'n_anselin', 'n_lise', 'n_tobin', 'p_enclume', 'p_coffre', 'p_soufflet', 'p_tonneau', 'p_charrette', 'p_mannequin']);
   const [fx, fz] = local(SMITHY, 1.7, -1.3), py = heightAt(PORTAL.x, PORTAL.z) + 5.75;
   const st = await Stage.open(ctx, {
     id: 'village', half: HALF, surfaces: ['roche', 'neige', 'paves', 'dalles', 'moellons', 'bois', 'rondins', 'fer', 'crepi', 'tavaillons'],
@@ -47,6 +47,7 @@ export async function createVillage(ctx: Ctx): Promise<Level> {
   }
   const [ax, az] = local(SMITHY, 0.9, 1.7), [bx, bz] = local(SMITHY, 2.9, 0.3);
   st.props.put('p_enclume', [{ x: ax, y: 0.06, z: az, ry: SMITHY.ry + 0.3 }]); st.props.put('p_soufflet', [{ x: bx, y: 0.06, z: bz, ry: SMITHY.ry }]);
+  st.props.put('p_mannequin', [{ x: MANNEQUIN.x, y: heightAt(MANNEQUIN.x, MANNEQUIN.z), z: MANNEQUIN.z, ry: MANNEQUIN.ry }]);
   st.props.put('p_charrette', [{ x: WAGON.x, y: 0, z: WAGON.z, ry: WAGON.ry }]); st.props.put('p_coffre', [{ x: CHEST.x, y: 0, z: CHEST.z, ry: CHEST.ry }]);
   st.props.put('p_tonneau', BARRELS.map(([x, z]) => ({ x, y: heightAt(x, z), z, ry: x * 3 })));
   const folk = new Villagers(ctx); st.group.add(folk.group); st.ticks.push((dt) => folk.update(dt));
@@ -59,7 +60,7 @@ export async function createVillage(ctx: Ctx): Promise<Level> {
   st.ticks.push((_dt, time) => { glass.emissiveIntensity = 1.5 + Math.sin(time * 2.6) * 0.9; });
   const spot = (id: Interactable['id'], label: string, [x, z]: readonly [number, number], radius: number): Interactable => ({ id, label, position: new THREE.Vector3(x, heightAt(x, z), z), radius });
   const spots = [
-    spot('puits', 'Boire au puits', [WELL.x, WELL.z], 2.5), spot('foyer', 'Se réchauffer et nourrir le feu', [HEARTH.x, HEARTH.z], 3.35), spot('enclume', 'Affûter son arme à l’enclume', [ax, az], 1.5), spot('tableau', 'Lire les avis du tableau', local(BOARD, -0.7, 0.6), 1.7),
+    spot('puits', 'Boire au puits', [WELL.x, WELL.z], 2.5), spot('foyer', 'Se réchauffer et nourrir le feu', [HEARTH.x, HEARTH.z], 3.35), spot('enclume', 'Affûter son arme à l’enclume', [ax, az], 1.5), spot('mannequin', 'Ouvrir l’espace d’équipement', [MANNEQUIN.x, MANNEQUIN.z], MANNEQUIN.reach), spot('tableau', 'Lire les avis du tableau', local(BOARD, -0.7, 0.6), 1.7),
     ...BENCHES.map((b, i): Interactable => { const [x, z] = local({ x: b[0], z: b[1], ry: benchTurn(b[0], b[1]) }, 0, 0.64); return { ...spot(`banc:${i}`, 'S’asseoir', b, 1.15), seat: { at: new THREE.Vector3(x, heightAt(x, z), z), yaw: benchTurn(b[0], b[1]) + Math.PI } }; }), ...HOUSES.map((_h, i) => spot(`porte:${i}`, 'Frapper à la porte', doorstep(i), 1.5)), ...marbles,
   ];
   const level = st.finish({}, [...folk.interactables, ...spots, { id: 'portail', label: 'Monter vers la terrasse des Soufflets', position: new THREE.Vector3(PORTAL.x, heightAt(0, PORTAL.z + 1.4), PORTAL.z + 1.4), radius: 3 }], ['lampe', 'fenetre', 'braise', 'glace']);

@@ -44,6 +44,18 @@ export function heroCues(k: Kit): { update(dt: number): void; dispose(): void } 
   off.push(bus.on('player:guard', (e) => { if (e.up) voices.play('garde', { gap: 0.18, pan: e.dir === 'left' ? -0.3 : e.dir === 'right' ? 0.3 : 0 }); }));
   off.push(bus.on('player:refused', () => { voices.play('refus', { gap: 0.22, prio: 3, send: 0 }); }));
   off.push(bus.on('player:dodge', () => { voices.play('esquive', { prio: 3 }); if (voices.chance(0.4)) say('effort', 0.7); }));
+  off.push(bus.on('player:perfect', () => { voices.play('instant', { prio: 4, gap: 0.2, spread: 0.02, send: 0.45 }); mix.duck(0.5, 0.25, 0.5); }));
+  off.push(bus.on('player:shove', ({ hits }) => {
+    voices.play('bourrade', { prio: 3, gain: hits > 0 ? 1.1 : 0.55, rate: hero() === 'oric' ? 0.85 : hero() === 'sifa' ? 1.12 : 1, send: 0.15 });
+    if (hits > 0) voices.play(tone().block, { prio: 2, gain: 0.3, send: 0.2 });
+    say('effort', 1.1, 0.02);
+  }));
+  // Le choc fatal est déjà joué au contact ; on n'ajoute que ce qui distingue la mise à mort.
+  off.push(bus.on('player:execute', ({ point }) => { voices.play('acheve', { at: point, prio: 4, delay: 0.03, send: 0.3 }); say('inspire', 1.5, 0.35); }));
+  off.push(bus.on('player:combo', ({ tier, lost }) => {
+    if (lost) voices.play('elan', { rate: 0.6, rateTo: 0.8, cut: 1100, gain: 0.7, prio: 2, gap: 0.3 });
+    else if (tier > 0) voices.play('elan', { rate: [1, 1, 1.1225, 1.3348][tier] ?? 1, gain: 0.8 + tier * 0.12, spread: 0.01, prio: 3, gap: 0.15, send: 0.3 });
+  }));
   off.push(bus.on('player:exhausted', () => { say('expire', 1.6); inhale = true; breath = 0.55; }));
 
   off.push(bus.on('player:hurt', (e) => {

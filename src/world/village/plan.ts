@@ -14,6 +14,8 @@ export const HOUSES: readonly House[] = [
   house(14.5, 17.5, 8, 6.4, 3.2, 1, true, 0.18), house(20.5, 5, 7.4, 6, 3, 2, true), house(-10.6, -19.4, 6.6, 5.4, 2.9, 1, true, 0.1), house(10.8, -20.4, 7, 5.6, 3.3, 0, true, -0.12),
 ];
 export const SMITHY = { x: 14.2, z: -7.2, ry: toward(14.2, -7.2), w: 7, d: 5 };
+/** Mannequin d'armure : au coin avant de la forge, sous l'enseigne, tourné vers la place et l'arrivée. */
+export const MANNEQUIN = { x: 13.46, z: -2.29, ry: SMITHY.ry + 0.2, reach: 1.6 };
 export const WAGON = { x: -11.4, z: 0.6, ry: 1.15 }, CHEST = { x: -9.3, z: -1, ry: 1.3 }, BOARD = { x: -4.6, z: -14.6, ry: 0.5 }, WELL = { x: 7.6, z: 9.8 };
 /** Repère local vers monde (rotation Y de three). */
 export function local(o: { x: number; z: number; ry: number }, lx: number, lz: number): [number, number] {
@@ -57,6 +59,7 @@ export function solids(): Solids {
   const { w, d, ry } = SMITHY, wall = (lx: number, lz: number, a: number, b: number, top: number) => { const [x, z] = local(SMITHY, lx, lz); s.box(x, z, a, b, ry, top); };
   wall(0, -d / 2, w + 0.4, 0.5, 4); wall(-w / 2, -0.6, 0.5, d - 1.2, 4); wall(w / 2, -0.6, 0.5, d - 1.2, 4); wall(1.7, -1.3, 2.2, 1.7, 4); wall(-w / 2, d / 2, 0.45, 0.45, 3.2); wall(w / 2, d / 2, 0.45, 0.45, 3.2);
   const [ax, az] = local(SMITHY, 0.9, 1.7); s.circle(ax, az, 0.5, 0.95);
+  s.circle(MANNEQUIN.x, MANNEQUIN.z, 0.34, 1.85);
   s.circle(HEARTH.x, HEARTH.z, 2.35, 1.2); s.circle(WELL.x, WELL.z, 1.25, 2.4);
   s.box(WAGON.x, WAGON.z, 1.9, 3, WAGON.ry, 1.6); s.box(CHEST.x, CHEST.z, 1.2, 0.8, CHEST.ry, 0.8); s.box(BOARD.x, BOARD.z, 2.4, 0.4, BOARD.ry, 2.6);
   s.box(PORTAL.x - 3.1, PORTAL.z, 1.8, 1.8, 0, 6); s.box(PORTAL.x + 3.1, PORTAL.z, 1.8, 1.8, 0, 6);

@@ -157,6 +157,23 @@ export class Blood {
     if (k.gore === 1) k.decals.add(Math.floor(k.r(0, STAIN.splats)), x, y, z, n.x, n.y, n.z, Math.sin(a), 0, Math.cos(a), size * 0.8, size * 0.8, wet, 0.25, 0.35, 70);
   }
 
+  /** Mise à mort : gerbe haute et large qui fuit le héros, jets qui suivent, éclaboussure sous le corps. */
+  execute(e: GameEvents['player:execute']): void {
+    const k = this.kit;
+    if (k.gore <= 0) return;
+    const h = k.ctx.player().position;
+    v.set(e.point.x - h.x, 0, e.point.z - h.z);
+    if (v.lengthSq() < 1e-4) v.set(k.forward.x, 0, k.forward.z);
+    v.normalize();
+    const px = v.x, pz = v.z;
+    spray.set(px * 0.75, 0.65, pz * 0.75).normalize();
+    this.burst(e.point, 1.3 * k.gore, 0.55, 1.15);
+    this.pulses(e.point, px, pz, k.gore);
+    if (k.gore < 1) return;
+    const f = e.foe.position, x = f.x + px * 0.5, z = f.z + pz * 0.5, g = k.groundNormal(x, z), s = k.r(1, 1.4);
+    k.decals.add(STAIN.cast, x, k.ground(x, z), z, g.x, g.y, g.z, px, 0, pz, s * 1.5, s, k.surface(x, z) === 'snow' ? 0.5 : 1, 0.2, 0.3, 80);
+  }
+
   /** Sang du héros, vu de l'intérieur : gerbe basse, jamais devant le viseur. */
   hero(from: THREE.Vector3, amount: number, dir: Dir): void {
     const k = this.kit;

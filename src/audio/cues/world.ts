@@ -87,6 +87,21 @@ export function worldCues(k: Kit): { update(dt: number): void; dispose(): void }
   off.push(bus.on('level:up', () => { flat('niveau'); mix.duck(0.45, 0.9, 1); }));
   off.push(bus.on('unique:forged', () => { flat('unique'); mix.duck(0.12, 2.4, 2); }));
 
+  off.push(bus.on('elite:spawn', ({ foe }) => { voices.play('cloche_choc', { at: foe.position, reach: 7, rate: 0.62, gain: 0.9, prio: 3, gap: 1.5, send: 0.8 }); }));
+  off.push(bus.on('elite:burst', ({ at }) => {
+    voices.play('embrasement', { at, rate: 0.8, gain: 1.5, prio: 4, reach: 4, send: 0.6 });
+    voices.play('masse', { at, rate: 1.15, gain: 0.6, prio: 3, reach: 4 }); mix.duck(0.55, 0.25, 0.6);
+  }));
+  off.push(bus.on('quest:accepted', () => { flat('plume'); }));
+  // Les Sourds tombent par grappes : un seul rappel discret toutes les quatre secondes.
+  off.push(bus.on('quest:progress', ({ ready }) => { if (ready) { flat('plume', 0.8, 0, 1.1); flat('butin_rare', 0.6, 0.35); } else voices.play('plume', { gain: 0.4, rate: 1.25, gap: 4, prio: 1 }); }));
+  off.push(bus.on('quest:claimed', () => { flat('butin_rare', 0.9); flat('or', 0.7, 0.5); }));
+  off.push(bus.on('gear:equip', ({ on }) => { flat('sangle', on ? 1 : 0.75, 0, on ? 1 : 0.82); }));
+  off.push(bus.on('gear:improve', ({ level }) => {
+    const r = 1 + Math.min(5, level) * 0.04;
+    flat('marteau_enclume', 1, 0, r); flat('marteau_enclume', 0.8, 0.26, r * 1.06); flat('butin_commun', 0.8, 0.5, r);
+  }));
+
   const ui = (n: SoundName, gain = 1, rate = 1) => voices.play(n, { bus: 'ui', gain, rate, gap: 0.045, spread: 0.03, prio: 3 });
   off.push(bus.on('ui:click', () => { ui('ui_clic'); }));
   off.push(bus.on('ui:hover', () => { ui('ui_survol'); }));

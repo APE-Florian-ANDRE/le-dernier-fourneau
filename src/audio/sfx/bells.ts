@@ -99,6 +99,35 @@ export const BELLS = recipes({
   },
   ui_clic: { n: 3, make: (sr, r) => { const o = buf(sr, 0.13); modes(o, sr, 0, bar(r, 1050, 0.07, 0.5, [1, 1.7, 2.9]), 0.4); thump(o, sr, 0, 240, 130, 0.05, 0.8); return finish(o, sr, 0.8); } },
   ui_survol: { n: 3, make: (sr, r) => { const o = buf(sr, 0.05); modes(o, sr, 0, [{ f: 1650, a: 0.6, t: 0.03 }, { f: 2700, a: 0.3, t: 0.02 }]); burst(o, sr, r, { dur: 0.01, type: 'bp', f: [2400, 2000, 1600], gain: 0.4 }); return finish(o, sr, 0.8); } },
+  /** Esquive parfaite : l'air se retient, puis une lame de fer très claire. */
+  instant: {
+    n: 3, make: (sr, r) => {
+      const o = buf(sr, 1.2);
+      burst(o, sr, r, { dur: 0.2, type: 'bp', f: [500, 1500, 3600], q: 1.2, gain: 0.9, env: 'swell', peak: 0.9 });
+      chime(o, sr, r, 0.17, 880 * span(r, 0.99, 1.01), 0.8, 0.5); chime(o, sr, r, 0.2, 1318.5, 0.6, 0.25);
+      thump(o, sr, 0.17, 140, 58, 0.18, 0.7);
+      return finish(o, sr, 0.85, 0.1);
+    },
+  },
+  /** Palier d'élan : braise attisée et fer qui tinte ; la lecture monte d'un cran à chaque palier. */
+  elan: {
+    n: 3, make: (sr, r) => {
+      const o = buf(sr, 0.8);
+      burst(o, sr, r, { dur: 0.34, type: 'bp', f: [350, 1500, 900], q: 0.9, gain: 0.7, env: 'swell', peak: 0.35, crackle: 0.4 });
+      chime(o, sr, r, 0.05, 587.3, 0.5, 0.45); chime(o, sr, r, 0.11, 880, 0.45, 0.35);
+      return finish(o, sr, 0.8, 0.08);
+    },
+  },
+  /** Quête notée au carnet : papier, plume, une note posée. */
+  plume: {
+    n: 3, make: (sr, r) => {
+      const o = buf(sr, 1.1);
+      burst(o, sr, r, { dur: 0.22, type: 'bp', f: [2400, 3600, 2800], q: 0.8, gain: 0.5, env: 'swell', peak: 0.4, crackle: 0.8 });
+      for (let i = 0; i < 3; i++) burst(o, sr, r, { at: 0.2 + i * 0.07, dur: 0.05, type: 'bp', f: [3000, 4200, 3400], q: 2, gain: 0.35, env: 'swell', crackle: 0.6 });
+      chime(o, sr, r, 0.36, 392, 0.7, 0.4);
+      return finish(o, sr, 0.75, 0.1);
+    },
+  },
   braise: { n: 4, make: (sr, r) => { const o = buf(sr, 0.35); chime(o, sr, r, 0, 1174 * span(r, 0.99, 1.01), 0.28, 0.6); burst(o, sr, r, { dur: 0.1, type: 'hp', f: [3500, 4500, 6000], gain: 0.3, crackle: 0.6 }); return finish(o, sr, 0.7); } },
   embrasement: {
     n: 3, make: (sr, r) => {
