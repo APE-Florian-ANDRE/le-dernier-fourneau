@@ -46,7 +46,7 @@ export class FoeBody {
   private worn: THREE.Object3D | null = null;
   private wardrobe = new Map<EliteId, THREE.Object3D>();
 
-  constructor(readonly kind: FoeKind, assets: Assets) {
+  constructor(readonly kind: FoeKind, private readonly assets: Assets) {
     this.spec = SPECS[kind];
     this.model = assets.spawn(this.spec.model);
     this.root = this.model.root;
@@ -90,8 +90,8 @@ export class FoeBody {
     if (id) {
       this.aura = LOOK[id].glow;
       let g = this.wardrobe.get(id);
-      if (!g) this.wardrobe.set(id, (g = regalia(id, this.kind, this.root, this.model.bone('chest'), this.spec.height)));
-      g.visible = true; this.worn = g;
+      if (!g) this.wardrobe.set(id, (g = regalia(id, this.kind, this.root, this.model.bone('chest'), this.spec.height, this.assets)));
+      g.visible = true; this.worn = g; this.shade(this.meshes[0]?.castShadow ?? true);
     }
     this.glow = -1; this.setGlow(0, PALE);
   }
@@ -151,7 +151,9 @@ export class FoeBody {
     this.rise = dir === 'up' ? 1 : dir === 'down' ? -1 : 0;
   }
   setSway(k: number): void { this.sway = k; }
-  setShadow(on: boolean): void { if (this.meshes[0] && this.meshes[0].castShadow !== on) for (const m of this.meshes) m.castShadow = on; }
+  setShadow(on: boolean): void { if (this.meshes[0] && this.meshes[0].castShadow !== on) { for (const m of this.meshes) m.castShadow = on; this.shade(on); } }
+  /** L'attribut suit l'ombre du corps : un fanion ne projette pas la sienne tout seul. */
+  private shade(on: boolean): void { this.worn?.traverse((o) => { if ((o as THREE.Mesh).isMesh) o.castShadow = on; }); }
 
   private setGlow(k: number, c: THREE.Color): void {
     const q = Math.round(k * 24) / 24;

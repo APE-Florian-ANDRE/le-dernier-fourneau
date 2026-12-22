@@ -5,9 +5,11 @@ import { NEUTRAL } from '../src/core/mods';
 import type { GameEvents } from '../src/core/events';
 import { mulberry32 } from '../src/core/math';
 import type { EliteId, Foe, FoeKind, HitResult, IncomingHit, NightMods, OutgoingHit, PlayerSystem } from '../src/core/types';
+import { PACE } from '../src/foes/director';
+import { LOOK } from '../src/foes/elites';
 import { createDirector, createFoes, NIGHTS, VIGIL_SPEC } from '../src/foes';
 import { fakeWorld } from './aide';
-import { realModels } from './modeles';
+import { modelSize, realModels } from './modeles';
 
 afterEach(() => { vi.restoreAllMocks(); });
 const DT = 1 / 60;
@@ -102,6 +104,48 @@ describe('serments', () => {
   });
 });
 
+describe('sonner la vague', () => {
+  const fight = (call: boolean, night = NIGHTS[4]!) => {
+    const w = stage(), d = createDirector(w.ctx), spawns: string[] = [], waits: number[] = [], asked: boolean[] = []; let t = 0, from = 0, warn = 0, calls = 0;
+    w.ctx.bus.on('wave:start', () => { from = t; waits.push(t - warn); }); w.ctx.bus.on('boss:start', () => { from = t; waits.push(t - warn); });
+    w.ctx.bus.on('wave:warn', () => { warn = t; });
+    w.ctx.bus.on('foe:spawn', (e) => { const p = e.foe.position; spawns.push(`${d.wave} ${e.foe.kind} ${e.foe.kind === 'sonneur' ? 'chef' : (t - from).toFixed(2)} ${p.x} ${p.z} ${e.foe.maxHp} ${(e.foe as Unit).heading}`); });
+    d.start(night);
+    while (d.state !== 'done' && t < 900) {
+      t += DT; d.update(DT, t); w.foes.update(DT, t); for (const f of [...w.foes.list]) blow(f, { amount: 1e5 });
+      if (d.state !== 'respite') { if (asked.length < 400) asked.push(d.hasten()); } else if (call && d.hasten()) { calls++; asked.push(d.hasten()); }
+    }
+    return { spawns, waits, asked, calls, t, rng: w.n.rng, state: d.state, again: d.hasten() };
+  };
+  it('refusé en vague, pendant l’annonce et après l’aube ; l’annonce garde ses 4 s, chef compris', () => {
+    const r = fight(true), n = NIGHTS[4]!.waves.length + 1;
+    expect(r.calls).toBe(n); expect(r.asked.some(Boolean)).toBe(false); expect([r.state, r.again]).toEqual(['done', false]);
+    expect(r.waits).toHaveLength(n); for (const s of r.waits) { expect(s).toBeGreaterThanOrEqual(PACE.warn - 1e-6); expect(s).toBeLessThan(PACE.warn + 3 * DT); }
+  });
+  it('appeler ne change que l’attente : mêmes Sourds, mêmes portes, mêmes tirages', () => {
+    const a = fight(false), b = fight(true); expect(a.calls).toBe(0); expect(a.t - b.t).toBeGreaterThan(25);
+    expect(b.spawns).toEqual(a.spawns); expect(b.rng).toBe(a.rng); expect(a.spawns.length).toBeGreaterThan(40);
+  });
+  it('répit déjà réduit à l’annonce : rien à avancer', () => {
+    const w = stage({ respite: 0.4 }), d = createDirector(w.ctx); d.start(NIGHTS[0]!); expect(d.hasten()).toBe(true); let t = 0;
+    while (d.wave < 1 && t < 200) { t += DT; d.update(DT, t); w.foes.update(DT, t); for (const f of [...w.foes.list]) blow(f, { amount: 999 }); }
+    expect(d.state).toBe('respite'); expect(d.hasten()).toBe(false);
+  });
+});
+
+describe('chef à terre', () => {
+  it('plus rien ne blesse : renforts annulés, carreaux ôtés, ardents éteints, même ceux qui tombent ensuite', () => {
+    const w = stage(), d = createDirector(w.ctx); w.keep('elite:burst', 'telegraph', 'projectile'); let t = 0;
+    d.start({ ...NIGHTS[4]!, waves: [] }); while (d.state !== 'boss') { t += DT; d.update(DT, t); }
+    const chief = w.foes.list[0]!, lit = w.pop.spawn('rodeur', V(0, 1.5), 1, 'ardent'), late = w.pop.spawn('rodeur', V(1, 1.5), 1, 'ardent'), archer = w.pop.spawn('arbaletrier', V(0, 12));
+    w.run(0.05); blow(lit, { amount: 999 }); (w.foes as unknown as { bolts: { fire(a: THREE.Vector3, k: THREE.Vector3, o: Unit, n: number): void } }).bolts.fire(new THREE.Vector3(0, 1.2, 2), V(0, -1), archer, 12);
+    blow(chief, { amount: 1e6 }); const n = w.foes.list.length; blow(late, { amount: 999 });
+    w.run(4, () => { t += DT; d.update(DT, t); });
+    expect(w.hits).toEqual([]); expect(w.log['elite:burst']).toBeUndefined(); expect(w.log.projectile![0]!.alive()).toBe(false); expect(w.foes.aliveCount()).toBeLessThanOrEqual(n);
+    w.foes.clear(); const next = w.pop.spawn('rodeur', V(0, 2), 1, 'ardent'); blow(next, { amount: 999 }); w.run(3); expect(w.log['elite:burst']).toHaveLength(1);
+  });
+});
+
 describe('élites', () => {
   it('tirage : aucun appel à l’aléa si la chance est nulle, jamais le chef, PV ×1,8', () => {
     const cost = (kind: FoeKind, eliteChance: number) => { const w = stage({ eliteChance }); w.keep('elite:spawn'); const u = w.foes.spawn(kind, V(0, 9)); return { rng: w.n.rng, u, said: w.log['elite:spawn'] ?? [] }; };
@@ -132,6 +176,14 @@ describe('élites', () => {
     expect(w.hits.filter((h) => h.kind === 'area' && h.sourceId === u.id)).toHaveLength(1);
     expect(near.hp).toBeLessThan(near.maxHp); expect(far.hp).toBe(far.maxHp);
   });
+  it('l’éclat d’un ardent achève Vorgar pendant qu’un autre couve : la nuit est gagnée, sans accroc', () => {
+    const w = stage(); w.keep('elite:burst', 'night:dawn'); const d = createDirector(w.ctx);
+    d.start({ ...NIGHTS[4]!, waves: [] }); for (let t = 0; t < 20 && d.state !== 'boss'; t += DT) d.update(DT, t);
+    const chief = w.foes.list[0]!; chief.position.set(0, 0, 9); blow(chief, { amount: chief.hp - 1 });
+    for (const x of [-1, 1]) blow(w.pop.spawn('rodeur', V(x, 9), 1, 'ardent'), { amount: 999 });
+    w.run(3, () => { if (chief.alive) chief.position.set(0, 0, 9); }); expect(chief.alive).toBe(false); expect(w.log['elite:burst']).toHaveLength(1);
+    for (let t = 0; t < 20 && d.state === 'boss'; t += DT) d.update(DT, t); expect(w.log['night:dawn']).toHaveLength(1);
+  });
   it('ardent : l’aube et le nettoyage étouffent l’éclat', () => {
     for (const end of ['rout', 'clear'] as const) {
       const w = stage(); w.keep('elite:burst', 'telegraph:cancel');
@@ -147,7 +199,7 @@ describe('élites', () => {
     chief.alive = false; expect(k(near)).toBe(1);
   });
   it.each(['rodeur', 'piocheur', 'arbaletrier', 'fouisseur', 'enclume'] as const)('%s : accessoire porté par le buste, et rendu au recyclage du corps', async (kind) => {
-    const w = stage(); await realModels(w.ctx, [`f_${kind}`]);
+    const w = stage(); await realModels(w.ctx, [`f_${kind}`, 'e_plaque', 'e_fers', 'e_hotte', 'e_fanion']);
     const worn = (u: Unit): THREE.Object3D[] => { const l: THREE.Object3D[] = []; u.body.root.traverse((o) => { if (o.name.startsWith('elite_') && o.visible) l.push(o); }); return l; };
     const bodies = new Set<unknown>();
     for (const id of ['cuirasse', 'enrage', 'ardent', 'meneur', 'meneur'] as const) {
@@ -161,6 +213,21 @@ describe('élites', () => {
     }
     const plain = w.pop.spawn(kind, V(4, 6)); bodies.add(plain.body);
     expect(bodies.size).toBe(1); expect(worn(plain)).toHaveLength(0); expect(plain.body.root.scale.x).toBe(1);
+  });
+  it('chaque trait porte son modèle, léger ; un repli discret si le modèle manque', async () => {
+    const files = { cuirasse: 'e_plaque', enrage: 'e_fers', ardent: 'e_hotte', meneur: 'e_fanion' } as const;
+    const find = (u: Unit, id: EliteId): THREE.Object3D => u.body.root.getObjectByName(`elite_${id}`)!;
+    const real = stage(), bare = stage(); await realModels(real.ctx, ['f_piocheur', ...Object.values(files)]); await realModels(bare.ctx, ['f_piocheur']);
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    for (const id of ['cuirasse', 'enrage', 'ardent', 'meneur'] as const) {
+      expect(modelSize(files[id])).toBeLessThan(450_000);
+      expect(find(real.pop.spawn('piocheur', V(0, 5), 1, id), id).getObjectByName(files[id])).toBeTruthy();
+      const spare = find(bare.pop.spawn('piocheur', V(0, 5), 1, id), id); expect(spare.getObjectByName(files[id])).toBeUndefined();
+      let shapes = 0; spare.traverse((o) => { if ((o as THREE.Mesh).isMesh) shapes++; }); expect(shapes).toBeGreaterThan(0);
+    }
+  });
+  it('le corps n’est pas teinté : au plus une lueur infime', () => {
+    for (const { glow } of Object.values(LOOK)) expect(Math.max(glow.r, glow.g, glow.b)).toBeLessThan(0.02);
   });
 });
 

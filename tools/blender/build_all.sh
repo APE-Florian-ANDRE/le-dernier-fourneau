@@ -14,7 +14,8 @@ done
 if (( ! ${#ids} )); then
   ids=(w_epee w_bouclier fps_arms f_piocheur f_rodeur f_arbaletrier f_fouisseur f_enclume f_sonneur
        w_marteau w_arc w_fleche w_dague w_javelot n_maud n_anselin n_lise n_tobin
-       p_enclume p_coffre p_brasero p_soufflet p_tonneau p_charrette)
+       p_enclume p_coffre p_brasero p_soufflet p_tonneau p_charrette p_mannequin
+       e_plaque e_fers e_hotte e_fanion)
 fi
 for m in "${ids[@]}"; do
   echo "== $m"

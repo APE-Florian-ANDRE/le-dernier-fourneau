@@ -21,8 +21,11 @@ function bare(file: Uint8Array): ArrayBuffer {
   out.set(head, HEAD); out.set(rest, HEAD + head.length);
   return out.buffer;
 }
+const bytes = (id: ModelId): Uint8Array => readFileSync(new URL(`../public/models/${id}.glb`, import.meta.url)) as Uint8Array;
+/** Poids du fichier, en octets. */
+export const modelSize = (id: ModelId): number => bytes(id).byteLength;
 async function read(id: ModelId): Promise<Entry> {
-  const g = await new GLTFLoader().parseAsync(bare(readFileSync(new URL(`../public/models/${id}.glb`, import.meta.url)) as Uint8Array), '');
+  const g = await new GLTFLoader().parseAsync(bare(bytes(id)), '');
   return { scene: g.scene, clips: g.animations, placeholder: false };
 }
 /** Range les vrais modèles dans la bibliothèque du monde de test. */
