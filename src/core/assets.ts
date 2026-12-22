@@ -9,6 +9,13 @@ const SIZE: Partial<Record<ModelId, [number, number, number]>> = {
   w_epee: [0.06, 1.05, 0.02], w_marteau: [0.2, 1.1, 0.14], w_arc: [0.04, 1.4, 0.1], w_bouclier: [0.6, 0.75, 0.08],
   w_fleche: [0.02, 0.8, 0.02], w_dague: [0.04, 0.4, 0.02], w_javelot: [0.03, 1.6, 0.03], fps_arms: [0.01, 0.01, 0.01],
 };
+/** Un métal pur reste noir sous un ciel de nuit : on garde une part diffuse, et on éclaircit un peu armes et Sourds. */
+function tune(id: ModelId, m: THREE.Material): void {
+  if (!(m instanceof THREE.MeshStandardMaterial)) return;
+  if (m.metalnessMap) m.metalness = id.startsWith('w_') ? 0.6 : 0.65;
+  if (id.startsWith('w_')) m.color.setScalar(1.7);
+  else if (id.startsWith('f_')) m.color.setScalar(1.6);
+}
 interface Entry { scene: THREE.Object3D; clips: THREE.AnimationClip[]; placeholder: boolean }
 
 function placeholder(id: ModelId): Entry {
@@ -31,7 +38,13 @@ export class AssetLibrary implements Assets {
       if (!this.cache.has(id)) {
         try {
           const g = await this.loader.loadAsync(`models/${id}.glb`);
-          g.scene.traverse((o) => { if ((o as THREE.Mesh).isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+          const seen = new Set<THREE.Material>();
+          g.scene.traverse((o) => {
+            const mesh = o as THREE.Mesh;
+            if (!mesh.isMesh) return;
+            mesh.castShadow = true; mesh.receiveShadow = true;
+            for (const m of Array.isArray(mesh.material) ? mesh.material : [mesh.material]) if (!seen.has(m)) { seen.add(m); tune(id, m); }
+          });
           this.cache.set(id, { scene: g.scene, clips: g.animations, placeholder: false });
         } catch (e) {
           console.warn(`[assets] ${id}.glb indisponible, volume de remplacement`, e);

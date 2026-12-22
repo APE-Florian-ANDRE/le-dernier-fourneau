@@ -35,18 +35,26 @@ export interface WeaponTuning {
   sideArc: number; verticalArc: number;
   push: number; stagger: number; thrustFactor: number; verticalFactor: number;
   hitstop: number; shake: number; heavy: boolean;
+  /** Morsure : au contact, la lame ne garde que `biteRate` de sa vitesse pendant `bite` secondes. */
+  bite: number; biteRate: number;
 }
 export const WEAPONS: Record<HeroId, WeaponTuning> = {
   brenna: { time: 0.55, thrustTime: 0.5, reach: 2.4, windup: 0.32, active: 0.3, sideCost: 8, verticalCost: 10, thrustCost: 7,
-    sideArc: 1.2, verticalArc: 1.05, push: 2.4, stagger: 0, thrustFactor: 1.05, verticalFactor: 1.15, hitstop: 48, shake: 0.22, heavy: false },
+    sideArc: 1.2, verticalArc: 1.05, push: 2.4, stagger: 0, thrustFactor: 1.05, verticalFactor: 1.15, hitstop: 42, shake: 0.3, heavy: false, bite: 0.075, biteRate: 0.2 },
   oric: { time: 0.85, thrustTime: 0.7, reach: 2.5, windup: 0.4, active: 0.25, sideCost: 12, verticalCost: 14, thrustCost: 10,
-    sideArc: 1.25, verticalArc: 1.1, push: 5, stagger: 0.45, thrustFactor: 0.7, verticalFactor: 1.2, hitstop: 74, shake: 0.42, heavy: true },
+    sideArc: 1.25, verticalArc: 1.1, push: 5, stagger: 0.45, thrustFactor: 0.7, verticalFactor: 1.2, hitstop: 72, shake: 0.55, heavy: true, bite: 0.12, biteRate: 0.08 },
   sifa: { time: 0.5, thrustTime: 0.42, reach: 2.0, windup: 0.3, active: 0.32, sideCost: 8, verticalCost: 8, thrustCost: 6,
-    sideArc: 1.1, verticalArc: 1, push: 1.8, stagger: 0, thrustFactor: 1, verticalFactor: 1.1, hitstop: 42, shake: 0.16, heavy: false },
+    sideArc: 1.1, verticalArc: 1, push: 1.8, stagger: 0, thrustFactor: 1, verticalFactor: 1.1, hitstop: 34, shake: 0.22, heavy: false, bite: 0.05, biteRate: 0.28 },
 };
+/** Donner la direction d'un coup ou d'une garde passe par la souris : la vue ne suit alors qu'en partie. */
+export const STEADY = { strike: 0.5, guard: 0.7, blend: 18 };
+/** Toucher relance, rater se paie : facteur appliqué au temps de retour. */
+export const RECOVERY = { hit: 0.78, miss: 1.2 };
+/** Au-delà de cette carrure, une lame s'arrête net au lieu de traverser. */
+export const HARD_TARGET = { height: 2.2, bite: 1.6 };
 export const BOW = {
   drawTime: 0.72, minDraw: 0.28, recover: 0.26, cost: 8, speedMin: 20, speedMax: 46, gravity: 7.5,
-  damageMin: 0.5, damageMax: 1.35, headBonus: 1.5, pool: 28, life: 7, push: 2.6, zoom: 11,
+  damageMin: 0.5, damageMax: 1.35, headBonus: 1.5, pool: 28, life: 7, push: 2.6,
   volleyCount: 5, volleyStep: 0.105, volleyDraw: 0.85,
 };
 export const SKILL = {

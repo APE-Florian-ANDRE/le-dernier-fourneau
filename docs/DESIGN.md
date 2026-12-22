@@ -22,7 +22,7 @@ Au pied du col, le village de **Val-Tison** vit de la chaleur que la montagne lu
 | arbaletrier | Arbalétrier | 34 | garde 10-16 m | trait rouge au sol 0,9 s |
 | fouisseur | Fouisseur | 40 | bête aveugle à quatre pattes, tourne puis bondit | trait rouge 0,8 s, bond 4 m |
 | enclume | Porte-enclume | 150 | lourd, bloc de fonte au bout d'une chaîne | cercle rouge 3,2 m, 1,1 s |
-| sonneur | Vorgar, le Sonneur (chef) | 620 | coiffé d'une cloche fêlée ; frappe directionnelle, coup circulaire 4 m (anneau rouge, 1,1 s), sonne pour appeler 4 Sourds à 66 % et 33 % | barre de chef |
+| sonneur | Vorgar, le Sonneur (chef) | 2800 | coiffé d'une cloche fêlée ; frappe directionnelle, coup circulaire 4 m (anneau rouge, 1,1 s), sonne pour appeler 4 Sourds à 66 % et 33 % (cloche à briser) ; phase 2 : charge en couloir ; phase 3 : la masse retombe après le cercle ; à découvert (+35 % de dégâts) après une parade, une cloche brisée ou un grand coup évité | barre de chef |
 
 ## Combat
 - Clic gauche : le mouvement de souris des ~90 ms autour du clic choisit haut/bas/gauche/droite (sans mouvement : alterne gauche/droite). **Clic maintenu** : l'arme enchaîne, chaque coup suivant prend la direction courante de la souris, jusqu'au relâchement ou à l'épuisement. La caméra n'est jamais figée.
@@ -52,6 +52,26 @@ Uniques (arme 5 + don) : arme_heros+poing = **Lame de la Mère-Fonte** (coups en
 Exploration libre à pied, sans combat, de jour. PNJ : **Maud** l'armurière (améliorations permanentes), **Père Anselin** le coffrier (coffres : or → équipement aléatoire), **Lise** la guetteuse (tableau des nuits), **Tobin** l'enfant (événements).
 Événements spéciaux tirés entre les nuits : `marchand_ambulant` (rabais 30 %), `blesse_du_col` (choix : payer 40 or ou refuser ; bonus à la nuit suivante), `fete_du_feu` (coffre offert). Portail vers la montagne : ouvre le choix de nuit.
 Sauvegarde locale `fourneau.v1`.
+
+### Vivre au village
+| Lieu | Geste | Effet |
+|---|---|---|
+| Puits | boire | endurance +8, la nuit suivante |
+| Foyer | se réchauffer | PV +6, la nuit suivante |
+| Enclume de Maud | trois frappes à placer | dégâts +2, +3 ou +5 %, la nuit suivante |
+| Tableau | prendre un avis parmi trois | promesse payée 20 à 40 or si la nuit est tenue ; gardée après une défaite |
+| Bancs (3) | s'asseoir | une pensée ; bref fondu, jamais de rotation forcée |
+| Portes (7) | frapper | répliques selon l'avancée ; une maison donne 8 or par retour |
+| Billes (5) | ramasser | rapportées à Tobin : un coffre offert, une seule fois |
+| Lise, Tobin | sujets de conversation | conseils et histoire |
+
+Les préparatifs servent une fois par retour et se lisent dans le registre des nuits.
+
+## Vue du héros
+- Rien ne passe devant le point de visée : ni bouclier, ni bras, ni arc.
+- Les mains se ferment réellement sur l'objet (`src/player/hold.ts`) ; la corde plie jusqu'à la main (`src/player/bowflex.ts`).
+- Pas de zoom à l'arc : la tension se lit sur quatre repères autour du réticule.
+- Au village, mains nues ; elles se balancent avec le pas et accomplissent chaque geste. Jamais de roulis ni de zoom de caméra.
 
 ## Rendu
 Réaliste poussé, PBR, textures cuites dans Blender ou générées par code : aucun modèle ni texture téléchargés. ACES, bloom, GTAO, ombres, brume, neige, braises. Cible 60 images/s sur Mac M4. Sang : gerbe directionnelle, gouttes, taches au sol persistantes (plafonnées), éclaboussures sur l'arme ; réglage « Sang : plein, réduit, aucun ».

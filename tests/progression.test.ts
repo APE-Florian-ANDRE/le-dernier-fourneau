@@ -111,7 +111,7 @@ describe('sauvegarde', () => {
       settings: { fov: 1e9, blood: 'vert', shake: 0.3, volume: Number.NaN }, village: { event: 'faux', freeChests: 500 },
     });
     expect(q).toMatchObject({ gold: 0, hero: 'brenna', nightsWon: 5, best: { 1: 80 }, upgrades: { trempe: 5, plastron: 1 }, gear: ['fil_argent'] });
-    expect(q.settings).toMatchObject({ fov: 115, blood: 'full', shake: 1, volume: 0.8 }); expect(village).toMatchObject({ event: null, freeChests: 9 });
+    expect(q.settings).toMatchObject({ fov: 115, blood: 'full', shake: 0.5, sway: false, volume: 0.8 }); expect(village).toMatchObject({ event: null, freeChests: 9 });
   });
   it('stockage interdit : on joue quand même', () => {
     vi.spyOn(console, 'warn').mockImplementation(() => undefined);

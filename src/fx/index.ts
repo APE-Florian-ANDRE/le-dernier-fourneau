@@ -1,5 +1,6 @@
 /** Effets visuels : tout est piloté par le bus. Quatre appels de dessin (sang, matière, taches, annonces). */
-import type { Ctx, Fx } from '../core/types';
+import { Vector3 } from 'three';
+import type { Ctx, Foe, Fx } from '../core/types';
 import { clamp } from '../core/math';
 import { Blood } from './blood';
 import { Fires } from './fire';
@@ -14,6 +15,9 @@ export function createFx(ctx: Ctx): Fx & { dispose(): void } {
   const weapon = new WeaponFx(kit, blood), edges = new ScreenEdges(kit);
   const tele = new Telegraphs(kit, (e) => impacts.landed(e));
   const { bus } = ctx;
+  /** Chef échauffé : il sème des braises jusqu'à sa mort. */
+  let chief: Foe | null = null, chiefPhase = 0, emberIn = 0;
+  const over = new Vector3();
 
   const off = [
     bus.on('foe:hit', (e) => {
@@ -29,6 +33,20 @@ export function createFx(ctx: Ctx): Fx & { dispose(): void } {
       if (ctx.stats().flaming) fires.burn(e.point, 0.25, 0.4);
     }),
     bus.on('foe:death', (e) => blood.death(e)),
+    bus.on('boss:phase', (e) => {
+      chief = e.foe; chiefPhase = e.phase;
+      over.copy(e.foe.position); over.y += e.foe.height * 0.7;
+      impacts.sparks(over, 0, 0.6, 0, 60, 7); fires.burn(over, e.foe.radius, e.foe.height); kit.flash(over, 0xff8a3c, 22, 0.5);
+    }),
+    bus.on('boss:open', (e) => {
+      over.copy(e.foe.position); over.y += e.foe.height * 0.85;
+      if (e.why !== 'miss') { impacts.sparks(over, 0, 0.5, 0, e.why === 'bell' ? 70 : 26, 6); kit.flash(over, 0xffd9a0, e.why === 'bell' ? 24 : 10, 0.3); }
+    }),
+    bus.on('boss:fall', (e) => {
+      const s = kit.surface(e.foe.position.x, e.foe.position.z);
+      impacts.puff(e.foe.position, s, 26, 2.4); over.copy(e.foe.position); over.y += 0.3;
+      impacts.sparks(over, 0, 0.6, 0, 50, 6); kit.flash(over, 0xffa050, 18, 0.45);
+    }),
     bus.on('player:hurt', (e) => {
       if (e.result === 'dodged' || e.result === 'ignored') return;
       if (e.result !== 'hit') impacts.guard(e);
@@ -60,10 +78,16 @@ export function createFx(ctx: Ctx): Fx & { dispose(): void } {
   return {
     update(dt) {
       kit.begin(dt);
+      if (chief && !chief.alive) chief = null;
+      if (chief && (emberIn -= dt) <= 0) {
+        emberIn = chiefPhase > 1 ? 0.16 : 0.32;
+        over.copy(chief.position); over.y += chief.height * 0.72;
+        fires.burn(over, chief.radius * 0.8, 0.7);
+      }
       tele.update(); impacts.update(dt); fires.update(dt); blood.update(dt); weapon.update(dt); edges.update(dt);
       kit.end();
     },
-    clear() { kit.clear(); tele.clear(); impacts.clear(); fires.clear(); blood.clear(); weapon.clear(); edges.clear(); },
+    clear() { chief = null; kit.clear(); tele.clear(); impacts.clear(); fires.clear(); blood.clear(); weapon.clear(); edges.clear(); },
     dispose() {
       for (const f of off) f();
       kit.dispose(); tele.dispose(); weapon.dispose(); edges.dispose();

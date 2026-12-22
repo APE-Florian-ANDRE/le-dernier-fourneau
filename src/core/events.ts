@@ -1,6 +1,6 @@
 /** Bus typé : les systèmes se parlent par événements, jamais par import croisé. Propriété de l'intégrateur. */
 import type * as THREE from 'three';
-import type { AttackKind, Dir, Foe, FoeKind, GateId, HitResult, Surface, WeaponId } from './types';
+import type { AttackKind, Dir, Foe, FoeKind, GateId, HeroGesture, HitResult, Surface, WeaponId } from './types';
 
 export interface GameEvents {
   /* héros */
@@ -13,6 +13,9 @@ export interface GameEvents {
   'player:step': { surface: Surface; run: boolean };
   'player:skill': { name: string; duration: number };
   'player:death': { by: FoeKind | null };
+  /** L'arc commence à se bander. */
+  'player:draw': { time: number };
+  'hero:gesture': { what: HeroGesture };
   /* contact */
   'foe:hit': { foe: Foe; amount: number; point: THREE.Vector3; push: THREE.Vector3; dir: Dir; kind: AttackKind; crit: boolean; killed: boolean; source: 'hero' | 'arsenal' };
   'foe:death': { foe: Foe; point: THREE.Vector3 };
@@ -33,6 +36,14 @@ export interface GameEvents {
   'wave:start': { index: number; total: number; title: string; line: string };
   'wave:end': { index: number };
   'boss:start': { foe: Foe; name: string };
+  /** Nouvelle phase du chef : 1 puis 2. */
+  'boss:phase': { foe: Foe; phase: number };
+  /** Il sonne : `k` = part de la cloche déjà brisée (0 à 1), `left` = temps restant. */
+  'boss:bell': { foe: Foe; k: number; left: number };
+  /** Ouverture : il encaisse davantage pendant `time` secondes. */
+  'boss:open': { foe: Foe; time: number; why: 'parry' | 'bell' | 'miss' | 'slam' };
+  /** Le corps du chef touche le sol. */
+  'boss:fall': { foe: Foe };
   'night:dawn': Record<string, never>;
   'night:won': Record<string, never>;
   'level:up': { level: number };
@@ -40,6 +51,13 @@ export interface GameEvents {
   /* village et interface */
   'interact:near': { id: string; label: string } | null;
   'interact:use': { id: string };
+  /** Un geste du village vient d'aboutir : son et particules. */
+  'village:act': { what: 'well' | 'hearth' | 'knock' | 'marble' | 'board' | 'sit' | 'gift' };
+  /** Petit message sans panneau, au village. */
+  'village:note': { title: string; line: string; time?: number };
+  'anvil:strike': { good: boolean };
+  /** Le héros vient d'être posé sur un banc ; son premier pas le relève. */
+  'hero:sit': Record<string, never>;
   'ui:click': Record<string, never>;
   'ui:hover': Record<string, never>;
   'gold:spent': { amount: number };

@@ -16,6 +16,7 @@
  *               Sans choix, un bouton « Continuer » appelle onChoice(0). Après onChoice, si le jeu n'a affiché aucun autre écran
  *               de façon synchrone, l'interface appelle actions.closePanel(). Échap ferme sans choisir.
  *  - shop     : rien, ou { note?: string }. L'interface appelle progress.shop() et progress.buy(id) ; closePanel() pour sortir.
+ *  - anvil    : { onDone(coups) => phrase }. Trois frappes à placer ; l'interface émet 'anvil:strike' puis appelle onDone une fois.
  *  - chest    : rien, ou { note?: string, loot?: ChestLoot } (loot : révélation directe). L'interface appelle progress.chestPrice() et openChest().
  *
  * L'interface émet 'ui:hover' et 'ui:click'. Elle n'émet ni 'gold:spent' ni 'chest:open' : c'est à la progression de le faire.
@@ -26,6 +27,7 @@ import type { ScreenEnv, ScreenView } from './data';
 import { h, ScaleCell, TextCell } from './dom';
 import { cycle, moveFocus } from './focus';
 import { Hud } from './hud';
+import { anvilScreen } from './screens/anvil';
 import { cardsScreen } from './screens/cards';
 import { chestScreen } from './screens/chest';
 import { dialogScreen } from './screens/dialog';
@@ -77,6 +79,7 @@ export function createUi(root: HTMLElement, ctx: Ctx, progress: Progress, action
       case 'dialog': return dialogScreen(env, data);
       case 'shop': return shopScreen(env, data);
       case 'chest': return chestScreen(env, data);
+      case 'anvil': return anvilScreen(env, data);
       case 'play': return null;
     }
   }
@@ -90,7 +93,7 @@ export function createUi(root: HTMLElement, ctx: Ctx, progress: Progress, action
       screen = s; lastData = data; view = next;
       root.dataset['screen'] = s;
       // Le HUD reste visible derrière les écrans qui suspendent la nuit.
-      root.classList.toggle('show-hud', s === 'play' || s === 'pause' || s === 'cards');
+      root.classList.toggle('show-hud', s === 'play' || s === 'cards');
       // Aucun bouton ne doit garder le focus en jeu : Espace le déclencherait.
       if (document.activeElement instanceof HTMLElement && document.activeElement !== document.body) document.activeElement.blur();
       host.replaceChildren(...(next ? [next.el] : []));

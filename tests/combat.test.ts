@@ -62,17 +62,31 @@ describe('coup', () => {
   });
 });
 
+describe('poids du coup', () => {
+  const run = (bite: boolean) => {
+    const m = new SwingMachine(); m.begin('cut', 'left', 0.55, WEAPONS.brenna, false);
+    let t = 0, active = 0; while (m.busy && t < 3) { m.advance(1 / 240); t += 1 / 240; if (m.phase === 'active') { active += 1 / 240; if (bite && m.to > 0.5) { bite = false; m.bite(0.075, 0.2); } } }
+    return { t, active, to: m.to };
+  };
+  it('la lame ralentit dans la cible puis finit son arc', () => { const a = run(false), b = run(true); expect(b.active).toBeGreaterThan(a.active + 0.04); expect(b.to).toBe(1); });
+  it('rater coûte plus de temps que toucher', () => { expect(run(false).t - run(false).active).toBeGreaterThan(run(true).t - run(true).active + 0.05); });
+});
+
 describe('Sourds', () => {
   it('valeurs du document de conception', () => {
-    expect(Object.values(SPECS).map((s) => s.hp)).toEqual([30, 48, 34, 40, 150, 620]); expect(BOSS.calls).toEqual([0.66, 0.33]);
+    expect(Object.values(SPECS).map((s) => s.hp)).toEqual([30, 48, 34, 40, 150, 2800]); expect(BOSS.calls).toEqual([0.66, 0.33]);
     for (const s of Object.values(SPECS)) for (const a of Object.values(s.attacks)) expect(a.windup, `${s.name} ${a.name}`).toBeGreaterThanOrEqual(0.5);
+  });
+  it('le chef ne se laisse pas figer par l’arsenal, et ses grands coups s’évitent tous', () => {
+    const c = SPECS.sonneur.attacks; for (const k of ['charge', 'masse', 'cercle'] as const) { expect(c[k]!.unblockable).toBe(true); expect(c[k]!.windup).toBeGreaterThanOrEqual(0.9); }
+    expect(BOSS.fallAt).toBeLessThan(BOSS.silence); expect(BOSS.openDamage).toBeGreaterThan(1); expect(BOSS.bellArsenal).toBeLessThan(1);
   });
   it('au plus trois attaquants, une place réservée au chef', () => {
     const t = new Tokens(); t.setBoss(9); expect([1, 2, 3].map((i) => t.request(i))).toEqual([true, true, false]); expect(t.request(9)).toBe(true); expect(PACK.attackers).toBe(3);
     t.release(1); expect(t.request(3)).toBe(true);
   });
   it('cinq nuits, vagues prévues, chef à la dernière', () => {
-    expect(NIGHTS.map((n) => n.waves.length)).toEqual([4, 5, 5, 6, 6]); expect(NIGHTS.map((n) => n.index)).toEqual([1, 2, 3, 4, 5]); expect(NIGHTS.map((n) => n.boss)).toEqual([undefined, undefined, undefined, undefined, 'sonneur']);
+    expect(NIGHTS.map((n) => n.waves.length)).toEqual([5, 6, 6, 6, 6]); expect(NIGHTS.map((n) => n.index)).toEqual([1, 2, 3, 4, 5]); expect(NIGHTS.map((n) => n.boss)).toEqual([undefined, undefined, undefined, undefined, 'sonneur']);
   });
   it('la renommée d’une nuit donne un nombre de niveaux raisonnable et croissant', () => {
     const levels = NIGHTS.map((n) => {

@@ -5,15 +5,16 @@ import type { FoeKind, RunState } from '../core/types';
 export interface NightLog {
   taken: number; blocked: number; wrongSide: number; parried: number; dodged: number;
   exhausted: number; refused: number; killer: FoeKind | null; skills: number;
+  /** Part de vie la plus basse atteinte. */ low: number;
 }
-export const emptyLog = (): NightLog => ({ taken: 0, blocked: 0, wrongSide: 0, parried: 0, dodged: 0, exhausted: 0, refused: 0, killer: null, skills: 0 });
+export const emptyLog = (): NightLog => ({ taken: 0, blocked: 0, wrongSide: 0, parried: 0, dodged: 0, exhausted: 0, refused: 0, killer: null, skills: 0, low: 1 });
 
 /** Du plus précis au plus général : le premier motif avéré l'emporte. */
 export function defeatHint(l: NightLog, run: RunState): string {
   if (l.killer === 'arbaletrier') return 'Un arbalétrier vous a abattu. Quand le trait rouge se fixe, un pas de côté (Espace) suffit ; puis courez sur lui, il recule mal.';
   if (l.killer === 'enclume') return 'Le bloc de fonte ne se pare pas : sortez du cercle rouge, puis frappez pendant que le Porte-enclume ramène sa chaîne.';
   if (l.killer === 'fouisseur') return 'Le Fouisseur bondit en ligne droite. Attendez le trait rouge, esquivez de côté, frappez-le à la réception.';
-  if (l.killer === 'sonneur') return 'Vorgar annonce tout. Anneau rouge : reculez de cinq pas. Bras levé : gardez du même côté. Ses renforts passent avant lui.';
+  if (l.killer === 'sonneur') return 'Vorgar annonce tout. Anneau : reculez de cinq pas. Couloir : écartez-vous. Bras levé : gardez du même côté. Quand il sonne, frappez-le pour briser sa cloche.';
   if (l.exhausted >= 3) return 'Vous avez fini à bout de souffle plusieurs fois. Relâchez le clic après deux ou trois coups : l’endurance remonte dès que l’arme et la garde se reposent.';
   if (l.wrongSide >= 4) return 'Votre garde était levée du mauvais côté. Suivez le bras de l’ennemi et poussez la souris dans cette direction en gardant le clic droit.';
   if (l.blocked + l.parried + l.dodged < 4) return 'Vous avez presque tout encaissé. Le clic droit pare du côté où va la souris, Espace esquive : une attaque évitée vaut mieux qu’un coup de plus.';

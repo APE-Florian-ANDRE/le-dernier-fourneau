@@ -55,7 +55,13 @@ export class Hud {
     });
     b.on('wave:end', () => this.news.push(1, 'Répit', 'Reprenez votre souffle.', 2));
     b.on('boss:start', (e) => { this.wave.set('Le chef'); this.news.push(4, e.name, '', 3); });
+    b.on('boss:phase', (e) => {
+      if (e.phase === 1) this.news.push(4, 'La fonte chauffe', 'Il charge en ligne droite : sortez du couloir.', 3.2);
+      else this.news.push(4, 'Le glas', 'Après le cercle, la masse retombe. Bougez encore.', 3.2);
+    });
+    b.on('foe:death', (e) => { if (e.foe.kind === 'sonneur') { this.wave.set(''); this.news.push(4, 'La cloche se tait', '', 3.6); } });
     b.on('unique:forged', (e) => this.news.push(3, e.name, 'Pièce unique forgée.', 3));
+    b.on('village:note', (e) => { this.news.clear(); this.news.push(1, e.title, e.line, e.time ?? 3.2); });
     b.on('night:dawn', () => { this.arrows.clear(); this.book.clear(); this.wave.set('L’aube'); this.news.push(4, 'L’aube se lève', 'Les Sourds reculent.', 4); });
     b.on('player:hurt', (e) => { if (e.result === 'hit') this.vitals.hurt(e.amount / Math.max(1, this.ctx.stats().maxHp)); });
     b.on('player:death', () => { this.arrows.clear(); this.book.clear(); });

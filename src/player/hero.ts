@@ -1,6 +1,6 @@
 /** Le héros : relie intentions, déplacement, coups, garde, compétences et vue. */
 import * as THREE from 'three';
-import type { Ctx, Dir, HeroId, HeroStats, HitResult, IncomingHit, OutgoingHit, PlayerSystem } from '../core/types';
+import type { Ctx, Dir, Foe, HeroId, HeroStats, HitResult, IncomingHit, OutgoingHit, PlayerSystem } from '../core/types';
 import { clamp } from '../core/math';
 import { AnvilStrike } from './anvil';
 import { Arrows, type ArrowHit } from './arrows';
@@ -14,7 +14,7 @@ import { Movement, type MoveIntent } from './movement';
 import { Stamina } from './stamina';
 import { Striker } from './strike';
 import { SwingMachine, type SwingKind } from './swing';
-import { AIM, BOW, GUARD, MOVE, SKILL, STAMINA, WEAPONS } from './tuning';
+import { AIM, BOW, GUARD, HARD_TARGET, MOVE, SKILL, STAMINA, STEADY, WEAPONS } from './tuning';
 import { ViewModel, type ViewState } from './viewmodel';
 
 /** Durée pendant laquelle un appui trop précoce reste valable. */
@@ -46,7 +46,8 @@ export class Hero implements PlayerSystem {
   private readonly rig: CameraRig;
   private readonly view: ViewModel;
   private readonly interactor: Interactor;
-  private readonly off: () => void;
+  private readonly off: (() => void)[] = [];
+  private sitting = false; private seat = 0; private readonly seatAt = new THREE.Vector3();
 
   /* attaque */
   private queued: SwingKind | null = null;
@@ -64,6 +65,7 @@ export class Hero implements PlayerSystem {
   private mercy = 0;
   private nearWall = false;
   private wallIn = 0;
+  private steady = 1;
   private lookX = 0;
   private lookY = 0;
 
@@ -79,18 +81,19 @@ export class Hero implements PlayerSystem {
     this.rig = new CameraRig(ctx);
     this.view = new ViewModel(ctx);
     this.interactor = new Interactor(ctx);
-    this.striker = new Striker(ctx, { contact: (f, k, c) => this.contact(f, k, c), clang: () => this.clang() });
+    this.striker = new Striker(ctx, { contact: (f, k, c, foe) => this.contact(f, k, c, foe), clang: () => this.clang() });
     this.arrows = new Arrows(ctx, (h) => this.arrowHit(h));
     this.anvil = new AnvilStrike(ctx, () => { this.shake(0.75); ctx.bus.emit('hitstop', { ms: 60 }); });
-    this.off = ctx.bus.on('shake', (e) => this.rig.shake(e.power));
+    this.off.push(ctx.bus.on('shake', (e) => this.rig.shake(e.power)), ctx.bus.on('hero:gesture', (e) => this.view.act(e.what)), ctx.bus.on('hero:sit', () => { this.sitting = true; this.seatAt.copy(this.position); }));
     this.viewState = {
       swing: this.swing, guardUp: false, guardDir: 'left', running: false, pace: 0, stride: 0, lookX: 0, lookY: 0,
-      drawing: false, draw: 0, vy: 0, lowered: false, nearWall: false, flaming: false, boosted: false,
+      drawing: false, draw: 0, vy: 0, lowered: false, bare: false, nearWall: false, flaming: false, boosted: false,
     };
   }
 
   get stamina(): number { return this.breath.value; }
   set stamina(v: number) { this.breath.value = clamp(v, 0, this.breath.max); }
+  get draw(): number { return this.bow.draw; }
   get exhausted(): boolean { return this.breath.exhausted; }
 
   /* --- commandes du jeu --- */
@@ -142,14 +145,14 @@ export class Hero implements PlayerSystem {
     this.breath.setMax(st.maxStamina); this.hp = Math.min(this.hp, st.maxHp);
 
     const active = this.control && this.alive;
-    this.look(active);
+    this.look(active, dt);
     this.timers(dt);
     if (active && this.combat) { this.defend(dt, st); this.dodge(); this.useSkill(st); this.attack(dt, st); }
     else if (active && this.input.take('space') && this.move.canJump()) this.move.jump();
     if (active && this.combat && this.input.take('jump') && this.move.canJump() && this.pay(STAMINA.jump)) this.move.jump();
     this.advanceSwing(dt, st);
     this.walk(dt, st, active);
-    this.placeEye();
+    this.settle(dt); this.placeEye();
     if (this.combat && this.alive) this.striker.update(this.swing, w, st, this.power(), this.eye, this.yaw, this.pitch);
     this.anvil.update(dt, this.position, this.yaw, st.damage * this.power());
     this.arrows.update(dt);
@@ -158,9 +161,18 @@ export class Hero implements PlayerSystem {
     this.interactor.update(active && !this.combat, this.position, active && !this.combat && this.input.take('use'));
     this.present(dt, st);
   }
-  private look(active: boolean): void {
+  /** Pendant l'arrêt sur image d'un impact, la marche continue : seuls l'arme et les ennemis se figent. */
+  coast(dt: number): void {
+    if (!this.id || !this.alive || dt <= 0 || this.move.dodge > 0) return;
+    this.move.update(dt, this.intent, this.yaw);
+    this.placeEye();
+    this.rig.update(dt, this.move, this.eye, this.yaw, this.pitch, this.alive);
+  }
+  private look(active: boolean, dt: number): void {
+    const striking = this.swing.busy && this.swing.phase !== 'recover';
+    this.steady += ((striking ? STEADY.strike : this.guard.up ? STEADY.guard : 1) - this.steady) * (1 - Math.exp(-STEADY.blend * dt));
     const i = this.input, zoom = this.bow.drawing ? 1 - 0.18 * this.bow.draw : 1;
-    const k = active ? MOVE.lookScale * this.ctx.settings.sensitivity * zoom : 0;
+    const k = active ? MOVE.lookScale * this.ctx.settings.sensitivity * zoom * this.steady : 0;
     this.lookX = i.lookX * k; this.lookY = i.lookY * k;
     i.lookX = i.lookY = 0;
     this.yaw -= this.lookX;
@@ -173,7 +185,12 @@ export class Hero implements PlayerSystem {
     if (this.skill.active > 0) { this.skill.active -= dt; if (this.skill.active <= 0) this.endRally(); }
     else this.skill.cooldown = Math.max(0, this.skill.cooldown - dt);
   }
-  private placeEye(): void { this.eye.set(this.position.x, this.move.smoothY + MOVE.eyeHeight, this.position.z); }
+  private placeEye(): void { this.eye.set(this.position.x, this.move.smoothY + MOVE.eyeHeight - this.seat * 0.6, this.position.z); }
+  /** Assis : le regard descend, le premier pas relève. */
+  private settle(dt: number): void {
+    if (this.sitting && (this.combat || Math.hypot(this.position.x - this.seatAt.x, this.position.z - this.seatAt.z) > 0.04)) this.sitting = false;
+    this.seat += ((this.sitting ? 1 : 0) - this.seat) * (1 - Math.exp(-5 * dt));
+  }
   private power(): number { return this.breath.free ? SKILL.rallyDamage : 1; }
 
   /** Dépense si le héros a du souffle, sinon signale le refus. */
@@ -334,7 +351,7 @@ export class Hero implements PlayerSystem {
     const w = WEAPONS.sifa, time = BOW.drawTime * (st.swingTime > 0 ? st.swingTime / w.time : 1);
     if (this.queued === 'cut' && this.bow.ready && !this.swing.busy && this.move.dodge <= 0) {
       this.queued = null; this.lower();
-      this.bow.begin(time); this.view.startDraw(time);
+      this.bow.begin(time); this.ctx.bus.emit('player:draw', { time });
     }
     const power = this.bow.update(dt, this.input.attack);
     if (power < 0) return;
@@ -355,30 +372,40 @@ export class Hero implements PlayerSystem {
     const hit: OutgoingHit = { amount: h.damage, dir: h.dir, kind: 'arrow', point: h.point, push: h.push, source: 'hero', crit: h.head, burn: this.ctx.stats().flaming ? 3 : undefined };
     h.foe.takeHit(hit);
     const killed = !h.foe.alive;
-    if (h.head || killed) this.ctx.bus.emit('hitstop', { ms: 40 });
+    // Plein arc : le trait cloue ; de près, il arrête net.
+    this.ctx.bus.emit('hitstop', { ms: h.head || killed ? 52 : 24 });
     return killed;
   }
   private advanceSwing(dt: number, st: HeroStats): void {
     const m = this.swing, w = WEAPONS[this.id ?? st.hero];
     if (!m.busy) return;
     if (!m.committed) { const d = this.mouse(AIM.swingPixels); if (d) m.redirect(d); }
-    if (!m.advance(dt)) return;
+    const before = m.phase, engaged = m.advance(dt), thrust = m.kind === 'thrust';
+    if (before === 'windup' && m.phase === 'active') {
+      // La lame part : le corps et la vue partent avec elle, pas au moment du clic.
+      this.rig.swing(m.dir, thrust ? 0.5 : w.heavy ? 1.9 : 1.15);
+      const step = thrust ? 3 : w.heavy ? 1.9 : 1.2;
+      if (this.input.forward >= 0 && this.move.grounded) this.move.shove(-Math.sin(this.yaw) * step, -Math.cos(this.yaw) * step);
+    }
+    if (!engaged) return;
     this.lastDir = m.dir;
-    const thrust = m.kind === 'thrust', vertical = m.dir === 'up' || m.dir === 'down';
+    const vertical = m.dir === 'up' || m.dir === 'down';
     this.striker.begin(this.riposte > 0, this.yaw);
     this.riposte = 0;
-    this.view.swing(m); this.rig.swing(m.dir, thrust ? 0.4 : w.heavy ? 1.5 : 0.9);
-    // Le poids du corps accompagne la lame.
-    const step = thrust ? 2.6 : w.heavy ? 1.4 : 0.9;
-    if (this.input.forward >= 0 && this.move.grounded) this.move.shove(-Math.sin(this.yaw) * step, -Math.cos(this.yaw) * step);
+    this.view.swing(m); this.rig.windup(m.dir, thrust ? 0.4 : w.heavy ? 1.5 : 0.9);
     this.ctx.bus.emit('player:swing', { dir: m.dir, kind: thrust ? 'thrust' : w.heavy ? 'heavy' : 'light', chain: m.chain });
     this.spend(thrust ? w.thrustCost : vertical ? w.verticalCost : w.sideCost);
   }
-  private contact(first: boolean, killed: boolean, crit: boolean): void {
-    const w = WEAPONS[this.id ?? 'brenna'];
-    if (first) this.view.impact(this.swing.dir, w.heavy ? 1.3 : 0.9);
+  private contact(first: boolean, killed: boolean, crit: boolean, foe: Foe): void {
+    const w = WEAPONS[this.id ?? 'brenna'], hard = !killed && foe.height >= HARD_TARGET.height;
+    // Un coup fatal traverse ; une carrure de fonte arrête la lame.
+    this.swing.bite(w.bite * (first ? 1 : 0.45) * (hard ? HARD_TARGET.bite : killed ? 0.7 : 1), w.biteRate);
+    if (first) {
+      const power = (w.heavy ? 1.5 : 1) * (crit ? 1.25 : 1) * (hard ? 1.2 : 1);
+      this.view.impact(this.swing.dir, power); this.rig.impact(this.swing.dir, power);
+    }
     this.shake((first ? w.shake : w.shake * 0.35) * (crit ? 1.4 : 1));
-    if (first) this.ctx.bus.emit('hitstop', { ms: Math.min(80, w.hitstop * (killed || crit ? 1.25 : 1)) });
+    if (first) this.ctx.bus.emit('hitstop', { ms: Math.min(105, w.hitstop * (killed || crit ? 1.45 : 1)) });
   }
   private clang(): void { this.view.clang(this.swing.dir); this.shake(0.25); this.ctx.bus.emit('hitstop', { ms: 40 }); }
 
@@ -401,14 +428,14 @@ export class Hero implements PlayerSystem {
       probe.set(this.eye.x - Math.sin(this.yaw) * c, this.eye.y - 0.2, this.eye.z - Math.cos(this.yaw) * c);
       this.nearWall = !this.ctx.level().lineOfSight(this.eye, probe);
     }
-    this.rig.update(dt, this.move, this.eye, this.yaw, this.pitch, this.intent.strafe, this.bow.draw, this.alive, BOW.zoom);
+    this.rig.update(dt, this.move, this.eye, this.yaw, this.pitch, this.alive);
     const v = this.viewState, m = this.move;
     v.guardUp = this.guard.up; v.guardDir = this.guard.dir; v.running = m.running; v.pace = m.pace; v.stride = m.stride;
     v.lookX = this.lookX; v.lookY = this.lookY; v.drawing = this.bow.drawing; v.draw = this.bow.draw; v.vy = this.velocity.y;
-    v.lowered = !this.combat || !this.alive; v.nearWall = this.nearWall; v.flaming = st.flaming; v.boosted = this.breath.free;
+    v.lowered = !this.alive; v.bare = !this.combat; v.nearWall = this.nearWall; v.flaming = st.flaming; v.boosted = this.breath.free;
     this.view.update(dt, v);
   }
   dispose(): void {
-    this.off(); this.input.dispose(); this.arrows.dispose(); this.anvil.dispose(); this.view.dispose();
+    for (const f of this.off) f(); this.input.dispose(); this.arrows.dispose(); this.anvil.dispose(); this.view.dispose();
   }
 }

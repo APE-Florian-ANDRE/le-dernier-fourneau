@@ -88,11 +88,14 @@ export const SPECS: Record<FoeKind, FoeSpec> = {
     },
   },
   sonneur: {
-    model: 'f_sonneur', name: 'Vorgar, le Sonneur', hp: 620, radius: 0.75, height: 2.9, mass: 7,
-    walk: 1.7, run: 3, turn: 3.6, ring: 3, rest: [0.7, 1.3], poise: Infinity, staggerK: 0.6, fearK: 0, clipWalk: 1.4, clipRun: 2.8,
+    model: 'f_sonneur', name: 'Vorgar, le Sonneur', hp: 2800, radius: 1.05, height: 2.9, mass: 7,
+    walk: 1.7, run: 3, turn: 3.6, ring: 3, rest: [0.7, 1.3], poise: Infinity, staggerK: 1, fearK: 0, clipWalk: 1.4, clipRun: 2.8,
     attacks: {
       battant: melee({ name: 'battant', windup: 0.9, recover: 0.8, range: 3, reach: 3.5, damage: 20, kind: 'heavy', dirs: [3, 1, 3, 3], lunge: 2.4 }),
       cercle: melee({ name: 'cercle', shape: 'ring', clip: 'Attack_B', kind: 'spin', windup: 1.1, recover: 1.1, range: 3.8, reach: 4, damage: 28, dirs: [0, 0, 1, 0], lunge: 0, unblockable: true }),
+      // Phase 2 : il fonce en ligne droite. Phase 3 : la masse retombe après le cercle.
+      charge: melee({ name: 'charge', shape: 'leap', kind: 'leap', windup: 1, recover: 1.5, min: 4.2, range: 9.5, reach: 8, damage: 24, dirs: [0, 1, 0, 0], lunge: 0, unblockable: true }),
+      masse: melee({ name: 'masse', shape: 'slam', clip: 'Attack_B', kind: 'slam', windup: 0.95, recover: 1.5, range: 9, reach: 2.7, damage: 26, dirs: [1, 0, 0, 0], lunge: 0, unblockable: true }),
       cloche: melee({ name: 'cloche', shape: 'bell', clip: 'Stagger', kind: 'area', windup: 2.6, recover: 1, range: 99, reach: 10, damage: 6, dirs: [1, 0, 0, 0], lunge: 0, impactAt: 0.9, unblockable: true }),
     },
   },
@@ -123,11 +126,20 @@ export const PACK = {
 export const BOSS = {
   calls: [0.66, 0.33] as const, called: 4,
   /** Dégâts à infliger pendant la sonnerie pour l'interrompre (multipliés par la dureté). */
-  bellBreak: 42, bellBreakStagger: 2.4,
+  bellBreak: 90, bellBreakStagger: 3.2,
+  /** Part des dégâts de l'arsenal comptée contre la cloche : c'est au héros de la briser. */
+  bellArsenal: 0.3,
+  /** Dégâts reçus multipliés pendant une ouverture. */
+  openDamage: 1.35,
+  /** Seuls la parade, la cloche brisée et le Coup d'enclume l'arrêtent ; ce dernier pas plus souvent que cela (s). */
+  staggerEvery: 7,
+  chargeEvery: [Infinity, 11, 9] as const, chargeTime: 0.62, chargeWidth: 2.3, chargeHit: 1.3,
+  /** Mort : instant où le corps touche le sol, puis silence avant l'aube. */
+  fallAt: 2.15, silence: 4.6, corpse: 14,
   /** Étourdissement si la sonnerie aboutit. */
   daze: 1.1,
   /** Intervalles par phase : coup circulaire, cloche (Infinity : jamais hors appel). */
-  ringEvery: [13, 9, 6.5] as const, bellEvery: [Infinity, 24, 18] as const,
+  ringEvery: [14, 12, 10] as const, bellEvery: [Infinity, 32, 26] as const,
   /** Nombre de coups enchaînés et facteur d'armement par phase. */
   combo: [1, 2, 3] as const, tempo: [1, 0.9, 0.8] as const,
 };

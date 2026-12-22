@@ -11,7 +11,7 @@ const BURN = 3;
 
 export interface StrikeHooks {
   /** Premier contact du coup, puis contacts suivants. */
-  contact(first: boolean, killed: boolean, crit: boolean): void;
+  contact(first: boolean, killed: boolean, crit: boolean, foe: Foe): void;
   clang(): void;
 }
 
@@ -63,7 +63,7 @@ export class Striker {
       dir: m.dir, kind: thrust ? 'thrust' : w.heavy ? 'heavy' : 'light', point, push, source: 'hero',
       stagger: w.stagger > 0 && !thrust ? w.stagger : undefined, burn: st.flaming ? BURN : undefined, crit: this.riposte,
     });
-    this.hooks.contact(first, !f.alive, this.riposte);
+    this.hooks.contact(first, !f.alive, this.riposte, f);
   }
   /** La pointe rencontre la pierre. */
   private wall(m: SwingMachine, w: WeaponTuning, reach: number, eye: THREE.Vector3, yaw: number, pitch: number): void {

@@ -4,7 +4,7 @@ import { h, key } from '../dom';
 import { commands } from '../names';
 
 type NumKey = 'volume' | 'music' | 'sensitivity' | 'fov';
-type BoolKey = 'damageNumbers' | 'safeColors' | 'swapMouse';
+type BoolKey = 'damageNumbers' | 'safeColors' | 'swapMouse' | 'sway';
 
 export function settingsScreen(env: ScreenEnv): ScreenView {
   const s = env.ctx.settings;
@@ -59,7 +59,8 @@ export function settingsScreen(env: ScreenEnv): ScreenView {
           slider('Volume général', 'volume', 0, 1, 0.05, pct),
           slider('Musique', 'music', 0, 1, 0.05, pct),
           h('h2', null, 'Confort'),
-          choice('Secousses', null, 'shake', [[0, 'Aucune'], [0.5, 'Réduites'], [1, 'Pleines']]),
+          toggle('Balancement de la marche', 'Laissez coupé si la vue vous donne la nausée', 'sway'),
+          choice('Secousses', 'La vue tressaille aux impacts', 'shake', [[0, 'Aucune'], [0.5, 'Réduites'], [1, 'Pleines']]),
           choice('Sang', null, 'blood', [['off', 'Aucun'], ['reduced', 'Réduit'], ['full', 'Plein']]),
           toggle('Dégâts chiffrés', 'Affiche la valeur de chaque coup', 'damageNumbers'),
           toggle('Couleurs contrastées', 'Remplace rouge et ambre par jaune et bleu', 'safeColors')),

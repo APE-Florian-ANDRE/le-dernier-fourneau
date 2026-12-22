@@ -5,28 +5,32 @@ export interface Hearth { x: number; y: number; z: number; power: number; reach:
 interface Slot { light: THREE.PointLight; at: Hearth | null; want: Hearth | null; k: number; phase: number }
 const eye = new THREE.Vector3(), fwd = new THREE.Vector3();
 export class LightPool {
-  readonly group = new THREE.Group(); private slots: Slot[] = []; private score: Float32Array; private wait = 0;
+  readonly group = new THREE.Group(); private slots: Slot[] = []; private score: Float32Array; private picked: Uint8Array; private wait = 0;
   /** Puissance d'ensemble, baissée à l'aube. */ level = 1;
   constructor(count: number, private hearths: readonly Hearth[]) {
-    this.score = new Float32Array(hearths.length);
+    this.score = new Float32Array(hearths.length); this.picked = new Uint8Array(hearths.length);
     for (let i = 0; i < count; i++) { const l = new THREE.PointLight(0xff8a3c, 0, 14, 2); this.group.add(l); this.slots.push({ light: l, at: null, want: null, k: 0, phase: i * 2.3 }); }
   }
   private choose(cam: THREE.Camera): void {
-    cam.getWorldPosition(eye); cam.getWorldDirection(fwd); const { hearths, score, slots } = this;
+    cam.getWorldPosition(eye); cam.getWorldDirection(fwd); const { hearths, score, slots, picked } = this;
     for (let i = 0; i < hearths.length; i++) {
       const h = hearths[i], dx = h.x - eye.x, dz = h.z - eye.z, d = Math.sqrt(dx * dx + dz * dz) + 0.01, front = (dx * fwd.x + dz * fwd.z) / d;
       score[i] = Math.max(0, d - h.reach * 0.5) * (front > -0.1 ? 1 : 1.7);
       for (const s of slots) if (s.at === h) score[i] -= 2;
     }
-    for (const s of slots) s.want = null;
+    // Les meilleurs foyers sont marqués ; une lumière déjà bien placée ne bouge pas.
+    picked.fill(0);
     for (let n = 0; n < slots.length; n++) {
-      let b = -1; for (let i = 0; i < score.length; i++) if (score[i] < 1e8 && (b < 0 || score[i] < score[b])) b = i;
-      if (b < 0) break; score[b] = 1e9; const h = hearths[b];
-      let s: Slot | null = null; for (const o of slots) if (o.at === h) s = o;
-      if (s) s.want = h; else for (const o of slots) if (!o.want && !this.chosenLater(o)) { o.want = h; break; }
+      let b = -1; for (let i = 0; i < score.length; i++) if (!picked[i] && (b < 0 || score[i] < score[b])) b = i;
+      if (b >= 0) picked[b] = 1;
+    }
+    for (const s of slots) { s.want = null; if (!s.at) continue; const i = hearths.indexOf(s.at); if (picked[i]) { s.want = s.at; picked[i] = 0; } }
+    for (let i = 0, k = 0; i < hearths.length; i++) {
+      if (!picked[i]) continue;
+      while (k < slots.length && slots[k].want) k++;
+      if (k < slots.length) slots[k].want = hearths[i];
     }
   }
-  private chosenLater(o: Slot): boolean { return !!o.at && this.score[this.hearths.indexOf(o.at)] >= 1e8 && o.want === o.at; }
   update(dt: number, time: number, cam: THREE.Camera): void {
     if ((this.wait -= dt) <= 0) { this.wait = 0.3; this.choose(cam); }
     for (const s of this.slots) {

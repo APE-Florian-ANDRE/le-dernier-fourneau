@@ -29,15 +29,17 @@ export class Reticle {
   private block = svg('ret block', '<path d="M-48-48A68 68 0 0 1 48-48"/>');
   private wounds = [0, 1, 2, 3].map(() => svg('ret wound', '<path d="M-34-86A92 92 0 0 1 34-86L22-74A76 76 0 0 0-22-74z"/>'));
   private woundAt = 0;
+  /** Arc : quatre repères se resserrent sur le point de visée à mesure que la corde se tend. */
+  private pull = svg('ret pull', '<path d="M0-34V-20M34 0H20M0 34V20M-34 0H-20"/>'); private pullAt = -1; private pullFull: FlagCell; private pullOn: OpacityCell;
   private riposte = h('div', { class: 'riposte' }, 'Paré, ripostez');
   private breath: ScaleCell; private tired: FlagCell; private guardOn: FlagCell; private sharp: FlagCell;
   private guardDir: Dir | '' = ''; private guardTime = 9; private near = [0, 0, 0, 0];
 
   constructor(private ctx: Ctx, private pj: Projector, private threats: ThreatBook) {
     const b = h('i', { class: 'fill' });
-    this.el = h('div', { class: 'reticle' }, this.slash, this.guard, this.block, ...this.incoming, ...this.wounds, this.parry, this.dot,
+    this.el = h('div', { class: 'reticle' }, this.slash, this.guard, this.block, this.pull, ...this.incoming, ...this.wounds, this.parry, this.dot,
       h('div', { class: 'breath' }, b), this.riposte);
-    this.breath = new ScaleCell(b);
+    this.breath = new ScaleCell(b); this.pullFull = new FlagCell(this.pull, 'full'); this.pullOn = new OpacityCell(this.pull);
     this.tired = new FlagCell(this.el, 'is-tired'); this.guardOn = new FlagCell(this.guard, 'on'); this.sharp = new FlagCell(this.guard, 'sharp');
     ctx.bus.on('player:swing', (e) => {
       if (e.kind === 'arrow' || e.kind === 'thrust') { burst(this.dot, [{ transform: 'scale(3.2)', opacity: 0.4 }, { transform: 'scale(1)', opacity: 1 }], 200); return; }
@@ -74,6 +76,10 @@ export class Reticle {
     this.guardOn.set(g.up);
     this.sharp.set(g.up && this.guardTime <= s.parryWindow);
     this.tired.set(p.exhausted);
+    if (p.draw !== this.pullAt) {
+      this.pullAt = p.draw; this.pullOn.set(p.draw > 0 ? 0.45 + 0.55 * p.draw : 0); this.pullFull.set(p.draw > 0.97);
+      this.pull.style.transform = `scale(${(2.1 - 1.2 * p.draw).toFixed(3)})`;
+    }
     if (p.exhausted) this.breath.set(p.stamina / 25);
     const n = this.near;
     n[0] = n[1] = n[2] = n[3] = 0;

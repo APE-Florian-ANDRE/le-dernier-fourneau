@@ -1,7 +1,7 @@
 /** Direction de nuit : vagues, répits, chef, aube. */
 import type * as THREE from 'three';
 import type { Ctx, Foe, FoeKind, GateId, NightDirector, NightSpec } from '../core/types';
-import { SPECS } from './specs';
+import { BOSS, SPECS } from './specs';
 
 export const PACE = {
   /** Mise en place avant la première vague, puis répit entre deux vagues. */
@@ -26,7 +26,7 @@ export class Director implements NightDirector {
   private queue: Entry[] = []; private head = 0;
   private gates: GateId[] = []; private turn = 0;
   private gateFree: Record<GateId, number> = { col: 0, galerie: 0, corniche: 0 };
-  private boss: Foe | null = null; private won = false;
+  private boss: Foe | null = null; private won = false; private silence = -1;
 
   constructor(private ctx: Ctx) {}
 
@@ -50,7 +50,7 @@ export class Director implements NightDirector {
     this.t += dt;
     if (this.state === 'respite') this.respite(n);
     else if (this.state === 'wave') this.fight(n);
-    else if (this.state === 'boss') { if (this.boss && !this.boss.alive) this.dawn(); }
+    else if (this.state === 'boss') this.duel(dt);
     else this.sunrise();
   }
 
@@ -94,10 +94,18 @@ export class Director implements NightDirector {
   }
 
   private callBoss(n: NightSpec, kind: FoeKind): void {
-    this.state = 'boss'; this.t = 0;
+    this.state = 'boss'; this.t = 0; this.silence = -1;
     const g = this.usable(['col'])[0], at = (g && this.ctx.level().gates[g]?.[0]) ?? this.ctx.level().spawn.position;
     this.boss = this.ctx.foes().spawn(kind, at, n.hardness);
     this.ctx.bus.emit('boss:start', { foe: this.boss, name: SPECS[kind].name });
+  }
+
+  /** Chef à terre : tous les Sourds se figent, le temps que le corps tombe et que la cloche se taise. */
+  private duel(dt: number): void {
+    if (!this.boss || this.boss.alive) return;
+    if (this.silence < 0) { this.silence = BOSS.silence; for (const f of this.ctx.foes().list) if (f.alive) f.stagger(BOSS.silence * 2); }
+    this.silence -= dt;
+    if (this.silence <= 0) this.dawn();
   }
 
   private dawn(): void {

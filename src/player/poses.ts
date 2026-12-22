@@ -68,20 +68,34 @@ export const GUARDS: Record<Dir, Pose> = {
   left: blade([-0.2, -0.32, -0.62], [-0.16, 1, -0.16], [-0.7, 0, -0.7]),
   right: blade([0.34, -0.32, -0.62], [0.12, 1, -0.16], [0.7, 0, -0.7]),
 };
-export const SHIELD_IDLE = facing([-0.46, -0.42, -0.74], [-0.45, 0.1, -0.9], [0.12, 1, 0.1]);
-export const SHIELD_AWAY = facing([-0.56, -0.5, -0.68], [-0.7, 0.1, -0.7], [0.2, 1, 0.1]);
+/**
+ * Objets tenus de la main gauche. Règle : rien ne passe devant le point de visée, ni la planche, ni le bras.
+ * Bouclier : 0,62 m sur 0,83 m, poignée au centre.
+ */
+export const SHIELD_IDLE = facing([-0.52, -0.52, -0.62], [-0.9, 0.16, -0.4], [0.16, 1, 0.12]);
+export const SHIELD_AWAY = facing([-0.5, -0.47, -0.5], [-0.95, 0.1, -0.28], [0.15, 1, 0.2]);
 export const SHIELD_GUARDS: Record<Dir, Pose> = {
-  up: facing([-0.06, 0.3, -0.82], [0, 0.55, -0.85], [0, 1, 0]),
-  down: facing([-0.06, -0.47, -0.78], [0, -0.35, -0.95], [0, 1, 0]),
-  left: facing([-0.46, -0.12, -0.8], [-0.55, 0, -0.85], [0, 1, 0]),
-  right: facing([0.4, -0.12, -0.84], [0.5, 0, -0.87], [0, 1, 0]),
+  up: facing([-0.1, 0.25, -0.5], [0, 0.95, -0.3], [0, 0.3, 0.95]),
+  down: facing([-0.05, -0.46, -0.66], [0, -0.14, -1], [0, 1, 0]),
+  left: facing([-0.36, -0.2, -0.66], [-0.5, 0.04, -0.86], [0.05, 1, 0]),
+  right: facing([0.36, -0.22, -0.68], [0.5, 0.04, -0.86], [-0.05, 1, 0]),
 };
-/** Arc : la corde (+Z du modèle) revient vers l'œil. */
-export const BOW_IDLE = facing([-0.24, -0.27, -0.66], [0.25, 0.1, 0.95], [0.5, 0.85, -0.1]);
-export const BOW_AIM = facing([-0.03, -0.13, -0.72], [0.03, 0, 1], [0.3, 1, 0]);
-export const BOW_AWAY = facing([-0.42, -0.36, -0.62], [0.5, 0.1, 0.85], [0.75, 0.7, 0]);
-/** Main de corde, arc au repos de tir puis entièrement bandé. */
-export const STRING_REST = blade([0.0, -0.13, -0.52], [0, 0, -1], [0, 1, 0]);
-export const STRING_FULL = blade([0.07, -0.13, -0.2], [-0.04, 0.0, -1], [0, 1, 0]);
+/** Coude gauche, repère caméra : l'avant-bras vient toujours du bas du cadre. */
+export const SHIELD_ELBOW: Record<Dir | 'idle', V> = {
+  idle: [-0.52, -0.62, -0.16], up: [-0.17, 0, -0.42], down: [-0.2, -0.72, -0.24], left: [-0.42, -0.6, -0.26], right: [0.08, -0.62, -0.34],
+};
+/** Arc : la corde (+Z du modèle) revient vers l'épaule. Incliné, il laisse le centre libre. */
+export const BOW_IDLE = facing([-0.3, -0.33, -0.6], [0.22, 0.12, 0.95], [-0.3, 0.9, -0.32]);
+export const BOW_AIM = facing([-0.05, -0.21, -0.66], [0.02, 0.02, 1], [0.66, 0.75, 0]);
+export const BOW_AWAY = facing([-0.42, -0.4, -0.56], [0.5, 0.1, 0.85], [-0.5, 0.85, -0.2]);
+export const BOW_ELBOW: V = [-0.36, -0.56, -0.24];
+export const STRING_ELBOW: V = [0.36, -0.42, 0.1];
+/** Mains nues, au village : poing droit ; le gauche est son miroir. */
+export const FIST = {
+  rest: facing([0.25, -0.3, -0.5], [-0.25, 0, -1], [-0.18, 1, -0.2]), reach: facing([0.07, -0.13, -0.64], [-0.2, 0, -1], [-0.75, 0.6, -0.1]),
+  warm: facing([0.13, -0.15, -0.56], [-0.1, 0, -1], [-0.85, 0.5, 0]), drink: facing([0.055, -0.15, -0.36], [-0.3, 0, -1], [-0.1, 1, 0.25]),
+  forge: facing([0.24, -0.2, -0.5], [0, 0, -1], [0.1, 0.85, -0.5]), raised: facing([0.24, 0.06, -0.48], [0, 0, -1], [0.12, 0.95, 0.3]), struck: facing([0.12, -0.3, -0.58], [0, 0, -1], [-0.12, 0.05, -1]),
+};
+export const FIST_ELBOW: V = [0.36, -0.56, -0.08];
 /** Deuxième main sur le manche du marteau, le long de la poignée. */
-export const HAFT_GRIP = 0.34;
+export const HAFT_GRIP = 0.21;

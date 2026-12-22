@@ -1,0 +1,75 @@
+/** Plan de Val-Tison : place au centre, portail au nord, maisons en couronne. */
+import * as THREE from 'three';
+import type { Surface } from '../../core/types';
+import { Solids } from '../build/collide';
+import { fbm3, noise3, smooth } from '../tex/noise';
+
+export const HALF = 33, RING = 28.6;
+export const HEARTH = { x: 0, z: 1.5 }, PORTAL = { x: 0, z: -26.6 };
+export interface House { x: number; z: number; w: number; d: number; ry: number; wall: number; kind: 0 | 1 | 2; smoke: boolean }
+const toward = (x: number, z: number, turn = 0) => Math.atan2(-x, HEARTH.z - z) + turn;
+const house = (x: number, z: number, w: number, d: number, wall: number, kind: 0 | 1 | 2, smoke: boolean, turn = 0): House => ({ x, z, w, d, ry: toward(x, z, turn), wall, kind, smoke });
+export const HOUSES: readonly House[] = [
+  house(-18.5, -8.5, 8, 6, 3, 0, true, 0.12), house(-20.5, 5.5, 7, 6, 3.4, 1, true), house(-13.5, 18.5, 8.4, 6, 2.9, 2, true, -0.15),
+  house(14.5, 17.5, 8, 6.4, 3.2, 1, true, 0.18), house(20.5, 5, 7.4, 6, 3, 2, true), house(-10.6, -19.4, 6.6, 5.4, 2.9, 1, true, 0.1), house(10.8, -20.4, 7, 5.6, 3.3, 0, true, -0.12),
+];
+export const SMITHY = { x: 14.2, z: -7.2, ry: toward(14.2, -7.2), w: 7, d: 5 };
+export const WAGON = { x: -11.4, z: 0.6, ry: 1.15 }, CHEST = { x: -9.3, z: -1, ry: 1.3 }, BOARD = { x: -4.6, z: -14.6, ry: 0.5 }, WELL = { x: 7.6, z: 9.8 };
+/** Repère local vers monde (rotation Y de three). */
+export function local(o: { x: number; z: number; ry: number }, lx: number, lz: number): [number, number] {
+  const c = Math.cos(o.ry), s = Math.sin(o.ry); return [o.x + lx * c + lz * s, o.z - lx * s + lz * c];
+}
+export const TREES: readonly (readonly [number, number, number])[] = (() => {
+  const t: [number, number, number][] = [];
+  for (let i = 0; i < 190; i++) {
+    const a = i * 2.39996, r = 30.5 + ((i * 7919) % 100) * 0.27 + noise3(i, 0, 0) * 4, x = Math.sin(a) * r, z = Math.cos(a) * r;
+    if (Math.abs(x) < 6 && z < 0) continue; if (Math.abs(x) < 3.5 && z > 0) continue;
+    t.push([x, z, 0.75 + noise3(i, 5, 0) * 0.75]);
+  }
+  return t;
+})();
+export const INNER_TREES: readonly (readonly [number, number, number])[] = [[-25, -14.5, 1], [-15.8, -1.2, 0.72], [24.6, -3.4, 0.95], [22.6, 13, 1.1], [-24, 13.6, 1.05], [2.8, 24.6, 0.8], [18.5, -16.5, 0.9]];
+export const BARRELS: readonly (readonly [number, number])[] = [[9.4, -9.9], [18.4, -2.2], [-15.6, 9.2], [-16.3, 9.8], [9.8, 15.2]];
+export const NPC_AT = {
+  maud: [...local(SMITHY, -0.6, 3.5)] as [number, number], anselin: [...local(CHEST, 1.5, 0.35)] as [number, number], lise: [...local(BOARD, 1.75, 0.8)] as [number, number], tobin: [3.4, 5.1] as [number, number],
+};
+
+export function heightAt(x: number, z: number): number {
+  const r = Math.hypot(x, z), rise = smooth(18, 29, -z) * Math.exp(-(x * x) / 60) * 1.1;
+  return rise + (fbm3(x * 0.13, 7, z * 0.13, 3) - 0.35) * 0.55 * smooth(23.5, 28, r);
+}
+const PATHS: readonly (readonly [number, number, number, number, number])[] = [[0, 24, 0, 8, 1.7], [0, -5, 0, -30, 1.9], ...HOUSES.map((h) => { const [a, b] = local(h, 0, h.d / 2); return [a, b, a * 0.25, HEARTH.z + (b - HEARTH.z) * 0.25, 1.15] as const; }), [SMITHY.x, SMITHY.z, 3, 0, 2.4], [WAGON.x, WAGON.z, -3, 0, 2], [BOARD.x, BOARD.z, 0, -13, 1.6]];
+export function snowAt(x: number, z: number): number {
+  let clear = 1 - smooth(7.5, 11, Math.hypot(x - HEARTH.x, z - HEARTH.z));
+  for (const [ax, az, bx, bz, w] of PATHS) {
+    const dx = bx - ax, dz = bz - az, t = Math.min(1, Math.max(0, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz)));
+    clear = Math.max(clear, 1 - smooth(w * 0.5, w * 1.35, Math.hypot(x - ax - dx * t, z - az - dz * t)));
+  }
+  return 0.95 - clear * 0.88 + (fbm3(x * 0.35, 2, z * 0.35, 3) - 0.5) * 0.7;
+}
+export const surfaceAt = (x: number, z: number): Surface => (snowAt(x, z) > 0.5 ? 'snow' : 'stone');
+
+export function solids(): Solids {
+  const s = new Solids(HALF), n = 28;
+  // Ceinture : talus, clôtures et sapins, sans trou
+  for (let i = 0; i < n; i++) { const a = ((i + 0.5) / n) * Math.PI * 2; s.box(Math.sin(a) * (RING + 1.2), Math.cos(a) * (RING + 1.2), 2 * (RING + 1.2) * Math.tan(Math.PI / n) + 1, 2.4, a, 1.6); }
+  for (const h of HOUSES) { s.box(h.x, h.z, h.w + 0.5, h.d + 0.5, h.ry, h.wall + 2.5); const [px, pz] = local(h, h.w / 2 + 0.75, -0.4); s.box(px, pz, 1.1, 2.6, h.ry, 1.3); }
+  const { w, d, ry } = SMITHY, wall = (lx: number, lz: number, a: number, b: number, top: number) => { const [x, z] = local(SMITHY, lx, lz); s.box(x, z, a, b, ry, top); };
+  wall(0, -d / 2, w + 0.4, 0.5, 4); wall(-w / 2, -0.6, 0.5, d - 1.2, 4); wall(w / 2, -0.6, 0.5, d - 1.2, 4); wall(1.7, -1.3, 2.2, 1.7, 4); wall(-w / 2, d / 2, 0.45, 0.45, 3.2); wall(w / 2, d / 2, 0.45, 0.45, 3.2);
+  const [ax, az] = local(SMITHY, 0.9, 1.7); s.circle(ax, az, 0.5, 0.95);
+  s.circle(HEARTH.x, HEARTH.z, 2.35, 1.2); s.circle(WELL.x, WELL.z, 1.25, 2.4);
+  s.box(WAGON.x, WAGON.z, 1.9, 3, WAGON.ry, 1.6); s.box(CHEST.x, CHEST.z, 1.2, 0.8, CHEST.ry, 0.8); s.box(BOARD.x, BOARD.z, 2.4, 0.4, BOARD.ry, 2.6);
+  s.box(PORTAL.x - 3.1, PORTAL.z, 1.8, 1.8, 0, 6); s.box(PORTAL.x + 3.1, PORTAL.z, 1.8, 1.8, 0, 6);
+  for (const [x, z, k] of INNER_TREES) s.circle(x, z, 0.45 * k + 0.15, 5);
+  for (const [x, z] of BARRELS) s.circle(x, z, 0.42, 1);
+  for (const [x, z] of Object.values(NPC_AT)) s.circle(x, z, 0.36, 1.7);
+  for (const [x, z] of BENCHES) s.box(x, z, 1.8, 0.45, benchTurn(x, z), 0.5);
+  return s;
+}
+export const BENCHES: readonly (readonly [number, number])[] = [[-3.6, 3.9], [4.4, -0.6], [-2.6, -2.4]];
+/** Seuils : la porte est décalée du côté opposé à la fenêtre, une maison sur deux. */
+export const doorstep = (i: number): [number, number] => { const h = HOUSES[i]!; return local(h, (i & 1 ? 1 : -1) * h.w * 0.12, h.d / 2 + 0.45); };
+/** Là où ont roulé les billes de Tobin : au pied des murs et des objets, toujours accessibles. */
+export const MARBLES_AT: readonly (readonly [number, number])[] = [[9.3, 10.6], [-13.1, 2.4], [16.9, -1.9], [-6.2, -14.9], [1.6, 23.2]];
+export const benchTurn = (x: number, z: number) => Math.atan2(HEARTH.x - x, HEARTH.z - z);
+export const spawn = new THREE.Vector3(0, 0, 16.5);

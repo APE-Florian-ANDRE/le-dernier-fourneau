@@ -1,0 +1,116 @@
+/** Village vivant : préparatifs, avis, billes, portes, enclume ; et tout ce qui s'y trouve est accessible. */
+import * as THREE from 'three';
+import { describe, expect, it } from 'vitest';
+import { BOON_IDS, BOONS, CONTRACT_IDS, CONTRACTS, DOOR_GIFT, DOORS, doorLine, giftDoor, MARBLES, posted } from '../src/game/errands';
+import { cleanSave, loadSave, type Store } from '../src/game/profile';
+import { createGameProgress } from '../src/game/progress';
+import { emptyLog } from '../src/game/report';
+import { VillageTalk } from '../src/game/village';
+import { flexAt, isString, NOCK } from '../src/player/bowflex';
+import { ViewModel } from '../src/player/viewmodel';
+import { BARRELS, BENCHES, benchTurn, BOARD, doorstep, HEARTH, HOUSES, local, MARBLES_AT, SMITHY, solids, WELL } from '../src/world/village/plan';
+import { mulberry32 } from '../src/core/math';
+import type { Interactable, Screen, Ui } from '../src/core/types';
+import { fakeWorld, flatLevel } from './aide';
+
+function setup() {
+  const { ctx } = fakeWorld(); const map = new Map<string, string>();
+  const store: Store = { getItem: (k) => map.get(k) ?? null, setItem: (k, v) => { map.set(k, v); } };
+  ctx.rng = mulberry32(4);
+  const p = createGameProgress(ctx, store); ctx.stats = () => p.stats();
+  const shown: { s: Screen; d: Record<string, unknown> }[] = [], notes: { title: string; line: string }[] = [];
+  const level = { ...flatLevel(), interactables: [] as Interactable[] }; ctx.level = () => level;
+  const ui = { screen: 'play' as Screen, show: (s: Screen, d?: unknown) => { shown.push({ s, d: (d ?? {}) as Record<string, unknown> }); }, setLoading: () => undefined, update: () => undefined } as Ui;
+  ctx.bus.on('village:note', (e) => { notes.push(e); });
+  const seats: number[] = [];
+  return { ctx, p, store, shown, notes, level, seats, talk: new VillageTalk(ctx, p, ui, () => undefined, (_at, yaw) => { seats.push(yaw); }) };
+}
+type Choice = { choices: string[]; onChoice(i: number): void; text: string };
+
+describe('préparatifs', () => {
+  it('puits, foyer et enclume : une fois par retour, une seule nuit', () => {
+    const { p, talk, notes } = setup(); const base = { ...p.stats() };
+    talk.use('puits'); talk.use('puits'); talk.use('foyer'); expect(p.village.boons).toEqual(['eau', 'chaleur']); expect(notes).toHaveLength(3);
+    expect(p.sharpen(3)).toBe('fil3'); expect(p.sharpen(3)).toBeNull(); expect(p.ready()).toHaveLength(3); expect(p.stats().maxHp).toBe(base.maxHp);
+    p.startRun('brenna'); expect(p.stats().maxHp).toBe(base.maxHp + 6); expect(p.stats().maxStamina).toBe(base.maxStamina + 8); expect(p.stats().damage).toBeCloseTo(base.damage * 1.05); expect(p.ready()).toEqual([]);
+    p.endRun(false, 1); expect(p.stats().maxHp).toBe(base.maxHp); p.startRun('brenna'); expect(p.stats().maxHp).toBe(base.maxHp); p.endRun(false, 1);
+    expect(p.prepare('puits')).toBe(true);
+  });
+  it('les bonus restent modestes', () => { for (const b of BOON_IDS) { const s = { maxHp: 100, maxStamina: 100, damage: 100 } as never as Parameters<(typeof BOONS)['eau']['apply']>[0]; BOONS[b].apply(s); expect(s.maxHp + s.maxStamina + s.damage).toBeLessThanOrEqual(308); } });
+  it('enclume ratée : rien, mais le tour est joué', () => { const { p } = setup(); expect(p.sharpen(0)).toBeNull(); expect(p.village.used).toContain('enclume'); expect(p.village.boons).toEqual([]); });
+});
+
+describe('tableau des avis', () => {
+  it('trois avis distincts, qui changent', () => { for (let t = 0; t < 12; t++) expect(new Set(posted(t)).size).toBe(3); expect(posted(0)).not.toEqual(posted(1)); });
+  it('chaque avis distingue une nuit réussie d’une nuit quelconque', () => {
+    const run = {} as never, log = emptyLog(); const good = { ...log, parried: 5, skills: 4, dodged: 8 }, bad = { ...log, low: 0.1, exhausted: 5 };
+    for (const c of CONTRACT_IDS) { expect(CONTRACTS[c].done(good, run)).toBe(true); expect(CONTRACTS[c].done(bad, run)).toBe(false); }
+  });
+  it('payé à l’aube, gardé en cas de défaite', () => {
+    const { p, talk, shown, ctx } = setup(); talk.use('tableau'); const d = shown.at(-1)!.d as unknown as Choice; expect(d.choices).toHaveLength(4);
+    d.onChoice(0); expect(p.village.contract).toBe('parades');
+    p.startRun('brenna'); expect(p.endRun(false, 1).contract).toMatchObject({ done: false }); expect(p.village.contract).toBe('parades');
+    p.startRun('brenna'); for (let i = 0; i < 5; i++) ctx.bus.emit('player:hurt', { amount: 0, from: new THREE.Vector3(), dir: 'left', result: 'parried' });
+    const before = p.profile.gold, r = p.endRun(true, 1); expect(r.contract).toMatchObject({ done: true, gold: 30 }); expect(p.profile.gold).toBe(before + r.gold + 30); expect(p.village.contract).toBeNull();
+  });
+  it('reclouer un avis', () => { const { p, talk, shown } = setup(); p.accept('talent'); talk.use('tableau'); (shown.at(-1)!.d as unknown as Choice).onChoice(1); expect(p.village.contract).toBeNull(); });
+});
+
+describe('billes, portes et bancs', () => {
+  it('cinq billes ramassées ne reparaissent pas ; Tobin paie une fois', () => {
+    const { p, talk, level, shown } = setup();
+    for (let i = 0; i < MARBLES; i++) level.interactables.push({ id: `bille:${i}`, label: '', position: new THREE.Vector3(), radius: 1, prop: new THREE.Object3D() });
+    const first = level.interactables[0]!; talk.use('bille:0'); expect(first.prop!.visible).toBe(false); expect(level.interactables).toHaveLength(4);
+    talk.use('tobin'); expect((shown.at(-1)!.d as unknown as Choice).choices).toContain('Et tes billes ?');
+    for (let i = 1; i < MARBLES; i++) talk.use(`bille:${i}`); expect(level.interactables).toHaveLength(0);
+    talk.use('tobin'); expect(p.village.freeChests).toBe(1); talk.use('tobin'); expect(p.village.freeChests).toBe(1);
+  });
+  it('une seule porte donne, une fois par retour', () => {
+    const { p, talk } = setup(); p.profile.nightsWon = 2; for (let k = 0; k < 2; k++) for (let i = 0; i < DOORS.length; i++) talk.use(`porte:${i}`);
+    expect(p.profile.gold).toBe(DOOR_GIFT); for (let t = 0; t < 30; t++) expect(giftDoor(t)).not.toBe(5);
+    expect(DOORS).toHaveLength(HOUSES.length); expect(new Set([0, 2, 5].map((n) => doorLine(0, n).line)).size).toBe(3);
+  });
+  it('le banc fait asseoir', () => { const { talk, notes, level, seats } = setup(); level.interactables.push({ id: 'banc:1', label: '', position: new THREE.Vector3(), radius: 1, seat: { at: new THREE.Vector3(1, 0, 2), yaw: 1 } }); talk.use('banc:1'); expect(seats).toEqual([1]); expect(notes).toHaveLength(1); });
+});
+
+describe('sauvegarde du village', () => {
+  it('aller-retour, et données abîmées écartées', () => {
+    const { p, store } = setup(); p.prepare('foyer'); p.sharpen(2); p.accept('souffle'); p.marble(3); p.marble(1); expect(loadSave(store).village).toEqual(p.village); expect(p.village.marbles).toEqual([1, 3]);
+    const { village } = cleanSave({ village: { boons: ['fil3', 'fil1', 'eau', 'eau', 'triche'], used: ['puits', 'x', 4], contract: 'riche', marbles: [0, 0, 9, 'a'], turn: -4 } });
+    expect(village).toMatchObject({ boons: ['fil3', 'eau'], used: ['puits'], contract: null, marbles: [0], turn: 0 });
+    // Une sauvegarde d'avant le village vivant reste valable.
+    expect(cleanSave({ gold: 12, village: { event: null, freeChests: 1 } }).village).toMatchObject({ freeChests: 1, boons: [], marbles: [] });
+  });
+});
+
+describe('plan', () => {
+  it('chaque point d’interaction s’atteint à pied', () => {
+    const s = solids(); s.seal(); const at = new THREE.Vector3();
+    const spots: [string, readonly [number, number], number][] = [
+      ['puits', [WELL.x, WELL.z], 2.5], ['foyer', [HEARTH.x, HEARTH.z], 3.35], ['enclume', local(SMITHY, 0.9, 1.7), 1.5], ['tableau', local(BOARD, -0.7, 0.6), 1.7],
+      ...BENCHES.map((b, i) => [`banc ${i}`, b, 1.15] as [string, readonly [number, number], number]), ...HOUSES.map((_h, i) => [`porte ${i}`, doorstep(i), 1.5] as [string, readonly [number, number], number]), ...MARBLES_AT.map((b, i) => [`bille ${i}`, b, 1.7] as [string, readonly [number, number], number]),
+    ];
+    for (const [name, [x, z], r] of spots) {
+      let ok = false;
+      for (let a = 0; a < 24 && !ok; a++) for (const k of [0.6, 0.9]) { at.set(x + Math.sin(a * 0.262) * r * k, 0, z + Math.cos(a * 0.262) * r * k); const px = at.x, pz = at.z; s.push(at, 0.36); if (Math.hypot(at.x - px, at.z - pz) < 1e-3) ok = true; }
+      expect(ok, name).toBe(true);
+    }
+    for (const [x, z] of BENCHES) { const [sx, sz] = local({ x, z, ry: benchTurn(x, z) }, 0, 0.64); at.set(sx, 0, sz); s.push(at, 0.36); expect(Math.hypot(at.x - sx, at.z - sz)).toBeLessThan(0.03); }
+    // Aucune bille dans un mur ou un tonneau.
+    for (const [i, [x, z]] of MARBLES_AT.entries()) { at.set(x, 0, z); s.push(at, 0.08); expect(Math.hypot(at.x - x, at.z - z), `bille ${i}`).toBeLessThan(1e-3); for (const [bx, bz] of BARRELS) expect(Math.hypot(bx - x, bz - z)).toBeGreaterThan(0.45); }
+  });
+});
+
+describe('arc', () => {
+  it('seul l’arc se déforme : la flèche encochée partage sa géométrie avec celles qui volent', () => {
+    const { ctx } = fakeWorld(), made = new Map<string, THREE.BufferGeometry>();
+    const spawn = ctx.assets.spawn.bind(ctx.assets);
+    ctx.assets.spawn = (id) => { const m = spawn(id), g = made.get(id) ?? new THREE.BoxGeometry(0.02, 1, 0.02); made.set(id, g); m.root.add(new THREE.Mesh(g)); return m; };
+    new ViewModel(ctx).setHero('sifa');
+    expect(made.get('w_arc')!.morphAttributes['position']).toHaveLength(1); expect(made.get('w_fleche')!.morphAttributes['position']).toBeUndefined();
+  });
+  it('la corde part de la main et rejoint les branches ployées', () => {
+    const d = new THREE.Vector3(); expect(isString(0, NOCK.y, NOCK.rest)).toBe(true); flexAt(0, NOCK.y, NOCK.rest, d); expect(d.z).toBeCloseTo(NOCK.draw, 2);
+    flexAt(0, 0.05, 0, d); expect(d.length()).toBe(0); flexAt(0, 0.7, 0.1, d); expect(d.z).toBeGreaterThan(0.1); expect(d.y).toBeLessThan(0);
+  });
+});

@@ -36,7 +36,7 @@ export function cliff(kit: Kit, mat: string, line: readonly (readonly [number, n
       pos.push(k.x + nx * out, y, k.z + nz * out); uv.push(c * step, y);
     }
   }
-  for (let c = 0; c < cols.length - 1; c++) for (let r = 0; r < rows; r++) { const p = c * (rows + 1) + r, s = p + rows + 1; idx.push(p, p + 1, s, s, p + 1, s + 1); }
+  for (let c = 0; c < cols.length - 1; c++) for (let r = 0; r < rows; r++) { const p = c * (rows + 1) + r, s = p + rows + 1; idx.push(p, s, p + 1, p + 1, s, s + 1); }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals();
   kit.add(mat, g);
 }
@@ -79,7 +79,7 @@ export class Mountains {
         if (gap) { const d = Math.abs(Math.atan2(Math.sin(a - gap.angle), Math.cos(a - gap.angle))); y *= mix(0.25, 1, smooth(gap.width * 0.5, gap.width, d)); }
         pos.push(x * r, y - (r0 < 100 ? 22 : 16), z * r);
       }
-      for (let i = 0; i < N; i++) for (let j = 0; j < R; j++) { const p = off + i * (R + 1) + j, s = p + R + 1; idx.push(p, p + 1, s, s, p + 1, s + 1); }
+      for (let i = 0; i < N; i++) for (let j = 0; j < R; j++) { const p = off + i * (R + 1) + j, s = p + R + 1; idx.push(p, s, p + 1, p + 1, s, s + 1); }
       off += (N + 1) * (R + 1);
     }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals();

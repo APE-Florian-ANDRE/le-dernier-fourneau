@@ -1,4 +1,5 @@
 /** Machine à états du jeu : rendu, interface, son et souris remplacés ; héros, Sourds et progression réels. */
+import { NIGHTS } from '../src/foes/nights';
 import * as THREE from 'three';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { GameActions, Screen, Ui } from '../src/core/types';
@@ -79,7 +80,7 @@ describe('machine à états', () => {
   it('tenir jusqu’à l’aube ouvre la nuit suivante', async () => {
     await game.startNight(1);
     for (let i = 0; i < 400 && h.screen !== 'report'; i++) { if (h.screen === 'cards') act().pick((h.data as { cards: Parameters<Game['pick']>[0][] }).cards[0] as Parameters<Game['pick']>[0]); run(0.5); killAll(); }
-    expect(h.data).toMatchObject({ won: true, night: 1, record: true, kills: 43 }); expect(game.progress.profile.nightsWon).toBe(1); run(3); expect(h.moods.at(-1)).toBe('dawn');
+    expect(h.data).toMatchObject({ won: true, night: 1, record: true, kills: NIGHTS[0]!.waves.flatMap((w) => w.groups).reduce((n, x) => n + x.count, 0) }); expect(game.progress.profile.nightsWon).toBe(1); run(3); expect(h.moods.at(-1)).toBe('dawn');
     act().toVillage(); await vi.waitFor(() => expect(game.phase).toBe('village')); await game.startNight(2); expect(game.phase).toBe('night');
     hurt(999); run(4); expect(h.screen).toBe('report');
   });

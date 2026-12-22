@@ -8,6 +8,8 @@ export class TimeWarp {
   private hold = 0;
   private ease = 0;
   private easeLeft = 0;
+  /** Temps volé à la dernière image par l'arrêt sur image, ralenti compris. */
+  stolen = 0;
 
   /** Les demandes simultanées ne s'additionnent pas : la plus longue l'emporte. */
   hitstop(ms: number): void { if (ms > 0) this.stop = Math.max(this.stop, Math.min(HITSTOP_MAX, ms / 1000)); }
@@ -19,7 +21,9 @@ export class TimeWarp {
   step(real: number): number {
     const frozen = Math.min(this.stop, real);
     this.stop -= frozen;
-    return (frozen * FROZEN + (real - frozen)) * this.factor(real);
+    const k = this.factor(real);
+    this.stolen = frozen * (1 - FROZEN) * k;
+    return (frozen * FROZEN + (real - frozen)) * k;
   }
   private factor(real: number): number {
     if (this.hold > 0) { this.hold -= real; return this.scale; }
