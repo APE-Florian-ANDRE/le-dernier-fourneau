@@ -1,0 +1,128 @@
+/* HUD : aucune souris, aucun reflow en jeu. Les éléments animés n'écrivent que transform et opacity. */
+.lf .hud { position: absolute; inset: 0; visibility: hidden; pointer-events: none; contain: strict; font-family: var(--stamp); font-weight: 600; text-shadow: 0 0 .25rem #000, 0 .06rem .1rem #000; }
+.lf.show-hud .hud { visibility: visible; }
+.lf .hud > * { position: absolute; }
+/* Hors de la nuit, seuls l'or, les annonces et l'invite restent. */
+.lf .hud:not(.is-night) :is(.vitals, .kit, .fame, .wave, .boss, .reticle, .chevrons, .warns, .numbers, .guide, .edge) { display: none; }
+.lf .hud.is-night .purse-h { display: none; }
+
+/* Jauges : auge de fonte, contenu en scaleX */
+.lf .bar { position: relative; overflow: hidden; border: .13rem solid var(--iron-4); background: #0a0807; box-shadow: 0 0 0 .1rem #0a0807; }
+.lf .bar i { position: absolute; }
+.lf .bar .fill, .lf .bar .trail { inset: 0; transform-origin: 0 50%; will-change: transform; }
+
+.lf .vitals { left: 2rem; bottom: 1.8rem; width: 21rem; }
+.lf .hp-n { display: flex; align-items: baseline; gap: .4rem; margin-bottom: .2rem; font-variant-numeric: tabular-nums; }
+.lf .hp-n strong { font-size: 2.3rem; font-weight: 700; line-height: 1; }
+.lf .hp-n small { font-size: 1.1rem; color: #ded1bc; }
+.lf .hp-n small::before { content: "/ "; }
+.lf .hp { height: 1.25rem; }
+.lf .hp .fill { background: linear-gradient(rgb(255 255 255 / .2), transparent 45%, rgb(0 0 0 / .25)), var(--hp); }
+.lf .bar .trail { background: #f3dcb4; }
+.lf .st { height: .8rem; width: 82%; margin-top: .4rem; }
+.lf .st .fill { background: var(--breath); }
+.lf .st .mark { top: 0; bottom: 0; width: .16rem; background: #fff; opacity: 0; }
+.lf .is-low .hp-n strong { color: var(--danger); animation: lf-beat .8s ease-in-out infinite alternate; }
+.lf .is-low .hp { border-color: var(--danger); }
+/* Épuisé : cadre, hachures, repère de reprise et phrase. Quatre signes, pas une simple teinte. */
+.lf .tired { position: absolute; left: 0; bottom: calc(100% + .5rem); padding: .2rem .6rem; background: var(--danger); color: #140a06; font-size: 1.1rem; font-weight: 700; text-shadow: none; white-space: nowrap; opacity: 0; transform: translateX(-.6rem); transition: opacity .1s, transform .14s; }
+.lf .is-tired .tired { opacity: 1; transform: none; }
+.lf .is-tired .st { border-color: var(--danger); animation: lf-beat .45s ease-in-out infinite alternate; }
+.lf .is-tired .st .fill { background: repeating-linear-gradient(-55deg, var(--danger) 0 .4rem, #40100a .4rem .75rem); }
+.lf .is-tired .st .mark { opacity: 1; }
+@keyframes lf-beat { to { opacity: .55; } }
+
+.lf .edge { inset: 0; opacity: 0; background: radial-gradient(75% 75% at 50% 50%, transparent 58%, rgb(130 12 4 / .75)); }
+.lf.safe .edge { background: radial-gradient(75% 75% at 50% 50%, transparent 58%, rgb(120 92 0 / .8)); }
+
+.lf .fame { left: 2rem; top: 1.7rem; width: 15rem; }
+.lf .fame-l { font-size: 1.3rem; }
+.lf .xp { height: .6rem; margin-top: .3rem; }
+.lf .xp .fill { background: var(--melt-1); }
+.lf .wave { right: 2rem; top: 1.7rem; display: flex; flex-direction: column; align-items: flex-end; font-variant-numeric: tabular-nums; }
+.lf .wave strong { font-size: 1.3rem; font-weight: 600; }
+.lf .wave span { font-size: 1.05rem; color: #ded1bc; }
+.lf .purse-h { right: 2rem; top: 1.7rem; display: flex; align-items: center; gap: .5rem; padding: .4rem .8rem; background: rgb(13 11 10 / .78); font-size: 1.4rem; font-variant-numeric: tabular-nums; }
+.lf .purse-h .ic { color: var(--melt-1); }
+
+/* Arsenal et compétence */
+.lf .kit { right: 2rem; bottom: 1.8rem; display: flex; align-items: flex-end; gap: 1.1rem; }
+.lf .kit-c { display: flex; flex-direction: column; align-items: flex-end; gap: .4rem; }
+.lf .kit-r { display: flex; gap: .4rem; }
+.lf .slot { position: relative; width: 3.1rem; height: 3.1rem; overflow: hidden; border: .12rem solid var(--iron-4); background: rgb(24 21 19 / .9); }
+.lf .slot.g { width: 2.4rem; height: 2.4rem; border-radius: .8rem .8rem .1rem .1rem; }
+.lf .slot.empty { border: .1rem dashed rgb(141 127 114 / .6); background: rgb(13 11 10 / .4); }
+.lf .slot-i { position: absolute; inset: .25rem .4rem .6rem; display: block; color: var(--bone); }
+.lf .slot-i .ic { display: block; width: 100%; height: 100%; }
+.lf .slot.w .slot-i { color: #ffb870; }
+.lf .veil-i { position: absolute; inset: 0; background: rgb(6 5 4 / .74); transform: scaleY(0); transform-origin: 50% 0; will-change: transform; }
+.lf .pips { position: absolute; left: 0; right: 0; bottom: .17rem; display: flex; justify-content: center; gap: .14rem; }
+.lf .pips i { width: .3rem; height: .3rem; background: var(--bone); opacity: .25; }
+.lf .slot.empty .pips { visibility: hidden; }
+.lf .slot[data-level="1"] .pips i:nth-child(-n + 1), .lf .slot[data-level="2"] .pips i:nth-child(-n + 2), .lf .slot[data-level="3"] .pips i:nth-child(-n + 3),
+.lf .slot[data-level="4"] .pips i:nth-child(-n + 4), .lf .slot[data-level="5"] .pips i { opacity: 1; }
+.lf .skill { display: flex; flex-direction: column; align-items: center; gap: .35rem; }
+.lf .slot.s { width: 5rem; height: 5rem; border: .16rem solid var(--melt-1); border-radius: 50%; }
+.lf .slot.s .slot-i { inset: .85rem; color: var(--melt-0); }
+.lf .skill-t { position: absolute; inset: 0; display: grid; place-items: center; font-size: 2rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+.lf .skill-k { display: flex; align-items: center; gap: .4rem; font-size: 1rem; white-space: nowrap; }
+.lf .is-waiting .slot.s { border: .16rem dashed var(--iron-4); }
+.lf .is-waiting .slot.s .slot-i { opacity: .4; }
+.lf .is-active .slot.s { background: var(--melt-2); border-color: var(--melt-0); animation: lf-beat .5s ease-in-out infinite alternate; }
+
+/* Viseur */
+.lf .reticle { left: 50%; top: 50%; width: 0; height: 0; }
+.lf .reticle .dot { position: absolute; left: -.17rem; top: -.17rem; width: .34rem; height: .34rem; border-radius: 50%; background: #fff; box-shadow: 0 0 0 .09rem rgb(0 0 0 / .75); will-change: transform; }
+.lf .ret { position: absolute; left: -8rem; top: -8rem; width: 16rem; height: 16rem; opacity: 0; fill: none; stroke: #fff; stroke-width: 5; stroke-linecap: butt; will-change: transform, opacity; filter: drop-shadow(0 0 .1rem rgb(0 0 0 / .9)); }
+.lf .slash { stroke-width: 6; }
+.lf .guard { transition: opacity .07s, transform .07s; }
+.lf .guard.on { opacity: .92; }
+.lf .guard .in { opacity: 0; stroke: var(--melt-0); stroke-width: 4; }
+/* Fenêtre de parade : un second arc se referme sur le premier. */
+.lf .guard.sharp { stroke: var(--melt-0); stroke-width: 9; }
+.lf .guard.sharp .in { opacity: 1; }
+.lf .incoming { fill: var(--danger); stroke: #1a0603; stroke-width: 2; }
+.lf .parry { stroke: var(--melt-0); stroke-width: 4; }
+.lf .block { stroke: #dbe4e6; stroke-width: 10; }
+.lf .wound { fill: var(--danger); stroke: #1a0603; stroke-width: 1.5; }
+.lf .breath { position: absolute; left: -2.6rem; top: 2.5rem; width: 5.2rem; height: .5rem; border: .1rem solid var(--danger); background: #0a0807; opacity: 0; }
+.lf .breath .fill { display: block; height: 100%; background: var(--danger); transform-origin: 0 50%; }
+.lf .reticle.is-tired .breath { opacity: 1; }
+.lf .reticle.is-tired .dot { background: var(--danger); }
+.lf .riposte { position: absolute; left: -8rem; top: 5.2rem; width: 16rem; text-align: center; font-size: 1.35rem; font-weight: 700; color: var(--melt-0); opacity: 0; }
+
+/* Repères projetés : placés par transform depuis le coin haut gauche */
+.lf .numbers, .lf .chevrons, .lf .warns { inset: 0; }
+.lf .numbers span { position: absolute; left: 0; top: 0; font-size: 1.6rem; font-weight: 700; opacity: 0; will-change: transform, opacity; font-variant-numeric: tabular-nums; }
+.lf .numbers .crit { font-size: 2.2rem; color: var(--melt-0); }
+.lf .numbers .ars { font-size: 1.2rem; color: #d8cdb6; }
+.lf .chev { position: absolute; left: 0; top: 0; width: 3rem; height: 3rem; opacity: 0; will-change: transform, opacity; }
+.lf .chev svg { display: block; width: 100%; height: 100%; fill: var(--danger); stroke: #160503; stroke-width: 2.5; paint-order: stroke; }
+.lf .chev .r { display: none; }
+.lf .chev.ranged .r { display: inline; }
+.lf .warn { position: absolute; left: 0; top: 0; display: flex; flex-direction: column; align-items: center; gap: .2rem; font-size: 1.15rem; white-space: nowrap; color: var(--warn); opacity: 0; will-change: transform, opacity; }
+.lf .warn svg { width: 3.4rem; height: 3.4rem; fill: var(--warn); stroke: #160d02; stroke-width: 3; animation: lf-beat .5s ease-in-out infinite alternate; }
+
+/* Annonces et chef */
+.lf .announce { left: 50%; top: 19%; width: 46rem; margin-left: -23rem; padding: .7rem 0 .8rem; display: flex; flex-direction: column; align-items: center; text-align: center; background: linear-gradient(90deg, transparent, rgb(13 11 10 / .72) 25% 75%, transparent); opacity: 0; will-change: opacity; }
+.lf .announce strong { font-size: 2.3rem; font-weight: 700; line-height: 1.1; }
+.lf .announce span { font-family: var(--hand); font-size: 1.25rem; font-weight: 400; font-style: italic; }
+.lf .announce[data-rank="1"] strong { font-size: 1.7rem; }
+.lf .announce[data-rank="3"] strong, .lf .announce[data-rank="4"] strong { font-size: 3.1rem; color: var(--melt-0); }
+.lf .boss { left: 50%; top: 1.6rem; width: 38rem; margin-left: -19rem; text-align: center; opacity: 0; transform: translateY(-1rem); transition: opacity .3s, transform .3s; }
+.lf .boss.on { opacity: 1; transform: none; }
+.lf .boss strong { display: block; margin-bottom: .3rem; font-size: 1.5rem; font-weight: 700; }
+.lf .boss .bar { height: 1.1rem; }
+.lf .boss .fill { background: linear-gradient(rgb(255 255 255 / .18), transparent 50%), var(--danger-deep); }
+.lf .boss .notch { top: 0; bottom: 0; width: .16rem; background: var(--bone); }
+
+/* Guide et invite */
+.lf .guide { left: 2rem; top: 34%; display: flex; gap: .8rem; width: 21rem; padding: .85rem 1.1rem; border: .1rem solid var(--iron-4); background: rgb(24 21 19 / .92); font-family: var(--hand); font-size: 1.12rem; font-weight: 400; line-height: 1.38; text-shadow: none; opacity: 0; transform: translateX(-1rem); transition: opacity .2s, transform .2s; }
+.lf .guide.on { opacity: 1; transform: none; }
+.lf .guide .tick { position: relative; flex: none; width: 1.15rem; height: 1.15rem; margin-top: .2rem; border: .12rem solid var(--iron-4); }
+.lf .guide .tick::after { content: ""; position: absolute; left: .27rem; top: -.12rem; width: .4rem; height: .8rem; border: solid var(--melt-0); border-width: 0 .2rem .2rem 0; transform: rotate(40deg); opacity: 0; }
+.lf .guide.ok { border-color: var(--melt-1); }
+.lf .guide.ok .tick::after { opacity: 1; }
+.lf .prompt { left: 50%; bottom: 24%; display: flex; align-items: center; justify-content: center; gap: .7rem; width: 30rem; margin-left: -15rem; font-size: 1.45rem; opacity: 0; transform: translateY(.4rem); transition: opacity .12s, transform .12s; }
+.lf .prompt.on { opacity: 1; transform: none; }
+.lf .prompt kbd { background: rgb(13 11 10 / .85); }

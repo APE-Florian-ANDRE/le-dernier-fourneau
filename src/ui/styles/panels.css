@@ -1,0 +1,144 @@
+/* Pages du registre : héros, nuits, bilan, boutique, coffre, réglages, dialogue. */
+.lf .page {
+  position: relative; display: flex; flex-direction: column; width: 58rem; max-width: 100%; max-height: 100%; padding: 1.8rem 2.6rem 1.5rem 5rem; overflow: auto;
+  background:
+    linear-gradient(90deg, transparent 3.55rem, var(--oxide) 3.55rem 3.62rem, transparent 3.62rem 3.75rem, var(--oxide) 3.75rem 3.82rem, transparent 3.82rem),
+    radial-gradient(130% 120% at 50% 45%, transparent 62%, rgb(58 38 20 / .2)),
+    var(--paper);
+  color: var(--ink); box-shadow: 0 1.2rem 3rem rgb(0 0 0 / .6); scrollbar-color: var(--ink-2) transparent;
+  animation: lf-rise .24s cubic-bezier(.2, .9, .3, 1) both;
+}
+.lf .page.wide { width: 74rem; }
+.lf .page.narrow { width: 44rem; }
+.lf .page-h { flex: none; margin-bottom: 1.1rem; }
+.lf .page-h h1 { font-size: 2.35rem; font-weight: 600; line-height: 1.1; }
+.lf .page-h p { margin-top: .25rem; font-size: 1.1rem; font-style: italic; color: var(--ink-2); }
+.lf .page-h.split { display: flex; justify-content: space-between; align-items: flex-start; gap: 2rem; }
+.lf .page .purse { display: flex; align-items: center; gap: .45rem; margin-top: .3rem; font-style: normal; font-size: 1.35rem; color: var(--ink); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.lf .page-f { flex: none; display: flex; align-items: center; gap: 1rem; margin-top: 1.3rem; }
+
+.lf .ink { display: inline-flex; align-items: center; gap: .6rem; padding: .5rem 1rem; border: .11rem solid var(--ink); background: transparent; font-size: 1.08rem; font-weight: 600; }
+.lf .ink.strong { background: var(--ink); color: var(--paper-hi); }
+.lf .ink:hover, .lf .ink:focus { background: var(--oxide); border-color: var(--oxide); color: #fff3dd; }
+.lf .ink[aria-disabled="true"], .lf .ink[aria-disabled="true"]:hover, .lf .ink[aria-disabled="true"]:focus { border: .11rem dashed var(--ink-2); background: transparent; color: var(--ink-2); font-weight: 400; }
+
+/* Héros : trois colonnes d'un même feuillet */
+.lf .sheets { display: grid; grid-template-columns: repeat(3, 1fr); border-top: .12rem solid var(--ink); border-bottom: .12rem solid var(--ink); }
+.lf .sheet { display: flex; flex-direction: column; padding: 1.1rem 1.3rem 1rem; border-left: 1px solid var(--rule); }
+.lf .sheet:first-child { border-left: 0; }
+.lf .sheet:hover, .lf .sheet:focus { background: var(--paper-hi); }
+.lf .page .sheet:focus-visible { outline-offset: -.2rem; }
+.lf .sheet-mark .ic { width: 3.4rem; height: 3.4rem; margin: 0 0 .4rem -.3rem; }
+.lf .sheet-mark .ic svg { stroke-width: 1.15; }
+.lf .sheet:hover .sheet-mark, .lf .sheet:focus .sheet-mark { color: var(--oxide); }
+.lf .sheet-name { font-size: 1.65rem; font-weight: 600; line-height: 1.15; }
+.lf .sheet-role { margin-bottom: .7rem; font-style: italic; color: var(--ink-2); }
+.lf .sheet-row { display: grid; grid-template-columns: 4.6rem 1fr; gap: .5rem; padding: .38rem 0; border-top: 1px solid var(--rule); }
+.lf .sheet-row b { font-weight: 400; font-style: italic; color: var(--ink-2); }
+.lf .sheet-note { padding: .6rem 0 1rem; border-top: 1px solid var(--rule); text-wrap: pretty; }
+.lf .sheet-pick { display: flex; align-items: center; gap: .55rem; margin-top: auto; font-size: 1.15rem; font-weight: 600; }
+.lf .sheet:hover .sheet-pick, .lf .sheet:focus .sheet-pick { color: var(--oxide); text-decoration: underline; text-underline-offset: .2em; }
+
+/* Registre des nuits */
+.lf .nights { border-top: .12rem solid var(--ink); }
+.lf .night { display: grid; grid-template-columns: 2.4rem 1.35fr 1fr 11rem; align-items: center; gap: 1.1rem; width: 100%; padding: .75rem .6rem; border-bottom: 1px solid var(--rule); }
+.lf .night:not(.locked):hover, .lf .night:focus { background: var(--paper-hi); }
+.lf .page .night:focus-visible { outline-offset: -.2rem; }
+.lf .night-n { font-size: 1.35rem; }
+.lf .night-t strong { display: block; font-size: 1.4rem; font-weight: 600; line-height: 1.2; }
+.lf .night-t > span { font-style: italic; color: var(--ink-2); }
+.lf .night-w { font-size: 1rem; }
+.lf .night-s { display: flex; align-items: center; justify-content: flex-end; gap: .4rem; font-weight: 600; text-align: right; }
+.lf .night.won .night-s { color: var(--oxide); }
+.lf .night.locked { color: var(--ink-2); background: repeating-linear-gradient(-45deg, rgb(81 65 47 / .1) 0 .3rem, transparent .3rem .8rem); }
+.lf .night.locked .night-t strong, .lf .night.locked .night-s { font-weight: 400; }
+
+/* Bilan */
+.lf .entries { border-top: .12rem solid var(--ink); }
+.lf .entry { display: flex; align-items: baseline; gap: .8rem; padding: .62rem .2rem; border-bottom: 1px solid var(--rule); font-size: 1.2rem; }
+.lf .entry dt { flex: 1; }
+.lf .entry dd { font-size: 1.45rem; font-weight: 600; font-variant-numeric: tabular-nums; }
+.lf .entry em { margin-left: .8rem; font-size: 1.05rem; font-weight: 400; color: var(--oxide); }
+.lf .hint { margin-top: 1.1rem; font-size: 1.12rem; text-wrap: pretty; }
+.lf .stamp {
+  position: absolute; right: 2.4rem; top: 1.5rem; padding: .1rem .9rem .18rem; border: .22rem double var(--oxide); color: var(--oxide);
+  font-family: var(--stamp); font-size: 2rem; font-weight: 700; transform: rotate(-7deg); animation: lf-stamp .26s cubic-bezier(.3, 0, .2, 1) .45s backwards;
+}
+.lf .report.lost .stamp { border-style: dashed; border-width: .14rem; border-color: var(--ink-2); color: var(--ink-2); transform: rotate(5deg); }
+@keyframes lf-stamp { from { opacity: 0; transform: rotate(-14deg) scale(2.1); } }
+
+/* Forge de Maud */
+.lf .wares { border-top: .12rem solid var(--ink); }
+.lf .ware { display: grid; grid-template-columns: 1fr 7rem 13rem; align-items: center; gap: 1.2rem; padding: .5rem .2rem; border-bottom: 1px solid var(--rule); }
+.lf .ware h2 { font-size: 1.22rem; font-weight: 600; line-height: 1.2; }
+.lf .ware p { font-size: 1rem; color: var(--ink-2); }
+.lf .ware-l { display: flex; gap: .42rem; }
+.lf .ware-l i { width: .9rem; height: .9rem; border: .12rem solid var(--ink); border-radius: 50%; }
+.lf .ware-l .on { background: var(--oxide); box-shadow: inset 0 0 0 .1rem var(--paper); }
+.lf .ware .ink { justify-content: center; padding: .4rem .6rem; font-size: 1rem; text-align: center; }
+.lf .wares-status { flex: 1; min-height: 1.4em; text-align: right; font-style: italic; }
+
+/* Coffre : le rang se lit à la hauteur de la lueur et au nombre de losanges, pas seulement à sa couleur. */
+.lf .chest-stage { display: grid; place-items: end center; height: 15rem; overflow: hidden; background: radial-gradient(75% 90% at 50% 100%, #3a302a, #14100e 80%); }
+.lf .chest { width: 17rem; margin-bottom: 1rem; overflow: visible; }
+.lf .chest .c-iron { fill: #5b5048; stroke: #0d0b0a; stroke-width: 2.5; }
+.lf .chest .c-band { fill: #8d7f72; stroke: #0d0b0a; stroke-width: 2; }
+.lf .chest .c-lock { fill: #c2b4a0; stroke: #0d0b0a; stroke-width: 2.5; }
+.lf .chest .c-dark { fill: #0d0b0a; }
+.lf .chest .lid { transform-box: fill-box; transform-origin: 50% 100%; transition: transform .28s cubic-bezier(.2, 1.3, .4, 1); }
+.lf .chest .beam { fill: var(--beam, #b9c6c9); opacity: 0; transform-box: fill-box; transform-origin: 50% 100%; transform: scaleY(.1); transition: transform .5s cubic-bezier(.1, .8, .2, 1), opacity .3s; }
+.lf .chest-stage[data-rank="2"] { --beam: #ff9a3c; }
+.lf .chest-stage[data-rank="3"] { --beam: #ffe9b8; }
+.lf .chest-stage.open .lid { transform: translateY(-1.1rem) scaleY(.62); }
+.lf .chest-stage.open .beam { opacity: .5; transform: scaleY(.8); }
+.lf .chest-stage.open[data-rank="2"] .beam { opacity: .68; transform: scaleY(1.05); }
+.lf .chest-stage.open[data-rank="3"] .beam { opacity: .88; transform: scale(1.15, 1.35); }
+.lf .chest-stage.shake .chest { animation: lf-rattle .62s linear; }
+@keyframes lf-rattle {
+  0%, 100% { transform: none; } 12% { transform: translateX(-2%) rotate(-1deg); } 24% { transform: translateX(2%) rotate(1deg); } 40% { transform: translateX(-3%) rotate(-2deg); }
+  55% { transform: translateX(3%) rotate(2deg); } 70% { transform: translate(-4%, -2%) rotate(-3deg); } 86% { transform: translate(4%, -3%) rotate(3deg); }
+}
+.lf .loot { min-height: 7rem; padding-top: .9rem; opacity: 0; transform: translateY(.6rem); }
+.lf .loot.on { opacity: 1; transform: none; transition: opacity .25s, transform .3s cubic-bezier(.2, .9, .3, 1); }
+.lf .loot h2 { font-size: 1.8rem; font-weight: 600; line-height: 1.2; }
+.lf .loot p { font-size: 1.1rem; }
+.lf .rarity { display: flex; align-items: center; gap: .6rem; font-style: italic; color: var(--ink-2); }
+.lf .rarity span { display: flex; gap: .45rem; padding-left: .15rem; }
+.lf .rarity i { width: .62rem; height: .62rem; background: currentColor; transform: rotate(45deg); }
+.lf .rarity.r2, .lf .rarity.r3 { color: var(--oxide); }
+.lf .rarity.r3 { font-weight: 700; }
+
+/* Réglages */
+.lf .opts { display: grid; grid-template-columns: 1.15fr 1fr; gap: 2.6rem; min-height: 0; padding: .3rem .4rem .3rem 0; overflow: auto; border-top: .12rem solid var(--ink); }
+.lf .opts h2 { margin: .5rem 0 .1rem; font-size: 1.3rem; font-weight: 600; }
+.lf .opt { display: flex; align-items: center; justify-content: space-between; gap: 1.2rem; min-height: 2.05rem; padding: .12rem 0; border-top: 1px solid var(--rule); }
+.lf .opt small { display: block; font-size: .92rem; line-height: 1.2; font-style: italic; color: var(--ink-2); }
+.lf .slide { display: flex; align-items: center; gap: .8rem; }
+.lf .slide output { width: 3.8rem; text-align: right; font-variant-numeric: tabular-nums; }
+.lf .slide input { appearance: none; -webkit-appearance: none; width: 12rem; height: 1.5rem; margin: 0; background: none; cursor: pointer; }
+.lf .slide input::-webkit-slider-runnable-track { height: .4rem; border: 1px solid var(--ink); background: linear-gradient(var(--oxide), var(--oxide)) 0 0 / calc(var(--k, 0) * 100%) 100% no-repeat, var(--paper-hi); }
+.lf .slide input::-moz-range-track { height: .4rem; border: 1px solid var(--ink); background: linear-gradient(var(--oxide), var(--oxide)) 0 0 / calc(var(--k, 0) * 100%) 100% no-repeat, var(--paper-hi); }
+.lf .slide input::-webkit-slider-thumb { -webkit-appearance: none; width: .8rem; height: 1.3rem; margin-top: calc(-.45rem - 1px); border: 0; border-radius: .1rem; background: var(--ink); }
+.lf .slide input::-moz-range-thumb { width: .8rem; height: 1.3rem; border: 0; border-radius: .1rem; background: var(--ink); }
+.lf .seg { display: flex; border: .1rem solid var(--ink); }
+.lf .seg button { padding: .22rem .8rem; border-left: .1rem solid var(--ink); }
+.lf .seg button:first-child { border-left: 0; }
+.lf .seg button:hover { background: var(--paper-hi); }
+.lf .seg button[aria-pressed="true"] { background: var(--ink); color: var(--paper-hi); font-weight: 600; }
+.lf .page .seg button:focus-visible { position: relative; z-index: 1; outline-offset: .1rem; }
+.lf .tog { display: flex; align-items: center; gap: .6rem; padding: .15rem .1rem; }
+.lf .tog i { position: relative; width: 2.7rem; height: 1.4rem; border: .1rem solid var(--ink); background: var(--paper-hi); }
+.lf .tog i::after { content: ""; position: absolute; left: .13rem; top: .13rem; width: 1rem; bottom: .13rem; background: var(--ink); transition: transform .12s; }
+.lf .tog[aria-checked="true"] i { background: var(--oxide); }
+.lf .tog[aria-checked="true"] i::after { background: var(--paper-hi); transform: translateX(1.24rem); }
+.lf .tog span { width: 2rem; }
+.lf .cmds > div { display: grid; grid-template-columns: 10.6rem 1fr; align-items: baseline; gap: .9rem; padding: .36rem 0; border-top: 1px solid var(--rule); }
+.lf .cmds dt { display: flex; flex-wrap: wrap; gap: .25rem; }
+
+/* Dialogue : bande au bas de l'écran, le villageois reste visible. */
+.lf .talk { display: grid; align-items: end; justify-items: center; padding: 2rem; background: linear-gradient(transparent 45%, rgb(13 10 8 / .6)); }
+.lf .strip { display: grid; grid-template-columns: 12rem 1fr; gap: 2rem; width: 66rem; max-height: 60vh; }
+.lf .talk-who h1 { font-size: 1.75rem; font-weight: 600; line-height: 1.15; }
+.lf .talk-who p { font-style: italic; color: var(--ink-2); }
+.lf .talk-text { max-width: 46rem; font-size: 1.3rem; line-height: 1.42; text-wrap: pretty; white-space: pre-line; }
+.lf .talk-choices { display: flex; flex-wrap: wrap; gap: .8rem; margin-top: 1.1rem; }

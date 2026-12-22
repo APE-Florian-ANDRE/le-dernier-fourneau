@@ -1,0 +1,55 @@
+/** Flèches ambre : d'où viendra la prochaine vague. */
+import * as THREE from 'three';
+import type { Ctx } from '../../core/types';
+import { h, markup, TextCell } from '../dom';
+import { GATES } from '../names';
+import type { Projector } from './project';
+
+const MAX = 6;
+/** Deux points d'arrivée plus proches que cela partagent une flèche. */
+const JOIN = 7;
+interface Arrow { el: HTMLElement; art: HTMLElement; label: TextCell; p: THREE.Vector3; live: boolean }
+
+export class WaveArrows {
+  readonly el = h('div', { class: 'warns' });
+  private pool: Arrow[] = [];
+  private left = 0;
+  constructor(ctx: Ctx, private pj: Projector) {
+    for (let i = 0; i < MAX; i++) {
+      const art = markup('<svg viewBox="0 0 64 64" aria-hidden="true"><path d="M32 4 58 34H42V60H22V34H6z"/></svg>'), label = h('span', null);
+      const el = h('div', { class: 'warn' }, art, label);
+      this.el.append(el);
+      this.pool.push({ el, art, label: new TextCell(label), p: new THREE.Vector3(), live: false });
+    }
+    ctx.bus.on('wave:warn', (e) => {
+      this.clear();
+      this.left = e.time;
+      let n = 0;
+      e.from.forEach((from, i) => {
+        if (n >= MAX || this.pool.some((a) => a.live && a.p.distanceTo(from) < JOIN)) return;
+        const a = this.pool[n++]!, gate = e.from.length === e.gates.length ? e.gates[i] : e.gates.length === 1 ? e.gates[0] : undefined;
+        a.p.copy(from); a.live = true;
+        a.label.set(gate ? GATES[gate] : '');
+        a.el.style.opacity = '1';
+      });
+    });
+  }
+  clear(): void { this.left = 0; for (const a of this.pool) if (a.live) { a.live = false; a.el.style.opacity = '0'; } }
+  update(dt: number): void {
+    if (this.left <= 0) return;
+    this.left -= dt;
+    if (this.left <= 0) { this.clear(); return; }
+    for (const a of this.pool) {
+      if (!a.live) continue;
+      const s = this.pj.at(a.p, 2.6, 0.8);
+      if (s.on) {
+        a.el.style.transform = `translate(${s.x.toFixed(1)}px,${s.y.toFixed(1)}px) translate(-50%,-100%)`;
+        a.art.style.transform = 'rotate(180deg)';
+      } else {
+        const x = this.pj.w / 2 + Math.sin(s.angle) * this.pj.w * 0.38, y = this.pj.h / 2 - Math.cos(s.angle) * this.pj.h * 0.3;
+        a.el.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px) translate(-50%,-50%)`;
+        a.art.style.transform = `rotate(${((s.angle * 180) / Math.PI).toFixed(0)}deg)`;
+      }
+    }
+  }
+}
