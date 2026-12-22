@@ -1,0 +1,150 @@
+/** Acier, éclats, poussière, neige, ondes de choc et grands moments. */
+import * as THREE from 'three';
+import type { GameEvents } from '../core/events';
+import type { Dir, Surface } from '../core/types';
+import { clamp } from '../core/math';
+import type { FxKit } from './kit';
+import { M } from './recipes';
+
+const p = new THREE.Vector3(), n = new THREE.Vector3();
+/** Point de contact d'une garde, à l'écran : (droite, haut). */
+const GUARD: Record<Dir, readonly [number, number]> = { left: [-0.24, -0.08], right: [0.24, -0.08], up: [0, 0.16], down: [0, -0.3] };
+
+export class Impacts {
+  /** Onde du marteau : retardée jusqu'à la frappe. */
+  private anvilIn = -1;
+  constructor(private readonly kit: FxKit) {}
+
+  sparks(at: THREE.Vector3, nx: number, ny: number, nz: number, count: number, speed: number, size = 1): void {
+    const k = this.kit;
+    for (let i = k.n(count); i > 0; i--) {
+      const s = speed * (0.25 + k.r() * k.r() * 1.1), w = 0.85;
+      k.matter.emit(M.spark, at.x, at.y, at.z, (nx + k.r(-w, w)) * s, (ny + k.r(-w, w)) * s + 0.8, (nz + k.r(-w, w)) * s, size * k.r(0.6, 1.3), k.r(0.4, 1.3));
+    }
+  }
+  private chips(kind: typeof M.chip, at: THREE.Vector3, count: number, up: number): void {
+    const k = this.kit;
+    for (let i = k.n(count); i > 0; i--) k.matter.emit(kind, at.x, at.y, at.z, k.r(-1.6, 1.6), k.r(0.6, 1) * up, k.r(-1.6, 1.6), k.r(0.5, 1.4), k.r(0.6, 1.1));
+  }
+
+  guard(e: GameEvents['player:hurt']): void {
+    const k = this.kit, parry = e.result === 'parried', [gx, gy] = GUARD[e.dir];
+    n.set(e.from.x - k.eye.x, 0, e.from.z - k.eye.z);
+    if (n.lengthSq() < 1e-4) n.copy(k.forward);
+    n.normalize();
+    p.copy(k.eye).addScaledVector(k.forward, 0.5).addScaledVector(n, 0.32).addScaledVector(k.right, gx).addScaledVector(k.up, gy);
+    if (parry) {
+      this.sparks(p, n.x * 0.5, 0.45, n.z * 0.5, 46, 6.5);
+      k.matter.emit(M.flash, p.x, p.y, p.z, 0, 0, 0, 1.1, 1.5);
+      k.matter.emit(M.flash, p.x, p.y, p.z, 0, 0, 0, 0.5, 2.2);
+      k.flash(p, 0xffc27a, 16, 0.2);
+    } else {
+      const s = clamp(0.5 + e.amount / 30, 0.5, 1.2);
+      this.sparks(p, n.x * 0.3, 0.2, n.z * 0.3, 16 * s, 4);
+      this.chips(M.splinter, p, 4 * s, 1.4);
+      k.matter.emit(M.flash, p.x, p.y, p.z, 0, 0, 0, 0.55 * s);
+      k.flash(p, 0xffa050, 7 * s, 0.12);
+    }
+  }
+
+  clang(e: GameEvents['world:clang']): void {
+    const k = this.kit, q = e.point;
+    n.set(k.eye.x - q.x, 0.6, k.eye.z - q.z).normalize();
+    switch (e.surface) {
+      case 'metal': this.sparks(q, n.x, 0.5, n.z, 26, 5); k.matter.emit(M.flash, q.x, q.y, q.z, 0, 0, 0, 0.7); k.flash(q, 0xffb060, 8, 0.13); break;
+      case 'stone': this.sparks(q, n.x, 0.45, n.z, 12, 4); this.chips(M.chip, q, 7, 2.4); this.puff(q, 'stone', 3, 0.8); k.matter.emit(M.flash, q.x, q.y, q.z, 0, 0, 0, 0.45); break;
+      case 'wood': this.chips(M.splinter, q, 12, 2.6); this.puff(q, 'wood', 2, 0.6); break;
+      default: this.puff(q, e.surface, 4, 1);
+    }
+  }
+
+  /** Bouffée de matière du sol. */
+  puff(at: THREE.Vector3, s: Surface, count: number, power: number): void {
+    const k = this.kit;
+    if (s === 'metal') return;
+    const snow = s === 'snow', spec = snow ? M.snow : M.dust;
+    for (let i = k.n(count); i > 0; i--) k.matter.emit(spec, at.x + k.r(-0.1, 0.1), at.y + 0.06, at.z + k.r(-0.1, 0.1), k.r(-1, 1) * power, k.r(0.3, 1.2) * power, k.r(-1, 1) * power, k.r(0.5, 1) * (0.4 + power * 0.6), k.r(0.7, 1.2));
+    if (snow) for (let i = k.n(count * 2); i > 0; i--) k.matter.emit(M.flake, at.x, at.y + 0.05, at.z, k.r(-1.6, 1.6) * power, k.r(0.8, 2.6) * power, k.r(-1.6, 1.6) * power, k.r(0.6, 1.4), k.r(0.6, 1.2));
+  }
+
+  /** Anneau de poussière ou de neige qui fuit le point d'impact, et onde au sol. */
+  slam(at: THREE.Vector3, radius: number, wave = true): void {
+    const k = this.kit, s = k.surface(at.x, at.z), snow = s === 'snow', y = at.y;
+    if (wave) k.matter.emit(M.shock, at.x, y + 0.08, at.z, 0, 0, 0, radius * 2.1);
+    for (let i = k.n(26), t = i; i > 0; i--) {
+      const a = i / t * 6.283 + k.r(-0.12, 0.12), c = Math.cos(a), z = Math.sin(a), v = radius * k.r(1.6, 2.7), r = radius * 0.15;
+      k.matter.emit(snow ? M.snow : M.dust, at.x + c * r, y + 0.12, at.z + z * r, c * v, k.r(0.2, 1), z * v, k.r(1, 1.9), k.r(0.8, 1.3));
+    }
+    p.set(at.x, y + 0.08, at.z);
+    if (snow) for (let i = k.n(26); i > 0; i--) k.matter.emit(M.flake, p.x, p.y, p.z, k.r(-3.4, 3.4), k.r(1.5, 5), k.r(-3.4, 3.4), k.r(0.8, 1.8), k.r(0.9, 1.5));
+    else { this.chips(M.chip, p, 16, 4.2); this.sparks(p, 0, 0.7, 0, s === 'dirt' ? 6 : 22, 5.5); }
+    k.flash(p, 0xffa050, 9, 0.2);
+  }
+
+  landed(e: GameEvents['telegraph']): void {
+    if (e.shape === 'circle' || e.shape === 'ring') this.slam(e.at, e.radius ?? 3);
+    else if (e.shape === 'charge') this.puff(e.at, this.kit.surface(e.at.x, e.at.z), 7, 1.4);
+  }
+
+  horn(at: THREE.Vector3, radius: number): void {
+    const k = this.kit;
+    k.matter.emit(M.shockHorn, at.x, at.y + 0.1, at.z, 0, 0, 0, radius * 2.1);
+    k.matter.emit(M.shockHorn, at.x, at.y + 0.5, at.z, 0, 0, 0, radius * 1.7, 1.15, 0.09, 0.6);
+    for (let i = k.n(30), t = i; i > 0; i--) {
+      const a = i / t * 6.283, c = Math.cos(a), s = Math.sin(a), v = radius * k.r(1.5, 2.4);
+      // Départ à un mètre : le banc de brume ne bouche jamais la vue du héros.
+      k.matter.emit(M.fog, at.x + c, at.y + k.r(0.15, 0.7), at.z + s, c * v, k.r(0, 0.5), s * v, k.r(0.5, 0.9), k.r(0.8, 1.3));
+    }
+  }
+
+  skill(e: GameEvents['player:skill']): void {
+    const k = this.kit, q = k.ctx.player().position, hero = k.ctx.stats().hero;
+    if (hero === 'oric') { this.anvilIn = 0.42; return; }
+    if (hero === 'brenna') {
+      k.matter.emit(M.shockFire, q.x, q.y + 0.1, q.z, 0, 0, 0, 7);
+      this.motes(q, 26, Math.min(2, e.duration * 0.3));
+    }
+  }
+  private motes(q: THREE.Vector3, count: number, life: number, spec = M.mote): void {
+    const k = this.kit;
+    for (let i = k.n(count); i > 0; i--) {
+      const a = k.r(0, 6.283), r = k.r(0.8, 1.7);
+      k.matter.emit(spec, q.x + Math.cos(a) * r, q.y + k.r(0.05, 0.9), q.z + Math.sin(a) * r, -Math.sin(a) * 0.9, k.r(0.5, 1.8), Math.cos(a) * 0.9, k.r(0.6, 1.4), life * k.r(0.6, 1));
+    }
+  }
+  levelUp(): void { const q = this.kit.ctx.player().position; this.kit.matter.emit(M.shockFire, q.x, q.y + 0.08, q.z, 0, 0, 0, 4, 1.3); this.motes(q, 34, 1.2); }
+  pickup(e: GameEvents['pickup']): void { this.motes(e.at, 7, 0.55, e.what === 'food' ? M.leaf : M.mote); }
+
+  /** Arme unique : la colonne se dresse devant le héros, pas sur lui, pour qu'il la voie. */
+  unique(): void {
+    const k = this.kit, q = k.ctx.player().position, l = Math.hypot(k.forward.x, k.forward.z) || 1;
+    p.set(q.x + k.forward.x / l * 4, 0, q.z + k.forward.z / l * 4); p.y = k.ground(p.x, p.z);
+    k.matter.emit(M.column, p.x, p.y, p.z, 0, 0, 0);
+    k.matter.emit(M.column, p.x, p.y, p.z, 0, 0, 0, 0.45, 1.25);
+    for (let i = 0; i < 3; i++) k.matter.emit(M.shockFire, p.x, p.y + 0.08, p.z, 0, 0, 0, 4 + i * 3, 1.7, i * 0.22);
+    for (let i = k.n(90); i > 0; i--) {
+      const a = k.r(0, 6.283), r = k.r(0.1, 1.1);
+      k.matter.emit(M.ember, p.x + Math.cos(a) * r, p.y + k.r(0, 0.6), p.z + Math.sin(a) * r, Math.cos(a) * k.r(0, 1.2), k.r(1, 5.5), Math.sin(a) * k.r(0, 1.2), k.r(0.7, 1.7), k.r(0.8, 1.6), k.r(0, 1.3));
+    }
+    this.motes(q, 24, 1.6); p.y += 1.6; k.flash(p, 0xffb050, 40, 1.6);
+  }
+
+  step(e: GameEvents['player:step']): void {
+    const k = this.kit;
+    if (!e.run && e.surface !== 'snow') return;
+    p.copy(k.ctx.player().position); this.puff(p, e.surface, e.run ? 2 : 1, e.run ? 0.55 : 0.3);
+  }
+  dodge(): void { p.copy(this.kit.ctx.player().position); this.puff(p, this.kit.surface(p.x, p.z), 6, 1.1); }
+
+  update(dt: number): void {
+    if (this.anvilIn < 0) return;
+    this.anvilIn -= dt;
+    if (this.anvilIn >= 0) return;
+    const k = this.kit, q = k.ctx.player().position, l = Math.hypot(k.forward.x, k.forward.z) || 1;
+    p.set(q.x + k.forward.x / l * 0.9, q.y, q.z + k.forward.z / l * 0.9); p.y = k.ground(p.x, p.z);
+    n.copy(p); // L'anneau de l'onde est dessiné par le joueur, au rythme exact des dégâts.
+    this.slam(n, 5, false);
+    p.set(n.x, n.y + 0.1, n.z); this.sparks(p, 0, 0.8, 0, 40, 8);
+  }
+  clear(): void { this.anvilIn = -1; }
+}
