@@ -18,6 +18,8 @@ export const PACE = {
   vigilRamp: 0.025, vigilKnee: 10, vigilSurge: 0.012, vigilElite: 3,
   /** Durée de l'aube, et instant de la victoire. */
   dawn: 8, won: 6,
+  /** Or versé pour une vague appelée avant l'heure. */
+  callGold: 2,
 };
 const ALL: readonly GateId[] = ['col', 'galerie', 'corniche'];
 /** Dureté d'une vague de veille, `wave` partant de 0. Le héros plafonne vers la douzième vague ; la montagne, non : une veille finit toujours. */
@@ -36,7 +38,10 @@ export class Director implements NightDirector {
   private gateFree: Record<GateId, number> = { col: 0, galerie: 0, corniche: 0 };
   private boss: Foe | null = null; private won = false; private silence = -1;
 
-  constructor(private ctx: Ctx) {}
+  constructor(private ctx: Ctx) {
+    // À l'instant même de sa chute : dans la même image, un trait déjà parti pourrait encore toucher.
+    ctx.bus.on('foe:death', (e) => { if (e.foe === this.boss) this.quell(); });
+  }
 
   start(n: NightSpec): void {
     this.stop();
@@ -52,7 +57,7 @@ export class Director implements NightDirector {
     this.queue.length = 0; this.head = 0; this.t = 0;
   }
 
-  update(dt: number): void {
+  update(dt: number, _time?: number): void {
     const n = this.night;
     if (!n || this.state === 'idle' || this.state === 'done' || dt <= 0) return;
     this.t += dt;
@@ -62,21 +67,30 @@ export class Director implements NightDirector {
     else this.sunrise();
   }
 
+  /** Le joueur appelle la suite : le répit saute jusqu'à l'annonce, qui dure toujours PACE.warn. Faux s'il n'y a rien à avancer. */
+  hasten(): boolean {
+    if (this.state !== 'respite' || this.warned || this.t >= this.wait - PACE.warn) return false;
+    this.t = this.wait - PACE.warn;
+    this.announce();
+    return true;
+  }
+
   private rest(n: NightSpec, seconds: number): void {
     this.plan = n.next ? n.next(this.wave) : n.waves[this.wave] ?? null;
     this.state = 'respite'; this.t = 0; this.wait = seconds; this.warned = false;
   }
 
   private respite(n: NightSpec): void {
-    const w = this.plan;
-    if (!this.warned && this.t >= this.wait - PACE.warn) {
-      this.warned = true;
-      const gates = this.usable(w ? w.gates : ['col']), from: THREE.Vector3[] = [];
-      for (const g of gates) { const p = this.ctx.level().gates[g]?.[0]; if (p) from.push(p.clone()); }
-      this.ctx.bus.emit('wave:warn', { gates, from, time: PACE.warn });
-    }
+    if (!this.warned && this.t >= this.wait - PACE.warn) this.announce();
     if (this.t < this.wait) return;
+    const w = this.plan;
     if (w) this.launch(n, w); else if (n.boss) this.callBoss(n, n.boss);
+  }
+  private announce(): void {
+    this.warned = true;
+    const gates = this.usable(this.plan ? this.plan.gates : ['col']), from: THREE.Vector3[] = [];
+    for (const g of gates) { const p = this.ctx.level().gates[g]?.[0]; if (p) from.push(p.clone()); }
+    this.ctx.bus.emit('wave:warn', { gates, from, time: PACE.warn });
   }
 
   private launch(n: NightSpec, w: WaveSpec): void {
@@ -121,9 +135,16 @@ export class Director implements NightDirector {
   /** Chef à terre : tous les Sourds se figent, le temps que le corps tombe et que la cloche se taise. */
   private duel(dt: number): void {
     if (!this.boss || this.boss.alive) return;
-    if (this.silence < 0) { this.silence = BOSS.silence; for (const f of this.ctx.foes().list) if (f.alive) f.stagger(BOSS.silence * 2); }
+    if (this.silence < 0) this.quell();
     this.silence -= dt;
     if (this.silence <= 0) this.dawn();
+  }
+  /** Plus rien ne doit blesser : la nuit est gagnée. */
+  private quell(): void {
+    this.silence = BOSS.silence;
+    const foes = this.ctx.foes();
+    (foes as Partial<Foes>).hush?.();
+    for (const f of foes.list) if (f.alive) f.stagger(BOSS.silence * 2);
   }
 
   private dawn(): void {

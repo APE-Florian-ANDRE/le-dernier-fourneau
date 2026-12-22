@@ -1,7 +1,9 @@
-import type { Ctx, FoeSystem, NightDirector } from '../core/types';
+import type { Ctx, FoeSystem } from '../core/types';
 import { Foes } from './system';
 import { Director } from './director';
 
 export { NIGHTS, VIGIL_SPEC } from './nights';
 export const createFoes = (ctx: Ctx): FoeSystem => new Foes(ctx);
-export const createDirector = (ctx: Ctx): NightDirector => new Director(ctx);
+export type { Director } from './director';
+export { PACE } from './director';
+export const createDirector = (ctx: Ctx): Director => new Director(ctx);

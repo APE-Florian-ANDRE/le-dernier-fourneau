@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import type { Ctx, Foe, HeroStats } from '../core/types';
 import { clamp } from '../core/math';
 import { blow } from './combo';
-import { GUARD, type WeaponTuning } from './tuning';
+import { EXECUTE, GUARD, LUNGE, type WeaponTuning } from './tuning';
 import { bearing } from './guard';
 import { bladeAngle, sweepHits, type Sweep, type SwingMachine, type Target } from './swing';
 
@@ -18,6 +18,8 @@ export interface StrikeHooks {
 
 export class Striker {
   private readonly touched: number[] = [];
+  /** Sourds à achever repérés au départ du geste : le chancellement peut finir avant que l'arme n'arrive. */
+  private readonly marked: number[] = [];
   private clanged = false;
   private riposte = false;
   private yaw = 0;
@@ -25,7 +27,16 @@ export class Striker {
   private readonly target: Target = { distance: 0, angle: 0, radius: 0, feet: 0, head: 0 };
 
   constructor(private readonly ctx: Ctx, private readonly hooks: StrikeHooks) {}
-  begin(riposte: boolean, yaw: number): void { this.touched.length = 0; this.clanged = false; this.riposte = riposte; this.yaw = yaw; }
+  /** Le geste s'engage. `reach` : allonge du coup, à laquelle s'ajoute l'appel du pied. */
+  begin(riposte: boolean, eye: THREE.Vector3, yaw: number, reach: number): void {
+    this.touched.length = this.marked.length = 0; this.clanged = false; this.riposte = riposte; this.yaw = yaw;
+    const list = this.ctx.foes().list;
+    for (let n = 0; n < list.length; n++) {
+      const f = list[n];
+      if (!f.finishable || Math.hypot(f.position.x - eye.x, f.position.z - eye.z) > reach * 1.15 + LUNGE.beyond + f.radius) continue;
+      if (Math.abs(bearing(eye.x, eye.z, yaw, f.position.x, f.position.z)) < Math.PI / 2) this.marked.push(f.id);
+    }
+  }
 
   update(m: SwingMachine, w: WeaponTuning, st: HeroStats, power: number, eye: THREE.Vector3, yaw: number, pitch: number): void {
     const before = this.yaw;
@@ -59,9 +70,9 @@ export class Striker {
     const push = new THREE.Vector3((nx + Math.cos(yaw) * side) * force, vertical ? (m.dir === 'up' ? 1.2 : -0.8) : 0, (nz - Math.sin(yaw) * side) * force);
     const low = f.position.y + Math.min(0.3, f.height * 0.4), high = f.position.y + f.height - 0.08;
     const point = new THREE.Vector3(f.position.x - nx * f.radius * 0.75, clamp(eye.y - 0.2 + Math.tan(pitch) * d, low, high), f.position.z - nz * f.radius * 0.75);
-    const finish = f.finishable === true;
+    const finish = f.finishable === true || (f.hp < f.maxHp * EXECUTE.below && this.marked.includes(f.id));
     f.takeHit({
-      amount: blow(f, st.damage * power * (thrust ? w.thrustFactor : vertical ? w.verticalFactor : 1) * (this.riposte ? GUARD.riposteBonus : 1)),
+      amount: blow(f, st.damage * power * (thrust ? w.thrustFactor : vertical ? w.verticalFactor : 1) * (this.riposte ? GUARD.riposteBonus : 1), finish),
       dir: m.dir, kind: thrust ? 'thrust' : w.heavy ? 'heavy' : 'light', point, push, source: 'hero',
       stagger: w.stagger > 0 && !thrust ? w.stagger : undefined, burn: st.flaming ? BURN : undefined, crit: this.riposte,
     });

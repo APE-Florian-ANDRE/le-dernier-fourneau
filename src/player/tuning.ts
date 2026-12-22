@@ -27,11 +27,14 @@ export const BUFFER = { attack: 0.4, guard: 0.3, dodge: 0.2, skill: 0.3, shove: 
 /** Élan : seuils des paliers 0 à 3, et ce qu'ils multiplient. */
 export const COMBO = {
   /** Secondes sans toucher avant de tout perdre. */
-  hold: 4, hit: 1, parry: 2, dodge: 2,
+  hold: 4, hit: 1, heavy: 2, parry: 2, dodge: 2,
+  /** Répit entre deux vagues : l'usure attend, puis encore au plus ce délai après l'arrivée des Sourds. */
+  grace: 6,
   steps: [0, 6, 14, 26], damage: [1, 1.04, 1.08, 1.12], regen: [1, 1.05, 1.1, 1.15],
 };
-/** Mise à mort : ce qu'elle rend. `overkill` : part des PV maximum infligée, pour passer toute armure. */
-export const EXECUTE = { heal: 4, stamina: 15, overkill: 10 };
+/** Mise à mort : ce qu'elle rend. `overkill` : part des PV maximum infligée, pour passer toute armure.
+ * `below` : part des PV sous laquelle un Sourd repéré chancelant au départ du geste reste à achever (même seuil que `finishable`). */
+export const EXECUTE = { heal: 4, stamina: 15, overkill: 10, below: 0.35 };
 /** Esquive parfaite : entamée moins de `window` secondes avant l'impact. */
 export const PERFECT = { window: 0.16, slow: 0.45, slowTime: 0.22 };
 export const SHOVE = {
