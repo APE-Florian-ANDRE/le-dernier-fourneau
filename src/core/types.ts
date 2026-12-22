@@ -21,7 +21,7 @@ export type ModelId =
   | 'fps_arms' | 'w_epee' | 'w_bouclier' | 'w_marteau' | 'w_arc' | 'w_fleche' | 'w_dague' | 'w_javelot'
   | 'f_rodeur' | 'f_piocheur' | 'f_arbaletrier' | 'f_fouisseur' | 'f_enclume' | 'f_sonneur'
   | 'n_maud' | 'n_anselin' | 'n_lise' | 'n_tobin'
-  | 'p_enclume' | 'p_coffre' | 'p_brasero' | 'p_soufflet' | 'p_tonneau' | 'p_charrette';
+  | 'p_mannequin' | 'p_enclume' | 'p_coffre' | 'p_brasero' | 'p_soufflet' | 'p_tonneau' | 'p_charrette';
 /** Clips fps_arms (os d'attache : 'weapon_r', 'shield_l'). */
 export type ArmsClip = 'Idle' | 'Run' | 'Swing_Left' | 'Swing_Right' | 'Swing_Up' | 'Swing_Down' | 'Thrust' | 'Block' | 'Parry' | 'Stagger' | 'Bow_Draw' | 'Bow_Release' | 'Skill';
 /** Clips des Sourds. Attack_A = coup normal, Attack_B = coup spécial (slam, bond, tir, circulaire). */
@@ -59,6 +59,45 @@ export interface Ctx {
   level: () => Level; player: () => PlayerSystem; foes: () => FoeSystem; stats: () => HeroStats;
   /** Aléa à graine : jamais Math.random() dans la logique de jeu. */
   rng: () => number;
+  /** Règles de la nuit en cours, serments compris. À lire par `modsOf(ctx)` (core/mods.ts), neutre par défaut. */
+  mods?: () => NightMods;
+}
+
+/* ---------- défi ---------- */
+/** Serments : malus choisis au registre avant la nuit. Chaque rang vaut des points de ferveur, donc des récompenses. */
+export type OathId = 'fonte' | 'tranchant' | 'hate' | 'meute' | 'elites' | 'disette' | 'fragile' | 'relache';
+export type Oaths = Partial<Record<OathId, number>>;
+export interface OathView { id: OathId; name: string; /** Effet au rang courant, ou au premier rang s'il vaut 0. */ text: string; rank: number; max: number; heat: number }
+/** Multiplicateurs, 1 = neutre, sauf mention contraire. */
+export interface NightMods {
+  /** Points de ferveur, 0 = nuit ordinaire. */ heat: number;
+  foeHp: number; foeDamage: number; foeSpeed: number; /** Durée des annonces. */ windup: number; /** Nombre d'ennemis par groupe. */ count: number;
+  /** Ajout au nombre d'attaquants simultanés. */ attackers: number;
+  /** Probabilité d'élite, 0 à 1. */ eliteChance: number;
+  respite: number; food: number; healing: number; heroHp: number; stamina: number;
+  gold: number; xp: number;
+}
+/** Traits des élites : cuirassé (encaisse), enragé (rapide), ardent (éclate à la mort), meneur (renforce ses voisins). */
+export type EliteId = 'cuirasse' | 'enrage' | 'ardent' | 'meneur';
+
+/* ---------- équipement ---------- */
+export type GearSlot = 'arme' | 'torse' | 'mains' | 'ceinture' | 'pieds' | 'talisman';
+export type GearSetId = 'fondeur' | 'guetteur' | 'sourd';
+export interface GearView {
+  id: string; slot: GearSlot; name: string; text: string; rarity: ChestLoot['rarity']; set?: GearSetId;
+  owned: boolean; equipped: boolean; level: number; max: number;
+  /** Prix du niveau suivant ; null au maximum ou si la pièce n'est pas possédée. */
+  cost: { gold: number; shards: number } | null;
+}
+export interface GearSetView { id: GearSetId; name: string; have: number; /** Paliers : pièces portées nécessaires, effet, atteint ou non. */ tiers: { need: number; text: string; on: boolean }[] }
+export interface GearState { shards: number; items: GearView[]; sets: GearSetView[]; /** Fiche du héros, équipement compris. */ stats: HeroStats }
+
+/* ---------- quêtes ---------- */
+export type QuestState = 'scellee' | 'offerte' | 'active' | 'prete' | 'faite';
+export interface QuestView {
+  id: string; npc: NpcId; title: string; /** Ce que dit le personnage. */ text: string; /** Objectif en clair. */ goalText: string;
+  count: number; goal: number; reward: string; state: QuestState;
+  /** Rang dans la suite de ce personnage, à partir de 1. */ step: number; steps: number;
 }
 
 export interface Level {
@@ -79,7 +118,7 @@ export interface Level {
   dispose(): void;
 }
 /** Choses du village avec lesquelles on interagit ; les suffixes numérotent les maisons, bancs et billes du plan. */
-export type VillageSpot = 'portail' | 'puits' | 'foyer' | 'tableau' | 'enclume' | `banc:${number}` | `porte:${number}` | `bille:${number}`;
+export type VillageSpot = 'portail' | 'puits' | 'foyer' | 'tableau' | 'enclume' | 'mannequin' | `banc:${number}` | `porte:${number}` | `bille:${number}`;
 /** `prop` : objet à cacher une fois ramassé. */
 export interface Interactable { id: NpcId | VillageSpot; label: string; position: THREE.Vector3; radius: number; prop?: THREE.Object3D; /** Place assise : où se poser et vers où regarder. */ seat?: { at: THREE.Vector3; yaw: number } }
 
@@ -105,6 +144,8 @@ export interface PlayerSystem {
   skill: { cooldown: number; active: number };
   /** Tension de l'arc, de 0 à 1 ; 0 quand il n'est pas bandé. */
   readonly draw: number;
+  /** Élan : coups enchaînés sans être touché. `tier` 0 à 3, `left` 0 à 1 = temps restant avant de le perdre. */
+  readonly combo?: { count: number; tier: number; left: number };
   receiveHit(hit: IncomingHit): HitResult;
   heal(n: number): void;
   /** false : menus, cartes, dialogue. */
@@ -125,6 +166,9 @@ export interface Foe {
   takeHit(h: OutgoingHit): number;
   /** Appelé après une parade réussie. */
   stagger(seconds: number): void;
+  readonly elite?: EliteId | null;
+  /** Chancelant et assez affaibli : une attaque du héros l'achève (mise à mort). Jamais vrai pour le chef. */
+  readonly finishable?: boolean;
 }
 export interface FoeSystem {
   readonly list: readonly Foe[]; aliveCount(): number;
@@ -135,7 +179,8 @@ export interface FoeSystem {
   update(dt: number, time: number): void;
 }
 export interface WaveSpec { title: string; line: string; gates: GateId[]; groups: { kind: FoeKind; count: number; delay: number }[] }
-export interface NightSpec { index: number; name: string; intro: string; hardness: number; waves: WaveSpec[]; boss?: FoeKind }
+export interface NightSpec { index: number; name: string; intro: string; hardness: number; waves: WaveSpec[]; boss?: FoeKind;
+  /** Veille sans fin : vague suivante à volonté, `waves` ne sert plus. */ next?: (wave: number) => WaveSpec }
 export interface NightDirector {
   start(n: NightSpec): void; stop(): void; update(dt: number, time: number): void;
   readonly state: 'idle' | 'respite' | 'wave' | 'boss' | 'dawn' | 'done'; readonly wave: number;
@@ -157,15 +202,32 @@ export interface Progress {
   villageEvent(): VillageEvent | null; resolveEvent(choice: number): string; save(): void;
   /** Avancement de l'avis accepté ; null hors nuit ou sans avis. */
   pledge?(): string | null;
+  /* défi */
+  oaths(): OathView[]; /** Rang d'un serment, borné ; sauvegardé. Refusé pendant une nuit. */ setOath(id: OathId, rank: number): void;
+  mods(): NightMods; /** Les serments s'ouvrent après la nuit 1 ; la veille sans fin après la nuit 5. */ unlocked(what: 'serments' | 'veille'): boolean;
+  /* équipement */
+  gear(): GearState; /** Porte la pièce dans son emplacement, ou la retire si elle y est déjà. */ equip(id: string): boolean; improveGear(id: string): boolean;
+  /* quêtes */
+  quests(): QuestView[]; acceptQuest(id: string): boolean; /** Rend une quête prête ; phrase de remerciement, ou null. */ claimQuest(id: string): string | null;
 }
-export interface Profile { version: 1; gold: number; hero: HeroId; nightsWon: number; best: Record<number, number>; upgrades: Record<string, number>; gear: string[]; seenGuide: boolean; settings: Settings }
+export interface Profile { version: 1; gold: number; hero: HeroId; nightsWon: number; best: Record<number, number>; upgrades: Record<string, number>; gear: string[]; seenGuide: boolean; settings: Settings;
+  /** Pièce portée par emplacement, niveau des pièces (1 par défaut), éclats de fonte. */
+  equipped: Partial<Record<GearSlot, string>>; gearLevels: Record<string, number>; shards: number;
+  oaths: Oaths; /** Meilleure ferveur tenue par nuit. */ heatBest: Record<number, number>;
+  /** Meilleure vague de la veille sans fin. */ bestVigil: number;
+  /** Suites de quêtes : rang atteint, avancement et état, par personnage. */
+  quests: Partial<Record<NpcId, { step: number; count: number; accepted: boolean }>> }
 export interface ShopItem { id: string; name: string; text: string; price: number; level: number; max: number }
-export interface ChestLoot { id: string; name: string; text: string; rarity: 'commun' | 'rare' | 'précieux' }
+export interface ChestLoot { id: string; name: string; text: string; rarity: 'commun' | 'rare' | 'précieux'; slot?: GearSlot; /** Éclats rendus par un doublon. */ shards?: number }
 export interface VillageEvent { id: VillageEventId; speaker: string; text: string; choices: string[] }
 export interface NightReport { won: boolean; night: number; time: number; kills: number; level: number; gold: number; record: boolean; hint?: string;
-  /** Avis du tableau accepté avant la nuit. */ contract?: { text: string; done: boolean; gold: number } }
+  /** Avis du tableau accepté avant la nuit. */ contract?: { text: string; done: boolean; gold: number };
+  /** Ferveur de la nuit et première fois qu'elle est tenue. */ heat?: number; heatRecord?: boolean;
+  /** Éclats gagnés. */ shards?: number; /** Veille sans fin : vagues tenues. */ vigil?: number;
+  /** Quêtes qui ont avancé pendant la nuit. */ quests?: { title: string; count: number; goal: number; ready: boolean }[];
+  /** Plus long élan, mises à mort. */ bestCombo?: number; executions?: number }
 
-export type Screen = 'title' | 'hero' | 'nights' | 'play' | 'pause' | 'cards' | 'report' | 'settings' | 'dialog' | 'shop' | 'chest' | 'anvil';
+export type Screen = 'title' | 'hero' | 'nights' | 'play' | 'pause' | 'cards' | 'report' | 'settings' | 'dialog' | 'shop' | 'chest' | 'anvil' | 'gear' | 'journal';
 /** Tout ce que l'interface peut demander au jeu. */
 export interface GameActions {
   newGame(): void; chooseHero(h: HeroId): void; startNight(n: number): void; toVillage(): void; toTitle(): void;
