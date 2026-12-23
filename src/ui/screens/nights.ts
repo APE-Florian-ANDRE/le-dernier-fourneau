@@ -3,7 +3,7 @@ import type { NightsData, ScreenEnv, ScreenView } from '../data';
 import { dawnPay, digit, heatOf, heatPays, isObj, topDawn, type DawnPay } from '../data';
 import { clock, h, key } from '../dom';
 import { icon } from '../icons';
-import { NIGHT_TEXTS, VIGIL } from '../names';
+import { heroOf, NIGHT_TEXTS, VIGIL } from '../names';
 
 const ROMAN = ['', 'I', 'II', 'III', 'IV', 'V'];
 /** « 30 éclats à l’aube, dont 21 de record », ou la forme courte s'il n'y a plus de record à battre. */
@@ -89,12 +89,13 @@ export function nightsScreen(env: ScreenEnv, data: unknown): ScreenView {
   const title = h('h1', null), sub = h('p', null);
   const quit = h('button', { class: 'ink', type: 'button', onclick: () => leave() });
   const gear = h('button', { class: 'ink', type: 'button', 'data-open': 'gear', onclick: () => env.openGear() }, 'Équipement', key('G'));
+  const hero = h('button', { class: 'ink', type: 'button', 'data-open': 'hero', onclick: () => env.openHero() }, `Changer de héros : ${heroOf(p.hero).name.split(' ')[0]}`, key('H'));
   const prep = ready.length ? h('p', { class: 'ready' }, h('strong', null, 'Prêt pour cette nuit : '), ready.join(' ; '), '.') : null;
   const nights = h('div', null, list, strip, prep);
   function setView(on: boolean): void {
     if (on && !sworn) return;
     swearing = on;
-    nights.hidden = on; oaths.hidden = !on; clear.hidden = !on; gear.hidden = on;
+    nights.hidden = on; oaths.hidden = !on; clear.hidden = !on; gear.hidden = hero.hidden = on;
     title.textContent = on ? 'Serments' : 'Registre des nuits';
     sub.textContent = on ? 'Ce que vous jurez durcit toutes vos nuits, jusqu’à ce que vous le leviez. Rien ne vous y oblige.' : 'Tenir jusqu’à l’aube ouvre la page suivante.';
     quit.replaceChildren(on ? 'Revenir au registre' : 'Refermer le registre', key('Échap'));
@@ -103,7 +104,7 @@ export function nightsScreen(env: ScreenEnv, data: unknown): ScreenView {
   const leave = (): void => { if (swearing) { setView(false); swear.focus(); } else env.back(); };
   setView(false);
   const el = h('section', { class: 'scr ledger', 'aria-label': 'Choix de la nuit' },
-    h('div', { class: 'page oa-page' }, h('header', { class: 'page-h' }, title, sub), nights, oaths, h('footer', { class: 'page-f' }, quit, gear, clear)));
+    h('div', { class: 'page oa-page' }, h('header', { class: 'page-h' }, title, sub), nights, oaths, h('footer', { class: 'page-f' }, quit, gear, hero, clear)));
 
   /** Serment qui a le focus. */
   const held = (): OathView | undefined => {
@@ -129,6 +130,7 @@ export function nightsScreen(env: ScreenEnv, data: unknown): ScreenView {
         return false;
       }
       if (code === 'KeyG') { env.openGear(); return true; }
+      if (code === 'KeyH') { env.openHero(); return true; }
       const n = digit(code);
       if (n >= 0 && n < rows.length) { rows[n]!.focus(); start(n + 1); return true; }
       return false;

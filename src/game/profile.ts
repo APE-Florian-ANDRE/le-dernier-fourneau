@@ -7,6 +7,8 @@ import { CONTRACT_IDS, isBoon, MARBLES, NEWS_IDS, type BoonId, type ContractId, 
 
 export const SAVE_KEY = 'fourneau.v1';
 export const BROKEN_KEY = 'fourneau.v1.abime';
+/** Partie remplacée par un import : gardée jusqu'au suivant. */
+export const FORMER_KEY = 'fourneau.v1.avant';
 export type Store = Pick<Storage, 'getItem' | 'setItem'>;
 
 /** Ce que le contrat Profile ne prévoit pas, rangé à côté dans la même sauvegarde. */
@@ -136,10 +138,37 @@ export function loadSave(store: Store | null): SaveData {
   }
 }
 
+/** Partie importée, en attente du rechargement : le jeu encore ouvert ne doit plus écrire l'ancienne par-dessus. */
+const sealed = new WeakSet<Store>();
+
 export function writeSave(store: Store | null, s: SaveData): boolean {
-  if (!store) return false;
+  if (!store || sealed.has(store)) return false;
   try { store.setItem(SAVE_KEY, JSON.stringify({ ...s.profile, village: s.village })); return true; } catch (e) {
     console.warn('[sauvegarde] écriture refusée', e);
     return false;
   }
+}
+
+/* ---------- export et import ---------- */
+const WEIGHT = 200_000;
+/** Lit un fichier apporté par le joueur ; null si ce n'est pas une sauvegarde du jeu. Chaque champ repasse par `cleanSave`. */
+export function readSave(text: string | null): SaveData | null {
+  if (!text || text.length > WEIGHT) return null;
+  let raw: unknown;
+  try { raw = JSON.parse(text); } catch { return null; }
+  return isObj(raw) && raw.version === 1 && typeof raw.gold === 'number' && typeof raw.nightsWon === 'number' ? cleanSave(raw) : null;
+}
+const peek = (store: Store | null, key: string): string | null => { try { return store?.getItem(key) ?? null; } catch { return null; } };
+export const exportSave = (store: Store | null): string | null => (readSave(peek(store, SAVE_KEY)) ? peek(store, SAVE_KEY) : null);
+/** La partie mise de côté par le dernier import. */
+export const formerSave = (store: Store | null): SaveData | null => readSave(peek(store, FORMER_KEY));
+/** Met la partie en cours de côté, puis pose l'autre. La page doit ensuite être rechargée. */
+export function replaceSave(store: Store | null, next: SaveData): boolean {
+  const now = peek(store, SAVE_KEY);
+  if (!store || sealed.has(store)) return false;
+  // Sans copie de l'ancienne, on ne remplace rien.
+  if (now) try { store.setItem(FORMER_KEY, now); } catch { return false; }
+  if (!writeSave(store, next)) return false;
+  sealed.add(store);
+  return true;
 }

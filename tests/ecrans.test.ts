@@ -1,6 +1,6 @@
 /** Écrans : registre et serments, équipement, journal, bilan, et retour à l'écran d'origine. DOM réduit au strict nécessaire. */
 // @ts-expect-error — les types de Node ne sont pas installés ; vitest, lui, tourne bien dans Node.
-import { statSync } from 'node:fs';
+import { readFileSync, statSync } from 'node:fs';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ChestLoot, Ctx, Foe, GameActions, Progress, QuestView, Screen, Ui } from '../src/core/types';
 import type { GameProgress } from '../src/game/progress';
@@ -18,6 +18,8 @@ beforeAll(() => {
   vi.stubGlobal('window', { matchMedia: () => motion, addEventListener: (_: string, f: Fn) => keys.push(f) });
   vi.stubGlobal('document', fakeDocument());
   for (const k of ['Element', 'HTMLElement', 'HTMLInputElement']) vi.stubGlobal(k, k === 'HTMLInputElement' ? class {} : El);
+  // Champs et boutons du salon.
+  Object.assign(El.prototype, { select: () => undefined, value: '' });
   vi.stubGlobal('CSS', { escape: (s: string) => s });
   // La confirmation de la pause remplace son bouton sur place.
   Object.assign(El.prototype, { replaceWith(this: El, ...l: El[]) { const p = this.parent!; p.replaceChildren(...p.kids.flatMap((k) => (k === this ? l : [k]))); } });
@@ -25,14 +27,14 @@ beforeAll(() => {
 afterAll(() => { vi.unstubAllGlobals(); vi.restoreAllMocks(); });
 
 let root: El, ui: Ui, progress: GameProgress, closed: ReturnType<typeof vi.fn>, started: number[], ctx: Ctx, hero: { alive: boolean }, home: ReturnType<typeof vi.fn>;
-async function open(won: number, over: Partial<Progress> = {}): Promise<void> {
+async function open(won: number, over: Partial<Progress> = {}, acts: Partial<GameActions> = {}): Promise<void> {
   const world = fakeWorld(), { createGameProgress } = await import('../src/game/progress'), { createUi } = await import('../src/ui');
   await (await import('../src/ui/registry')).loadScreens();
   ctx = world.ctx; hero = world.hero; home = vi.fn();
   progress = createGameProgress(ctx, new MemoryStore());
   Object.assign(progress.profile, { nightsWon: won, gold: 500, shards: 9 }); Object.assign(progress, over);
   keys.length = 0; started = []; root = new El('div'); closed = vi.fn(() => ui.show('play'));
-  ui = createUi(root as unknown as HTMLElement, ctx, progress, { closePanel: closed, startNight: (n: number) => started.push(n), toVillage: home, resume: closed } as unknown as GameActions);
+  ui = createUi(root as unknown as HTMLElement, ctx, progress, { closePanel: closed, startNight: (n: number) => started.push(n), toVillage: home, resume: closed, ...acts } as unknown as GameActions);
 }
 const text = (sel: string): string => root.querySelector(sel)?.textContent ?? '';
 const click = (sel: string): void => { const b = root.querySelector(sel); expect(b, sel).not.toBeNull(); b!.click(); };
@@ -103,7 +105,7 @@ describe('équipement', () => {
     for (const l of lines) { const id = l.getAttribute('aria-describedby'); expect(root.querySelectorAll('.eq-set-d').find((d) => d.getAttribute('id') === id)!.querySelectorAll('p')).toHaveLength(2); l.click(); expect(El.active).toBe(l); }
   });
   it('les images sont relatives à la page, muettes, et sous le plafond de poids', async () => {
-    await open(2); const seen: El[] = []; for (const s of ['gear', 'chest'] as const) { ui.show(s); seen.push(...root.querySelectorAll('img')); }
+    await open(2); const seen: El[] = []; for (const s of ['gear', 'chest'] as const) { ui.show(s); seen.push(...root.querySelectorAll('.host img')); }
     expect(seen).toHaveLength(4);
     for (const i of seen) { const src = i.getAttribute('src')!; expect(src).toMatch(/^images\/\w+\.webp$/); expect(i.getAttribute('alt')).toBe(''); const kb = statSync(`public/${src}`).size / 1024; expect(kb).toBeGreaterThan(1); expect(kb).toBeLessThan(250); }
   });
@@ -267,5 +269,123 @@ describe('pause', () => {
     await open(1); start(); expect(ask()).not.toContain(warn); expect(home).not.toHaveBeenCalled();
     const q = progress.quests().find((x) => x.state === 'offerte')!; expect(progress.acceptQuest(q.id)).toBe(true);
     expect(ask()).toContain(warn); progress.run.kills = 10; expect(ask()).not.toContain(warn);
+  });
+});
+
+describe('lancement et chargement', () => {
+  const ticks = (n: number): void => { for (let i = 0; i < n; i++) ui.update(0.016); };
+  let now = 0;
+  beforeEach(() => { now = 1000; vi.spyOn(performance, 'now').mockImplementation(() => now); });
+  afterEach(() => { vi.mocked(performance.now).mockRestore(); motion.matches = true; });
+  it('le nom se coule d’abord, puis le titre ; une seule fois', async () => {
+    motion.matches = false; await open(1); ui.show('title'); ui.setLoading(0.3); ticks(1); expect(ui.screen).toBe('launch');
+    expect(root.querySelector('.loading')!.classes).not.toContain('on'); expect(text('.ld-foot')).toContain('30 %');
+    ui.show('title'); ui.setLoading(null); ticks(2); expect(ui.screen).toBe('launch');
+    now += 2499; ticks(1); expect(ui.screen).toBe('launch'); now += 2; ticks(1); expect(ui.screen).toBe('title'); expect(text('.gate')).toContain('Reprendre');
+    ui.show('play'); ui.show('title'); expect(ui.screen).toBe('title');
+  });
+  it('une touche passe la mise en scène, jamais le chargement', async () => {
+    motion.matches = false; await open(1); ui.show('title'); ui.setLoading(0.3); ticks(1); press('ShiftLeft'); press('KeyA'); ticks(1); expect(ui.screen).toBe('launch');
+    ui.setLoading(1); ticks(1); expect(text('.ld-foot')).toContain('99 %'); ui.setLoading(null); ticks(1); expect(ui.screen).toBe('title');
+  });
+  it('chaque lieu a sa gravure et ses conseils, l’avancement est le vrai et 100 % n’attend jamais', async () => {
+    await open(1); const box = root.querySelector('.loading')!;
+    ui.setLoading(0.05); expect(box.querySelector('img')!.getAttribute('src')).toBe('images/ecrans/village.webp');
+    ui.setLoading(1); expect(box.getAttribute('aria-valuenow')).toBe('99'); press('Digit1'); expect(started).toEqual([]);
+    ui.setLoading(null); expect(box.classes).not.toContain('on');
+    ui.show('nights'); press('Digit2'); expect(started).toEqual([2]); ui.setLoading(0.6);
+    expect(box.querySelector('img')!.getAttribute('src')).toBe('images/ecrans/nuit.webp'); expect(text('.ld-line')).toBe('Nuit 2 : Neige rouge'); expect(text('.loading .ld-foot')).toContain('Le décor se monte60 %');
+    const tip = text('.ld-tip'); ui.update(8); expect(text('.ld-tip')).not.toBe(tip);
+  });
+  it('les images des écrans existent et restent légères', async () => {
+    const { PLACES } = await import('../src/ui/loading'), { scenery } = await import('../src/ui/data');
+    for (const p of [...Object.values(PLACES).map((x) => x.image), 'brenna', 'oric', 'sifa'] as const) { const kb = statSync(`public/${scenery(p)}`).size / 1024; expect(kb).toBeGreaterThan(5); expect(kb).toBeLessThan(150); }
+  });
+});
+
+describe('titre', () => {
+  it('l’arène passe par le village ; quitter n’existe que sur le bureau', async () => {
+    await open(1); ui.show('title'); ui.update(0); vi.spyOn(performance, 'now').mockReturnValue(9e9); ui.update(0); vi.mocked(performance.now).mockRestore(); expect(ui.screen).toBe('title');
+    const gates = (): string[] => root.querySelectorAll('.gate').map((b) => b.textContent); expect(gates().join()).not.toContain('Quitter');
+    const used: string[] = []; ctx.bus.on('interact:use', (e) => used.push(e.id));
+    Object.assign(ctx.level(), { id: 'village' });
+    root.querySelectorAll('.gate').find((b) => b.textContent.startsWith('Descendre'))!.click(); expect(home).toHaveBeenCalledOnce(); expect(used).toEqual([]);
+    ui.show('play'); expect(used).toEqual(['arene']); ui.show('play'); expect(used).toHaveLength(1);
+  });
+  it('sur le bureau, quitter sauvegarde puis ferme', async () => {
+    const quitter = vi.fn(); Object.assign(window, { bureau: { quitter, pret: vi.fn(), pleinEcran: vi.fn() } });
+    try {
+      await open(1); const kept = vi.spyOn(progress, 'save'); ui.show('settings'); ui.show('title'); vi.spyOn(performance, 'now').mockReturnValueOnce(1).mockReturnValue(9e9); ui.update(0); ui.update(0); vi.mocked(performance.now).mockRestore();
+      root.querySelectorAll('.gate').at(-1)!.click(); expect(kept).toHaveBeenCalled(); expect(quitter).toHaveBeenCalledOnce();
+    } finally { delete (window as { bureau?: unknown }).bureau; }
+  });
+});
+
+describe('changer de héros sur place', () => {
+  it('depuis le registre : le héros change, sans voyage, et l’on y revient', async () => {
+    await open(2); ui.show('nights'); press('KeyH'); expect(ui.screen).toBe('hero'); press('Digit3');
+    expect(progress.profile.hero).toBe('sifa'); expect(ui.screen).toBe('nights'); expect(text('[data-open="hero"]')).toContain('Sifa'); expect(home).not.toHaveBeenCalled();
+    press('KeyH'); press('Escape'); expect(ui.screen).toBe('nights'); expect(progress.profile.hero).toBe('sifa');
+  });
+});
+
+describe('arène', () => {
+  const rival = (id: string, o: object = {}) => ({ id, name: id, title: 'Titre', hero: 'oric', rank: 1, line: 'Phrase', beaten: false, open: true, reward: '40 or', ...o });
+  const calls: unknown[][] = []; let net = { net: 'ferme', code: null as string | null, ping: 0, mode: null };
+  const pit = async (server = 'wss://duel.exemple.fr'): Promise<void> => {
+    calls.length = 0; net = { net: 'ferme', code: null, ping: 0, mode: null };
+    const log = (k: string) => (...a: unknown[]): void => { calls.push([k, ...a]); };
+    await open(1, {}, { arena: { rivals: () => [rival('un', { beaten: true }), rival('deux'), rival('trois', { open: false })], state: () => net, last: () => null, fight: log('fight'), online: log('online'), cancel: log('cancel'), rematch: log('rematch'), leave: log('leave') } as unknown as GameActions['arena'], applySettings: (s) => Object.assign(ctx.settings, s) });
+    ctx.settings.server = server;
+  };
+  const wait = (): void => ui.update(0.25);
+  it('le portail demande nuit ou arène ; Lise ouvre droit au registre', async () => {
+    await pit(); const gate = (id: string): void => { ui.show('play'); ctx.bus.emit('interact:use', { id }); ui.show('nights', { ready: ['cotte'] }); };
+    gate('portail'); expect(ui.screen).toBe('arena'); expect(root.querySelectorAll('.way')).toHaveLength(2);
+    press('Digit1'); expect(ui.screen).toBe('nights'); expect(text('.ready')).toContain('cotte'); press('Escape'); expect(ui.screen).toBe('arena'); press('Escape'); expect(closed).toHaveBeenCalledOnce();
+    gate('lise'); expect(ui.screen).toBe('nights');
+  });
+  it('champions, entraînement et héros au clavier', async () => {
+    await pit(); ui.show('arena'); expect(root.querySelectorAll('.rival')).toHaveLength(3); expect(El.active?.textContent).toContain('deux');
+    press('Digit3'); expect(calls).toEqual([]); expect(text('.pit-note')).toContain('rang précédent');
+    press('KeyH'); expect(progress.profile.hero).toBe('oric'); press('Digit2'); press('KeyT'); expect(calls).toEqual([['fight', 'deux'], ['fight', null]]);
+  });
+  it('créer un salon : le code s’affiche, le reste attend, Échap annule avant de sortir', async () => {
+    await pit(); ui.show('arena'); press('KeyC'); expect(calls).toEqual([['online', 'nouveau']]);
+    net = { ...net, net: 'salon', code: 'K7M2P', ping: 42.4 }; wait(); expect((root.querySelector('.big') as unknown as { value: string }).value).toBe('K7M2P'); expect(text('.pit-ping')).toBe('42 ms');
+    press('Digit2'); press('KeyH'); expect(calls).toHaveLength(1); expect(progress.profile.hero).toBe('brenna');
+    press('Escape'); expect(calls.at(-1)).toEqual(['cancel']); expect(closed).not.toHaveBeenCalled(); net = { ...net, net: 'ferme', code: null }; wait(); press('Escape'); expect(closed).toHaveBeenCalledOnce();
+  });
+  it('serveur muet, salon inconnu, adresse absente ou risquée : toujours dit', async () => {
+    await pit(); ui.show('arena'); press('KeyV'); expect(calls).toEqual([['online', null]]); net = { ...net, net: 'connexion' }; wait(); net = { ...net, net: 'ferme' }; wait(); expect(text('.pit-note')).toContain('n’a pas répondu');
+    press('KeyC'); net = { ...net, net: 'accueil' }; for (let i = 0; i < 16; i++) wait(); expect(calls.at(-1)).toEqual(['cancel']); expect(text('.pit-note')).toContain('ne donne pas suite');
+    await pit(''); ui.show('arena'); press('KeyC'); expect(calls).toEqual([]); expect(text('.pit-net')).toContain('Serveur de duels');
+    await pit('ws://duel.exemple.fr'); ui.show('arena'); press('KeyC'); expect(calls).toEqual([]); expect(text('.pit-note')).toContain('wss://');
+  });
+  it('bilan : la revanche en ligne ne se demande qu’une fois', async () => {
+    await pit(); const r = { mode: 'ligne', won: true, score: [2, 1], why: 'score', rival: 'Ada', time: 71, parries: 3, hits: 12, rematch: true };
+    ui.show('duel', r); expect(text('.entries')).toContain('Manches2 à 1'); press('KeyR'); press('KeyR'); expect(calls).toEqual([['rematch']]); expect(text('.dl-wait')).toContain('réponse de Ada');
+    ui.show('duel', { ...r, mode: 'defi', won: null, rematch: false, why: 'abandon' }); expect(text('h1')).toBe('Personne ne l’emporte'); press('KeyR'); expect(calls).toHaveLength(1); press('Escape'); expect(calls.at(-1)).toEqual(['leave']);
+  });
+  it('connexion perdue : compte ce qui reste, réessaie une fois, ou rend la main', async () => {
+    await pit(); net = { ...net, code: 'K7M2P' }; ui.show('offline'); const again = root.querySelector('.gate')!; again.click(); again.click(); expect(calls).toEqual([['online', 'K7M2P']]);
+    ui.show('offline', { why: 'coupure', left: 2 }); ui.update(0.5); expect(text('.of-time')).toContain('2 s'); ui.update(3); expect(text('.of-time')).toBe('Le délai est passé.');
+    ui.show('offline', { why: 'version' }); expect(text('.of-why')).toContain('même version');
+  });
+  it('compte à rebours, départ et fin de manche', async () => {
+    await pit(); Object.assign(ctx.level(), { id: 'arene' }); ui.show('play'); const big = (): string => text('.rounds strong'), run = (s: number): void => { for (let t = 0; t < s - 1e-6; t += 0.05) ui.update(0.05); };
+    ctx.bus.emit('duel:start', { rival: 'Ada', mode: 'defi' }); ctx.bus.emit('duel:round', { round: 1, score: [0, 0], in: 3 }); run(0.1); expect(big()).toBe('3'); run(1); expect(big()).toBe('2'); run(1); expect(big()).toBe('1');
+    ctx.bus.emit('duel:go', {}); expect(big()).toBe('En garde'); run(1.2); expect(root.querySelector('.rounds')!.style.opacity).toBe('0');
+    ctx.bus.emit('duel:end', { winner: 'me', final: false, score: [1, 0] }); expect(big()).toBe('Manche gagnée'); expect(root.querySelectorAll('.rd-pips .on')).toHaveLength(1);
+  });
+});
+
+describe('politique de sécurité', () => {
+  it('index.html n’admet que le site, et aucun écran n’écrit d’attribut style', async () => {
+    const page = readFileSync('index.html', 'utf8') as string, csp = /Security-Policy" content="([^"]+)"/.exec(page)![1]!;
+    expect(csp).toMatch(/script-src 'self';/); expect(csp).not.toMatch(/unsafe|https?:|\*/); expect(csp).toMatch(/connect-src [^;]*\bws: wss:/); expect(csp).toMatch(/img-src [^;]*blob:/);
+    expect(page.match(/<script/g)).toHaveLength(1); expect(page).not.toMatch(/<style|style=/);
+    const src = import.meta.glob('../src/**/*.ts', { query: '?raw', import: 'default', eager: true }) as Record<string, string>;
+    for (const [f, t] of Object.entries(src)) expect(t, f).not.toMatch(/<[a-z][^>`]*\sstyle="|createElement\('style'\)|setAttribute\('style'|\beval\(|new Function/);
   });
 });
