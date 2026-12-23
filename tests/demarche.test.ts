@@ -8,7 +8,7 @@ import { SPECS } from '../src/foes/specs';
 import { realModels } from './modeles';
 
 const DT = 1 / 60, ORIGIN = new THREE.Vector3();
-const HUMANS: FoeKind[] = ['rodeur', 'piocheur', 'arbaletrier', 'sonneur'];
+const HUMANS: FoeKind[] = ['rodeur', 'piocheur', 'arbaletrier', 'enclume', 'sonneur'];
 const WAYS = [['Walk', 0], ['Side_L', Math.PI / 2], ['Side_R', -Math.PI / 2], ['Back', Math.PI]] as const;
 
 async function body(kind: FoeKind): Promise<FoeBody> {
@@ -43,6 +43,23 @@ describe('démarche', () => {
       const speed = Math.min(s.walk, name === 'Walk' ? s.clipWalk : name === 'Back' ? s.clipBack : s.clipSide);
       expect(slip(b, angle, speed) / speed, `${kind} ${name}`).toBeLessThan(0.4);
       expect((b as unknown as { step: string }).step).toBe(name);
+    }
+  });
+  it('fouisseur : quatre pattes, et le bon pas dans chaque direction', async () => {
+    const b = await body('fouisseur'), s = SPECS.fouisseur;
+    const feet = ['hand_l', 'hand_r', 'foot_l', 'foot_r'].filter((n) => b.root.getObjectByName(n));
+    expect(feet.length).toBeGreaterThanOrEqual(2);
+    for (const [name, angle] of WAYS) {
+      const speed = name === 'Walk' ? s.clipWalk : name === 'Back' ? s.clipBack : s.clipSide, vx = Math.sin(angle) * speed, vz = Math.cos(angle) * speed;
+      for (let i = 0; i < 90; i++) tick(b, angle, speed);
+      expect((b as unknown as { step: string }).step).toBe(name);
+      let sum = 0, last = feet.map((n) => at(b, n));
+      for (let i = 0; i < 180; i++) {
+        tick(b, angle, speed);
+        // La patte la mieux posée : celle qui bouge le moins par rapport au sol.
+        const now = feet.map((n) => at(b, n)); sum += Math.min(...now.map((c, k) => Math.hypot((c.x - last[k]!.x) / DT + vx, (c.z - last[k]!.z) / DT + vz))); last = now;
+      }
+      expect(sum / 180 / speed, name).toBeLessThan(0.3);
     }
   });
   it.each(HUMANS)('%s : le bassin accompagne la jambe qui avance', async (kind) => {

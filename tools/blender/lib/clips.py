@@ -61,8 +61,9 @@ class Moves:
             return s.p(c)
         return T, f, True
 
-    def gait(s, v, T, duty, lift, run=False, bob=.018, sway=.016, twist=7, lean=None, arm=.06, limp=0.0, width=.75, pitch=(-16, 38), W=None, Sl=None, drop=None, nod=2.0, roll=3.0, way='f'):
-        """way : f avant, b arrière (marche avant lue à rebours), l / r pas chassés vers sa gauche / sa droite."""
+    def gait(s, v, T, duty, lift, run=False, bob=.018, sway=.016, twist=7, lean=None, arm=.06, limp=0.0, width=.75, pitch=(-16, 38), W=None, Sl=None, drop=None, nod=2.0, roll=3.0, way='f', laps=1, over=None):
+        """way : f avant, b arrière (marche avant lue à rebours), l / r pas chassés vers sa gauche / sa droite.
+        laps : nombre de foulées du clip ; over(c, k) : geste du buste et des bras posé par-dessus, k de 0 à 1."""
         lean = s.lean if lean is None else lean
         side = {'l': 1, 'r': -1}.get(way, 0)
         W, Sl = W or s.W, Sl or s.S
@@ -95,8 +96,10 @@ class Moves:
             sw = math.cos(a - .25)
             c['wp'] = c['wp'] + A([0, arm * s.H * -sw * 1.0, arm * .35 * s.H * abs(sw) + .012 * s.H * math.sin(ph2 - .9)])
             c['sp'] = c['sp'] + A([0, arm * s.H * sw * 1.0, arm * .35 * s.H * abs(sw) + .012 * s.H * math.sin(ph2 - .9)])
+            if over:
+                over(c, t / T / laps)
             return s.p(c)
-        return T, f, True
+        return T * laps, f, laps == 1
 
     def around(s, out, back, side, lift=.07, **kw):
         """Pas arrière et pas chassés : (vitesse, période) de chacun."""
@@ -166,7 +169,7 @@ class Moves:
             'fr_r': [(0, (0, 0, 0)), (.14, (0, 0, -8)), (.9, (0, 0, 0))],
         })
 
-    def death_back(s, dur=1.7, side=1):
+    def death_back(s, dur=1.7, gras=0.0):
         """Genoux qui lâchent, chute sur le dos, rebond, relâchement."""
         W, S = s.W, s.S
         h = s.H
@@ -176,7 +179,7 @@ class Moves:
         s1, s2 = -1 - hb, -3 - (hu - hb) - 3
         c = s.p.k.j['chest'] / h
         z = -(s.p.k.j['hips'][2] / h)
-        lie = z + .075
+        lie = z + .075 + gras
         cr = s.cr
         gw = (A([-.36, .055, c[2] + .06]) * h, (-.86, .04, .5), (.5, 0, .86))
         gs = (A([.38, .055, c[2] + .0]) * h, (.25, -.35, .9), (.9, .1, -.25))
@@ -195,6 +198,81 @@ class Moves:
             'fr_l': [(0, (0, 0, 0)), (.4, (0, 0, 0)), (.7, (0, 0, 16)), (1, (0, 0, 16))],
             'fr_r': [(0, (0, 0, 0)), (.42, (0, 0, 0)), (.60, (-20, 0, -20)), (.72, (-38, 0, -30)), (1, (-38, 0, -30))],
         })
+
+    def death_side(s, dur=1.6, gras=0.0, seed=0):
+        """Coup de flanc : le buste vrille, l'appui se dérobe, chute sur le flanc gauche, la tête suit en dernier."""
+        W, S, h, J = s.W, s.S, s.H, s.p.k.j
+        z = -(J['hips'][2] / h)
+        lie = z + .095 + gras + s.cr
+        c = J['chest'][2] / h
+        gw = (A([-.06, -.42, c + .02]) * h, (.30, -.55, .75), (-.35, -.75, -.40))
+        gs = (A([.30, -.34, c + .10]) * h, (.10, -.35, .90), (.55, -.75, -.20))
+        return s.keyed(dur, {
+            'hip': [(0, (0, 0, 0)), (.10, (.03, .02, -.015)), (.26, (.09, .03, -.08)), (.42, (.17, .04, lie * .62)), (.52, (.22, .05, lie)), (.58, (.225, .05, lie + .014)), (.66, (.23, .05, lie), True), (1, (.23, .05, lie), True)],
+            'hipr': [(0, (0, 0, 0)), (.10, (-3, 6, 16)), (.26, (2, 22, 24)), (.42, (2, 56, 20)), (.53, (-2, 80, 16)), (.62, (-4, 75, 16)), (.72, (-4, 77, 16), True), (1, (-4, 77, 16), True)],
+            'spine': [(0, (0, 0, 0)), (.09, (-6, 10, 16)), (.28, (10, 4, 10)), (.46, (12, -10, 4)), (.60, (6, 1, 4)), (.72, (7, -1, 4), True), (1, (7, -1, 4), True)],
+            'chest': [(0, (0, 0, 0)), (.08, (-8, 14, 24)), (.28, (12, 4, 14)), (.46, (14, -14, 4)), (.60, (8, 2, 2)), (.72, (9, 0, 2), True), (1, (9, 0, 2), True)],
+            'head': [(0, (0, 0, 0)), (.06, (4, -12, -14)), (.17, (-6, 22, 30)), (.36, (16, -14, 10)), (.50, (10, -30, 0)), (.60, (6, 22, 4)), (.70, (12, 14, 8)), (.80, (12, 16, 8), True), (1, (12, 16, 8), True)],
+            'w': [(0, W), (.12, s.dw(W, (.02, -.02, .08), (-10, 0, 26))), (.34, s.dw(W, (.05, -.06, .04), (6, 0, 34))), (.56, gw), (.66, (gw[0] + A([.01, -.02, -.01]) * h, gw[1], gw[2])), (.76, gw, True), (1, gw, True)],
+            's': [(0, S), (.12, s.dw(S, (.08, .02, .10), (-10, 0, 20))), (.34, s.dw(S, (.10, -.04, .08), (0, 0, -10))), (.54, gs), (.66, gs, True), (1, gs, True)],
+            'lk': [(0, (1,)), (.3, (1,)), (.6, (.4,)), (1, (.4,))],
+            'lh': [(0, (1,)), (.12, (.8,)), (.26, (0,)), (1, (0,))],
+            'foot_l': [(0, (0, 0, 0)), (.40, (0, 0, 0), True), (.62, (-.03, -.05, .022)), (.72, (-.03, -.05, .022), True), (1, (-.03, -.05, .022), True)],
+            'foot_r': [(0, (0, 0, 0)), (.12, (0, 0, 0), True), (.22, (.07, -.02, .05)), (.32, (.13, -.05, 0), True), (.44, (.13, -.05, .01)), (.58, (-.02, -.17, .06)), (.68, (-.03, -.20, .030), True), (1, (-.03, -.20, .030), True)],
+            'fr_l': [(0, (0, 0, 0)), (.24, (0, 0, 0)), (.40, (0, 24, 6)), (.60, (10, 72, 14)), (1, (10, 72, 14))],
+            'fr_r': [(0, (0, 0, 0)), (.18, (14, 0, 0)), (.32, (0, 0, 14)), (.44, (12, 20, 14)), (.62, (16, 66, 10)), (1, (16, 66, 10))],
+        })
+
+    def world(s, w):
+        """Pose de main du repère du buste, telle qu'elle est au repos, en repère du monde."""
+        M = s.p(s.base())['chest']
+        return (M[:3, :3] @ A(w[0], float) + M[:3, 3], M[:3, :3] @ A(w[1], float), M[:3, :3] @ A(w[2], float))
+
+    def planted(s, dur, ks):
+        """Comme keyed, mais les mains sont données en repère du monde : l'arme reste plantée quand le corps tombe."""
+        d, g, lp = s.keyed(dur, ks)
+
+        def f(t):
+            old, s.p.space = s.p.space, 'world'
+            try:
+                return g(t)
+            finally:
+                s.p.space = old
+        return d, f, lp
+
+    def knees(s, sit=0.0, a=.14, b=.36):
+        """Clés du bassin et des pieds : les genoux touchent terre l'un après l'autre entre a et b. sit : assise sur les talons."""
+        J, h = s.p.k.j, s.H
+        k = -(J['hips'][2] / h) + J['kn_l'][2] / h * .81 + s.cr
+        m = (a + b) / 2
+        return {
+            'hip': [(0, (0, 0, 0)), (a * .7, (0, .04, -.02)), (b - .05, (.01, -.01, k + .05)), (b, (.01, -.02, k)), (b + .05, (.01, -.01, k + .012)), (b + .16, (.01, .03 * bool(sit), k - sit), True)],
+            'foot_l': [(0, (0, 0, 0)), (a, (0, 0, 0), True), (m, (0, .15, .05)), (b, (.01, .30, 0), True)],
+            'foot_r': [(0, (0, 0, 0)), (a * .5, (0, .06, .04)), (a, (0, .10, 0), True), (m, (0, .11, .01)), (b, (0, .15, .03)), (b + .06, (0, .18, 0), True)],
+            'fr_l': [(0, (0, 0, 0)), (a, (0, 0, 0)), (b, (74, 0, 0), True)],
+            'fr_r': [(0, (0, 0, 0)), (a + .04, (0, 0, 0)), (b + .06, (74, 0, 0), True)],
+        }
+
+    def rally(s, v, T, n=2, up=None, left=None, back=16, **kw):
+        """Entrée d'élite : en pleine course, il se redresse, bombe le torse, lève l'arme et la rabat."""
+        qw = lambda w: m2q(basis(w[1], w[2]))
+        def mix(c, ch, w, e):
+            a, b = c[ch + 'q'], qw(w)
+            b = b if a @ b > 0 else -b
+            c[ch + 'p'], c[ch + 'q'] = c[ch + 'p'] * (1 - e) + A(w[0], float) * e, a * (1 - e) + b * e
+
+        def over(c, k):
+            e = sm(k / .34) * (1 - sm((k - .66) / .34))
+            sh = math.sin(k * tau * 7) * e
+            c['hipr'] = c['hipr'] - A([back * .25, 0, 0]) * e
+            c['spine'] = c['spine'] - A([back * .5, 0, 0]) * e
+            c['chest'] = c['chest'] - A([back * .8, 0, 0]) * e
+            c['head'] = c['head'] + A([back * .1, 0, 3 * sh]) * e
+            if up:
+                mix(c, 'w', up, sm(k / .30) * (1 - sm((k - .62) / .38)))
+            if left:
+                mix(c, 's', left, sm(k / .34) * (1 - sm((k - .64) / .36)))
+        return s.gait(v, T, laps=n, over=over, **kw)
 
     def death_front(s, dur=2.2, gras=.055):
         """Lourd : un genou, deux genoux, puis chute de face."""

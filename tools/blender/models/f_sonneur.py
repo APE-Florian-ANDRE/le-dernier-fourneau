@@ -3,8 +3,10 @@ import math
 import numpy as np
 from lib import geo, mats, mats2, gear, body, rig
 from lib.anim import Human
+from lib.rig import basis
+from lib.solve import m2q
 from lib.bake import Kit, finish
-from lib.clips import Moves, write_all
+from lib.clips import Moves, sm, tau, write_all
 from lib.sdf import Solid, decimate, push, coords
 from lib.rig import unit
 
@@ -58,8 +60,12 @@ def clapper():
     return st, ob, [ey, *fr], gr
 
 
+def skel():
+    return rig.human(H=2.86, shoulder=1.30, hunch=.42, girth=1.26, stance=1.6, arm=1.06, neck=.45)
+
+
 def build():
-    S = rig.human(H=2.86, shoulder=1.30, hunch=.42, girth=1.26, stance=1.6, arm=1.06, neck=.45)
+    S = skel()
     J, H = S.j, S.H
     k = Kit('f_sonneur', 2048, S, 30000)
     br = mats.bronze('cloche', (.30, .175, .085), patina=.62, wear=1.2, soot=.55, edge=.006)
@@ -247,4 +253,19 @@ def clips(S):
         's': [(0, L), (.12, lh), (.80, lh), (.87, m.dw(lh, (.10, .06, .06), (-20, 0, -20))), (1, L, True)],
         'head': hk, 'chest': ck, 'spine': [(k[0], tuple(v * .5 for v in k[1])) for k in ck[:-1]] + [(1, (0, 0, 0), True)], 'hip': hp})
     out['Death'] = m.death_front(3.0, .038)
+    # Arrivée : il court en sonnant de la tête, le battant haut ; quatre volées, puis l'arme retombe.
+    hi = (A([-.62, -.30, c[2] + .30]), (-.12, .22, .97), (-.15, -.95, .20))
+    lo = (A([.66, -.30, c[2] - .10]), (.10, -.55, .80), (.35, -.80, -.45))
+
+    def volley(c_, k):
+        e = sm(k / .16) * (1 - sm((k - .82) / .18))
+        b = math.sin(k * 4 * tau) * e
+        c_['head'] = c_['head'] + A([6 * abs(b), 24 * b, 12 * b])
+        c_['chest'] = c_['chest'] + A([-9 * e, -8 * b, 0])
+        c_['spine'] = c_['spine'] + A([-7 * e, -3 * b, 0])
+        for ch, w in (('w', hi), ('s', lo)):
+            q = m2q(basis(w[1], w[2]))
+            q = q if q @ c_[ch + 'q'] > 0 else -q
+            c_[ch + 'p'], c_[ch + 'q'] = c_[ch + 'p'] * (1 - e) + w[0] * e, c_[ch + 'q'] * (1 - e) + q * e
+    out['Entrance'] = m.gait(2.8, .96, .46, .12, True, bob=.014, sway=.016, twist=12, lean=20, arm=.045, width=.9, roll=4, pitch=(-10, 46), drop=.04, laps=4, over=volley)
     return out

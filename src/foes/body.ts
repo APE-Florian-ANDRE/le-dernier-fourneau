@@ -87,6 +87,7 @@ export class FoeBody {
   private ry = 0; private vy = 0;
   private wind = 0; private hit = 0; private side = 0; private rise = 0;
   private sway = 0; private fall = 0; private flash = 0;
+  private entered = 0; private turn = 0; private turned = 0;
   private step: Step = 'Walk'; private veer = 0; private veerTo = 0;
   sink = 0; lift = 0; spin = 0;
   /** Chaleur qui couve (0-1) : phases du chef, ardent sur le point d'éclater. */
@@ -130,7 +131,7 @@ export class FoeBody {
   reset(): void {
     this.ry = this.vy = this.rx = this.rz = this.vx = this.vz = this.wind = this.hit = this.side = this.rise = 0;
     this.sway = this.fall = this.flash = this.sink = this.lift = this.spin = this.lean = this.pending = this.heat = 0;
-    this.veer = this.veerTo = 0; this.step = 'Walk';
+    this.veer = this.veerTo = this.entered = this.turn = this.turned = 0; this.step = 'Walk';
     this.stride = 0; this.rate = 1; this.clip = '';
     this.fire.value.set(0, 0, 0, this.spec.height); this.setCoals(1); this.primed = false;
     this.model.mixer.stopAllAction();
@@ -180,7 +181,7 @@ export class FoeBody {
     const off = (s: Step): number => Math.abs(wrap(angle - STEP_ANGLE[s]));
     let best: Step = this.step;
     for (const s of STEPS) if (off(s) < off(best) - (best === this.step ? STEP_HOLD : 0)) best = s;
-    // Modèle sans pas de côté (porte-enclume, fouisseur) : la marche ordinaire sert à tout.
+    // Modèle sans pas de côté : la marche ordinaire sert à tout.
     if (best !== 'Walk' && !this.clipLength(best)) best = 'Walk';
     this.step = best;
     this.veerTo = best === 'Walk' && off(best) > 1 ? 0 : wrap(angle - STEP_ANGLE[best]) * STEP_TURN;
@@ -191,6 +192,19 @@ export class FoeBody {
   act(name: FoeClip, duration: number, fade = 0.09): void {
     this.rate = 1; this.clip = `!${name}`;
     this.model.play(name, { fade, loop: false, duration: duration > 0 ? duration : undefined, restart: true });
+  }
+
+  /** Entrée en scène, courue à l'allure réelle : faux dès qu'elle est finie, ou si le modèle n'en a pas. */
+  enter(speed: number, dt: number): boolean {
+    const long = this.clipLength('Entrance');
+    if (this.clip !== '!Entrance') { if (!long || this.entered > 0) return false; this.act('Entrance', 0, 0.12); }
+    this.rate = clamp(speed / this.size / this.spec.clipRun, 0.5, 1.6);
+    return (this.entered += dt * this.rate) < long - 0.15;
+  }
+
+  /** Chute. `turn` : le corps pivote d'autant en tombant. */
+  die(name: FoeClip, fade = 0.06, turn = 0): void {
+    this.act(this.clipLength(name) ? name : 'Death', 0, fade); this.turn = this.clipLength(name) ? turn : 0;
   }
 
   /** Recul du buste. dx, dz : direction de poussée dans le repère du Sourd. */
@@ -284,8 +298,9 @@ export class FoeBody {
     if (dead && box) { this.fall = Math.min(1, this.fall + dt * 2.2); pitch -= this.fall * this.fall * 1.5; y += this.fall * 0.2; }
     if (!this.clip.startsWith(this.step)) this.veerTo = 0;
     this.veer = damp(this.veer, this.veerTo, 7, dt);
+    this.turned = damp(this.turned, this.turn, 6, dt);
     const r = this.root;
-    r.rotation.set(pitch, heading + twist + this.veer + this.spin + this.ry, roll);
+    r.rotation.set(pitch, heading + twist + this.veer + this.spin + this.ry + this.turned, roll);
     r.position.set(pos.x + Math.sin(heading) * ahead, pos.y + y + this.lift - this.sink, pos.z + Math.cos(heading) * ahead);
   }
 }

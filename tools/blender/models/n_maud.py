@@ -2,11 +2,10 @@
 import math
 import numpy as np
 from lib import geo, mats, mats2, gear, body, rig, face, poil
-from lib.anim import Human
 from lib.bake import Kit, finish
 from lib.clips import Moves, write_all
 from lib.sdf import Solid, decimate, push
-from lib.talk import act, at, speech
+from lib.talk import act, at, piece, poser, speech, tend
 
 A = np.array
 
@@ -22,10 +21,26 @@ def hammer():
     return h, t
 
 
-def build():
+def spaliere():
+    """Coque bombée, repère propre : dehors -Y, haut +Z."""
+    u, v = np.meshgrid(np.linspace(-1, 1, 11), np.linspace(-1, 1, 9))
+    w = .070 * (1 - .22 * np.clip(-v, 0, 1) ** 2)
+    g = np.stack([u * w, -.034 * (1 - .55 * u ** 2 - .45 * v ** 2), v * .082 + .010 * u ** 2], -1)
+    o = geo.outward(geo.grid('tole', g, thick=.0035))
+    push(o, lambda P, N: .0010 * body.NZ(P, 34, 5))
+    return o, [geo.rivet((x, -.034 * (1 - .55 * (x / .07) ** 2 - .45 * .72) - .001, z), (x * 6, -1, z * 3), .0055) for x in (-.045, 0, .045) for z in (-.069,)]
+
+
+def skel():
     S = rig.human(H=1.72, shoulder=.86, hunch=.08, girth=.95, stance=1.05)
+    # spalière en cours d'ouvrage : pendue à la hanche, ou posée sur la paume gauche
+    piece(S, 'tole', geo.M4(geo.R('Z', 62) @ geo.R('X', 6), (.205, .062, S.j['hips'][2] - .035)), 'l', geo.M4(geo.R('Z', -90) @ geo.R('X', 90), (.085, .0, .040)))
+    return S, face.Face(S, width=.94, hollow=.35, jaw=.70, chin=.76, nose=.80, nosew=.80, brow=.38, cheek=1.22, lips=1.35, mouth=.96, eye=1.12, open=.92, age=.10, browz=.003, browh=.70)
+
+
+def build():
+    S, F = skel()
     J, H = S.j, S.H
-    F = face.Face(S, width=.94, hollow=.35, jaw=.70, chin=.76, nose=.80, nosew=.80, brow=.38, cheek=1.22, lips=1.35, mouth=.96, eye=1.12, open=.92, age=.10, browz=.003, browh=.70)
     k = Kit('n_maud', 1024, S, 18000)
     peau = mats2.skin('peau', (.43, .245, .170), age=.18, dirt=.14, red=.50, stubble_col=(.085, .045, .028))
     oeil = mats2.eye('oeil', (.060, .085, .115))
@@ -112,12 +127,16 @@ def build():
     M = S.b['weapon_r'].M @ geo.M4(geo.R('X', -90))
     h, te = hammer()
     k.add(geo.xf(h, M), bois, 'weapon_r'); k.add(geo.xf(te, M), fer, 'weapon_r')
+    M0 = S.pieces[0][1]
+    o, rv = spaliere()
+    k.add(geo.xf(o, M0), fer, 'tole')
+    for r in rv:
+        k.add(geo.xf(r, M0), lait, 'tole')
     finish(k, lambda arm: write_all(arm, S, clips(S, F)))
 
 
 def clips(S, F):
-    P = Human(S)
-    P.extra = F.extra()
+    P = poser(S, F)
     H = S.H
     # Repos : marteau pendant à droite, main gauche sur la hanche.
     W = (A([-.275, -.115, .455 * H]), (-.05, -.93, -.36), (-.10, .35, -.93))
@@ -133,4 +152,31 @@ def clips(S, F):
         's': [(0, L), (2.6, L, True), (3.3, l1), (3.8, at(l1, (.02, -.02, -.03))), (4.3, at(l1, (.01, .0, .02))), (5.1, L)],
         'head': [(0, (0, 0, 0)), (.6, (5, 2, -5)), (1.4, (-3, -3, 4)), (1.8, (6, 0, 2)), (2.6, (0, 4, -3)), (3.4, (4, -4, 6)), (4.2, (-3, 3, 0)), (5.0, (3, 0, 0))],
         'chest': [(0, (0, 0, 0)), (1.2, (2, 0, 6)), (2.4, (1, 0, 4)), (3.6, (0, 0, -6)), (5.0, (0, 0, 0))]}, blinks=(.7, 2.3, 3.7, 5.0), jaw=speech(5.8, 1, 9), look=1.5)
+    # Ouvrage : la tôle sur la paume, trois coups francs, un temps pour juger l'arrondi.
+    pl = (A([.150, -.315, .600 * H]), (.60, -.75, .05), (-.78, -.62, 0))
+    bas_ = (A([-.190, -.235, .668 * H]), (.80, -.60, -.06), (.02, .05, -1))
+    haut = (A([-.275, -.230, .775 * H]), (.45, -.42, .79), (.62, -.42, -.66))
+    w, sp = [(0, haut)], [(0, pl)]
+    for i in range(3):
+        t = .55 + i * .82
+        w += [(t - .16, haut, True), (t, bas_, True), (t + .07, at(bas_, (0, 0, .010))), (t + .42, haut)]
+        sp += [(t, pl), (t + .05, at(pl, (0, 0, -.012))), (t + .22, pl)]
+    juge = (A([.120, -.330, .690 * H]), (.45, -.75, .48), (-.86, -.50, .10))
+    pose = at(W, (.03, -.08, .05))
+    w += [(3.2, pose, True), (4.5, pose, True), (5.2, haut)]
+    sp += [(3.1, juge, True), (3.8, at(juge, (.0, .0, .012), (.70, -.60, .38), (-.70, -.72, .05)), True), (4.5, juge, True), (5.2, pl)]
+    out['Work'] = act(m, 5.4, {'pris': [(0, (1,))], 'w': w, 's': sp,
+        'chest': [(0, (7, 0, 4)), (2.4, (7, 0, 4)), (3.2, (2, 0, -3)), (4.5, (2, 0, -3)), (5.2, (7, 0, 4))],
+        'head': [(0, (18, 0, -8)), (2.5, (18, 0, -8)), (3.2, (15, 8, -9)), (3.9, (14, -6, -9)), (4.5, (15, 5, -9)), (5.2, (18, 0, -8))]}, blinks=(2.6, 3.6, 4.7), look=.5, sway=.5)
+    sal = (A([-.300, -.250, .800 * H]), (-.05, -.12, 1), (.35, -.93, 0))
+    out['Greet'] = act(m, 2.4, {'w': [(0, W), (.20, at(W, (0, .02, -.02))), (.65, sal), (.85, at(sal, (0, -.01, .03))), (1.35, sal), (2.2, W)],
+        'head': [(0, (0, 0, 0)), (.55, (-7, 0, 0)), (.95, (9, 0, 0)), (1.35, (-3, 0, 0)), (2.2, (0, 0, 0))], 'chest': [(0, (0, 0, 0)), (.7, (-4, 0, 6)), (1.5, (-1, 0, 3)), (2.2, (0, 0, 0))]}, blinks=(.35, 1.9), jaw=[(0, (0,)), (.7, (0,)), (.85, (8,)), (1.0, (3,)), (1.15, (9,)), (1.35, (0,))], look=1)
+    g = tend(H)
+    out['Give'] = act(m, 2.6, {'s': [(0, L), (.30, at(L, (.01, .01, .04))), (.75, g), (1.0, at(g, (0, -.015, -.012))), (1.65, g), (2.4, L)],
+        'chest': [(0, (0, 0, 0)), (.8, (7, 0, -8)), (1.6, (6, 0, -7)), (2.4, (0, 0, 0))], 'head': [(0, (0, 0, 0)), (.6, (8, 0, 4)), (1.1, (-2, 0, 4)), (1.45, (8, 0, 4)), (1.8, (0, 0, 2)), (2.4, (0, 0, 0))]}, blinks=(.5, 1.9), look=.8)
+    v0, v1 = at(sal, (0, -.02, -.02)), (A([-.270, -.170, 1.020 * H]), (.05, -.10, 1), (.30, -.95, 0))
+    p0, p1 = (A([.265, -.250, .760 * H]), (-1, -.15, .15), (.15, -.45, .88)), (A([.300, -.160, .930 * H]), (-1, -.10, .15), (.15, -.12, .98))
+    out['Cheer'] = act(m, 2.0, {'w': [(0, v0), (.30, v1), (.70, v0), (1.0, v0), (1.30, v1), (1.70, v0)], 's': [(0, p0), (.32, p1), (.72, p0), (1.0, p0), (1.32, p1), (1.72, p0)],
+        'hip': [(0, (0, 0, -.018)), (.30, (0, 0, .004)), (.72, (0, 0, -.018)), (1.0, (0, 0, -.018)), (1.30, (0, 0, .004)), (1.72, (0, 0, -.018))],
+        'chest': [(0, (3, 0, 0)), (.32, (-6, 0, 6)), (.72, (3, 0, 0)), (1.0, (3, 0, 0)), (1.32, (-6, 0, 6)), (1.72, (3, 0, 0))], 'head': [(0, (0, 0, 0)), (.32, (-9, 0, 0)), (.8, (0, 0, 0)), (1.32, (-9, 0, 0)), (1.8, (0, 0, 0))]}, blinks=(.85,), jaw=[(0, (3,)), (.3, (14,)), (.7, (4,)), (1.0, (3,)), (1.3, (14,)), (1.7, (4,))], look=1)
     return out

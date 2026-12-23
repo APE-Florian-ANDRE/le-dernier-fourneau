@@ -13,7 +13,7 @@ A = np.array
 F = 'f'  # suffixes : avant_l, avant_r, arriere_l, arriere_r
 
 
-def skeleton():
+def skel():
     s = Skel()
     j = s.j
     s.H = 1.0
@@ -100,7 +100,7 @@ BODY = ['hips', 'spine', 'chest', 'neck', 'head', 'tail1', 'tail2']
 
 
 def build():
-    S = skeleton()
+    S = skel()
     j = S.j
     k = Kit('f_fouisseur', 1024, S, 16000)
     poil = mats2.fur('pelage', (.070, .054, .042), (.27, .165, .135), mange=.75, mud=.7)
@@ -301,10 +301,17 @@ def clips(S):
         c['jaw'] = A([6 + 4 * (.5 + .5 * math.sin(a * 2 - .5))])
         c['tail'] += A([4 * b, 0, 16 * math.sin(a * 2 + .5)])
 
-    def gait(v, T, duty, ph, lift, bound, bob, low, neck, stride_y=0.0):
+    def gait(v, T, duty, ph, lift, bound, bob, low, neck, stride_y=0.0, way='f', laps=1, over=None):
+        """way : f avant, b à reculons, l / r de côté. over(c, k) : geste posé sur laps foulées, k de 0 à 1."""
+        side = {'l': 1, 'r': -1}.get(way, 0)
+
         def fn(c, p, a):
+            if way == 'b':
+                p, a = 1 - p, tau - a
             for key, o, li, pt in (('P_l', ph[0], lift, (-6, 42)), ('A_l', ph[1], lift * 1.1, (-12, 20)), ('P_r', ph[2], lift, (-6, 42)), ('A_r', ph[3], lift * 1.1, (-12, 20))):
                 q, an = step((p + o) % 1, v, T, duty, li, *pt)
+                if side:
+                    q, an = A([-q[1] * side, 0, q[2]]), 0
                 c['f' + key] += q + A([0, stride_y * (1 if key[0] == 'A' else -1), 0])
                 c['r' + key] += A([an, 0, 0.])
             if bound:
@@ -315,6 +322,13 @@ def clips(S):
                 c['neck'] += A([neck - 9 * s, 0, 0.]); c['head'] += A([4 + 6 * math.sin(a + bound - .7), 0, 0.])
                 c['tail'] += A([-14 + 14 * s, 0, 6 * math.sin(a)])
                 c['jaw'] = A([9 + 5 * s])
+            elif side:
+                c['hip'] += A([.012 * math.sin(a), 0, low + bob * math.sin(2 * a)])
+                c['hipr'] += A([1.2 * math.sin(2 * a), 2.5 * math.sin(a), -5 * side])
+                c['chest'] += A([1.2 * math.sin(2 * a), -2.5 * math.sin(a + .5), 7 * side])
+                c['neck'] += A([neck + 2 * math.sin(2 * a + .6), 0, 5 * side])
+                c['head'] += A([6 + 2 * math.sin(2 * a), 3 * math.sin(a), 0])
+                c['tail'] += A([0, 0, -10 * side + 6 * math.sin(a)])
             else:
                 c['hip'] += A([.014 * math.sin(a), 0, low + bob * math.sin(2 * a)])
                 c['hipr'] += A([1.5 * math.sin(2 * a + 1), 4 * math.sin(a), 6 * math.cos(a)])
@@ -322,13 +336,37 @@ def clips(S):
                 c['neck'] += A([neck + 3 * math.sin(2 * a + .6), 0, 5 * math.cos(a - .5)])
                 c['head'] += A([6 + 2 * math.sin(2 * a), 3 * math.sin(a), 6 * math.sin(a)])
                 c['tail'] += A([2 * math.sin(2 * a), 0, 14 * math.sin(a - .6)])
-        return cyc(T, fn)
+        if not over:
+            return cyc(T, fn)
+
+        def f(t):
+            c = B.base()
+            fn(c, (t / T) % 1, t / T * tau)
+            over(c, t / T / laps)
+            return B(c)
+        return T * laps, f, False
     out = {'Idle': cyc(3.0, idle)}
     out['Walk'] = gait(1.8, .60, .60, (0, .75, .5, .25), .085, 0, .010, -.025, 9)
-    out['Run'] = gait(5.0, .40, .27, (0, .50, .90, .40), .14, 1.2, .035, -.045, 4)
+    run = (5.0, .40, .27, (0, .50, .90, .40), .14, 1.2, .035, -.045, 4)
+    out['Run'] = gait(*run)
+    out['Back'] = gait(1.5, .54, .62, (0, .75, .5, .25), .070, 0, .008, -.030, 2, way='b')
+    out['Side_L'] = gait(1.4, .42, .62, (0, .5, .5, 0), .065, 0, .007, -.030, 6, way='l')
+    out['Side_R'] = gait(1.4, .42, .62, (.5, 0, 0, .5), .065, 0, .007, -.030, 6, way='r')
 
-    def keyed(dur, ks):
+    def bay(c, k):
+        e = math.sin(math.pi * min(1, max(0, (k - .08) / .84))) ** .6 if .08 < k < .92 else 0
+        c['chest'] += A([-12 * e, 0, 0.]); c['neck'] += A([-26 * e, 0, 7 * math.sin(k * tau * 2) * e])
+        c['head'] += A([-10 * e, 9 * math.sin(k * tau * 3) * e, 0]); c['jaw'] = c['jaw'] + 30 * e
+        c['tail'] += A([24 * e, 0, 0.])
+    out['Entrance'] = gait(*run, laps=4, over=bay)
+
+    def keyed(dur, ks, flip=False):
+        """flip : même geste, gauche et droite échangées."""
         ks = {k: list(v) for k, v in ks.items()}
+        if flip:
+            swap = lambda k: k[:-1] + {'l': 'r', 'r': 'l'}[k[-1]] if k[-2:] in ('_l', '_r') else k
+            sg = lambda k: A([-1, 1, 1]) if k == 'hip' or k[0] == 'f' else A([1, -1, -1])
+            ks = {swap(k): [(q[0], q[1] if len(q[1]) == 1 else tuple(A(q[1]) * sg(k)), *q[2:]) for q in v] for k, v in ks.items()}
         C = Channels({k: [(q[0] * dur, *q[1:]) for q in v] for k, v in ks.items()})
 
         def f(t):
@@ -387,12 +425,41 @@ def clips(S):
     for key, amp, lay in (('fA_l', 1, (.04, -.10, .10)), ('fA_r', .8, (.10, -.16, -.02)), ('fP_l', .9, (.04, -.14, .06)), ('fP_r', .7, (.10, .0, -.02))):
         l = A(lay)
         g[key] = [(0, Z), (.26, Z), (.50, tuple(l * .7)), (.62, tuple(l + A([0, -.10 * amp, 0]))), (.70, tuple(l + A([0, .06 * amp, 0]))), (.80, tuple(l + A([0, -.03 * amp, 0]))), (.92, tuple(l), True), (1, tuple(l), True)]
-    out['Death'] = keyed(1.7, {
+    dead = {
         'hip': [(0, Z), (.12, (0, .08, .02)), (.28, (-.05, .06, -.05)), (.44, (-.16, .04, -.20)), (.50, (-.18, .04, -.235)), (.56, (-.18, .04, -.22)), (.64, (-.18, .04, -.235), True), (1, (-.18, .04, -.24), True)],
         'hipr': [(0, Z), (.12, (-8, 0, 0)), (.28, (0, -26, 6)), (.46, (2, -82, 10)), (.52, (2, -90, 10)), (.58, (2, -86, 10)), (.66, (2, -88, 10), True), (1, (2, -88, 10), True)],
         'chest': [(0, Z), (.12, (-14, 0, 10)), (.30, (6, -10, -6)), (.52, (4, 0, -4)), (.66, (2, 0, -4)), (1, (2, 0, -4))],
         'neck': [(0, Z), (.12, (-26, 0, 14)), (.32, (-14, 0, 4)), (.50, (-10, 0, 14)), (.58, (-8, 0, 22)), (.70, (-10, 0, 17), True), (1, (-10, 0, 17), True)],
         'head': [(0, Z), (.12, (-10, 0, 0)), (.36, (0, 0, 4)), (.54, (-10, 0, 12)), (.70, (-8, 0, 8), True), (1, (-8, 0, 8), True)],
         'jaw': [(0, (0,)), (.14, (38,)), (.5, (12,)), (.6, (24,)), (.8, (16,)), (1, (18,), True)],
-        'tail': [(0, Z), (.2, (24, 0, 0)), (.55, (-10, 0, -20)), (.75, (0, 0, -14)), (1, (0, 0, -14))], **g})
+        'tail': [(0, Z), (.2, (24, 0, 0)), (.55, (-10, 0, -20)), (.75, (0, 0, -14)), (1, (0, 0, -14))], **g}
+    out['Death'], out['Death_B'] = keyed(1.7, dead), keyed(1.7, dead, True)
+    # Coup lourd : les pattes cèdent, la bête s'aplatit sur le ventre, menton au sol.
+    sp = {}
+    for n, sx in (('l', 1), ('r', -1)):
+        sp['fA_' + n] = [(0, Z), (.14, Z, True), (.30, (sx * .16, -.12, .03)), (.42, (sx * .24, -.20, 0), True), (1, (sx * .24, -.20, 0), True)]
+        sp['fP_' + n] = [(0, Z), (.18, Z, True), (.34, (sx * .14, .16, .03)), (.46, (sx * .20, .28, 0), True), (1, (sx * .20, .28, 0), True)]
+        sp['rA_' + n] = [(0, Z), (.42, (0, 0, sx * 34), True), (1, (0, 0, sx * 34), True)]
+        sp['rP_' + n] = [(0, Z), (.46, (46, 0, sx * 20), True), (1, (46, 0, sx * 20), True)]
+    out['Death_C'] = keyed(1.6, {
+        'hip': [(0, Z), (.09, (0, .02, -.08)), (.17, (0, .03, -.05)), (.36, (0, .04, -.30)), (.42, (0, .04, -.355)), (.48, (0, .04, -.335)), (.56, (0, .04, -.355), True), (1, (0, .04, -.355), True)],
+        'hipr': [(0, Z), (.12, (5, 0, 0)), (.38, (-4, 3, 0)), (.56, (0, 3, 0), True), (1, (0, 3, 0), True)],
+        'chest': [(0, Z), (.10, (12, 0, 5)), (.36, (3, -5, 0)), (.56, (1, -3, -3), True), (1, (1, -3, -3), True)],
+        'neck': [(0, Z), (.09, (20, 0, 8)), (.22, (-20, 0, -4)), (.40, (4, 0, 4)), (.47, (-7, 0, 9)), (.58, (0, 0, 12), True), (1, (0, 0, 12), True)],
+        'head': [(0, Z), (.09, (12, 0, 0)), (.22, (-16, 8, 0)), (.42, (-8, 0, 0)), (.50, (-16, 6, 0)), (.60, (-9, 12, 6), True), (1, (-9, 12, 6), True)],
+        'jaw': [(0, (0,)), (.12, (36,)), (.42, (6,)), (.5, (16,)), (.7, (8,)), (1, (8,), True)],
+        'tail': [(0, Z), (.12, (30, 0, 0)), (.42, (-6, 0, 10)), (.6, (6, 0, 16)), (1, (6, 0, 16), True)], **sp})
+    # Achevé : cabré, il bascule sur le dos, griffes en l'air, et se referme.
+    up = {'mou': [(0, (0,)), (.22, (0,)), (.40, (1,)), (1, (1,))]}
+    for key, lay in (('fA_l', (.02, -.02, .10)), ('fA_r', (-.02, -.06, .06)), ('fP_l', (.03, .02, .10)), ('fP_r', (-.03, -.05, .13))):
+        q = A(lay)
+        up[key] = [(0, Z), (.24, Z), (.44, tuple(q + A([0, -.12, -.02]))), (.54, tuple(q + A([0, .10, .02]))), (.64, tuple(q + A([0, -.08, 0]))), (.74, tuple(q + A([0, .05, .02]))), (.92, tuple(q * 1.25), True), (1, tuple(q * 1.25), True)]
+    out['Executed'] = keyed(1.8, {
+        'hip': [(0, Z), (.12, (0, .08, -.05)), (.24, (.06, .05, .02)), (.38, (.12, .02, -.12)), (.48, (.16, .0, -.30)), (.54, (.16, 0, -.285)), (.62, (.16, 0, -.30), True), (1, (.16, 0, -.30), True)],
+        'hipr': [(0, Z), (.12, (-10, 0, 0)), (.24, (-16, 40, 0)), (.38, (-6, 120, 4)), (.48, (0, 170, 6)), (.60, (0, 163, 6), True), (1, (0, 163, 6), True)],
+        'chest': [(0, Z), (.12, (-18, 0, 6)), (.30, (-8, 10, 0)), (.50, (4, 4, 0)), (.64, (3, 5, 4), True), (1, (3, 5, 4), True)],
+        'neck': [(0, Z), (.12, (-30, 0, 10)), (.30, (-14, 6, 0)), (.50, (-14, 0, 10)), (.60, (-6, 0, -8)), (.72, (-9, 0, 6)), (.84, (-8, 0, 10), True), (1, (-8, 0, 10), True)],
+        'head': [(0, Z), (.12, (-14, 0, 0)), (.40, (-6, 0, 0)), (.54, (-12, 0, 10)), (.66, (-4, 0, -8)), (.84, (-6, 0, 8), True), (1, (-6, 0, 8), True)],
+        'jaw': [(0, (0,)), (.12, (40,)), (.44, (18,)), (.56, (34,)), (.80, (14,)), (1, (16,), True)],
+        'tail': [(0, Z), (.2, (30, 0, 0)), (.48, (-14, 0, 12)), (.7, (0, 0, -8)), (1, (0, 0, -8))], **up})
     return out
