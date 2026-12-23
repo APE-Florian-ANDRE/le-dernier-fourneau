@@ -2,10 +2,9 @@
 import * as THREE from 'three';
 import { modsOf } from '../core/mods';
 import type { Assets, Ctx, ModelId } from '../core/types';
-import { PICKUP, XP_BY_KIND } from './balance';
+import { LOAF_MODEL, PICKUP, SLAG_MODEL, XP_BY_KIND } from './balance';
 
-/** Éclat de scorie et miche : modèles ajoutés après le contrat de src/core, où ModelId est figé. Conversion locale, sans autre effet. */
-export const SLAG_MODEL = 'p_scorie' as ModelId, LOAF_MODEL = 'p_miche' as ModelId;
+export { LOAF_MODEL, SLAG_MODEL };
 
 interface Item { on: boolean; food: boolean; value: number; age: number; pull: number; ground: number; spin: number; p: THREE.Vector3; v: THREE.Vector3 }
 const m = new THREE.Matrix4(); const q = new THREE.Quaternion(); const e = new THREE.Euler(); const s = new THREE.Vector3(); const d = new THREE.Vector3();

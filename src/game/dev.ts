@@ -54,10 +54,10 @@ export function install(game: Game): void {
     if (god) p.receiveHit = () => 'ignored'; else Reflect.deleteProperty(p, 'receiveHit');
   };
   const state = (): DevState => {
-    const p = game.ctx.player(); const { run } = game.progress; const s = game.progress.stats(); const { x, y, z } = p.position;
+    const p = game.ctx.player(); const { run } = game.progress; const dir = game.phase === 'night' || game.phase === 'report' ? game.director : null; const s = game.progress.stats(); const { x, y, z } = p.position;
     return {
       phase: game.phase, ecran: game.ui.screen, lieu: game.places.id, heros: s.hero, pv: round(p.hp), pvMax: s.maxHp, endurance: round(p.stamina), vivant: p.alive,
-      position: [round(x), round(y), round(z)], vague: game.director.wave + 1, directeur: game.director.state, ennemis: game.ctx.foes().aliveCount(),
+      position: [round(x), round(y), round(z)], vague: (dir?.wave ?? 0) + 1, directeur: dir?.state ?? 'idle', ennemis: game.ctx.foes().aliveCount(),
       niveau: run.level, renommee: `${run.xp}/${run.xpNext}`, victimes: run.kills, or: run.gold, temps: round(run.time),
       armes: run.weapons.map((w) => `${w.unique ?? w.id} ${w.level}`), dons: run.gifts.map((g) => `${g.id} ${g.level}`), images: frames,
       ferveur: game.progress.mods().heat, elites: game.ctx.foes().list.filter((f) => f.alive && f.elite).length, elan: p.combo?.count ?? 0, eclats: game.progress.profile.shards,

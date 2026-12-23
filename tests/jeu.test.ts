@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { GameActions, Screen, Ui } from '../src/core/types';
 import type { Game } from '../src/game/game';
+import { createUi } from '../src/ui';
 import { PACE } from '../src/foes/director';
 import { vigilGold, vigilShards } from '../src/game/challenge';
 import { NEUTRAL } from '../src/core/mods';
@@ -50,7 +51,7 @@ beforeEach(async () => {
   h.lock.ready = true; h.levels.length = h.disposed.length = h.moods.length = 0; h.announce.mockClear(); h.next.mockClear();
   const { AssetLibrary } = await import('../src/core/assets'); vi.spyOn(AssetLibrary.prototype, 'preload').mockResolvedValue(undefined);
   const { Game: G } = await import('../src/game/game');
-  game = new G(new EventTarget() as unknown as HTMLElement, {} as HTMLElement); game.seed(7);
+  game = new G(new EventTarget() as unknown as HTMLElement, {} as HTMLElement, createUi); game.seed(7);
   await game.boot();
 });
 
@@ -171,7 +172,7 @@ describe('page fermée après la mort', () => {
   const leave = (): void => { window.dispatchEvent(new Event('pagehide')); };
   const fresh = async (): Promise<MemoryStore> => {
     const store = new MemoryStore(); vi.stubGlobal('localStorage', store); const { Game: G } = await import('../src/game/game');
-    game = new G(new EventTarget() as unknown as HTMLElement, {} as HTMLElement); game.seed(7); await game.boot(); vi.stubGlobal('localStorage', undefined); return store;
+    game = new G(new EventTarget() as unknown as HTMLElement, {} as HTMLElement, createUi); game.seed(7); await game.boot(); vi.stubGlobal('localStorage', undefined); return store;
   };
   const slay = (n: number): void => { for (let i = 0; i < n; i++) game.ctx.foes().spawn('rodeur', new THREE.Vector3(0, 0, 15)); killAll(); };
   it('24 Sourds, une quête, la mort, la page fermée à 1,5 s : or et quête versés, une seule fois', async () => {

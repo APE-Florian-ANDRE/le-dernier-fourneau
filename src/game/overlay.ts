@@ -43,14 +43,17 @@ export class Overlay {
   update(dt: number): void { if (this.noteLeft > 0 && (this.noteLeft -= dt) <= 0) this.hush(); }
 }
 
-export function showFailure(message: string, error: unknown): void {
+/** `retry` : propose aussi de recommencer sans quitter la page. */
+export function showFailure(message: string, error: unknown, retry?: () => void): void {
   console.error('[jeu]', message, error);
   const p = div('jeu-panne'); p.setAttribute('role', 'alert');
   const t = document.createElement('p'); t.textContent = message;
-  const b = document.createElement('button'); b.type = 'button'; b.textContent = 'Recharger la page';
-  b.addEventListener('click', () => location.reload());
-  p.append(t, b);
+  const button = (label: string, fn: () => void): HTMLButtonElement => { const b = document.createElement('button'); b.type = 'button'; b.textContent = label; b.addEventListener('click', fn); p.append(b); return b; };
+  p.append(t);
+  const again = retry && button('Réessayer', () => { p.remove(); retry(); });
+  button('Recharger la page', () => location.reload());
   // Le style de la surcouche n'existe pas encore si la panne survient au démarrage.
   p.style.cssText = 'position:fixed;inset:0;display:grid;place-content:center;gap:12px;background:#0b0807;color:#f3e6d3;font:18px/1.5 Georgia,serif;text-align:center;z-index:100';
   document.body.append(p);
+  again?.focus();
 }

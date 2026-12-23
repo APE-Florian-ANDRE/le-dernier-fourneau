@@ -27,6 +27,7 @@ afterAll(() => { vi.unstubAllGlobals(); vi.restoreAllMocks(); });
 let root: El, ui: Ui, progress: GameProgress, closed: ReturnType<typeof vi.fn>, started: number[], ctx: Ctx, hero: { alive: boolean }, home: ReturnType<typeof vi.fn>;
 async function open(won: number, over: Partial<Progress> = {}): Promise<void> {
   const world = fakeWorld(), { createGameProgress } = await import('../src/game/progress'), { createUi } = await import('../src/ui');
+  await (await import('../src/ui/registry')).loadScreens();
   ctx = world.ctx; hero = world.hero; home = vi.fn();
   progress = createGameProgress(ctx, new MemoryStore());
   Object.assign(progress.profile, { nightsWon: won, gold: 500, shards: 9 }); Object.assign(progress, over);

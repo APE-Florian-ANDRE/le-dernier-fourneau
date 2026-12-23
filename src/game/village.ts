@@ -1,7 +1,7 @@
 /** Interactions de Val-Tison : qui parle, et quel écran s'ouvre. */
 import type * as THREE from 'three';
 import type { Ctx, NpcId, QuestView, Ui } from '../core/types';
-import { NIGHTS, VIGIL_SPEC } from '../foes';
+import { NIGHTS, VIGIL_SPEC } from '../foes/nights';
 import { bonusText, CHEST_GEAR, gearById } from './economy';
 import { BENCH_LINES, BOONS, CONTRACTS, MARBLES } from './errands';
 import type { GameProgress } from './progress';
@@ -17,7 +17,7 @@ export class VillageTalk {
   /** Qui a déjà parlé de la dernière nuit, à ce retour. */
   private readonly told = new Set<Teller>();
   private turn = -1;
-  constructor(private readonly ctx: Ctx, private readonly progress: GameProgress, private readonly ui: Ui, private readonly freeMouse: () => void, private readonly seat: (at: THREE.Vector3, yaw: number) => void) {}
+  constructor(private readonly ctx: Ctx, private readonly progress: GameProgress, private readonly ui: Ui, private readonly freeMouse: () => void, private readonly seat: (at: THREE.Vector3, yaw: number) => void, private readonly arena: () => void = () => undefined) {}
 
   /** À chaque arrivée : les billes déjà ramassées ne reparaissent pas, la nuit perdue ne se retente plus d'ici. */
   tidy(): void {
@@ -67,6 +67,7 @@ export class VillageTalk {
       case 'lise': this.lise([this.unveil(), this.news('lise'), liseLine(profile.nightsWon)].filter(Boolean).join('\n')); break;
       case 'tobin': this.tobin(); break;
       case 'portail': this.nights(); break;
+      case 'arene': this.arena(); break;
       case 'puits': this.prepare('puits', 'drink', 'well', 'L’eau vous glace les dents, puis les idées.', 'Un seau suffit. Le reste attendra votre retour.'); break;
       case 'foyer': this.prepare('foyer', 'warm', 'hearth', 'Vous remettez une bûche. La chaleur vous suit jusque dans les os.', 'Vous avez déjà chaud. Le feu, lui, se porte bien.'); break;
       case 'tableau': this.board(); break;

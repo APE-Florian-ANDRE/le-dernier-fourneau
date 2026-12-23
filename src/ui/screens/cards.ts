@@ -8,7 +8,9 @@ const KIND: Record<Card['kind'], string> = { weapon: 'Arme', gift: 'Don', unique
 /** Délai avant d'accepter un choix : un clic de combat ne doit pas prendre une carte. */
 const ARM_MS = 450;
 
-export function cardsScreen(env: ScreenEnv, data: unknown, guide: string | null, again: boolean): ScreenView {
+export function cardsScreen(env: ScreenEnv, data: unknown): ScreenView {
+  // Une nouvelle main par-dessus la précédente : le délai peut être plus court.
+  const again = env.from() === 'cards', guide = env.cardsNote();
   const cards = asCards(data), run = env.progress.run;
   const armedAt = performance.now() + (again ? 120 : ARM_MS);
   let banning = false, done = false;

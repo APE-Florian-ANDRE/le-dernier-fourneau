@@ -2,6 +2,7 @@
  * Interface : écrans DOM et HUD. createUi(root, ctx, progress, actions).
  *
  * Forme de `data` attendue par show(screen, data) :
+ * Chaque écran est déclaré dans registry.ts ; `play` seul n'en a pas.
  *  - title    : rien. Lit progress.profile.
  *  - hero     : rien. Appelle actions.chooseHero(id) ou toTitle().
  *  - nights   : rien, ou { nights: { index: 1..6, name }[], ready? } pour remplacer les noms par défaut.
@@ -27,25 +28,15 @@
  * L'interface émet 'ui:hover' et 'ui:click'. Elle n'émet ni 'gold:spent' ni 'chest:open' : c'est à la progression de le faire.
  * RunState.cooldown01 : 1 = vient de tirer, 0 = prêt. wave:start.index : l'affichage part du premier index reçu dans la nuit.
  */
-import type { Ctx, GameActions, LevelId, Progress, Screen, Ui } from '../core/types';
+import type { Ctx, GameActions, LevelId, Progress, Screen } from '../core/types';
+import type { GameUi } from '../modes/mode';
 import type { ScreenEnv, ScreenView } from './data';
 import { h, ScaleCell, TextCell } from './dom';
 import { cycle, moveFocus } from './focus';
 import { Hud } from './hud';
 import { VIGIL } from './names';
-import { anvilScreen } from './screens/anvil';
-import { cardsScreen } from './screens/cards';
-import { chestScreen } from './screens/chest';
-import { dialogScreen } from './screens/dialog';
-import { gearScreen } from './screens/gear';
-import { heroScreen } from './screens/hero';
-import { journalScreen } from './screens/journal';
-import { nightsScreen } from './screens/nights';
-import { pauseScreen } from './screens/pause';
-import { reportScreen } from './screens/report';
-import { settingsScreen } from './screens/settings';
-import { shopScreen } from './screens/shop';
-import { titleScreen } from './screens/title';
+import { loadScreens, SCREENS } from './registry';
+import { brokenScreen } from './screens/broken';
 import './styles/base.css';
 import './styles/screens.css';
 import './styles/panels.css';
@@ -55,17 +46,11 @@ import './styles/hud.css';
 export type { CardsData, ChestData, DialogData, GearData, NightsData, ReportData, ShopData } from './data';
 
 /** Écrans posés par-dessus un autre, et ceux auxquels on peut revenir (un dialogue ou le jeu ne se rejouent pas). */
-const OVER: ReadonlySet<Screen> = new Set<Screen>(['settings', 'gear', 'journal']);
+const OVER: ReadonlySet<Screen> = new Set<Screen>(['settings', 'gear', 'journal', 'credits']);
 const ORIGIN: ReadonlySet<Screen> = new Set<Screen>(['title', 'hero', 'nights', 'pause', 'report', 'shop', 'chest', 'settings', 'gear', 'journal']);
 
-/** Le contrat Ui, plus ce que seule la boucle de jeu sait. */
-export interface GameUi extends Ui {
-  /** En pleine vague, la touche G ferait venir le groupe suivant. À appeler au changement seulement. */
-  callNext?(on: boolean): void;
-}
-
 export function createUi(root: HTMLElement, ctx: Ctx, progress: Progress, actions: GameActions): GameUi {
-  let screen: Screen = 'title', view: ScreenView | null = null, lastData: unknown;
+  let screen: Screen = 'title', from: Screen = 'title', view: ScreenView | null = null, lastData: unknown;
   /** La veille ne se quitte pas comme une nuit écrite, ni une nuit déjà tenue comme une nuit en cours. */
   let vigil = false, held = false;
   let trail: { screen: Screen; data: unknown; over: Screen }[] = [];
@@ -83,10 +68,11 @@ export function createUi(root: HTMLElement, ctx: Ctx, progress: Progress, action
 
   const levelId = (): LevelId | null => { try { return ctx.level()?.id ?? null; } catch { return null; } };
   const env: ScreenEnv = {
-    ctx, progress, say, actions, screen: () => screen,
+    ctx, progress, say, actions, from: () => from, cardsNote: () => hud.guide.cardsNote(),
+    night: () => ({ on: levelId() === 'forge', vigil, held: held && ctx.player().alive }),
     openSettings: () => ui.show('settings'),
     openGear: (slot) => ui.show('gear', slot && { slot }),
-    openJournal: () => ui.show('journal'),
+    openJournal: () => ui.show('journal'), openCredits: () => ui.show('credits'),
     // Le jeu, lui, ouvre le registre par show() : sans origine, le refermer rend la main au village.
     openNights: () => { trail = [{ screen, data: lastData, over: 'nights' }]; render('nights', undefined); },
     back: () => {
@@ -98,37 +84,35 @@ export function createUi(root: HTMLElement, ctx: Ctx, progress: Progress, action
     },
   };
 
-  function build(s: Screen, data: unknown): ScreenView | null {
-    switch (s) {
-      case 'title': return titleScreen(env);
-      case 'hero': return heroScreen(env);
-      case 'nights': return nightsScreen(env, data);
-      case 'pause': return pauseScreen(env, levelId() === 'forge', vigil, held && ctx.player().alive);
-      case 'cards': return cardsScreen(env, data, hud.guide.cardsNote(), screen === 'cards');
-      case 'report': return reportScreen(env, data);
-      case 'settings': return settingsScreen(env);
-      case 'dialog': return dialogScreen(env, data);
-      case 'shop': return shopScreen(env, data);
-      case 'chest': return chestScreen(env, data);
-      case 'anvil': return anvilScreen(env, data);
-      case 'gear': return gearScreen(env, data);
-      case 'journal': return journalScreen(env);
-      case 'play': return null;
-    }
-  }
   const paintSettings = (): void => { root.classList.toggle('safe', ctx.settings.safeColors); };
 
   let quiet = false, hovered: Element | null = null;
   function render(s: Screen, data: unknown): void {
-    const next = build(s, data);
-    screen = s; lastData = data; view = next;
+    from = screen; screen = s; lastData = data;
+    open(s, data);
+  }
+  function open(s: Screen, data: unknown): void {
+    const make = s === 'play' ? null : SCREENS[s];
+    mount(s, make && 'load' in make ? make.ready?.(env, data) ?? wait(s, data) : make?.(env, data) ?? null);
+  }
+  /** L'écran n'est pas encore là : il se posera dès son arrivée, si le joueur l'attend toujours. */
+  function wait(s: Screen, data: unknown): null {
+    const still = (): boolean => screen === s && lastData === data;
+    loadScreens(s).then(() => { if (still()) open(s, data); }, (e: unknown) => {
+      console.warn('[interface] écran indisponible', s, e);
+      if (still()) mount(s, brokenScreen(env, () => open(s, data)));
+    });
+    return null;
+  }
+  function mount(s: Screen, next: ScreenView | null): void {
+    view = next;
     root.dataset['screen'] = s;
     // Le HUD reste visible derrière les écrans qui suspendent la nuit.
     root.classList.toggle('show-hud', s === 'play' || s === 'cards');
     // Aucun bouton ne doit garder le focus en jeu : Espace le déclencherait.
     if (document.activeElement instanceof HTMLElement && document.activeElement !== document.body) document.activeElement.blur();
     host.replaceChildren(...(next ? [next.el] : []));
-    if (s === 'play') hud.setPlace(levelId());
+    if (s === 'play') { hud.setPlace(levelId()); void loadScreens().catch(() => undefined); }
     quiet = true;
     next?.focus?.focus({ preventScroll: true });
     quiet = false;

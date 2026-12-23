@@ -1,16 +1,14 @@
 import type { ScreenEnv, ScreenView } from '../data';
-import { h, key } from '../dom';
+import { gate, h, key } from '../dom';
 import { icon } from '../icons';
 import { GIFTS, UNIQUES, WEAPONS } from '../names';
 
 /** Sous ce nombre de Sourds abattus, une nuit abandonnée ne compte pas pour les quêtes. */
 const REAL_NIGHT_KILLS = 10;
 
-/** `held` : la nuit est déjà tenue, la quitter mène au bilan gagné. */
-export function pauseScreen(env: ScreenEnv, inNight: boolean, vigil = false, held = false): ScreenView {
-  const run = env.progress.run;
-  const gate = (label: string, sub: string, fn: () => void) =>
-    h('button', { class: 'gate', type: 'button', onclick: fn }, h('span', { class: 'gate-l' }, label), h('span', { class: 'gate-s' }, sub));
+export function pauseScreen(env: ScreenEnv): ScreenView {
+  // Nuit déjà tenue : la quitter mène au bilan gagné.
+  const { on: inNight, vigil, held } = env.night(), run = env.progress.run;
   const resume = gate('Reprendre', 'Entrée', () => env.actions.resume());
   const journal = gate('Journal', 'Quêtes de Val-Tison, touche J', () => env.openJournal()), settings = gate('Réglages', 'Image, son, souris et commandes', () => env.openSettings());
   journal.dataset['open'] = 'journal'; settings.dataset['open'] = 'settings';

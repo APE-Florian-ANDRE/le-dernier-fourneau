@@ -1,12 +1,10 @@
 import type { ScreenEnv, ScreenView } from '../data';
-import { h } from '../dom';
+import { gate, h } from '../dom';
 import { createLogo } from '../logo';
 
 export function titleScreen(env: ScreenEnv): ScreenView {
   const p = env.progress.profile;
   const started = p.nightsWon > 0 || p.gold > 0 || p.gear.length > 0 || Object.keys(p.upgrades).length > 0;
-  const gate = (label: string, sub: string, fn: () => void) =>
-    h('button', { class: 'gate', type: 'button', onclick: fn }, h('span', { class: 'gate-l' }, label), h('span', { class: 'gate-s' }, sub));
   const village = gate('Reprendre à Val-Tison', p.nightsWon >= 5 ? 'Les cinq nuits sont tenues' : `Prochaine nuit : la ${p.nightsWon + 1}e`.replace('1e', '1re'), () => env.actions.toVillage());
   const fresh = gate(started ? 'Choisir un autre héros' : 'Commencer', started ? 'Puis retour à Val-Tison' : 'Choisissez qui garde le feu', () => env.actions.newGame());
   const settings = gate('Réglages', 'Image, son, souris et commandes', () => env.openSettings());

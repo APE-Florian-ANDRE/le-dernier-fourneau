@@ -10,6 +10,7 @@ interface Layer { src: AudioBufferSourceNode; tone: BiquadFilterNode; gain: Gain
 const PLACE = {
   forge: { wind: 0.5, windTone: 620, whistle: 0.1, rumble: 0.55, fire: 0.16 },
   village: { wind: 0.17, windTone: 420, whistle: 0.02, rumble: 0, fire: 0.1 },
+  arene: { wind: 0.22, windTone: 380, whistle: 0.03, rumble: 0.3, fire: 0.14 },
   none: { wind: 0.2, windTone: 380, whistle: 0.02, rumble: 0.12, fire: 0 },
 };
 

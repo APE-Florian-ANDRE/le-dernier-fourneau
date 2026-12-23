@@ -1,5 +1,6 @@
 import { Game } from './game';
 import { showFailure } from './game/overlay';
+import { createUi } from './ui';
 
 const need = (id: string): HTMLElement => {
   const e = document.getElementById(id);
@@ -8,7 +9,7 @@ const need = (id: string): HTMLElement => {
 };
 
 async function main(): Promise<void> {
-  const game = new Game(need('app'), need('ui'));
+  const game = new Game(need('app'), need('ui'), createUi);
   if (import.meta.env.DEV) (await import('./game/dev')).install(game);
   await game.boot();
 }

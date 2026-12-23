@@ -21,7 +21,6 @@ export const DAWN: SkyState = {
 };
 
 export async function createForge(ctx: Ctx): Promise<Level> {
-  await ctx.assets.preload(['p_enclume', 'p_brasero', 'p_soufflet', 'p_tonneau', 'p_charrette']);
   const fires = BRAZIERS.map(([x, z]) => ({ x, z, y: heightAt(x, z) + 1.05 }));
   const hearths: Hearth[] = [
     ...fires.map((f) => ({ x: f.x, y: f.y + 0.9, z: f.z, power: 20, reach: 13 })),

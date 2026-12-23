@@ -1,6 +1,6 @@
 import { NEUTRAL } from '../core/mods';
 import type { Card, ChestLoot, Ctx, Foe, GearSetId, GearState, HeroId, HeroStats, NightMods, NightReport, OathId, OathView, Profile, Progress, QuestView, RunState, ShopItem, VillageEvent } from '../core/types';
-import { Arsenal } from './arsenal';
+import type { Arsenal } from './arsenal';
 import { BANISHES, ELITE_GOLD, GOLD_BY_KIND, HERO_BASE, NIGHT_COUNT, REROLLS, nightBonus, xpToNext } from './balance';
 import { computeMods, isOath, nightShards, oathRank, oathViews, VIGIL, VIGIL_PAYS, vigilGold, vigilShards } from './challenge';
 import { QuestBook } from './quests';
@@ -47,8 +47,8 @@ export interface GameProgress extends Progress {
   /** Ce qui attend la prochaine nuit, en clair. */
   ready(): string[];
   resetProfile(): void;
-  /** Retire les objets de l'arsenal de la scène. */
-  clearArsenal(): void;
+  /** Armes automatiques de la nuit, construites par elle une fois ses modèles chargés ; null les rend. */
+  arm(a: Arsenal | null): void;
   dispose(): void;
 }
 
@@ -83,7 +83,7 @@ export class ProgressImpl implements GameProgress {
   private flameLeft = 0;
   private swiftLeft = 0;
   private readonly watch: NightWatch;
-  private readonly arsenal: Arsenal;
+  private arsenal: Arsenal | null = null;
   private readonly book: QuestBook;
   private readonly off: (() => void)[] = [];
 
@@ -97,7 +97,6 @@ export class ProgressImpl implements GameProgress {
     this.hero = s.profile.hero;
     this.watch = new NightWatch(ctx.bus);
     this.book = new QuestBook(ctx.bus, this.profile, () => this.inRun);
-    this.arsenal = new Arsenal(ctx, this.run);
     this.off.push(
       ctx.bus.on('foe:death', (e) => this.onKill(e.foe)),
       ctx.bus.on('player:skill', () => this.ignite()),
@@ -111,7 +110,7 @@ export class ProgressImpl implements GameProgress {
   /* ---------- nuit ---------- */
   startRun(hero: HeroId): void {
     this.hero = hero; this.profile.hero = hero;
-    this.arsenal.clear();
+    this.arsenal?.clear();
     Object.assign(this.run, emptyRun());
     this.run.weapons.push({ id: 'arme_heros', level: 1, cooldown01: 0 });
     this.run.rerolls = REROLLS + sumBonus(this.profile.upgrades).reroll;
@@ -181,7 +180,7 @@ export class ProgressImpl implements GameProgress {
     }
     this.inRun = false; this.blessed = this.lent = false; this.boons = []; this.hand = [];
     this.rules = { ...NEUTRAL }; this.calm();
-    this.arsenal.clear();
+    this.arsenal?.clear();
     this.recompute();
     this.save();
     return report;
@@ -196,7 +195,7 @@ export class ProgressImpl implements GameProgress {
     if (hero.combo && hero.combo.count > l.combo) l.combo = hero.combo.count;
     if (this.flameLeft > 0 && (this.flameLeft -= dt) <= 0) { this.surge.flame = false; this.recompute(); }
     if (this.swiftLeft > 0 && (this.swiftLeft -= dt) <= 0) { this.surge.swift = false; this.recompute(); }
-    this.arsenal.update(dt, time);
+    this.arsenal?.update(dt, time);
   }
 
   addXp(n: number): void {
@@ -284,7 +283,7 @@ export class ProgressImpl implements GameProgress {
     const input: StatsInput = { hero: this.hero, run: this.run, upgrades, equipped, gearLevels, blessed: this.blessed, boons: this.boons, mods: this.rules, surge: this.surge };
     computeStats(this.cached, input);
     const p = arsenalPower(input);
-    this.arsenal.setPower(p.damage, p.area);
+    this.arsenal?.setPower(p.damage, p.area);
     const b = sumBonus(upgrades, equipped, gearLevels);
     this.xpMul = (1 + b.xp) * this.rules.xp; this.goldMul = 1 + b.gold;
   }
@@ -481,8 +480,8 @@ export class ProgressImpl implements GameProgress {
     this.recompute(); this.save();
   }
   save(): void { writeSave(this.store, { profile: this.profile, village: this.village }); }
-  clearArsenal(): void { this.arsenal.clear(); }
-  dispose(): void { for (const f of this.off) f(); this.off.length = 0; this.watch.dispose(); this.book.dispose(); this.arsenal.dispose(); }
+  arm(a: Arsenal | null): void { this.arsenal?.dispose(); this.arsenal = a; if (a) this.recompute(); }
+  dispose(): void { for (const f of this.off) f(); this.off.length = 0; this.watch.dispose(); this.book.dispose(); this.arm(null); }
 }
 
 export const createGameProgress = (ctx: Ctx, store?: Store | null): GameProgress => new ProgressImpl(ctx, store);
