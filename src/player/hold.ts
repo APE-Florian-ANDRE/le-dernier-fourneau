@@ -36,8 +36,9 @@ export class ArmHold {
   /**
    * `item` : objet dont +Y suit le manche ; la main se ferme à la hauteur `y`.
    * `foreDir`, `upperDir` : directions coude → poignet et épaule → coude, repère caméra. `k` : part de la prise face au clip.
+   * `rolled` : la main suit aussi le tranchant (+X) de l'objet, au lieu de prolonger l'avant-bras.
    */
-  take(item: THREE.Object3D, y: number, foreDir: THREE.Vector3, upperDir: THREE.Vector3, cam: THREE.Camera, k = 1): void {
+  take(item: THREE.Object3D, y: number, foreDir: THREE.Vector3, upperDir: THREE.Vector3, cam: THREE.Camera, k = 1, rolled = false): void {
     if (k <= 0.001) return;
     const [a, b, c] = this.bones;
     cam.updateWorldMatrix(true, false); item.updateWorldMatrix(true, false); this.shoulder.parent!.updateWorldMatrix(true, false);
@@ -47,7 +48,7 @@ export class ArmHold {
     // Les phalanges prolongent l'avant-bras autant que le manche le permet.
     palm.copy(fore).addScaledVector(axis, -fore.dot(axis));
     if (palm.lengthSq() < 0.02) palm.copy(upper).addScaledVector(axis, -upper.dot(axis));
-    palm.normalize();
+    if (rolled) palm.set(1, 0, 0).transformDirection(item.matrixWorld); else palm.normalize();
     // Os d'attache : à gauche Z suit les phalanges, à droite c'est X.
     if (this.hand === 'l') m.makeBasis(side.crossVectors(axis, palm), axis, palm); else m.makeBasis(palm, axis, side.crossVectors(palm, axis));
     grip.setFromRotationMatrix(m).multiply(this.turn);

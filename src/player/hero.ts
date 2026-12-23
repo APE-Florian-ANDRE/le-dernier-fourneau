@@ -1,6 +1,7 @@
 /** Le héros : relie intentions, déplacement, coups, garde, compétences et vue. */
 import * as THREE from 'three';
-import type { Ctx, Dir, Foe, HeroId, HeroStats, HitResult, IncomingHit, OutgoingHit, PlayerSystem } from '../core/types';
+import type { DuelAnim } from '../core/duel';
+import type { Ctx, Dir, Foe, HeroEmote, HeroId, HeroStats, HitResult, IncomingHit, OutgoingHit, PlayerSystem } from '../core/types';
 import { clamp } from '../core/math';
 import { modsOf } from '../core/mods';
 import { AnvilStrike } from './anvil';
@@ -23,6 +24,10 @@ import { ViewModel, type ViewState } from './viewmodel';
 /** Distance au banc, en mètres, après laquelle le héros est tout à fait debout. */
 const RISE = 1.6;
 const aim = new THREE.Vector3(), muzzle = new THREE.Vector3(), probe = new THREE.Vector3(), ahead = new THREE.Vector3();
+/** Sans Sourd vivant à moins de `CALM` mètres, on peut inspecter son arme. */
+const CALM = 14;
+/** Ce que montre le héros, aux mots de l'arène. Objet réutilisé : à lire, jamais à garder. */
+export interface Posture { anim: DuelAnim; dir: Dir; guard: boolean; draw: number }
 /** Recul en cours d'un vrai Sourd. */
 interface Reeling { readonly knock?: THREE.Vector3 }
 
@@ -97,6 +102,12 @@ export class Hero implements PlayerSystem {
   private readonly defense: Defense = { result: 'hit', damage: 0, stamina: 0, sameSide: false };
   private readonly state: DefenseState = { dodging: false, guardUp: false, guardDir: 'left', guardAge: 0, parryWindow: 0, guardEfficiency: 1, armor: 0 };
   private readonly viewState: ViewState;
+  private readonly pose: Posture = { anim: 'idle', dir: 'left', guard: false, draw: 0 };
+  /** Geste bref que rien d'autre ne garde en mémoire, et temps qu'il lui reste. */
+  private brief: DuelAnim = 'idle';
+  private briefFor = 0;
+  /** Première manche : on salue une fois l'arme en main. */
+  private greet = 0;
 
   constructor(private readonly ctx: Ctx, dom: HTMLElement) {
     this.input = new PlayerInput(dom, () => ctx.settings.swapMouse);
@@ -114,7 +125,10 @@ export class Hero implements PlayerSystem {
     this.shove = new Shove(ctx, (hits) => this.shoved(hits));
     this.off.push(ctx.bus.on('shake', (e) => this.rig.shake(e.power)), ctx.bus.on('hero:gesture', (e) => this.view.act(e.what)), ctx.bus.on('hero:sit', () => { this.sitting = true; this.seat = 1; this.seatAt.copy(this.position); this.placeEye(); }),
       ctx.bus.on('wave:end', () => this.combo.rest()), ctx.bus.on('wave:start', () => this.combo.arrive()), ctx.bus.on('boss:start', () => this.combo.arrive()),
-      ctx.bus.on('night:dawn', () => { this.safe = true; }));
+      ctx.bus.on('night:dawn', () => { this.safe = true; if (this.alive) this.emote('victory'); }),
+      ctx.bus.on('hero:emote', (e) => this.view.emote(e.what)), ctx.bus.on('night:start', () => this.emote('unsheathe')),
+      ctx.bus.on('duel:round', (e) => { this.emote('unsheathe'); this.greet = e.round <= 1 ? 1.2 : 0; }),
+      ctx.bus.on('duel:end', (e) => { this.greet = 0; if (e.final && e.winner) this.emote(e.winner === 'me' ? 'victory' : 'defeat'); }));
     this.viewState = {
       swing: this.swing, guardUp: false, guardDir: 'left', running: false, pace: 0, stride: 0, lookX: 0, lookY: 0,
       drawing: false, draw: 0, vy: 0, lowered: false, bare: false, nearWall: false, flaming: false, boosted: false,
@@ -135,6 +149,16 @@ export class Hero implements PlayerSystem {
   }
   /** Invulnérabilité d'esquive active. */
   get evading(): boolean { return this.move.invulnerable > 0; }
+  /** Lu par l'arène à chaque envoi : ni allocation, ni effet. */
+  get posture(): Posture {
+    const p = this.pose, w = this.swing, m = this.move, v = this.view.showing;
+    p.dir = w.busy ? w.dir : this.guard.dir; p.guard = this.guard.up; p.draw = this.bow.draw;
+    p.anim = !this.alive ? 'dead' : m.dodge > 0 ? 'dodge' : this.briefFor > 0 && this.brief !== 'loose' ? this.brief : this.anvil.busy ? 'skill' : this.shove.busy ? 'shove'
+      : w.busy ? (w.kind === 'thrust' ? 'thrust' : w.phase === 'windup' ? 'windup' : w.phase === 'active' ? 'swing' : 'recover')
+      : this.bow.drawing ? 'draw' : this.briefFor > 0 ? 'loose' : this.guard.up ? 'guard'
+      : v === 'salute' || v === 'victory' || v === 'defeat' ? v : m.running ? 'run' : m.pace > 0.15 ? 'move' : 'idle';
+    return p;
+  }
   /** Place quittée par une esquive encore assez récente pour être parfaite, sinon null. */
   get fled(): THREE.Vector3 | null { return this.dodgeAge < PERFECT.window ? this.dodgeAt : null; }
 
@@ -143,7 +167,8 @@ export class Hero implements PlayerSystem {
   setControl(on: boolean): void {
     if (on === this.control) return;
     this.control = on; this.input.setEnabled(on);
-    if (!on) this.release();
+    // Au village, un dialogue ou une boutique range l'arme ; en nuit, le geste reprend après la pause.
+    if (!on) { this.release(); if (!this.combat) this.view.hush(); }
   }
   setCombat(on: boolean): void {
     if (on === this.combat) return;
@@ -167,7 +192,7 @@ export class Hero implements PlayerSystem {
     this.alive = true; this.fill = true; this.safe = false;
     this.release(); this.swing.cancel(); this.anvil.clear(); this.arrows.clear();
     this.endRally(); this.skill.cooldown = 0;
-    this.riposte = this.mercy = 0; this.lowered = 9; this.dodgedFrom = -1; this.dodgeAge = Infinity;
+    this.riposte = this.mercy = this.briefFor = 0; this.lowered = 9; this.dodgedFrom = -1; this.dodgeAge = Infinity;
     this.shove.reset(); this.combo.reset();
     this.move.reset(); this.rig.reset();
     this.refill(this.ctx.stats());
@@ -180,6 +205,22 @@ export class Hero implements PlayerSystem {
     this.queued = null; this.holding = false; this.guardPress = this.dodgePress = this.skillPress = this.shovePress = 0;
     this.guardDue = this.resume = this.claimed = false; this.shove.cancel();
     this.bow.cancel(); this.lower();
+  }
+  private emote(what: HeroEmote): void { this.ctx.bus.emit('hero:emote', { what }); }
+  private brieve(what: DuelAnim, time: number): void { this.brief = what; this.briefFor = time; }
+  /** Les ordres coupent le geste avant même d'être suivis ; R n'en demande un qu'au calme. */
+  private gestures(dt: number, active: boolean): void {
+    const i = this.input, ask = i.take('inspect');
+    if (i.take('order')) { this.greet = 0; if (!this.swing.busy) this.view.hush(); }
+    if (this.greet > 0 && (this.greet -= dt) <= 0 && this.alive) this.emote('salute');
+    if (ask && active && !this.view.showing && this.calm()) this.emote('inspect');
+  }
+  private calm(): boolean {
+    if (this.swing.busy || this.bow.drawing || this.guard.up || this.shove.busy || this.anvil.busy || this.move.running || this.move.dodge > 0) return false;
+    if (!this.combat) return !this.sitting;
+    const list = this.ctx.foes().list, p = this.position;
+    for (let n = 0; n < list.length; n++) { const f = list[n]; if (f.alive && Math.hypot(f.position.x - p.x, f.position.z - p.z) < CALM) return false; }
+    return true;
   }
   private endRally(): void { this.skill.active = 0; this.breath.free = false; }
   private shake(power: number): void { this.ctx.bus.emit('shake', { power }); }
@@ -196,7 +237,7 @@ export class Hero implements PlayerSystem {
 
     const active = this.control && this.alive;
     this.look(active, dt);
-    this.timers(dt);
+    this.timers(dt); this.gestures(dt, active);
     if (active && this.combat) { this.defend(dt, st); this.dodge(); this.useSkill(st); this.attack(dt, st); }
     else if (active && this.input.take('space') && this.move.canJump()) this.move.jump();
     if (active && this.combat && this.input.take('jump') && this.move.canJump() && this.pay(STAMINA.jump)) this.move.jump();
@@ -233,7 +274,7 @@ export class Hero implements PlayerSystem {
     this.queuedFor -= dt; if (this.queuedFor <= 0) this.queued = null;
     // Tant que la lame vole, l'esquive et la compétence demandées attendent sans vieillir.
     if (this.swing.phase !== 'active' && !this.anvil.busy) { this.dodgePress -= dt; this.skillPress -= dt; }
-    this.dodgeAge += dt; this.shovePress -= dt; this.combo.update(dt);
+    this.dodgeAge += dt; this.shovePress -= dt; this.briefFor -= dt; this.combo.update(dt);
     this.guardPress -= dt; this.mercy -= dt; this.riposte -= dt;
     this.lowered += dt; if (this.guard.up) this.guardAge += dt;
     if (this.skill.active > 0) { this.skill.active -= dt; if (this.skill.active <= 0) this.endRally(); }
@@ -327,8 +368,8 @@ export class Hero implements PlayerSystem {
         this.view.blocked(this.guard.dir, 0.7 * heavy);
         this.ctx.bus.emit('hitstop', { ms: 40 });
         this.spend(d.stamina);
-        if (!this.breath.canAct) { this.lower(); this.view.staggered(0.6); this.shake(0.3); }
-      } else if (hit.amount >= 18) this.view.staggered(0.4);
+        if (!this.breath.canAct) { this.lower(); this.view.staggered(0.6); this.brieve('stagger', 0.6); this.shake(0.3); }
+      } else { this.view.hush(); if (hit.amount >= 18) { this.view.staggered(0.4); this.brieve('stagger', 0.4); } }
     }
     this.hurtEvent(hit, d.damage, d.result);
     if (this.hp <= 0) this.die(hit.sourceId);
@@ -337,7 +378,7 @@ export class Hero implements PlayerSystem {
   private parry(hit: IncomingHit): void {
     this.spend(STAMINA.parry);
     this.riposte = GUARD.riposteWindow; this.combo.gain(COMBO.parry);
-    this.view.parried(); this.shake(0.28);
+    this.view.parried(); this.brieve('parry', 0.35); this.shake(0.28);
     this.ctx.bus.emit('hitstop', { ms: 70 });
     // Une flèche déviée ne fait pas chanceler un tireur à l'autre bout de la terrasse.
     if (hit.kind === 'arrow') return;
@@ -351,6 +392,7 @@ export class Hero implements PlayerSystem {
     this.hp = 0; this.alive = false;
     this.release(); this.swing.cancel(); this.anvil.clear(); this.endRally(); this.combo.reset();
     const foe = this.ctx.foes().list.find((f) => f.id === sourceId);
+    this.emote('defeat');
     this.ctx.bus.emit('player:death', { by: foe?.kind ?? null });
   }
 
@@ -393,9 +435,9 @@ export class Hero implements PlayerSystem {
     if (id === 'brenna') {
       duration = this.skill.active = SKILL.rallyTime;
       this.breath.free = true; this.breath.exhausted = false;
-      this.view.castSkill(0.55); this.shake(0.3);
+      this.view.castSkill(0.55); this.brieve('skill', 0.55); this.shake(0.3);
     } else if (id === 'oric') { this.anvil.begin(); this.view.castSkill(0.75); }
-    else { duration = 0.4; this.bow.cancel(); this.view.castSkill(0.4); this.volley(st); }
+    else { duration = 0.4; this.bow.cancel(); this.view.castSkill(0.4); this.volley(st); this.brieve('skill', 0.4); }
     this.ctx.bus.emit('player:skill', { name: SKILL.names[id], duration });
   }
   private volley(st: HeroStats): void {
@@ -466,7 +508,7 @@ export class Hero implements PlayerSystem {
     this.spend(BOW.cost);
     // Une seule riposte par parade ou esquive parfaite : ce trait l'emporte.
     this.loose(st, power, 0, this.spendRiposte(), this.prey);
-    this.view.loosed(0.6 + 0.6 * power); this.shake(0.06 + 0.1 * power);
+    this.view.loosed(0.6 + 0.6 * power); this.brieve('loose', BOW.recover); this.shake(0.06 + 0.1 * power);
     this.ctx.bus.emit('player:swing', { dir: 'up', kind: 'arrow', chain: 0 });
   }
   /** Retient les Sourds à achever devant elle : le chancellement peut finir avant que le trait n'arrive. */
@@ -493,7 +535,7 @@ export class Hero implements PlayerSystem {
     const killed = !h.foe.alive;
     if (h.first) this.combo.gain(COMBO.hit);
     // Plein arc : le trait cloue ; de près, il arrête net.
-    if (finish && killed) this.execute(h.foe, h.point); else this.ctx.bus.emit('hitstop', { ms: h.head || killed ? 52 : 24 });
+    if (finish && killed) this.execute(h.foe, h.point, true); else this.ctx.bus.emit('hitstop', { ms: h.head || killed ? 52 : 24 });
     return killed;
   }
   private advanceSwing(dt: number, st: HeroStats): void {
@@ -557,8 +599,9 @@ export class Hero implements PlayerSystem {
     if (!this.ctx.level().lineOfSight(this.eye, ahead)) ahead.copy(f.position);
     return ahead;
   }
-  private execute(foe: Foe, point: THREE.Vector3): void {
+  private execute(foe: Foe, point: THREE.Vector3, shot = false): void {
     const hp = this.hp;
+    this.view.finish(shot);
     this.heal(EXECUTE.heal); this.breath.refund(EXECUTE.stamina);
     this.ctx.bus.emit('hitstop', { ms: HITSTOP_MAX });
     this.ctx.bus.emit('player:execute', { foe, point, heal: this.hp - hp });

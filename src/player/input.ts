@@ -2,7 +2,7 @@
 import { MouseTrail } from './direction';
 
 const KEYS = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight',
-  'ShiftLeft', 'ShiftRight', 'Space', 'KeyE', 'KeyF', 'KeyC']);
+  'ShiftLeft', 'ShiftRight', 'Space', 'KeyE', 'KeyF', 'KeyC', 'KeyR']);
 /** Certains navigateurs envoient un saut aberrant à la prise du pointeur. */
 const SPIKE = 500;
 
@@ -17,7 +17,7 @@ export class PlayerInput {
   private guardButton = -1;
   /** Touches physiquement enfoncées, suivies même commandes coupées : la marche reprend sans nouvel appui. */
   private readonly down = new Set<string>();
-  private pressed = { attack: false, thrust: false, guard: false, space: false, jump: false, use: false };
+  private pressed = { attack: false, thrust: false, guard: false, space: false, jump: false, use: false, inspect: false, /** Un ordre quelconque, hors marche et regard. */ order: false };
   private readonly ac = new AbortController();
 
   constructor(dom: HTMLElement, private readonly swapped: () => boolean) {
@@ -29,6 +29,8 @@ export class PlayerInput {
       if (e.repeat || this.down.has(e.code)) return;
       this.down.add(e.code);
       if (!this.enabled) return;
+      if (e.code === 'KeyR') { this.pressed.inspect = true; return; }
+      if (['Space', 'KeyC', 'KeyE', 'KeyF'].includes(e.code)) this.pressed.order = true;
       if (e.code === 'Space') this.pressed.space = true;
       else if (e.code === 'KeyC') this.pressed.jump = true;
       else if (e.code === 'KeyE') this.pressed.use = true;
@@ -46,6 +48,7 @@ export class PlayerInput {
       this.trail.push(performance.now(), e.movementX, e.movementY);
     }, o);
     window.addEventListener('mousedown', (e) => {
+      if (this.enabled && e.button <= 2) this.pressed.order = true;
       if (e.button === 1) { if (this.enabled) { e.preventDefault(); this.pressed.thrust = true; } return; }
       if (e.button !== 0 && e.button !== 2) return;
       if ((e.button === 0) !== this.swapped()) { if (this.enabled) this.attack = this.pressed.attack = true; }
@@ -69,7 +72,7 @@ export class PlayerInput {
   private forget(): void {
     this.attack = false; this.lookX = this.lookY = 0; this.trail.clear();
     const p = this.pressed;
-    p.attack = p.thrust = p.guard = p.space = p.jump = p.use = false;
+    p.attack = p.thrust = p.guard = p.space = p.jump = p.use = p.inspect = p.order = false;
   }
   /** Lit et consomme un appui. */
   take(k: keyof PlayerInput['pressed']): boolean { const v = this.pressed[k]; this.pressed[k] = false; return v; }

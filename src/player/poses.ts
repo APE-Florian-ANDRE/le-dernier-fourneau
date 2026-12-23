@@ -11,14 +11,14 @@ export function copyPose(a: Pose, b: Pose): void { a.p.copy(b.p); a.q.copy(b.q);
 export function mixPose(out: Pose, a: Pose, b: Pose, k: number): void { out.p.lerpVectors(a.p, b.p, k); out.q.slerpQuaternions(a.q, b.q, k); }
 
 /** `edge` : sens de déplacement du tranchant, redressé perpendiculairement à la lame. */
-function blade(p: V, along: V, edge: V): Pose {
+export function blade(p: V, along: V, edge: V): Pose {
   const y = new THREE.Vector3(...along).normalize();
   const x = new THREE.Vector3(...edge);
   x.addScaledVector(y, -x.dot(y)).normalize();
   return { p: new THREE.Vector3(...p), q: new THREE.Quaternion().setFromRotationMatrix(m.makeBasis(x, y, new THREE.Vector3().crossVectors(x, y))) };
 }
 /** Objet tenu dont la face (+Z) regarde `face`. */
-function facing(p: V, face: V, up: V): Pose {
+export function facing(p: V, face: V, up: V): Pose {
   const z = new THREE.Vector3(...face).normalize();
   const y = new THREE.Vector3(...up);
   y.addScaledVector(z, -y.dot(z)).normalize();
