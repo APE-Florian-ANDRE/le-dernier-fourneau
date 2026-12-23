@@ -6,6 +6,7 @@ import { EventBus } from '../src/core/events';
 import { mulberry32 } from '../src/core/math';
 import type { Ctx, FoeSystem, HeroId, NpcId, OathId, PlayerSystem, Progress, QuestView } from '../src/core/types';
 import { createDirector, createFoes, NIGHTS, VIGIL_SPEC } from '../src/foes';
+import { Arsenal } from '../src/game/arsenal';
 import { Bot } from '../src/game/bot';
 import type { Game } from '../src/game/game';
 import { Pickups } from '../src/game/pickups';
@@ -44,7 +45,7 @@ function play(hero: HeroId, night: number, seed: number, god: boolean, bought: R
     scene: new THREE.Scene(), camera: new THREE.PerspectiveCamera(), bus: new EventBus(), assets: new AssetLibrary(), settings: defaultSettings(),
     level: () => level, player: () => player, foes: () => foes, stats: () => progress.stats(), rng, mods: () => progress.mods(),
   };
-  progress = new ProgressImpl(ctx, new MemoryStore()); Object.assign(progress.profile.upgrades, bought);
+  progress = new ProgressImpl(ctx, new MemoryStore()); progress.arm(new Arsenal(ctx, progress.run)); Object.assign(progress.profile.upgrades, bought);
   if (WORN) { progress.profile.gear.push(...Object.values(DRESS)); Object.assign(progress.profile.equipped, DRESS); for (const id of Object.values(DRESS)) progress.profile.gearLevels[id] = WORN; }
   if (oaths.length) { progress.profile.nightsWon = 5; for (const [id, n] of oaths) progress.setOath(id, n); }
   player = createPlayer(ctx, new EventTarget() as unknown as HTMLElement); foes = createFoes(ctx);

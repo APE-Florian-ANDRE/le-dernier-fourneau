@@ -2,7 +2,6 @@
 import type { Dir } from '../core/types';
 
 const SIZE = 128;
-export const OPPOSITE: Record<Dir, Dir> = { up: 'down', down: 'up', left: 'right', right: 'left' };
 
 /** y positif vers le bas, comme `MouseEvent.movementY`. Null sous le seuil. */
 export function directionOf(dx: number, dy: number, threshold: number): Dir | null {

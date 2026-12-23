@@ -21,7 +21,7 @@ export class Conductor {
   private drone: { gain: GainNode; tone: BiquadFilterNode } | null = null;
   private score: Score; private rnd = mulberry32((Date.now() ^ 0x31f7) >>> 0);
   private barAt = 0; private barLen = 1; private step = 0; private notes: Note[] = []; private cursor = 0; private swept = false;
-  private timer: number; private heat = 0; private heatTo = 0;
+  private heat = 0; private heatTo = 0;
 
   constructor(private mix: Mixer, private bank: Bank) {
     this.score = new Score(this.rnd);
@@ -30,12 +30,11 @@ export class Conductor {
       const g = ac.createGain(), s = ac.createGain();
       g.gain.value = 0; s.gain.value = SEND[p]; g.connect(mix.music); g.connect(s).connect(mix.musicSend); this.bus[p] = g;
     }
-    this.timer = window.setInterval(() => this.pump(), PERIOD * 1000);
+    window.setInterval(() => this.pump(), PERIOD * 1000);
   }
   setMood(m: Mood): void { if (m !== this.wanted) { this.wanted = m; this.swept = false; } }
   /** Pression du combat, de 0 à 1. */
   setHeat(k: number, dt: number): void { this.heatTo = clamp(k, 0, 1); this.heat = damp(this.heat, this.heatTo, this.heatTo > this.heat ? 0.8 : 0.25, dt); }
-  dispose(): void { window.clearInterval(this.timer); }
 
   private pump(): void {
     const ac = this.mix.ac, t = ac.currentTime;

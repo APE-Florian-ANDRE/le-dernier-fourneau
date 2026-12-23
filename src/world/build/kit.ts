@@ -36,7 +36,7 @@ export function cylGeo(r0: number, r1: number, h: number, sides = 10, rough = 0,
   }
   return g;
 }
-export interface Hole { x: number; w: number; spring: number; base?: number }
+export interface Hole { x: number; w: number; spring: number }
 /** Mur percé d'arches, dans le plan XY, épaisseur vers +Z. Les trous partent du sol. */
 export function archWall(x0: number, x1: number, h: number, depth: number, holes: readonly Hole[]): THREE.BufferGeometry {
   const s = new THREE.Shape(); s.moveTo(x0, 0);

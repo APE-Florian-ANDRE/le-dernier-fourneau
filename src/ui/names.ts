@@ -1,5 +1,5 @@
 /** Textes d'interface tirés de docs/DESIGN.md. */
-import type { FoeKind, GateId, GearSlot, GiftId, HeroId, HeroStats, NpcId, UniqueId, WeaponId } from '../core/types';
+import type { GateId, GearSlot, GiftId, HeroId, HeroStats, NpcId, UniqueId, WeaponId } from '../core/types';
 
 export interface HeroText { id: HeroId; name: string; role: string; weapon: string; hp: number; skill: string; skillText: string; passive: string; note: string }
 export const HEROES: HeroText[] = [
@@ -54,11 +54,9 @@ export const GIFTS: Record<GiftId, string> = {
 };
 export const UNIQUES: Record<UniqueId, string> = {
   lame_mere_fonte: 'Lame de la Mère-Fonte', coulee_vive: 'Coulée vive', pluie_de_pointes: 'Pluie de pointes',
+  cor_des_profondeurs: 'Cor des profondeurs', ronde_de_fer: 'Ronde de fer', tir_de_barrage: 'Tir de barrage',
 };
 export const GATES: Record<GateId, string> = { col: 'Le col', galerie: 'La galerie', corniche: 'La corniche' };
-export const FOES: Record<FoeKind, string> = {
-  rodeur: 'un rôdeur', piocheur: 'un piocheur', arbaletrier: 'un arbalétrier', fouisseur: 'un fouisseur', enclume: 'un porte-enclume', sonneur: 'Vorgar, le Sonneur',
-};
 export const skillName = (s: HeroStats): string => heroOf(s.hero).skill;
 
 export interface Command { keys: string[]; what: string }

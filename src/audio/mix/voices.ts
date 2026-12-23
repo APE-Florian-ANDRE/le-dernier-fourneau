@@ -1,5 +1,4 @@
 /** Voix d'effets : lecture, spatialisation, plafond avec priorité. Chaque voix débranche ses nœuds en finissant. */
-import type * as THREE from 'three';
 import { clamp, mulberry32 } from '../../core/math';
 import type { Bank, SoundName } from '../bank';
 import { levelOf, VOICES } from '../levels';
@@ -110,7 +109,6 @@ export class Voices {
     v.src.stop(t + fade * 1.6);
     this.forget(v);
   }
-  stopAll(fade = 0.1): void { for (const v of [...this.active]) this.stop(v, fade); }
 
   private count(n: SoundName): number { let c = 0; for (const v of this.active) if (v.name === n) c++; return c; }
   private hrtfCount(): number { let c = 0; for (const v of this.active) if (v.hrtf) c++; return c; }
@@ -129,4 +127,3 @@ export class Voices {
     for (const n of v.nodes) n.disconnect();
   }
 }
-export type Point = Pick<THREE.Vector3, 'x' | 'y' | 'z'>;

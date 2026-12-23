@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { clamp, lerp, mulberry32 } from '../core/math';
+import { clamp, lerp, mulberry32, smooth } from '../core/math';
 
 /** Bruit de valeur 2D lissé, périodique sur `period` cellules. */
 function makeNoise(seed: number, period = 64): (x: number, y: number) => number {
@@ -13,7 +13,6 @@ function makeNoise(seed: number, period = 64): (x: number, y: number) => number 
     return lerp(lerp(at(xi, yi), at(xi + 1, yi), fx), lerp(at(xi, yi + 1), at(xi + 1, yi + 1), fx), fy);
   };
 }
-const smooth = (a: number, b: number, v: number) => { const k = clamp((v - a) / (b - a), 0, 1); return k * k * (3 - 2 * k); };
 
 /** Tuiles de l'atlas de particules (4 × 2). R : densité, G : reflet ou détail. */
 export const TILE = { puffA: 0, puffB: 1, drop: 2, clot: 3, flame: 4, chip: 5, glow: 6, flash: 7, ring: 8, embers: 9 } as const;

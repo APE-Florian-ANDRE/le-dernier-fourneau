@@ -1,28 +1,27 @@
-/** Lieu courant : chargement, préparation des shaders, libération complète. */
+/** Lieu courant : modèles, décor, préparation des shaders, libération complète. */
 import * as THREE from 'three';
-import type { Ctx, FoeKind, Level, LevelId, ModelId } from '../core/types';
-import { FoeBody } from '../foes/body';
+import { dropSkeletons, type AssetLibrary } from '../core/assets';
+import type { Ctx, Level, LevelId, ModelId } from '../core/types';
+import type { GameMode } from '../modes/mode';
 import { createLevel } from '../world';
-// Identifiants absents de src/core : convertis une seule fois, là où ils servent.
-import { haloSample, LOAF_MODEL, SLAG_MODEL } from './pickups';
+import { LOAF_MODEL, SLAG_MODEL } from './balance';
 
-export const MODELS: readonly ModelId[] = [
-  'fps_arms', 'w_epee', 'w_bouclier', 'w_marteau', 'w_arc', 'w_fleche', 'w_dague', 'w_javelot',
-  'f_rodeur', 'f_piocheur', 'f_arbaletrier', 'f_fouisseur', 'f_enclume', 'f_sonneur',
-  'e_plaque', 'e_fers', 'e_hotte', 'e_fanion',
-  'n_maud', 'n_anselin', 'n_lise', 'n_tobin',
-  'p_enclume', 'p_coffre', 'p_brasero', 'p_soufflet', 'p_tonneau', 'p_charrette', 'p_mannequin', SLAG_MODEL, LOAF_MODEL,
-];
-/** Corps des Sourds : leur matière brûle et a donc son propre programme. */
-const BODIES: Record<LevelId, readonly FoeKind[]> = { forge: ['rodeur', 'piocheur', 'arbaletrier', 'fouisseur', 'enclume', 'sonneur'], village: [] };
-const WARM: Record<LevelId, readonly ModelId[]> = {
-  forge: ['e_plaque', 'e_fers', 'e_hotte', 'e_fanion', 'w_javelot', 'w_fleche', 'p_brasero'],
-  village: [],
+/** Le héros et ses armes, gardés d'un lieu à l'autre. */
+const HERO: readonly ModelId[] = ['fps_arms', 'w_epee', 'w_bouclier', 'w_marteau', 'w_arc', 'w_fleche', 'w_dague'];
+/** Ce que chaque lieu montre, en plus : chargé en y allant, libéré en le quittant. Un modèle oublié ici s'affiche en volume de remplacement. */
+export const MODELS: Readonly<Record<LevelId, readonly ModelId[]>> = {
+  village: ['n_maud', 'n_anselin', 'n_lise', 'n_tobin', 'p_enclume', 'p_coffre', 'p_soufflet', 'p_tonneau', 'p_charrette', 'p_mannequin'],
+  forge: [
+    'f_rodeur', 'f_piocheur', 'f_arbaletrier', 'f_fouisseur', 'f_enclume', 'f_sonneur', 'e_plaque', 'e_fers', 'e_hotte', 'e_fanion',
+    'w_javelot', 'p_enclume', 'p_brasero', 'p_soufflet', 'p_tonneau', 'p_charrette', SLAG_MODEL, LOAF_MODEL,
+  ],
+  arene: ['d_brenna', 'd_oric', 'd_sifa', 'p_gradin', 'p_banniere', 'p_gong', 'p_brasero'],
 };
 
 export class Places {
   private level: Level | null = null;
-  constructor(private readonly ctx: Ctx, private readonly renderer: THREE.WebGLRenderer) {}
+  private mode: GameMode<never> | null = null;
+  constructor(private readonly ctx: Ctx, private readonly library: AssetLibrary, private readonly renderer: THREE.WebGLRenderer) {}
 
   get id(): LevelId | null { return this.level?.id ?? null; }
   current(): Level {
@@ -30,27 +29,28 @@ export class Places {
     return this.level;
   }
 
-  async load(id: LevelId, onProgress: (k: number) => void): Promise<void> {
+  /** Télécharge les modèles d'un lieu ; sans effet s'ils sont déjà là. */
+  fetch(id: LevelId, onProgress?: (k: number) => void): Promise<void> { return this.library.preload([...HERO, ...MODELS[id]], onProgress); }
+
+  /** Le lieu quitté reste entier tant que les fichiers du suivant ne sont pas arrivés. */
+  async load(mode: GameMode<never>, onProgress: (k: number) => void): Promise<void> {
+    const id = mode.place;
     if (this.level?.id === id) return;
-    this.unload();
-    onProgress(0.15);
+    await this.fetch(id, (k) => onProgress(0.05 + k * 0.45));
+    this.unload(id);
+    onProgress(0.55);
     const level = await createLevel(id, this.ctx);
-    this.level = level;
+    this.level = level; this.mode = mode;
     if (!level.group.parent) this.ctx.scene.add(level.group);
-    onProgress(0.7);
-    await this.warm(id, level);
+    onProgress(0.8);
+    // Un essai manqué ne laisse pas un lieu à moitié prêt : le suivant repart de zéro.
+    try { await this.warm(level, mode.prepare?.() ?? null); } catch (e) { this.unload(id); throw e; }
     onProgress(1);
   }
 
   /** Compile les shaders pendant le chargement plutôt qu'à la première apparition d'un Sourd. */
-  private async warm(id: LevelId, level: Level): Promise<void> {
-    const extras = new THREE.Group();
-    for (const m of WARM[id]) extras.add(this.ctx.assets.spawn(m).root);
-    // Ces matières ne sont jamais libérées : le programme partagé reste en mémoire pour le premier Sourd de la nuit.
-    for (const k of BODIES[id]) extras.add(new FoeBody(k, this.ctx.assets).root);
-    if (id === 'forge') extras.add(this.instanced(SLAG_MODEL), this.instanced(LOAF_MODEL), haloSample());
-    extras.position.copy(level.spawn.position);
-    this.ctx.scene.add(extras);
+  private async warm(level: Level, extras: THREE.Object3D | null): Promise<void> {
+    if (extras) { extras.position.copy(level.spawn.position); this.ctx.scene.add(extras); }
     try {
       // Le jeu dessine dans une image intermédiaire linéaire, pas à l'écran : un programme préparé pour l'écran ne resservirait jamais.
       const old = this.renderer.getRenderTarget(), linear = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType });
@@ -60,21 +60,18 @@ export class Places {
       // Un pilote qui ne répond pas ne doit pas bloquer le chargement.
       await Promise.race([ready, new Promise((r) => { setTimeout(r, 6000); })]);
     } catch (e) { console.warn('[jeu] compilation anticipée impossible', e); }
-    extras.removeFromParent();
+    extras?.removeFromParent();
   }
 
-  /** Une matière instanciée a son propre programme : on la prépare sous la forme où les prises la dessinent. */
-  private instanced(id: ModelId): THREE.Object3D {
-    const { root } = this.ctx.assets.spawn(id), g = new THREE.Group();
-    root.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh) g.add(new THREE.InstancedMesh(m.geometry, m.material, 1)); });
-    return g;
-  }
-
-  unload(): void {
+  private unload(next: LevelId): void {
     if (!this.level) return;
+    const keep = new Set([...HERO, ...MODELS[next]]), { id } = this.level;
+    this.mode?.release?.(); this.mode = null;
     this.level.group.removeFromParent();
+    dropSkeletons(this.level.group);
     this.level.dispose();
     this.level = null;
+    this.library.release(MODELS[id].filter((m) => !keep.has(m)));
     this.renderer.renderLists.dispose();
   }
 }

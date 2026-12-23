@@ -1,9 +1,8 @@
 /** Bruits déterministes : version raccordable (textures) et version monde (déplacement de sommets). */
-import { mulberry32 } from '../../core/math';
+import { lerp as mix, mulberry32, smooth } from '../../core/math';
 
 const fade = (t: number) => t * t * t * (t * (t * 6 - 15) + 10);
-export const smooth = (a: number, b: number, x: number) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
-export const mix = (a: number, b: number, k: number) => a + (b - a) * k;
+export { mix, smooth };
 
 /** Bruit de gradient raccordable, ~[-1, 1], ajouté dans `out`. fx et fy : périodes sur l'image. */
 export function addNoise(out: Float32Array, size: number, fx: number, fy: number, seed: number, amp: number): void {

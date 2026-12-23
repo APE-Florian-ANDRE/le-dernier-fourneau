@@ -20,12 +20,17 @@ export interface ScreenEnv {
   /** Ouvre les réglages par-dessus l'écran courant, ou en revient. */
   openSettings(): void;
   /** Équipement et journal s'ouvrent aussi par-dessus l'écran courant. */
-  openGear(slot?: GearSlot): void; openJournal(): void;
+  openGear(slot?: GearSlot): void; openJournal(): void; openCredits(): void;
   /** Registre ouvert depuis le bilan ; `back` y ramène. */
   openNights(): void;
   /** Quitte réglages, équipement, journal ou registre : écran d'origine, ou retour au jeu. */
   back(): void;
-  screen(): Screen;
+  /** Écran affiché juste avant celui-ci. */
+  from(): Screen;
+  /** Nuit en cours : veille sans fin, ou nuit déjà tenue. */
+  night(): { on: boolean; vigil: boolean; held: boolean };
+  /** Mot du guide à la toute première main de cartes ; ne se lit qu'une fois. */
+  cardsNote(): string | null;
   /** Message lu par les lecteurs d'écran. */
   say(text: string): void;
 }
@@ -37,6 +42,7 @@ export interface ScreenView {
   /** Flèche d'abord proposée à l'écran ; true si elle a servi, sinon elle déplace le focus. */
   onArrow?(code: string): boolean;
 }
+export type ScreenMake = (env: ScreenEnv, data: unknown) => ScreenView;
 type Obj = Record<string, unknown>;
 export const isObj = (v: unknown): v is Obj => typeof v === 'object' && v !== null;
 export const asCards = (d: unknown): Card[] =>

@@ -1,5 +1,5 @@
 /** Tous les chiffres de la progression sont ici : c'est le fichier à ouvrir pour régler l'équilibre. */
-import type { FoeKind, HeroId, HeroStats } from '../core/types';
+import type { FoeKind, HeroId, HeroStats, ModelId } from '../core/types';
 
 export const HERO_IDS: readonly HeroId[] = ['brenna', 'oric', 'sifa'];
 
@@ -57,6 +57,8 @@ export const GIFT = {
 export const HERO_WEAPON = { damage: 0.15, reach: 0.03, haste: 0.03 } as const;
 export const ARMOR_CAP = 0.6;
 
+/** Éclat de scorie et miche : modèles ajoutés après le contrat de src/core, où ModelId est figé. Conversion locale, sans autre effet. */
+export const SLAG_MODEL = 'p_scorie' as ModelId, LOAF_MODEL = 'p_miche' as ModelId;
 export const PICKUP = {
   magnet: 4.2, grab: 0.75, xpMax: 96, foodMax: 4, foodHeal: 18,
   /** Chance de provision par ennemi, multipliée quand le héros est mal en point. */

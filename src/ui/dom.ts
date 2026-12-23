@@ -23,6 +23,10 @@ export function markup(html: string): HTMLElement {
 
 export const key = (label: string): HTMLElement => h('kbd', null, label);
 
+/** Grand bouton de menu : un intitulé, et ce qu'il fait. */
+export const gate = (label: string, sub: string, fn: () => void): HTMLButtonElement =>
+  h('button', { class: 'gate', type: 'button', onclick: fn }, h('span', { class: 'gate-l' }, label), h('span', { class: 'gate-s' }, sub));
+
 export class TextCell {
   private last: string | number | null = null;
   constructor(readonly el: HTMLElement) {}

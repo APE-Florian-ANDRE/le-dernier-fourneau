@@ -1,6 +1,7 @@
 /** Corps visible d'un Sourd : modèle, mixer, pose procédurale. Réutilisé d'un Sourd à l'autre. */
 import * as THREE from 'three';
 import type { Assets, Dir, EliteId, FoeClip, FoeKind, ModelInstance } from '../core/types';
+import { dropSkeletons } from '../core/assets';
 import { clamp, damp } from '../core/math';
 import { coalsOf, LOOK, regalia } from './elites';
 import { wrap } from './shared';
@@ -161,7 +162,7 @@ export class FoeBody {
     this.model.mixer.stopAllAction();
     for (const s of this.skins) s.mat.dispose();
     for (const m of this.coals) m.dispose();
-    this.root.removeFromParent();
+    dropSkeletons(this.root); this.root.removeFromParent();
   }
 
   clipLength(name: FoeClip): number { return this.model.clips.find((c) => c.name === name)?.duration ?? 0; }
@@ -301,6 +302,7 @@ export class BodyPool {
     this.scene.add(b.root);
     return b;
   }
+  drain(): void { for (const l of this.free.values()) for (const b of l) b.dispose(); this.free.clear(); }
   give(b: FoeBody): void {
     b.root.removeFromParent();
     const l = this.free.get(b.kind);

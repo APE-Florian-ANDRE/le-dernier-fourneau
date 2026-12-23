@@ -17,7 +17,6 @@ export const DAY: SkyState = {
 export const GOLDEN: SkyState = { ...DAY, zenith: 0x5a80b4, horizon: 0xf0cba4, glow: 0xffb468, sun: [0.6, 0.42, 0.5], sunColor: 0xffd2a0, sunPower: 2.9, hemiSky: 0xb8c6e0, fog: 0xd6c2b0, haze: 0xd8bfae };
 
 export async function createVillage(ctx: Ctx): Promise<Level> {
-  await ctx.assets.preload(['n_maud', 'n_anselin', 'n_lise', 'n_tobin', 'p_enclume', 'p_coffre', 'p_soufflet', 'p_tonneau', 'p_charrette', 'p_mannequin']);
   const [fx, fz] = local(SMITHY, 1.7, -1.3), py = heightAt(PORTAL.x, PORTAL.z) + 5.75;
   const st = await Stage.open(ctx, {
     id: 'village', half: HALF, surfaces: ['roche', 'neige', 'paves', 'dalles', 'moellons', 'bois', 'rondins', 'fer', 'crepi', 'tavaillons'],

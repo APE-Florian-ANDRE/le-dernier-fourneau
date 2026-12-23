@@ -22,11 +22,11 @@ export interface SaveData { profile: Profile; village: VillageMemory }
 
 export const defaultSettings = (): Settings => ({
   volume: 0.8, music: 0.6, sensitivity: 1, fov: 80, sway: false, shake: 0.5, blood: 'full', quality: 'high',
-  damageNumbers: false, safeColors: false, swapMouse: false,
+  damageNumbers: false, safeColors: false, swapMouse: false, server: '', name: '',
 });
 export const defaultProfile = (settings: Settings = defaultSettings()): Profile => ({
   version: 1, gold: 0, hero: 'brenna', nightsWon: 0, best: {}, upgrades: {}, gear: [], seenGuide: false, settings,
-  equipped: {}, gearLevels: {}, shards: 0, oaths: {}, heatBest: {}, bestVigil: 0, quests: {},
+  equipped: {}, gearLevels: {}, shards: 0, oaths: {}, heatBest: {}, bestVigil: 0, arena: { beaten: [], won: 0, lost: 0 }, quests: {},
 });
 export const defaultVillage = (): VillageMemory => ({ event: null, last: null, discount: false, blessed: false, freeChests: 0, turn: 0, used: [], boons: [], contract: null, marbles: [], marblesPaid: false, news: null });
 
@@ -36,6 +36,11 @@ const num = (v: unknown, d: number, a: number, b: number): number => (typeof v =
 const int = (v: unknown, d: number, a: number, b: number): number => Math.floor(num(v, d, a, b));
 const bool = (v: unknown, d: boolean): boolean => (typeof v === 'boolean' ? v : d);
 const oneOf = <T>(v: unknown, all: readonly T[], d: T): T => (all.includes(v as T) ? (v as T) : d);
+
+/** Nom montré à l'adversaire : une ligne courte, sans caractère de contrôle. */
+export const cleanName = (v: unknown): string => (typeof v === 'string' ? v.replace(/[\p{C}\s]+/gu, ' ').trim().slice(0, 16).trim() : '');
+/** Adresse ws:// ou wss:// ; vide si elle ne se lit pas, et l'arène reste hors ligne. */
+export const cleanServer = (v: unknown): string => { const s = typeof v === 'string' ? v.trim() : ''; return s.length <= 200 && /^wss?:\/\/[^\s/]+(\/\S*)?$/i.test(s) ? s : ''; };
 
 export function cleanSettings(v: unknown): Settings {
   const d = defaultSettings();
@@ -48,6 +53,7 @@ export function cleanSettings(v: unknown): Settings {
     blood: oneOf<Settings['blood']>(v.blood, ['full', 'reduced', 'off'], d.blood),
     quality: oneOf<Settings['quality']>(v.quality, ['low', 'medium', 'high'], d.quality),
     damageNumbers: bool(v.damageNumbers, d.damageNumbers), safeColors: bool(v.safeColors, d.safeColors), swapMouse: bool(v.swapMouse, d.swapMouse),
+    server: cleanServer(v.server), name: cleanName(v.name),
   };
 }
 
@@ -84,6 +90,11 @@ export function cleanSave(v: unknown): SaveData {
   profile.oaths = cleanOaths(raw.oaths);
   if (isObj(raw.heatBest)) for (let n = 1; n <= NIGHT_COUNT; n++) { const k = int(raw.heatBest[String(n)], 0, 0, MAX_HEAT); if (k > 0) profile.heatBest[n] = k; }
   profile.bestVigil = int(raw.bestVigil, 0, 0, 9999);
+  if (isObj(raw.arena)) {
+    const { beaten } = raw.arena;
+    if (Array.isArray(beaten)) profile.arena.beaten = [...new Set(beaten.filter((k): k is string => typeof k === 'string' && /^\w{1,32}$/.test(k)))].slice(0, 32);
+    profile.arena.won = int(raw.arena.won, 0, 0, 99_999); profile.arena.lost = int(raw.arena.lost, 0, 0, 99_999);
+  }
   if (isObj(raw.quests)) for (const id of NPCS) {
     const q = raw.quests[id];
     if (isObj(q)) profile.quests[id] = { step: int(q.step, 0, 0, 99), count: int(q.count, 0, 0, 99_999), accepted: bool(q.accepted, false) };

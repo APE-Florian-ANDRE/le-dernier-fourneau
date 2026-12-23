@@ -184,6 +184,9 @@ export class Foes implements FoeSystem, Pack {
     if (this.dazed > 0) { this.dazed = 1e-6; this.dazeStep(1); }
   }
 
+  /** Rend aussi les corps en réserve, avant que leurs modèles soient libérés. */
+  release(): void { this.clear(); this.pool.drain(); }
+
   update(dt: number, time: number): void {
     if (dt <= 0) return;
     dt = Math.min(dt, 0.1);

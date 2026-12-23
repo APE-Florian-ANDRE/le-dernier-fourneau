@@ -1,5 +1,6 @@
 /** Bras et armes à la première personne : clips du GLB s'ils existent, animation procédurale par-dessus. */
 import * as THREE from 'three';
+import { dropSkeletons } from '../core/assets';
 import type { ArmsClip, Ctx, Dir, HeroGesture, HeroId, ModelInstance } from '../core/types';
 import { clamp, damp } from '../core/math';
 import { BladeTrail } from './trail';
@@ -410,7 +411,7 @@ export class ViewModel {
     // Géométries et matériaux des modèles appartiennent à la bibliothèque : on ne libère que nos clones.
     for (const m of [this.nocked, this.weapon, this.off, this.tool, this.arms]) {
       if (!m) continue;
-      m.mixer.stopAllAction(); m.mixer.uncacheRoot(m.root); m.root.removeFromParent();
+      m.mixer.stopAllAction(); m.mixer.uncacheRoot(m.root); m.root.removeFromParent(); dropSkeletons(m.root);
     }
     this.weapon = this.off = this.nocked = this.tool = this.arms = null; this.armL = this.armR = null; this.flex = null; this.nock.removeFromParent();
     this.fallback?.dispose(); this.fallback = null;
