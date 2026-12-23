@@ -137,3 +137,24 @@ Une suite de 4 ou 5 quêtes par personnage : Maud, Père Anselin, Lise, Tobin. U
 
 ### Mesurer l'équilibre
 `BILAN=1 npx vitest run tests/nuit.test.ts` fait jouer un robot ; `BILAN=brenna|oric|sifa` un seul héros. `GRAINES=40` nuits par case (5 par défaut, trop peu pour juger une case seule), `FERVEUR=fonte:2,meute:1` des serments, `TENUE=3` une tenue complète au niveau donné, `VEILLE=1` la veille. Les coutures entre systèmes sont vérifiées par `tests/coutures.test.ts`.
+
+## Modules, arène, écrans, animations, bureau (contrat commun)
+### Modules
+- `src/core` : contrats et outils purs. `src/modes/` : un module par façon de jouer (`night`, `village`, `duel`), même interface `GameMode` (`enter`, `step`, `leave`). `src/game/game.ts` ne garde que l'aiguillage, la boucle et les menus.
+- Dépendances à sens unique : core, puis player, foes, world, fx, audio, net, duel, puis modes, puis game, enfin ui. Aucun cycle ; un test le garde.
+- Chargés à la demande par `import()` : la nuit (foes, arsenal), l'arène (duel, net, world/arena), les écrans rares. Le lancement ne télécharge que le titre et le village. Modèles et matières chargés par lieu, libérés en le quittant.
+### Arène (« La Fosse aux étincelles », ancien puits de coulée au bord de Val-Tison)
+- Duel à un contre un, deux manches gagnantes, 90 s par manche ; à la fin du temps, la plus grande part de PV l'emporte.
+- Forces égales : valeurs de base du héros, ni équipement, ni améliorations, ni cartes, ni préparatifs. PV ×2 et compétences actives, pour que le duel dure. Mêmes gestes que la nuit : quatre directions, garde orientée, parade, esquive, bourrade, élan. Pas de mise à mort.
+- Accès : le point `arene` du village et le portail, qui demande « Monter en nuit » ou « Descendre à l'arène ». Tout marche sans réseau.
+- `entrainement` : adversaire au choix, sans gain. `defi` : six champions originaux de rang croissant, joués par l'ordinateur ; chacun paie une seule fois (or, éclats, une pièce au dernier). `ligne` : salon à code ou premier venu, sans gain.
+- L'IA et l'adversaire en ligne passent par le même `DuelLink` et le même corps `d_*`. L'IA obéit aux mêmes règles, coûts et délais que le joueur, avec un temps de réaction humain.
+### Réseau (`src/net`, `server/`)
+- Serveur Node minuscule (paquet `ws`), sans base ni compte ni journal personnel. Il tient salons, manches, score et temps ; il relaie poses, coups et verdicts. Chaque message est vérifié (forme, bornes, taille 2 Ko, 60 par seconde).
+- L'attaquant annonce le coup, le défenseur tranche. Coupure : 15 s pour revenir avec le jeton. Limite assumée : un client modifié peut tricher, d'où l'absence de gain en ligne.
+### Écrans
+Lancement, chargement par lieu (gravure, conseil, avancement réel), titre, choix nuit ou arène, salon et recherche, présentation des duellistes, compte à rebours, fin de manche, bilan de duel, connexion perdue, crédits, quitter (bureau). Export et import de la sauvegarde dans les réglages, avec confirmation et copie de l'ancienne.
+### Animations
+Blender, clips nommés dans `FoeClip`, `DuelistClip`, `NpcClip`, `ArmsClip`. Tout clip absent se rabat sur un clip existant. Aucun geste ne prend la caméra ni ne retarde un ordre du joueur.
+### Pièces uniques ajoutées
+cor_de_brume + souffle = **Cor des profondeurs** ; chaines + cuir_bouilli = **Ronde de fer** ; carreaux + allonge = **Tir de barrage**.

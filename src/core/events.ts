@@ -80,6 +80,15 @@ export interface GameEvents {
   'gold:spent': { amount: number };
   'chest:open': { rarity: string };
   /** Bref ralenti du monde (part de vitesse, durée réelle), sans toucher à la caméra. */
+  /** Geste arme en main, demandé au héros. */
+  'hero:emote': { what: import('./types').HeroEmote };
+  'oath:set': { id: string; rank: number };
+  /* arène */
+  'duel:start': { rival: string; mode: import('./duel').DuelMode };
+  'duel:round': { round: number; score: [number, number]; in: number };
+  'duel:go': Record<string, never>;
+  'duel:end': { winner: 'me' | 'rival' | null; final: boolean; score: [number, number] };
+  'duel:net': { state: import('./duel').NetState };
   'slowmo': { rate: number; time: number };
   /** Secousse et arrêt sur image demandés par le combat. */
   'shake': { power: number };

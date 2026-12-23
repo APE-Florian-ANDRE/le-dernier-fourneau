@@ -1,0 +1,52 @@
+/** CONTRATS DE L'ARÈNE ET DU RÉSEAU. Propriété de l'intégrateur. Aucune dépendance : le serveur lit aussi ce fichier. */
+import type { AttackKind, Dir, HeroId, HitResult } from './types';
+
+/** Version du protocole : deux joueurs de versions différentes ne se rencontrent pas. */
+export const PROTOCOL = 1;
+export const DUEL = {
+  /** Manches gagnantes, durée d'une manche, compte à rebours, pause entre deux manches (secondes). */
+  wins: 2, roundTime: 90, countdown: 3, pause: 4,
+  /** États envoyés par seconde, et retard d'affichage de l'adversaire. */
+  rate: 20, delay: 0.1,
+  /** Silence après lequel l'adversaire est déclaré absent, et délai laissé pour revenir. */
+  silence: 4, grace: 15,
+} as const;
+
+export type DuelAnim = 'idle' | 'move' | 'run' | 'windup' | 'swing' | 'recover' | 'thrust' | 'guard' | 'parry' | 'stagger' | 'dodge' | 'shove' | 'draw' | 'loose' | 'skill' | 'salute' | 'victory' | 'defeat' | 'dead';
+/** Ce qu'un duelliste montre de lui à chaque envoi. Positions en mètres, angles en radians, t = horloge de l'envoyeur en secondes. */
+export interface DuelPose { t: number; x: number; y: number; z: number; yaw: number; pitch: number; vx: number; vz: number; hp: number; maxHp: number; stamina: number; anim: DuelAnim; dir: Dir; guard: boolean; draw: number }
+/** Coup porté : l'attaquant annonce, le défenseur seul tranche (sa parade vue à l'écran fait foi). */
+export interface DuelHit { n: number; amount: number; dir: Dir; kind: AttackKind; stagger?: number; crit?: boolean; from: [number, number, number]; push: [number, number, number] }
+export interface DuelVerdict { n: number; result: HitResult; damage: number; hp: number }
+
+/** Du joueur au serveur. */
+export type ToServer =
+  | { k: 'bonjour'; v: number; hero: HeroId; name: string; /** Jeton rendu par le serveur, pour revenir après une coupure. */ back?: string }
+  | { k: 'creer' } | { k: 'rejoindre'; code: string } | { k: 'chercher' } | { k: 'quitter' }
+  | { k: 'pret' } | { k: 'pose'; p: DuelPose } | { k: 'coup'; h: DuelHit } | { k: 'verdict'; r: DuelVerdict }
+  | { k: 'tombe'; round: number } | { k: 'revanche' } | { k: 'ping'; t: number };
+export type NetFault = 'version' | 'salon_inconnu' | 'salon_plein' | 'message' | 'trop_de_messages' | 'serveur_plein';
+/** Du serveur au joueur. Le serveur tient le score, les manches et le temps ; il relaie poses, coups et verdicts. */
+export type ToClient =
+  | { k: 'bienvenue'; back: string } | { k: 'salon'; code: string } | { k: 'attente' }
+  | { k: 'face'; side: 0 | 1; hero: HeroId; name: string }
+  | { k: 'manche'; round: number; score: [number, number]; /** Secondes avant le départ. */ in: number }
+  | { k: 'pose'; p: DuelPose } | { k: 'coup'; h: DuelHit } | { k: 'verdict'; r: DuelVerdict }
+  | { k: 'fin_manche'; winner: 0 | 1 | null; score: [number, number]; why: 'ko' | 'temps' }
+  | { k: 'fin'; winner: 0 | 1 | null; score: [number, number]; why: 'score' | 'abandon' | 'absence' }
+  | { k: 'absent'; left: number } | { k: 'retour' } | { k: 'revanche'; mine: boolean }
+  | { k: 'pong'; t: number } | { k: 'faute'; why: NetFault };
+
+export type NetState = 'ferme' | 'connexion' | 'accueil' | 'salon' | 'recherche' | 'duel' | 'coupe';
+/** Lien vers l'adversaire, identique que l'on joue en ligne ou contre l'ordinateur. */
+export interface DuelLink {
+  readonly state: NetState; /** Aller-retour en millisecondes. */ readonly ping: number;
+  send(m: ToServer): void; on(fn: (m: ToClient) => void): () => void; onState(fn: (s: NetState) => void): () => void;
+  update(dt: number): void; close(): void;
+}
+
+/** Ce que les écrans affichent et demandent. */
+export type DuelMode = 'entrainement' | 'defi' | 'ligne';
+export interface RivalView { id: string; name: string; title: string; hero: HeroId; rank: number; /** Phrase d'entrée. */ line: string; beaten: boolean; open: boolean; reward: string }
+export interface VersusData { mode: DuelMode; me: { hero: HeroId; name: string }; rival: { hero: HeroId; name: string; title: string; line: string } }
+export interface DuelReport { mode: DuelMode; won: boolean | null; score: [number, number]; why: 'score' | 'abandon' | 'absence' | 'coupure'; rival: string; time: number; parries: number; hits: number; reward?: string; rematch: boolean }
