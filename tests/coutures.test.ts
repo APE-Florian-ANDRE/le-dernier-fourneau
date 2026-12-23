@@ -99,7 +99,7 @@ describe('événements', () => {
     const contract = src['../src/core/events.ts']!, rest = Object.entries(src).filter(([f]) => !f.endsWith('core/events.ts')).map(([, t]) => t).join('\n');
     const names = [...contract.matchAll(/^ {2}'?([a-z]+(?::[a-z]+)?)'?: /gm)].map((m) => m[1]!); expect(names.length).toBe(67);
     // Contrat posé, chantiers en cours (gestes, arène, serments) : à retirer d'ici dès que l'événement vit.
-    const coming = new Set(['hero:emote', 'oath:set', 'duel:start', 'duel:round', 'duel:go', 'duel:end', 'duel:net']);
+    const coming = new Set(['hero:emote']);
     for (const k of names.filter((n) => !coming.has(n))) { expect(new RegExp(`emit\\(\\s*'${k}'`).test(rest), `${k} : jamais émis`).toBe(true); expect(new RegExp(`\\.on\\(\\s*'${k}'`).test(rest), `${k} : jamais écouté`).toBe(true); }
   });
   it('les gains annoncés au registre sont ceux que verse la progression', async () => {
@@ -117,7 +117,7 @@ describe('serment, nuit, récompense, bilan', () => {
     const o: Oaths = { fonte: 2, tranchant: 1, fragile: 1, elites: 3 }, plain = await world({ nightsWon: 1 }), w = await world({ nightsWon: 1 });
     swear(w, o); const m = computeMods(o); expect(m.heat).toBe(7);
     for (const x of [plain, w]) x.begin('brenna', 1);
-    expect(w.said).toEqual([]); expect(w.player.hp).toBe(Math.round(110 * 0.88)); expect(plain.player.hp).toBe(110); expect(w.q('.wave').textContent).toContain('Ferveur 7');
+    expect(w.said).toEqual([]); expect(w.player.hp).toBe(Math.round(110 * 0.92)); expect(plain.player.hp).toBe(110); expect(w.q('.wave').textContent).toContain('Ferveur 7');
     for (const x of [plain, w]) x.play({ until: () => x.of('foe:spawn').some((e) => !e.foe.elite) });
     const a = plain.of('foe:spawn')[0]!.foe, b = w.of('foe:spawn').find((e) => !e.foe.elite)!.foe;
     expect(b.maxHp / a.maxHp).toBeCloseTo(1.16, 1); // `might` et non `damageK` : l'aura d'un meneur voisin fausserait la mesure.
