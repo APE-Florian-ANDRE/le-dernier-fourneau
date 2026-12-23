@@ -3,6 +3,9 @@ const SELECTOR = 'button:not([disabled]):not([tabindex="-1"]),input:not([disable
 export const focusables = (root: HTMLElement): HTMLElement[] =>
   [...root.querySelectorAll<HTMLElement>(SELECTOR)].filter((e) => e.offsetParent !== null);
 
+/** Un champ de texte a le focus. */
+export const typing = (): boolean => { const e = document.activeElement; return e instanceof HTMLInputElement && (e.type === 'text' || e.type === 'url') && !e.readOnly; };
+
 export function cycle(root: HTMLElement, back: boolean): void {
   const l = focusables(root);
   if (!l.length) return;

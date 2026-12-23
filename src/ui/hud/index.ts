@@ -3,6 +3,7 @@ import { modsOf } from '../../core/mods';
 import type { Ctx, EliteId, LevelId, NpcId, Progress } from '../../core/types';
 import { FlagCell, h, key, TextCell } from '../dom';
 import { ComboGauge } from './combo';
+import { DuelBar } from './duel';
 import { DamageNumbers } from './numbers';
 import { Guide } from './guide';
 import { Kit } from './kit';
@@ -24,7 +25,7 @@ export class Hud {
   readonly guide: Guide;
   private pj: Projector; private book: ThreatBook; private chevrons: Chevrons; private numbers: DamageNumbers;
   private vitals: Vitals; private kit: Kit; private reticle: Reticle; private news: Announcer; private boss: BossBar; private arrows: WaveArrows;
-  private combo: ComboGauge; private marks: FoeMarks; private quests: QuestTrack; private errands: Errands; private call: CallHint;
+  private combo: ComboGauge; private marks: FoeMarks; private quests: QuestTrack; private errands: Errands; private call: CallHint; private duel: DuelBar; private arena: FlagCell;
   private night: FlagCell; private wave: TextCell; private foes: TextCell; private poll = 0;
   /** Index de la première vague de la nuit : le compte s'affiche juste que le directeur parte de 0 ou de 1. */
   private firstWave = -1;
@@ -34,7 +35,7 @@ export class Hud {
   private prompt: HTMLElement; private promptText: TextCell; private promptOn: FlagCell;
   private near: { id: string; label: string } | null = null;
 
-  constructor(private ctx: Ctx, private progress: Progress, say: (t: string) => void) {
+  constructor(private ctx: Ctx, private progress: Progress, say: (t: string) => void, ping?: () => number) {
     this.pj = new Projector(ctx.camera);
     this.book = new ThreatBook(ctx);
     this.chevrons = new Chevrons(this.pj, this.book);
@@ -47,7 +48,7 @@ export class Hud {
     this.arrows = new WaveArrows(ctx, this.pj);
     this.guide = new Guide(ctx, progress);
     this.combo = new ComboGauge(ctx); this.marks = new FoeMarks(ctx, this.pj, this.guide); this.quests = new QuestTrack(ctx, progress);
-    this.errands = new Errands(ctx, progress); this.call = new CallHint(ctx);
+    this.errands = new Errands(ctx, progress); this.call = new CallHint(ctx); this.duel = new DuelBar(ctx, ping);
     const w = h('strong', null), f = h('span', null), pt = h('span', null);
     this.wave = new TextCell(w); this.foes = new TextCell(f); this.promptText = new TextCell(pt);
     this.prompt = h('div', { class: 'prompt' }, key('E'), pt);
@@ -55,8 +56,8 @@ export class Hud {
     this.el = h('div', { class: 'hud', 'aria-hidden': 'true' },
       this.vitals.edge, this.marks.el, this.numbers.el, this.arrows.el, this.chevrons.el, this.reticle.el,
       this.vitals.el, this.combo.el, this.kit.el, this.vitals.fame, this.vitals.purse,
-      h('div', { class: 'wave' }, w, f), this.call.el, this.quests.el, this.errands.el, this.boss.el, this.news.el, this.guide.el, this.prompt);
-    this.night = new FlagCell(this.el, 'is-night');
+      h('div', { class: 'wave' }, w, f), this.call.el, this.quests.el, this.errands.el, this.boss.el, this.duel.el, this.news.el, this.guide.el, this.prompt);
+    this.night = new FlagCell(this.el, 'is-night'); this.arena = new FlagCell(this.el, 'is-duel');
     this.listen();
   }
 
@@ -120,7 +121,8 @@ export class Hud {
   setPlace(id: LevelId | null): void {
     if (id === this.place) return;
     this.place = id;
-    this.night.set(id === 'forge');
+    this.night.set(id === 'forge'); this.arena.set(id === 'arene');
+    if (id !== 'arene') this.duel.clear();
     if (id !== 'forge') { this.near = null; this.reset(); this.errands.refresh(); } else this.promptOn.set(false);
   }
 
@@ -128,15 +130,16 @@ export class Hud {
   callNext(on: boolean): void { this.call.next(on); }
 
   update(dt: number): void {
-    const night = this.place === 'forge';
-    this.vitals.update(dt, night);
+    const night = this.place === 'forge', duel = this.place === 'arene';
+    this.vitals.update(dt, night || duel);
     this.news.update(dt);
-    if (!night) { if (this.place === 'village') this.errands.update(); return; }
+    if (!night && !duel) { if (this.place === 'village') this.errands.update(); return; }
     this.pj.begin();
     this.book.update(dt);
-    this.kit.update(); this.reticle.update(dt); this.chevrons.update(); this.numbers.update(dt);
+    this.kit.update(); this.reticle.update(dt); this.chevrons.update(); this.numbers.update(dt); this.combo.update();
+    if (duel) { this.duel.update(dt); return; }
     this.arrows.update(dt); this.boss.update(dt); this.guide.update(dt);
-    this.combo.update(); this.marks.update(); this.quests.update(dt); this.call.update(dt); this.eliteQuiet -= dt;
+    this.marks.update(dt); this.quests.update(dt); this.call.update(dt); this.eliteQuiet -= dt;
     this.poll -= dt;
     if (this.poll <= 0) {
       this.poll = 0.25;

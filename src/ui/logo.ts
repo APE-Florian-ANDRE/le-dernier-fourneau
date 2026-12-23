@@ -25,22 +25,25 @@ function word(text: string, x0: number, order: number): { cut: string; pour: str
     if (!g) continue;
     const at = `transform="translate(${x} 0)" d="${g[1]}"`;
     cut += `<path ${at}/>`;
-    pour += `<path ${at} pathLength="1" style="--i:${i++}"/>`;
+    pour += `<path ${at} pathLength="1" data-i="${i++}"/>`;
     x += g[0] + GAP;
   }
   return { cut, pour, end: x - GAP };
 }
 
-export function createLogo(): HTMLElement {
+/** `cast` : le métal est déjà en place. */
+export function createLogo(cast = false): HTMLElement {
   const small = word('LE DERNIER', 0, 0), big = word('FOURNEAU', 0, 5);
   const layer = (cls: string, k: 'cut' | 'pour') =>
     `<g class="${cls}"><g class="sm" transform="translate(12 12) scale(.4)">${small[k]}</g><g transform="translate(12 78)">${big[k]}</g></g>`;
   const runner = 'M12 178V228';
   // Foyer dans l'ouverture du O : la seule flamme du titre.
   const hearth = '<path class="hearth" d="M104 158c-13-9-8-23 0-31 0 7 5 8 6 14 3-2 3-5 3-8 8 9 7 20-1 25z"/>';
-  return markup(`<svg class="logo" viewBox="0 0 576 228" role="img" aria-label="Le Dernier Fourneau">
+  const svg = markup(`<svg class="logo${cast ? ' cast' : ''}" viewBox="0 0 576 228" role="img" aria-label="Le Dernier Fourneau">
     ${layer('rim', 'cut')}<path class="rim-r" d="${runner}"/>
     ${layer('bed', 'cut')}<path class="bed-r" d="${runner}"/>
     ${layer('glow', 'pour')}${layer('melt', 'pour')}
     <path class="melt-r" d="${runner}" pathLength="1"/>${hearth}</svg>`);
+  for (const p of svg.querySelectorAll<SVGPathElement>('[data-i]')) p.style.setProperty('--i', p.dataset['i'] ?? '0');
+  return svg;
 }

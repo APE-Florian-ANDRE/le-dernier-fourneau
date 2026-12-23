@@ -1,4 +1,5 @@
 /** Repères au-dessus des Sourds : « Achever » sur un ennemi chancelant, trait des élites proches. Bassin fixe. */
+import { Vector3 } from 'three';
 import type { Ctx, Foe } from '../../core/types';
 import { h, markup, TextCell } from '../dom';
 import type { Projector } from './project';
@@ -11,11 +12,17 @@ const TRAITS = { cuirasse: cap(ELITES.cuirasse.trait), enrage: cap(ELITES.enrage
 const HALF_KILL = 2.4, TALL_KILL = 3.6, HALF_TRAIT = 2.6, TALL_TRAIT = 1.5, GAP = 0.6;
 /** Le guide, tel que les marques le voient. */
 interface Panel { readonly shown: boolean; readonly box: { left: number; top: number; right: number; bottom: number; rem: number } }
+/** Un Sourd cuirassé perd son étiquette avec sa plaque. Hors contrat `Foe` : absent, on s'en tient au trait. */
+type Plated = Foe & { readonly plated?: boolean };
+/** Les murs sont relus sept fois par seconde, pas à chaque image. */
+const LOOK_EVERY = 0.15;
 interface Mark { el: HTMLElement; label: TextCell; on: boolean; kill: boolean }
 
 export class FoeMarks {
   readonly el = h('div', { class: 'marks' });
   private pool: Mark[] = [];
+  /** Ce que le dernier regard a donné, par Sourd. */
+  private seen = new Map<number, boolean>(); private look = 0; private foot = new Vector3();
   constructor(private ctx: Ctx, private pj: Projector, private guide: Panel) {
     for (let i = 0; i < POOL; i++) {
       const t = h('span', null), el = h('div', { class: 'mark-f' }, t, markup('<svg viewBox="0 0 32 32" aria-hidden="true"><path d="M5 5 16 16 27 5M16 12V29M10 23l6 6 6-6"/></svg>'));
@@ -23,17 +30,24 @@ export class FoeMarks {
       this.pool.push({ el, label: new TextCell(t), on: false, kill: false });
     }
   }
-  update(): void {
+  update(dt: number): void {
+    if ((this.look -= dt) <= 0) { this.look = LOOK_EVERY; this.seen.clear(); }
     // Les mises à mort passent d’abord : elles ne durent qu’un instant.
     let n = this.pass(0, true);
     n = this.pass(n, false);
     this.hide(n);
   }
+  /** Aucun mur entre les yeux du héros et sa tête ? Un muret ne masque pas celui qui dépasse. */
+  private sighted(f: Foe): boolean {
+    let ok = this.seen.get(f.id);
+    if (ok === undefined) { this.foot.copy(f.position).y += f.height * 0.9; ok = this.ctx.level().lineOfSight(this.ctx.player().eye, this.foot); this.seen.set(f.id, ok); }
+    return ok;
+  }
   private pass(n: number, kill: boolean): number {
     const p = this.ctx.player().position, r = kill ? FINISH_RANGE : ELITE_RANGE;
     for (const f of this.ctx.foes().list) {
       if (n >= POOL) break;
-      if (!f.alive || (kill ? !f.finishable : f.finishable || !f.elite) || f.position.distanceToSquared(p) > r * r) continue;
+      if (!f.alive || (kill ? !f.finishable : f.finishable || !f.elite || (f.elite === 'cuirasse' && (f as Plated).plated === false)) || f.position.distanceToSquared(p) > r * r || !this.sighted(f)) continue;
       if (this.place(this.pool[n]!, f, kill)) n++;
     }
     return n;

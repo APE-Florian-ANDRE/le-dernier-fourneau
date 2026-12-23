@@ -1,5 +1,9 @@
 <!doctype html>
 <html lang="fr">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Le Dernier Fourneau</title></head>
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<!-- blob: et data: servent aux textures contenues dans les .glb, ws: et wss: à l'arène en ligne. Le jeton de style ne sert qu'aux feuilles que Vite injecte en développement. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'nonce-%MODE%'; img-src 'self' data: blob:; font-src 'self'; media-src 'self' blob:; connect-src 'self' data: blob: ws: wss:; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta property="csp-nonce" nonce="%MODE%">
+<title>Le Dernier Fourneau</title></head>
 <body><div id="app"></div><div id="ui"></div><script type="module" src="/src/main.ts"></script></body>
 </html>

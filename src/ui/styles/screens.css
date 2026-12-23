@@ -15,11 +15,13 @@
 .lf .logo .melt-r { stroke-dasharray: 1; animation: lf-pour .35s ease-in .75s both; }
 .lf .logo .rim-r, .lf .logo .bed-r, .lf .logo .melt-r { stroke-linecap: butt; }
 .lf .logo .hearth { fill: var(--melt-0); transform-box: fill-box; transform-origin: 50% 100%; animation: lf-hearth 2.6s ease-in-out 1.4s infinite alternate; }
+/* Métal déjà en place : on arrive du lancement. */
+.lf .logo.cast .melt path, .lf .logo.cast .glow path, .lf .logo.cast .melt-r { animation: none; }
 @keyframes lf-pour { from { stroke-dashoffset: 1; opacity: 0; } 12% { opacity: 1; } to { stroke-dashoffset: 0; opacity: 1; } }
 @keyframes lf-hearth { 0% { transform: scale(1); } 40% { transform: scale(.94, 1.09); } 70% { transform: scale(1.05, .95); } 100% { transform: scale(.98, 1.05); } }
 
 .lf .title { display: grid; align-items: center; padding: 2rem 0 2rem 6.5rem; background: linear-gradient(90deg, rgb(12 9 7 / .95) 0, rgb(12 9 7 / .8) 42%, rgb(12 9 7 / .12) 85%); }
-.lf .title-foot { max-width: 30rem; margin: 2rem 0 0 calc(44 * var(--lu)); font-size: 1.05rem; font-style: italic; color: var(--ash); text-wrap: balance; }
+.lf .title-foot { max-width: 30rem; margin: 1.5rem 0 0 calc(44 * var(--lu)); font-size: 1.05rem; font-style: italic; color: var(--ash); text-wrap: balance; }
 
 /* Rigole verticale et ses branches */
 .lf .spine { position: relative; display: flex; flex-direction: column; align-items: flex-start; padding: .6rem 0 .3rem; }
@@ -36,6 +38,12 @@
 .lf .gate:hover .gate-l, .lf .gate:focus .gate-l { color: var(--melt-0); }
 .lf .gate-s { display: block; font-size: 1rem; color: var(--ash); }
 .lf .gate:focus-visible { outline-offset: -.1rem; }
+.lf .gate[aria-disabled="true"] { opacity: .6; }
+/* Entrées secondaires du titre : l'intitulé seul. */
+.lf .gate.lite { padding-block: .3rem; }
+.lf .gate.lite::before, .lf .gate.lite::after { top: 1rem; }
+.lf .gate.lite .gate-l { font-size: 1.25rem; }
+.lf .spine.lite-end::before { bottom: 1.35rem; }
 
 /* Pause */
 .lf .pause { display: grid; align-items: center; padding: 2rem 6.5rem; }
@@ -47,6 +55,9 @@
 .lf .pause-kit li { display: grid; grid-template-columns: 1.5rem 1fr auto; align-items: center; gap: .8rem; padding: .42rem 0; border-top: 1px solid var(--iron-3); }
 .lf .pause-kit .ic { color: var(--melt-1); }
 .lf .pause-kit small { font-family: var(--stamp); font-size: .95rem; color: var(--ash); }
+.lf .pause-live { margin-top: .8rem; padding: .4rem .7rem; border-left: .25rem solid var(--warn); }
+.lf .of-why { max-width: 38rem; margin-top: .6rem; font-size: 1.2rem; text-wrap: balance; }
+.lf .of-time { min-height: 1.6rem; margin-top: .3rem; color: var(--ash); font-variant-numeric: tabular-nums; }
 .lf .pause-tip { position: absolute; left: 6.5rem; bottom: 2rem; color: var(--ash); }
 .lf .pause-tip kbd { margin-right: .3rem; }
 

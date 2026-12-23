@@ -1,8 +1,22 @@
-/** Présentation des duellistes ; données : VersusData. Bouchon : remplacer le contenu, garder le nom exporté. */
+/** Présentation des deux duellistes, avant la première manche. Le jeu passe seul à la suite. */
+import type { VersusData } from '../../core/duel';
 import type { ScreenEnv, ScreenView } from '../data';
-import { gate, h } from '../dom';
+import { isObj, scenery } from '../data';
+import { h } from '../dom';
+import { heroOf } from '../names';
 
-export function versusScreen(env: ScreenEnv): ScreenView {
-  const out = gate('Revenir', '', () => env.actions.arena.leave());
-  return { el: h('section', { class: 'scr veil pause', 'aria-label': 'Face à face' }, h('div', { class: 'pause-in' }, h('div', null, h('h1', null, 'Face à face'), h('nav', { class: 'spine' }, out)))), focus: out };
+const KIND: Record<VersusData['mode'], string> = { entrainement: 'Entraînement', defi: 'Défi de la Fosse', ligne: 'Duel en ligne' };
+
+export function versusScreen(env: ScreenEnv, data: unknown): ScreenView {
+  const mine = env.progress.profile.hero, d = (isObj(data) ? data : { mode: 'entrainement', me: { hero: mine, name: '' }, rival: { hero: mine, name: '', title: '', line: '' } }) as unknown as VersusData;
+  const side = (cls: string, hero: VersusData['me']['hero'], name: string, title: string, line: string): HTMLElement => h('div', { class: `vs-side ${cls}` },
+    h('img', { src: scenery(hero), alt: '' }), h('div', { class: 'vs-text' }, h('strong', null, name), h('span', null, title), line ? h('p', null, line) : null));
+  const me = heroOf(d.me.hero), him = heroOf(d.rival.hero), foe = d.rival.name || him.name;
+  const el = h('section', { class: 'scr versus', role: 'img', 'aria-label': `${KIND[d.mode]} : ${d.me.name || me.name} contre ${foe}` },
+    h('img', { class: 'pit-back', src: scenery('arene'), alt: '' }), h('p', { class: 'vs-kind' }, KIND[d.mode]),
+    side('left', d.me.hero, d.me.name || me.name, d.me.name && d.me.name !== me.name ? me.name : me.role, ''),
+    h('div', { class: 'vs-mid', 'aria-hidden': 'true' }, h('i', null), h('span', null, 'contre'), h('i', null)),
+    side('right', d.rival.hero, foe, d.rival.title || him.role, d.rival.line));
+  env.say(`${KIND[d.mode]}. ${foe}, ${d.rival.title || him.role}. ${d.rival.line}`);
+  return { el };
 }

@@ -3,6 +3,7 @@
  *
  * Forme de `data` attendue par show(screen, data) :
  * Chaque écran est déclaré dans registry.ts ; `play` seul n'en a pas.
+ *  - launch   : posé par l'interface à la place du tout premier `title` ; celui-ci suit quand le nom est coulé et le chargement fini.
  *  - title    : rien. Lit progress.profile.
  *  - hero     : rien. Appelle actions.chooseHero(id) ou toTitle().
  *  - nights   : rien, ou { nights: { index: 1..6, name }[], ready? } pour remplacer les noms par défaut.
@@ -18,6 +19,8 @@
  *  - gear     : rien, ou { slot?: GearSlot }. Appelle progress.gear(), equip(id), improveGear(id).
  *  - journal  : rien. Lit progress.quests().
  *               Ces deux écrans reviennent au registre, à la boutique, au coffre ou à la pause d'où on les a ouverts ; sinon closePanel().
+ *  - arena    : rien, ou ArenaData. Venu du portail du village (dernier `interact:use`), le choix « nuit ou arène » passe d'abord.
+ *  - versus   : VersusData. duel : DuelReport, sinon actions.arena.last(). offline : rien, ou OfflineData.
  *  - dialog   : { speaker: string, text: string, choices?: string[], onChoice?: (i: number) => void }.
  *               Sans choix, un bouton « Continuer » appelle onChoice(0). Après onChoice, si le jeu n'a affiché aucun autre écran
  *               de façon synchrone, l'interface appelle actions.closePanel(). Échap ferme sans choisir.
@@ -30,41 +33,70 @@
  */
 import type { Ctx, GameActions, LevelId, Progress, Screen } from '../core/types';
 import type { GameUi } from '../modes/mode';
-import type { ScreenEnv, ScreenView } from './data';
-import { h, ScaleCell, TextCell } from './dom';
-import { cycle, moveFocus } from './focus';
+import { type ScreenEnv, type ScreenView, isObj } from './data';
+import { canFullscreen, fullscreen } from './desktop';
+import { burst, h, reducedMotion } from './dom';
+import { cycle, moveFocus, typing } from './focus';
 import { Hud } from './hud';
-import { VIGIL } from './names';
+import { Loading, warmScenery } from './loading';
+import { nightName, VIGIL } from './names';
 import { loadScreens, SCREENS } from './registry';
+import { Rounds } from './rounds';
 import { brokenScreen } from './screens/broken';
+import type { LaunchData } from './screens/launch';
 import './styles/base.css';
 import './styles/screens.css';
 import './styles/panels.css';
 import './styles/gear.css';
 import './styles/hud.css';
+import './styles/stage.css';
+import './styles/arena.css';
+import './styles/overlay.css';
 
-export type { CardsData, ChestData, DialogData, GearData, NightsData, ReportData, ShopData } from './data';
+export type { ArenaData, CardsData, ChestData, DialogData, GearData, NightsData, OfflineData, ReportData, ShopData } from './data';
 
 /** Écrans posés par-dessus un autre, et ceux auxquels on peut revenir (un dialogue ou le jeu ne se rejouent pas). */
 const OVER: ReadonlySet<Screen> = new Set<Screen>(['settings', 'gear', 'journal', 'credits']);
-const ORIGIN: ReadonlySet<Screen> = new Set<Screen>(['title', 'hero', 'nights', 'pause', 'report', 'shop', 'chest', 'settings', 'gear', 'journal']);
+const ORIGIN: ReadonlySet<Screen> = new Set<Screen>(['title', 'hero', 'nights', 'pause', 'report', 'shop', 'chest', 'settings', 'gear', 'journal', 'arena', 'duel']);
+/** Écrans posés sur le jeu, qui reste visible : la transition commune ne passe pas devant. */
+const THIN: ReadonlySet<Screen> = new Set<Screen>(['play', 'cards', 'dialog', 'anvil', 'launch']);
+/** Un simple rechargement de la page ne rejoue pas le lancement. */
+const SEEN_KEY = 'fourneau.lance';
+const seen = (): boolean => { try { const s = window.sessionStorage, old = s.getItem(SEEN_KEY) !== null; s.setItem(SEEN_KEY, '1'); return old; } catch { return false; } };
 
-export function createUi(root: HTMLElement, ctx: Ctx, progress: Progress, actions: GameActions): GameUi {
+export function createUi(root: HTMLElement, ctx: Ctx, progress: Progress, asked: GameActions): GameUi {
   let screen: Screen = 'title', from: Screen = 'title', view: ScreenView | null = null, lastData: unknown;
   /** La veille ne se quitte pas comme une nuit écrite, ni une nuit déjà tenue comme une nuit en cours. */
   let vigil = false, held = false;
   let trail: { screen: Screen; data: unknown; over: Screen }[] = [];
+  /** Lancement : pas encore montré, à l'écran, ou passé. `loaded` : plus rien à attendre du jeu. */
+  let launch: 'avant' | 'pendant' | 'fini' = 'avant', loaded = true, part = 0;
+  /** Lieu que vise la dernière demande du joueur, et ligne à y afficher : le jeu n'annonce que l'avancement. */
+  let bound: { place: LevelId; line?: string } | null = null;
+  /** Dernière chose du village utilisée ; et : dès le retour au village, ouvrir l'arène. */
+  let used: string | null = null, toArena = false;
+
+  const aim = (place: LevelId, line?: string): void => { bound = { place, line }; };
+  const actions: GameActions = {
+    ...asked,
+    startNight: (n) => { aim('forge', `${n === VIGIL.n ? '' : `Nuit ${n} : `}${nightName(n)}`); asked.startNight(n); },
+    chooseHero: (id) => { aim('village'); asked.chooseHero(id); }, toVillage: () => { aim('village'); asked.toVillage(); }, toTitle: () => { aim('village'); asked.toTitle(); },
+    // La page se ferme avec la fenêtre : on sauvegarde d'abord.
+    quit: asked.quit ?? (window.bureau ? () => { progress.save(); window.bureau?.quitter(); } : undefined),
+    arena: asked.arena && {
+      ...asked.arena,
+      fight: (id) => { aim('arene'); asked.arena.fight(id); }, online: (c) => { aim('arene'); asked.arena.online(c); },
+      rematch: () => { aim('arene'); asked.arena.rematch(); }, leave: () => { aim('village'); asked.arena.leave(); },
+    },
+  };
 
   const live = h('div', { class: 'sr', role: 'status', 'aria-live': 'polite' });
   const say = (t: string): void => { live.textContent = t; };
   const hud = new Hud(ctx, progress, say);
   const host = h('div', { class: 'host' });
-  const bar = h('i', { class: 'fill' }), pct = h('span', null);
-  const loadBar = new ScaleCell(bar), loadText = new TextCell(pct);
-  const loading = h('div', { class: 'loading', role: 'progressbar', 'aria-label': 'Chargement', 'aria-valuemin': 0, 'aria-valuemax': 100, hidden: true },
-    h('div', null, h('p', null, 'On ranime le feu'), h('div', { class: 'channel' }, bar), pct));
+  const loading = new Loading(), rounds = new Rounds(ctx, say), sweep = h('div', { class: 'sweep', 'aria-hidden': 'true' });
   root.classList.add('lf');
-  root.append(hud.el, host, loading, live);
+  root.append(hud.el, rounds.el, host, sweep, loading.el, live);
 
   const levelId = (): LevelId | null => { try { return ctx.level()?.id ?? null; } catch { return null; } };
   const env: ScreenEnv = {
@@ -74,7 +106,20 @@ export function createUi(root: HTMLElement, ctx: Ctx, progress: Progress, action
     openGear: (slot) => ui.show('gear', slot && { slot }),
     openJournal: () => ui.show('journal'), openCredits: () => ui.show('credits'),
     // Le jeu, lui, ouvre le registre par show() : sans origine, le refermer rend la main au village.
-    openNights: () => { trail = [{ screen, data: lastData, over: 'nights' }]; render('nights', undefined); },
+    openNights: (data) => { trail = [{ screen, data: lastData, over: 'nights' }]; render('nights', data); },
+    openHero: () => { trail.push({ screen, data: lastData, over: 'hero' }); render('hero', undefined); },
+    setHero: (id) => {
+      const p = progress as Progress & { setHero?(h: typeof id): void };
+      if (id === progress.profile.hero || !p.setHero) return;
+      p.setHero(id);
+      // Au village, le corps change tout de suite ; ailleurs, le prochain départ s'en charge.
+      if (levelId() === 'village') ctx.player().setHero(id);
+    },
+    goArena: (leave) => {
+      toArena = true;
+      if (leave && levelId() === 'arene') actions.arena.leave(); else if (levelId() === 'village' && screen !== 'title') actions.closePanel(); else actions.toVillage();
+    },
+    place: levelId,
     back: () => {
       const b = trail.pop();
       if (!b) { if (screen === 'settings') ui.show('title'); else actions.closePanel(); return; }
@@ -105,6 +150,8 @@ export function createUi(root: HTMLElement, ctx: Ctx, progress: Progress, action
     return null;
   }
   function mount(s: Screen, next: ScreenView | null): void {
+    // Transition commune : un filet de métal traverse l'écran.
+    if (next && !THIN.has(s) && !THIN.has(from) && !reducedMotion()) burst(sweep, [{ transform: 'translateX(-75%)', opacity: 1 }, { transform: 'translateX(75%)', opacity: 1 }], 320, 'cubic-bezier(.4,0,.6,1)');
     view = next;
     root.dataset['screen'] = s;
     // Le HUD reste visible derrière les écrans qui suspendent la nuit.
@@ -112,7 +159,7 @@ export function createUi(root: HTMLElement, ctx: Ctx, progress: Progress, action
     // Aucun bouton ne doit garder le focus en jeu : Espace le déclencherait.
     if (document.activeElement instanceof HTMLElement && document.activeElement !== document.body) document.activeElement.blur();
     host.replaceChildren(...(next ? [next.el] : []));
-    if (s === 'play') { hud.setPlace(levelId()); void loadScreens().catch(() => undefined); }
+    if (s === 'play') { hud.setPlace(levelId()); if (levelId() !== 'arene') rounds.clear(); void loadScreens().catch(() => undefined); }
     quiet = true;
     next?.focus?.focus({ preventScroll: true });
     quiet = false;
@@ -122,22 +169,40 @@ export function createUi(root: HTMLElement, ctx: Ctx, progress: Progress, action
     callNext: (on) => hud.callNext(on),
     get screen() { return screen; },
     show(s, data) {
+      if (launch !== 'fini') {
+        if (s === 'title') { if (launch === 'avant') { launch = 'pendant'; render('launch', forge()); } return; }
+        launch = 'fini';
+      }
+      const by = screen === 'play' ? used : null;
+      used = null;
+      if (s !== 'play') toArena = false;
+      // Le portail laisse choisir ; Lise et le tableau, eux, ouvrent le registre.
+      if (s === 'nights' && by === 'portail') { data = { choice: true, nights: data }; s = 'arena'; }
+      else if (s === 'arena' && by === 'portail' && !isObj(data)) data = { choice: true };
       if (!OVER.has(s) || !(ORIGIN.has(screen) || s === 'settings')) trail = [];
       else if (s !== screen) trail.push({ screen, data: lastData, over: s });
       render(s, data);
+      if (s === 'play' && toArena && levelId() === 'village') { toArena = false; ctx.bus.emit('interact:use', { id: 'arene' }); }
     },
     setLoading(k) {
-      loading.hidden = k === null;
-      if (k === null) return;
-      loadBar.set(k); loadText.set(`${Math.round(k * 100)} %`);
-      loading.setAttribute('aria-valuenow', String(Math.round(k * 100)));
+      loaded = k === null; part = k ?? 1;
+      if (launch === 'pendant') return;
+      if (k === null) { if (loading.on) { loading.close(); bound = null; } return; }
+      if (!loading.on) { const p = bound?.place ?? (levelId() === 'village' ? 'forge' : 'village'); loading.open(p, bound?.line); }
+      loading.set(k);
     },
     update(dt) {
+      loading.update(dt); view?.update?.(dt);
       if (screen !== 'play') return;
       hud.setPlace(levelId());
-      hud.update(dt);
+      hud.update(dt); rounds.update(dt);
     },
   };
+  /** Ce que le lancement attend et rend. */
+  const forge = (): LaunchData => ({
+    quick: seen(), part: () => (loaded ? null : part),
+    done: () => { if (launch !== 'pendant') return; launch = 'fini'; render('title', undefined); warmScenery(); },
+  });
 
   /* Sons d'interface, par délégation. Le focus posé par l'ouverture d'un écran reste muet. */
   const button = (e: Event): Element | null => (e.target instanceof Element ? e.target.closest('button') : null);
@@ -147,14 +212,21 @@ export function createUi(root: HTMLElement, ctx: Ctx, progress: Progress, action
   host.addEventListener('contextmenu', (e) => e.preventDefault());
 
   window.addEventListener('keydown', (e) => {
-    if (!view || !loading.hidden || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (e.code === 'F11' && window.bureau && canFullscreen()) { e.preventDefault(); if (!e.repeat) fullscreen(); return; }
+    if (!view || loading.on || e.ctrlKey || e.metaKey || e.altKey) return;
     if (e.code === 'Tab') { e.preventDefault(); cycle(view.el, e.shiftKey); return; }
+    // Dans un champ, les lettres s'écrivent ; Échap rend la main à l'écran.
+    if (typing()) {
+      if (e.code === 'Escape') { (document.activeElement as HTMLElement).blur(); view.focus?.focus({ preventScroll: true }); e.preventDefault(); return; }
+      if (e.code !== 'ArrowUp' && e.code !== 'ArrowDown') return;
+    }
     if (e.code.startsWith('Arrow')) { if (view.onArrow?.(e.code) || moveFocus(view.el, e.code)) e.preventDefault(); return; }
     // Une touche restée enfoncée ne valide pas en rafale.
     if (e.repeat) { if (e.code === 'Enter' || e.code === 'Space') e.preventDefault(); return; }
     if (view.onKey?.(e.code)) { ctx.bus.emit('ui:click', {}); e.preventDefault(); }
   });
   ctx.bus.on('settings:changed', paintSettings);
+  ctx.bus.on('interact:use', (e) => { used = e.id; });
   ctx.bus.on('night:start', (e) => { vigil = e.name === VIGIL.name; held = false; });
   // Relu à l'ouverture de la pause : à l'aube, le héros peut être à terre et se relever (« Encore debout »).
   ctx.bus.on('night:dawn', () => { held = true; });

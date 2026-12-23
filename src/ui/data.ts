@@ -1,5 +1,6 @@
 /** Formes de `data` acceptées par show(screen, data), et contexte commun aux écrans. */
-import type { Card, ChestLoot, Ctx, GameActions, GearSlot, GearState, GearView, HeroStats, NightReport, NpcId, OathView, Progress, QuestView, Screen } from '../core/types';
+import type { DuelReport, NetFault, VersusData } from '../core/duel';
+import type { Card, ChestLoot, Ctx, GameActions, GearSlot, GearState, GearView, HeroId, HeroStats, LevelId, NightReport, NpcId, OathView, Progress, QuestView, Screen } from '../core/types';
 
 export interface CardsData { cards: Card[] }
 export interface NightsData { nights?: { index: number; name: string; intro?: string }[]; /** Préparatifs en cours, une ligne chacun. */ ready?: string[] }
@@ -12,6 +13,11 @@ export interface ReportData extends NightReport {
   /** Pages du registre ouvertes par cette nuit. */ opened?: ('serments' | 'veille')[];
   /** Nuit perdue avec des préparatifs, conservés pour un nouvel essai immédiat. */ prepared?: boolean;
 }
+/** `choice` : demander d'abord « nuit ou arène » ; `nights` : ce que recevra alors le registre. `fault` : refus du serveur à dire au salon. */
+export interface ArenaData { choice?: boolean; nights?: unknown; fault?: NetFault }
+/** Connexion perdue. `retry` : reprendre (sinon le dernier salon est redemandé) ; `left` : secondes laissées pour revenir, si le jeu tente encore. */
+export interface OfflineData { why?: NetFault | 'serveur' | 'coupure' | 'absence'; left?: number; retry?: () => void }
+export type { DuelReport, VersusData };
 /** Emplacement montré à l'ouverture. */
 export interface GearData { slot?: GearSlot }
 
@@ -21,14 +27,22 @@ export interface ScreenEnv {
   openSettings(): void;
   /** Équipement et journal s'ouvrent aussi par-dessus l'écran courant. */
   openGear(slot?: GearSlot): void; openJournal(): void; openCredits(): void;
-  /** Registre ouvert depuis le bilan ; `back` y ramène. */
-  openNights(): void;
+  /** Registre ouvert par-dessus le bilan ou le choix du portail ; `back` y ramène. */
+  openNights(data?: unknown): void;
+  /** Choix du héros par-dessus l'écran courant, sans voyage ; `back` en revient. */
+  openHero(): void;
+  /** Change de héros sur place. */
+  setHero(h: HeroId): void;
+  /** Va au salon de l'arène, par le village s'il le faut. `leave` : quitte d'abord le duel. */
+  goArena(leave?: boolean): void;
   /** Quitte réglages, équipement, journal ou registre : écran d'origine, ou retour au jeu. */
   back(): void;
   /** Écran affiché juste avant celui-ci. */
   from(): Screen;
   /** Nuit en cours : veille sans fin, ou nuit déjà tenue. */
   night(): { on: boolean; vigil: boolean; held: boolean };
+  /** Lieu courant ; null s'il n'y en a pas encore. */
+  place(): LevelId | null;
   /** Mot du guide à la toute première main de cartes ; ne se lit qu'une fois. */
   cardsNote(): string | null;
   /** Message lu par les lecteurs d'écran. */
@@ -41,6 +55,8 @@ export interface ScreenView {
   onKey?(code: string): boolean;
   /** Flèche d'abord proposée à l'écran ; true si elle a servi, sinon elle déplace le focus. */
   onArrow?(code: string): boolean;
+  /** À chaque image, tant que l'écran est affiché. */
+  update?(dt: number): void;
 }
 export type ScreenMake = (env: ScreenEnv, data: unknown) => ScreenView;
 type Obj = Record<string, unknown>;
@@ -73,6 +89,9 @@ export function topDawn(heat: number, nightsWon: number, best: Readonly<Record<n
 export type Picture = 'coffre_ferme' | 'coffre_entrouvert' | 'coffre_ouvert' | 'mannequin';
 /** Rendues par tools/blender/images_ecrans.py. Chemin relatif à la page, comme les modèles. */
 export const picture = (p: Picture): string => `images/${p}.webp`;
+/** Rendues par tools/blender/ecrans/rendus.py. */
+export type Scenery = 'nuit' | 'village' | 'arene' | HeroId;
+export const scenery = (p: Scenery): string => `images/ecrans/${p}.webp`;
 /** Chargées et décodées dès le lancement, puis gardées : ces écrans s'ouvrent sans clignoter. */
 const kept: HTMLImageElement[] = [];
 if (typeof Image !== 'undefined') for (const p of ['coffre_ferme', 'coffre_entrouvert', 'coffre_ouvert', 'mannequin'] as const) {

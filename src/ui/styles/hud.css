@@ -2,9 +2,9 @@
 .lf .hud { position: absolute; inset: 0; visibility: hidden; pointer-events: none; contain: strict; font-family: var(--stamp); font-weight: 600; text-shadow: 0 0 .25rem #000, 0 .06rem .1rem #000; }
 .lf.show-hud .hud { visibility: visible; }
 .lf .hud > * { position: absolute; }
-/* Hors de la nuit, seuls l'or, les annonces, l'invite et les gens à voir restent. */
-.lf .hud:not(.is-night) :is(.vitals, .kit, .fame, .wave, .boss, .reticle, .chevrons, .warns, .numbers, .guide, .edge, .combo, .marks, .quests, .wave-call) { display: none; }
-.lf .hud.is-night :is(.purse-h, .errands) { display: none; }
+/* Hors des combats, seuls l'or, les annonces, l'invite et les gens à voir restent. */
+.lf .hud:not(.is-night, .is-duel) :is(.vitals, .kit, .reticle, .chevrons, .numbers, .edge, .combo), .lf .hud:not(.is-night) :is(.fame, .wave, .boss, .warns, .guide, .marks, .quests, .wave-call), .lf .hud:not(.is-duel) .duel { display: none; }
+.lf .hud:is(.is-night, .is-duel) :is(.purse-h, .errands), .lf .hud.is-duel .kit-c { display: none; }
 
 /* Jauges : auge de fonte, contenu en scaleX */
 .lf .bar { position: relative; overflow: hidden; border: .13rem solid var(--iron-4); background: #0a0807; box-shadow: 0 0 0 .1rem #0a0807; }
@@ -159,6 +159,25 @@
 .lf .boss .gauge i { position: absolute; inset: 0; transform-origin: left; background: var(--bone); }
 .lf .boss.open .fill { background: linear-gradient(rgb(255 255 255 / .3), transparent 50%), #d9822b; }
 .lf .boss .notch { top: 0; bottom: 0; width: .16rem; background: var(--bone); }
+
+/* Duel : ma vie se vide vers le bord gauche, la sienne vers le droit */
+.lf .duel { left: 50%; top: 1.5rem; display: grid; grid-template-columns: 1fr 6rem 1fr; align-items: end; gap: .9rem; width: min(58rem, 92vw); transform: translateX(-50%); opacity: 0; transition: opacity .25s; }
+.lf .duel.on { opacity: 1; }
+.lf .du-n { display: flex; align-items: center; justify-content: space-between; gap: .8rem; margin-bottom: .35rem; font-size: 1.3rem; }
+.lf .du-n strong { overflow: hidden; font-weight: 700; text-overflow: ellipsis; white-space: nowrap; }
+.lf .du-side.foe .du-n { flex-direction: row-reverse; }
+.lf .du-side .bar { height: 1.15rem; }
+.lf .du-side.me .fill { background: linear-gradient(rgb(255 255 255 / .2), transparent 45%, rgb(0 0 0 / .25)), var(--hp); }
+.lf .du-side.foe .fill { background: linear-gradient(rgb(255 255 255 / .18), transparent 50%), var(--danger-deep); }
+.lf .du-side.foe :is(.fill, .trail) { transform-origin: 100% 50%; }
+.lf .du-pips { display: flex; flex: none; gap: .4rem; padding: 0 .2rem; }
+.lf .du-pips i { width: .8rem; height: .8rem; border: .13rem solid var(--bone); background: #0a0807; transform: rotate(45deg); }
+.lf .du-pips .on { border-color: var(--melt-0); background: var(--melt-1); }
+.lf .du-c { display: flex; flex-direction: column; align-items: center; font-variant-numeric: tabular-nums; }
+.lf .du-t { font-size: 2.6rem; font-weight: 700; line-height: 1; }
+.lf .du-t.late { color: var(--danger); text-decoration: underline; text-underline-offset: .3rem; }
+.lf .du-l { min-height: 1.3em; font-size: 1rem; font-weight: 500; white-space: nowrap; color: #ded1bc; }
+.lf .du-l.slow { color: var(--danger); }
 
 /* Guide et invite */
 .lf .guide { left: 2rem; top: 34%; display: flex; gap: .8rem; width: 21rem; padding: .85rem 1.1rem; border: .1rem solid var(--iron-4); background: rgb(24 21 19 / .92); font-family: var(--hand); font-size: 1.12rem; font-weight: 400; line-height: 1.38; text-shadow: none; opacity: 0; transform: translateX(-1rem); transition: opacity .2s, transform .2s; }

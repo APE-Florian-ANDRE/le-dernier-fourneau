@@ -55,15 +55,7 @@ body { margin: 0; overflow: hidden; background: radial-gradient(90% 70% at 78% 1
   background: var(--iron-1); color: var(--bone); font-family: var(--stamp); font-size: 1.05rem; font-weight: 600;
 }
 .lf .iron:hover:not(:disabled), .lf .iron[aria-pressed="true"] { border-color: var(--melt-1); background: #3a1a0c; }
-.lf .iron:disabled { border-style: dashed; border-color: var(--iron-3); color: #a29586; }
-
-/* Chargement */
-.lf .loading { position: absolute; inset: 0; z-index: 5; display: grid; place-items: center; pointer-events: auto; background: radial-gradient(70% 60% at 50% 110%, #54200c, #0c0907 75%); }
-.lf .loading > div { width: 26rem; }
-.lf .loading p { font-size: 1.7rem; }
-.lf .loading .channel { height: .95rem; margin: .8rem 0 .5rem; padding: .28rem; border: .13rem solid var(--iron-3); background: #050403; }
-.lf .loading .fill { display: block; height: 100%; background: linear-gradient(90deg, var(--melt-2), var(--melt-1) 60%, var(--melt-0)); transform: scaleX(0); transform-origin: 0 50%; }
-.lf .loading span { font-family: var(--stamp); font-weight: 600; font-variant-numeric: tabular-nums; color: var(--ash); }
+.lf .iron:disabled, .lf .iron[aria-disabled="true"] { border-style: dashed; border-color: var(--iron-3); color: #a29586; }
 
 @keyframes lf-fade { from { opacity: 0; } }
 @keyframes lf-rise { from { opacity: 0; transform: translateY(1.4rem); } }
