@@ -1,4 +1,5 @@
 /** Textes d'interface tirés de docs/DESIGN.md. */
+import { controls, hint, PAD, padName, type HintId } from '../core/controls';
 import type { GateId, GearSlot, GiftId, HeroId, HeroStats, NpcId, UniqueId, WeaponId } from '../core/types';
 
 export interface HeroText { id: HeroId; name: string; role: string; weapon: string; hp: number; skill: string; skillText: string; passive: string; note: string }
@@ -60,25 +61,45 @@ export const GATES: Record<GateId, string> = { col: 'Le col', galerie: 'La galer
 export const skillName = (s: HeroStats): string => heroOf(s.hero).skill;
 
 export interface Command { keys: string[]; what: string }
-/** `swap` : boutons de souris inversés. */
-export function commands(swap: boolean): Command[] {
-  const hit = swap ? 'Clic droit' : 'Clic gauche', guard = swap ? 'Clic gauche' : 'Clic droit';
+/** Commandes de l'appareil en main. */
+export function commands(): Command[] {
+  if (controls.device === 'manette') return padCommands();
+  const hit = hint('frapper'), guard = hint('garder');
   return [
-    { keys: ['Z', 'Q', 'S', 'D'], what: 'Se déplacer (W, A, S, D sur un clavier QWERTY)' },
-    { keys: ['Maj'], what: 'Courir' },
+    { keys: [hint('avant'), hint('gauche'), hint('arriere'), hint('droite')], what: 'Se déplacer' },
+    { keys: [hint('courir')], what: 'Courir' },
     { keys: [hit], what: 'Frapper, dans le sens du mouvement de souris' },
     { keys: [`${hit} maintenu`], what: 'Enchaîner les coups ; bander l’arc avec Sifa' },
-    { keys: ['F', 'Clic molette'], what: 'Estoc' },
+    { keys: [hint('estoc'), 'Clic molette'], what: 'Estoc' },
     { keys: [`${guard} maintenu`], what: 'Garder, du côté visé par la souris' },
     { keys: [guard, hit], what: 'Bourrade : repousser, garde levée' },
-    { keys: ['Espace'], what: 'Esquiver la nuit, sauter au village' },
-    { keys: ['C'], what: 'Sauter pendant la nuit' },
-    { keys: ['E'], what: 'Compétence la nuit, interagir au village' },
-    { keys: ['G'], what: 'Appeler la vague suivante pendant un répit' },
-    { keys: ['R'], what: 'Regarder son arme de près' },
-    { keys: ['J'], what: 'Journal des quêtes, au village' },
+    { keys: [hint('esquive')], what: 'Esquiver la nuit, sauter au village' },
+    { keys: [hint('saut')], what: 'Sauter pendant la nuit' },
+    { keys: [hint('action')], what: 'Compétence la nuit, interagir au village' },
+    { keys: [hint('vague')], what: 'Appeler la vague suivante pendant un répit' },
+    { keys: [hint('arme')], what: 'Regarder son arme de près' },
+    { keys: [hint('journal')], what: 'Journal des quêtes, au village' },
     { keys: ['Échap'], what: 'Mettre en pause, puis reprendre' },
     { keys: ['1', '2', '3'], what: 'Prendre une carte' },
     { keys: ['R', 'B'], what: 'Relancer ou bannir des cartes, quand elles sont à l’écran' },
+  ];
+}
+export function padCommands(): Command[] {
+  const b = (id: HintId): string => padName(PAD[id]!);
+  return [
+    { keys: ['Stick gauche'], what: 'Se déplacer, plus ou moins vite' },
+    { keys: [b('courir'), 'L3'], what: 'Courir ; L3 garde l’allure' },
+    { keys: ['Stick droit'], what: 'Regarder ; son mouvement donne le sens du coup et de la garde' },
+    { keys: [b('frapper')], what: 'Frapper, maintenu pour enchaîner ou bander l’arc' },
+    { keys: [b('garder')], what: 'Garder' },
+    { keys: [b('garder'), b('frapper')], what: 'Bourrade : repousser, garde levée' },
+    { keys: [b('estoc')], what: 'Estoc' },
+    { keys: [b('esquive')], what: 'Esquiver la nuit, sauter au village, valider dans les menus' },
+    { keys: [b('saut')], what: 'Sauter pendant la nuit, revenir en arrière dans les menus' },
+    { keys: [b('action')], what: 'Compétence la nuit, interagir au village' },
+    { keys: [b('vague')], what: 'Appeler la vague suivante' },
+    { keys: [b('arme')], what: 'Regarder son arme de près' },
+    { keys: [b('journal')], what: 'Journal des quêtes, au village' },
+    { keys: [b('pause')], what: 'Mettre en pause' },
   ];
 }

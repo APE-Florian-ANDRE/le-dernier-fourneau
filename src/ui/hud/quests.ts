@@ -1,6 +1,6 @@
 /** Suivi des quêtes : deux lignes au répit et un bref rappel quand l’une d’elles avance ; au village, qui aller voir. */
 import type { Ctx, Progress } from '../../core/types';
-import { FlagCell, h, TextCell } from '../dom';
+import { FlagCell, h, live, TextCell } from '../dom';
 import { errands, milestone, tracked } from './texts';
 
 const REMIND = 4;
@@ -50,7 +50,7 @@ export class Errands {
   private rows = [0, 1].map(() => { const el = h('div', { class: 'errand' }); return { text: new TextCell(el), on: new FlagCell(el, 'on') }; });
   private tip: FlagCell; private stale = true; private opened = false;
   constructor(ctx: Ctx, private progress: Progress) {
-    const tip = h('div', { class: 'errand tip' }, 'J : journal');
+    const tip = live(h('div', { class: 'errand tip' }), '{journal} : journal');
     this.el = h('div', { class: 'errands' }, ...this.rows.map((r) => r.text.el), tip);
     this.tip = new FlagCell(tip, 'on');
     ctx.bus.on('quest:accepted', () => this.refresh()); ctx.bus.on('quest:claimed', () => this.refresh());

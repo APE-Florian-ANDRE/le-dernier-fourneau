@@ -1,3 +1,4 @@
+import { fill } from '../../core/controls';
 import type { DialogData, ScreenEnv, ScreenView } from '../data';
 import { digit, isObj } from '../data';
 import { h, key } from '../dom';
@@ -22,7 +23,7 @@ export function dialogScreen(env: ScreenEnv, data: unknown): ScreenView {
   const el = h('section', { class: 'scr talk', 'aria-label': `Dialogue avec ${d.speaker ?? 'un villageois'}` },
     h('div', { class: 'page strip' },
       h('div', { class: 'talk-who' }, h('h1', null, d.speaker ?? ''), role ? h('p', null, role) : null),
-      h('div', { class: 'talk-say' }, h('p', { class: 'talk-text' }, d.text ?? ''), h('div', { class: 'talk-choices' }, ...buttons))));
+      h('div', { class: 'talk-say' }, h('p', { class: 'talk-text' }, fill(d.text ?? '')), h('div', { class: 'talk-choices' }, ...buttons))));
   return {
     el, focus: buttons[0],
     onKey(code) {

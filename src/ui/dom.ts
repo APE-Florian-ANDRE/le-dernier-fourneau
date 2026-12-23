@@ -1,4 +1,5 @@
 /** Petits outils DOM : construction d'éléments et écritures filtrées (rien n'est écrit si la valeur n'a pas changé). */
+import { controls, fill, hint, type HintId } from '../core/controls';
 type Handler = (e: Event) => void;
 type AttrValue = string | number | boolean | undefined | Handler;
 export type Kid = Node | string | null | false | undefined;
@@ -23,11 +24,26 @@ export function markup(html: string): HTMLElement {
   return t.content.firstElementChild as HTMLElement;
 }
 
-export const key = (label: string): HTMLElement => h('kbd', null, label);
+/** Touches de menu qui ont leur équivalent sur la manette. */
+const MENU: Record<string, HintId> = { 'Échap': 'retour', 'Entrée': 'valider', 'Espace': 'valider' };
+const isPad = (): boolean => controls.device === 'manette';
+/** Touche de menu. À la manette, seules celles qui y existent restent visibles (classe `pad`, base.css). */
+export const key = (label: string): HTMLElement => { const m = MENU[label]; return h('kbd', m ? { 'data-touche': label } : null, m && isPad() ? hint(m) : label); };
+/** Touche d'une action du jeu : suit les réglages et l'appareil en main. */
+export const act = (id: HintId): HTMLElement => h('kbd', { 'data-act': id }, hint(id));
+/** Texte à trous ({esquive}, {clavier|manette}) qui se met à jour tout seul. */
+export const live = (el: HTMLElement, text: string): HTMLElement => { el.setAttribute('data-texte', text); el.textContent = fill(text); return el; };
+/** Réécrit ce qui dépend des commandes. */
+export function repaint(root: HTMLElement): void {
+  root.classList.toggle('pad', isPad());
+  for (const e of root.querySelectorAll<HTMLElement>('[data-touche]')) { const l = e.dataset['touche']!; e.textContent = isPad() ? hint(MENU[l]!) : l; }
+  for (const e of root.querySelectorAll<HTMLElement>('[data-act]')) e.textContent = hint(e.dataset['act'] as HintId);
+  for (const e of root.querySelectorAll<HTMLElement>('[data-texte]')) e.textContent = fill(e.dataset['texte']!);
+}
 
 /** Grand bouton de menu : un intitulé, et ce qu'il fait. */
 export const gate = (label: string, sub: string, fn: () => void): HTMLButtonElement =>
-  h('button', { class: 'gate', type: 'button', onclick: fn }, h('span', { class: 'gate-l' }, label), h('span', { class: 'gate-s' }, sub));
+  h('button', { class: 'gate', type: 'button', onclick: fn }, h('span', { class: 'gate-l' }, label), live(h('span', { class: 'gate-s' }), sub));
 
 export class TextCell {
   private last: string | number | null = null;

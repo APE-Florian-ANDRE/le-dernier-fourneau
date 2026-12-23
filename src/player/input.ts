@@ -1,8 +1,9 @@
 /** Clavier et souris → intentions. Le verrouillage du pointeur est géré par le jeu. */
+import { ACTIONS, canon, controls, type Keys } from '../core/controls';
 import { MouseTrail } from './direction';
 
-const KEYS = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight',
-  'ShiftLeft', 'ShiftRight', 'Space', 'KeyE', 'KeyF', 'KeyC', 'KeyR']);
+/** Touches d'origine : `canon` y ramène celles que le joueur a choisies. */
+const KEYS = new Set([...ACTIONS.filter((a) => a.id !== 'vague' && a.id !== 'journal').map((a) => a.code), 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight']);
 /** Certains navigateurs envoient un saut aberrant à la prise du pointeur. */
 const SPIKE = 500;
 
@@ -20,21 +21,22 @@ export class PlayerInput {
   private pressed = { attack: false, thrust: false, guard: false, space: false, jump: false, use: false, inspect: false, /** Un ordre quelconque, hors marche et regard. */ order: false };
   private readonly ac = new AbortController();
 
-  constructor(dom: HTMLElement, private readonly swapped: () => boolean) {
+  constructor(dom: HTMLElement, private readonly swapped: () => boolean, private readonly keys: () => Keys = () => ({})) {
     const o = { signal: this.ac.signal };
     window.addEventListener('keydown', (e) => {
       // Aucun raccourci avec Ctrl ou Cmd : ils appartiennent au navigateur.
-      if (!KEYS.has(e.code) || e.ctrlKey || e.metaKey) return;
+      const code = canon(this.keys(), e.code);
+      if (!KEYS.has(code) || e.ctrlKey || e.metaKey) return;
       if (this.enabled) e.preventDefault();
       if (e.repeat || this.down.has(e.code)) return;
       this.down.add(e.code);
       if (!this.enabled) return;
-      if (e.code === 'KeyR') { this.pressed.inspect = true; return; }
-      if (['Space', 'KeyC', 'KeyE', 'KeyF'].includes(e.code)) this.pressed.order = true;
-      if (e.code === 'Space') this.pressed.space = true;
-      else if (e.code === 'KeyC') this.pressed.jump = true;
-      else if (e.code === 'KeyE') this.pressed.use = true;
-      else if (e.code === 'KeyF') this.pressed.thrust = true;
+      if (code === 'KeyR') { this.pressed.inspect = true; return; }
+      if (['Space', 'KeyC', 'KeyE', 'KeyF'].includes(code)) this.pressed.order = true;
+      if (code === 'Space') this.pressed.space = true;
+      else if (code === 'KeyC') this.pressed.jump = true;
+      else if (code === 'KeyE') this.pressed.use = true;
+      else if (code === 'KeyF') this.pressed.thrust = true;
     }, o);
     window.addEventListener('keyup', (e) => {
       // macOS tait le relâchement d'une lettre tant que Cmd est tenue : on oublie tout plutôt que de laisser une touche collée.
@@ -76,10 +78,14 @@ export class PlayerInput {
   }
   /** Lit et consomme un appui. */
   take(k: keyof PlayerInput['pressed']): boolean { const v = this.pressed[k]; this.pressed[k] = false; return v; }
-  private has(a: string, b: string): number { return this.down.has(a) || this.down.has(b) ? 1 : 0; }
+  /** Une touche tenue vaut `a` ou `b`, touches d'origine. */
+  private has(a: string, b: string): number { for (const c of this.down) { const k = canon(this.keys(), c); if (k === a || k === b) return 1; } return 0; }
+  private static mix(keys: number, stick: number): number { return Math.max(-1, Math.min(1, keys + stick)); }
   /** `code` désigne la touche physique : KeyW est Z sur un clavier AZERTY, KeyA est Q. */
-  get strafe(): number { return this.has('KeyD', 'ArrowRight') - this.has('KeyA', 'ArrowLeft'); }
-  get forward(): number { return this.has('KeyW', 'ArrowUp') - this.has('KeyS', 'ArrowDown'); }
-  get run(): boolean { return this.has('ShiftLeft', 'ShiftRight') === 1; }
+  get strafe(): number { return PlayerInput.mix(this.has('KeyD', 'ArrowRight') - this.has('KeyA', 'ArrowLeft'), controls.move.x); }
+  get forward(): number { return PlayerInput.mix(this.has('KeyW', 'ArrowUp') - this.has('KeyS', 'ArrowDown'), controls.move.y); }
+  /** Stick à moitié poussé : on marche plus lentement. Au clavier, toujours 1. */
+  get pace(): number { const l = Math.hypot(controls.move.x, controls.move.y); return l > 0 && l < 1 ? Math.max(0.35, l) : 1; }
+  get run(): boolean { return this.has('ShiftLeft', 'ShiftLeft') === 1; }
   dispose(): void { this.clear(); this.ac.abort(); }
 }

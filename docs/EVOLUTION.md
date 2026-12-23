@@ -21,8 +21,8 @@ Le jeu a un combat validé, un village, une arène et une version Mac et Windows
 | Ennemis | 5 Sourds et Vorgar | Des ennemis qui obligent à jouer autrement |
 | Village | 4 personnages, quêtes, coffres, équipement | Un village qui change avec les victoires |
 | Arène | 6 champions, entraînement, duel par code | Serveur hébergé, classement, tournoi |
-| Accès | Couleurs contrastées, sang, secousses, balancement | Manette, touches au choix, anglais |
-| Technique | 636 tests, bancs de mesure, applications | Essai automatique à chaque envoi, signature, mises à jour |
+| Accès | Couleurs contrastées, sang, secousses, balancement, manette, touches au choix | Anglais |
+| Technique | 650 tests, bancs de mesure, applications | Essai automatique à chaque envoi, signature, mises à jour |
 
 ## Ce qui ne change pas
 
@@ -43,8 +43,8 @@ Taille : **P** petite, **M** moyenne, **G** grande, comparées entre elles.
 | Séances avec 5 à 8 joueurs, nuits 1 à 3 puis arène | P | Tout le reste en dépend |
 | Lancer et corriger la version Windows | P | Elle n'a jamais été ouverte |
 | Héberger le serveur de duels en `wss://`, adresse déjà réglée | P | Sans lui, le duel en ligne demande un bricolage |
-| Manette, avec la direction du coup au stick droit | M | Beaucoup de joueurs PC l'attendent |
-| Touches au choix | P | Confort et accessibilité |
+| Manette, avec la direction du coup au stick droit | M | **Fait**, reste à régler avec une vraie manette |
+| Touches au choix | P | **Fait** |
 | Carnet de fin de nuit : ce qui a tué, parades réussies, conseil | P | Aide à progresser |
 | Essai automatique et publication des applications à chaque étiquette | P | Évite les livraisons à la main |
 

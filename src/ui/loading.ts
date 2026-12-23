@@ -1,4 +1,5 @@
 /** Chargement d'un lieu : sa gravure, son nom, un conseil tiré des règles, l'étape en cours et l'avancement réel. */
+import { fill } from '../core/controls';
 import { DUEL } from '../core/duel';
 import type { LevelId } from '../core/types';
 import { scenery, type Scenery } from './data';
@@ -11,8 +12,8 @@ export const PLACES: Readonly<Record<LevelId, { name: string; line: string; imag
       'Une garde levée juste avant l’impact devient une parade : l’attaquant chancelle, et votre riposte frappe moitié plus fort.',
       'Un Sourd chancelant et presque à terre s’achève d’un seul coup. Cela rend un peu de vie et d’endurance.',
       'Garde levée, une frappe donne une bourrade : elle repousse les plus légers et brise la plaque des cuirassés.',
-      'Une zone rouge au sol ne se pare pas : Espace, pour esquiver de côté.',
-      'Pendant un répit, la touche G appelle la vague suivante. Entre deux vagues, cela rapporte 2 pièces d’or.',
+      'Une zone rouge au sol ne se pare pas : {esquive}, pour esquiver de côté.',
+      'Pendant un répit, la touche {vague} appelle la vague suivante. Entre deux vagues, cela rapporte 2 pièces d’or.',
       'L’élan monte à chaque coup qui touche ; une blessure lui fait perdre un palier.',
       'À bout de souffle, on ne peut ni frapper ni garder. Baisser la garde laisse l’endurance revenir.',
       'La garde n’arrête tout que du bon côté. Du mauvais, la moitié du coup passe.',
@@ -25,7 +26,7 @@ export const PLACES: Readonly<Record<LevelId, { name: string; line: string; imag
       'Seules les pièces portées agissent, une par emplacement. Le mannequin, près de la forge, sert à en changer.',
       'Deux pièces d’un même ensemble donnent un premier palier ; trois changent la façon de jouer.',
       'Une nuit quittée avant dix Sourds abattus ne fait pas avancer les quêtes.',
-      'La touche J ouvre le journal des quêtes. Elles se rendent en parlant à qui les a données.',
+      'La touche {journal} ouvre le journal des quêtes. Elles se rendent en parlant à qui les a données.',
       'Les serments du registre durcissent les nuits. En échange, elles rapportent plus d’or et des éclats.',
     ],
   },
@@ -74,7 +75,7 @@ export class Loading {
   }
   close(): void { this.on = false; this.el.classList.remove('on'); this.el.setAttribute('aria-hidden', 'true'); }
   update(dt: number): void { if (this.on && (this.age += dt) > TURN) { this.age = 0; this.next(); } }
-  private next(): void { const { tips } = PLACES[this.place!]; this.tip.set(tips[this.turn++ % tips.length]!); }
+  private next(): void { const { tips } = PLACES[this.place!]; this.tip.set(fill(tips[this.turn++ % tips.length]!)); }
 }
 
 /** Images des lieux, demandées une fois le titre affiché : elles seront là au premier voyage. */

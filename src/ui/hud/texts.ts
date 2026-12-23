@@ -35,9 +35,9 @@ export function promptNote(id: string, all: readonly QuestView[]): string {
 }
 
 /** Répit : la touche qui appelle la suite. Pendant la mise en place, elle ne rapporte rien. */
-export const callLabel = (paid: boolean): string => (paid ? 'G : appeler la vague, +2 or' : 'G : appeler la vague');
+export const callLabel = (paid: boolean): string => (paid ? '{vague} : appeler la vague, +2 or' : '{vague} : appeler la vague');
 /** En pleine vague : le groupe suivant arrive plus tôt, sans or. */
-export const NEXT_LABEL = 'G : faire venir la suite';
+export const NEXT_LABEL = '{vague} : faire venir la suite';
 
 /** Un long décompte ne se montre qu’à chaque quart ; un court, à chaque pas. */
 export const milestone = (count: number, goal: number, ready: boolean): boolean =>

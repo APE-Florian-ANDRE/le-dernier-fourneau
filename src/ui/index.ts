@@ -35,7 +35,8 @@ import type { Ctx, GameActions, LevelId, Progress, Screen } from '../core/types'
 import type { GameUi } from '../modes/mode';
 import { type ScreenEnv, type ScreenView, isObj } from './data';
 import { canFullscreen, fullscreen } from './desktop';
-import { burst, h, reducedMotion } from './dom';
+import { readFrom } from '../core/controls';
+import { burst, h, reducedMotion, repaint } from './dom';
 import { cycle, moveFocus, typing } from './focus';
 import { Hud } from './hud';
 import { Loading, warmScenery } from './loading';
@@ -128,7 +129,8 @@ export function createUi(root: HTMLElement, ctx: Ctx, progress: Progress, asked:
     },
   };
 
-  const paintSettings = (): void => { root.classList.toggle('safe', ctx.settings.safeColors); };
+  readFrom(ctx.settings);
+  const paintSettings = (): void => { repaint(root); root.classList.toggle('safe', ctx.settings.safeColors); };
 
   let quiet = false, hovered: Element | null = null;
   function render(s: Screen, data: unknown): void {
@@ -224,7 +226,7 @@ export function createUi(root: HTMLElement, ctx: Ctx, progress: Progress, asked:
     if (e.repeat) { if (e.code === 'Enter' || e.code === 'Space') e.preventDefault(); return; }
     if (view.onKey?.(e.code)) { ctx.bus.emit('ui:click', {}); e.preventDefault(); }
   });
-  ctx.bus.on('settings:changed', paintSettings);
+  ctx.bus.on('settings:changed', paintSettings); ctx.bus.on('controls:changed', () => repaint(root));
   ctx.bus.on('interact:use', (e) => { used = e.id; });
   ctx.bus.on('night:start', (e) => { vigil = e.name === VIGIL.name; held = false; });
   // Relu à l'ouverture de la pause : à l'aube, le héros peut être à terre et se relever (« Encore debout »).

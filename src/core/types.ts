@@ -1,5 +1,6 @@
 /** CONTRATS PARTAGÉS. Propriété de l'intégrateur : les agents ne modifient pas ce fichier.
  * Unités : mètres, secondes, radians. Y vers le haut. Yaw 0 regarde -Z ; avant = (-sin yaw, 0, -cos yaw). */
+import type { Keys } from './controls';
 import type * as THREE from 'three';
 import type { DuelReport, DuelMode, NetState, RivalView } from './duel';
 import type { EventBus } from './events';
@@ -67,6 +68,8 @@ export interface Settings {
   sway: boolean;
   shake: 0 | 0.5 | 1; blood: 'full' | 'reduced' | 'off'; quality: 'low' | 'medium' | 'high';
   damageNumbers: boolean; safeColors: boolean; swapMouse: boolean;
+  /** Touches changées par le joueur ; vide : celles d'origine (core/controls.ts). */ keys: Keys;
+  /** Manette : vitesse du regard, haut et bas inversés, vibrations. */ padLook: number; padInvert: boolean; rumble: boolean;
   /** Arène en ligne : adresse du serveur (ws:// ou wss://, vide : hors ligne) et nom affiché. */
   server: string; name: string;
 }

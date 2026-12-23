@@ -9,8 +9,8 @@ const REAL_NIGHT_KILLS = 10;
 export function pauseScreen(env: ScreenEnv): ScreenView {
   // Nuit déjà tenue : la quitter mène au bilan gagné.
   const { on: inNight, vigil, held } = env.night(), inDuel = env.place() === 'arene', mode = inDuel ? env.actions.arena.state().mode : null, online = mode === 'ligne', run = env.progress.run;
-  const resume = gate('Reprendre', 'Touche Échap', () => env.actions.resume());
-  const journal = gate('Journal', 'Quêtes de Val-Tison, touche J', () => env.openJournal()), settings = gate('Réglages', 'Image, son, souris et commandes', () => env.openSettings());
+  const resume = gate('Reprendre', 'Touche {pause}', () => env.actions.resume());
+  const journal = gate('Journal', 'Quêtes de Val-Tison{, touche J|}', () => env.openJournal()), settings = gate('Réglages', 'Image, son et commandes', () => env.openSettings());
   journal.dataset['open'] = 'journal'; settings.dataset['open'] = 'settings';
   const menu = h('nav', { class: 'spine', 'aria-label': 'Menu de pause' }, resume, !inDuel && journal, settings);
   const wasted = inNight && run.kills < REAL_NIGHT_KILLS && env.progress.quests().some((q) => q.state === 'active') ? ' Moins de dix Sourds abattus : vos quêtes n’avanceront pas.' : '';

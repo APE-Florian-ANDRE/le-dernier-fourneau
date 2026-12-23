@@ -1,7 +1,7 @@
 import type { HeroId } from '../../core/types';
 import type { ScreenEnv, ScreenView } from '../data';
 import { digit, scenery } from '../data';
-import { h, key } from '../dom';
+import { h, key, live } from '../dom';
 import { HEROES } from '../names';
 
 export function heroScreen(env: ScreenEnv): ScreenView {
@@ -17,7 +17,7 @@ export function heroScreen(env: ScreenEnv): ScreenView {
       h('span', { class: 'sheet-role' }, x.role),
       h('span', { class: 'sheet-row' }, h('b', null, 'Arme'), h('span', null, x.weapon)),
       h('span', { class: 'sheet-row' }, h('b', null, 'Vie'), h('span', null, `${x.hp} PV`)),
-      h('span', { class: 'sheet-row' }, h('b', null, 'Touche E'), h('span', null, h('strong', null, x.skill), h('br', null), x.skillText)),
+      h('span', { class: 'sheet-row' }, live(h('b', null), 'Touche {action}'), h('span', null, h('strong', null, x.skill), h('br', null), x.skillText)),
       h('span', { class: 'sheet-row' }, h('b', null, 'Trait'), h('span', null, x.passive)),
       h('span', { class: 'sheet-note' }, x.note),
       h('span', { class: 'sheet-pick' }, key(String(i + 1)), over && x.id === current ? `Garder ${x.name.split(' ')[0]}` : `Prendre ${x.name.split(' ')[0]}`)));

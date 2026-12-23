@@ -115,7 +115,7 @@ export class Hero implements PlayerSystem {
   private greet = 0;
 
   constructor(private readonly ctx: Ctx, dom: HTMLElement) {
-    this.input = new PlayerInput(dom, () => ctx.settings.swapMouse);
+    this.input = new PlayerInput(dom, () => ctx.settings.swapMouse, () => ctx.settings.keys);
     this.input.setEnabled(true);
     this.move = new Movement(ctx, this.position, this.velocity);
     this.rig = new CameraRig(ctx);
@@ -426,7 +426,7 @@ export class Hero implements PlayerSystem {
     this.dodgePaid = had - this.breath.value; this.dodgeDrained = this.breath.exhausted; this.dodgeAge = 0; this.dodgeAt.copy(this.position);
     if (this.swing.busy) this.view.interrupt();
     this.swing.cancel(); this.shove.cancel(); this.lower(); this.dodgedFrom = -1;
-    this.move.startDodge(this.input.strafe, this.input.forward, this.yaw);
+    this.move.startDodge(Math.sign(this.input.strafe), Math.sign(this.input.forward), this.yaw);
     this.ctx.bus.emit('player:dodge', {});
   }
   /** Une seule par esquive, même au milieu de plusieurs coups. */
@@ -644,7 +644,7 @@ export class Hero implements PlayerSystem {
   /* --- déplacement et rendu --- */
   private walk(dt: number, st: HeroStats, active: boolean): void {
     const i = this.intent, k = this.input, tired = this.combat && this.breath.exhausted;
-    i.strafe = active ? k.strafe : 0; i.forward = active ? k.forward : 0; i.speed = st.speed;
+    i.strafe = active ? k.strafe : 0; i.forward = active ? k.forward : 0; i.speed = st.speed * k.pace;
     const held = this.dazed > 0 || this.guard.up || this.swing.busy || this.bow.drawing || this.anvil.busy;
     i.run = active && k.run && !held && !tired;
     i.factor = this.dazed > 0 ? REELING : this.anvil.busy ? 0.3 : this.guard.up ? MOVE.guardFactor : this.bow.drawing ? MOVE.drawFactor

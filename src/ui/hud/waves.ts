@@ -1,7 +1,7 @@
 /** Flèches ambre : d'où viendra la prochaine vague ; et la touche qui fait venir la suite. */
 import * as THREE from 'three';
 import type { Ctx } from '../../core/types';
-import { FlagCell, h, markup, TextCell } from '../dom';
+import { FlagCell, h, live, markup, TextCell } from '../dom';
 import { GATES } from '../names';
 import type { Projector } from './project';
 import { callLabel, NEXT_LABEL } from './texts';
@@ -61,7 +61,7 @@ const CALL_AFTER = 0.3, NEXT_AFTER = 1;
 /** « G : appeler la vague », du début du répit à l'annonce ; « G : faire venir la suite », quand la vague s'éclaircit. */
 export class CallHint {
   readonly el = h('div', { class: 'wave-call' });
-  private text = new TextCell(this.el); private on = new FlagCell(this.el, 'on'); private inWave = new FlagCell(this.el, 'in-wave');
+  private on = new FlagCell(this.el, 'on'); private inWave = new FlagCell(this.el, 'in-wave');
   private open: 'vague' | 'suite' | null = null; private age = 0;
   constructor(ctx: Ctx) {
     const b = ctx.bus, off = (): void => this.clear();
@@ -76,6 +76,6 @@ export class CallHint {
   update(dt: number): void { if (this.open && (this.age += dt) >= (this.open === 'suite' ? NEXT_AFTER : CALL_AFTER)) this.on.set(true); }
   private show(what: 'vague' | 'suite', text: string): void {
     this.open = what; this.age = 0;
-    this.on.set(false); this.inWave.set(what === 'suite'); this.text.set(text);
+    this.on.set(false); this.inWave.set(what === 'suite'); live(this.el, text);
   }
 }

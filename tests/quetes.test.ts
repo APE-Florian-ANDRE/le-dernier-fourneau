@@ -160,7 +160,7 @@ describe('au village', () => {
   });
   it('accueil : trois demandes dès le premier soir, et la touche du journal', () => {
     const v = village(0); v.talk.arrive(); expect(v.last().d.text).toBe(WELCOME); expect(v.p.quests().filter((q) => q.state === 'offerte').map((q) => q.npc)).toEqual(['maud', 'lise', 'tobin']);
-    expect(WELCOME).toMatch(/Maud, Tobin et moi/); expect(WELCOME).toContain('touche J'); expect(WELCOME).not.toContain('prêt');
+    expect(WELCOME).toMatch(/Maud, Tobin et moi/); expect(WELCOME).toContain('touche {journal}'); expect(WELCOME).not.toContain('prêt');
   });
   it('mannequin et page de la veille', () => {
     for (const won of [4, 5]) { const { talk, last } = village(won); talk.use('mannequin'); expect(last().s).toBe('gear'); talk.use('portail'); expect(last().d.nights!.some((n) => n.index === 6)).toBe(won === 5); }

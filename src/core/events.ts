@@ -3,6 +3,8 @@ import type * as THREE from 'three';
 import type { AttackKind, Dir, EliteId, Foe, FoeKind, GateId, HeroGesture, HitResult, Surface, WeaponId } from './types';
 
 export interface GameEvents {
+  /** Clavier ou manette : l'appareil en main a changé, ou le nom d'une touche vient d'être appris. */
+  'controls:changed': Record<string, never>;
   /* héros */
   'player:swing': { dir: Dir; kind: AttackKind; chain: number };
   'player:guard': { up: boolean; dir: Dir };

@@ -1,4 +1,5 @@
 /** Sauvegarde `fourneau.v1` : chaque champ est vérifié, une donnée abîmée retombe sur sa valeur par défaut. */
+import { cleanKeys } from '../core/controls';
 import type { HeroId, NpcId, Profile, Settings, VillageEventId } from '../core/types';
 import { HERO_IDS, NIGHT_COUNT } from './balance';
 import { cleanOaths, MAX_HEAT } from './challenge';
@@ -24,7 +25,7 @@ export interface SaveData { profile: Profile; village: VillageMemory }
 
 export const defaultSettings = (): Settings => ({
   volume: 0.8, music: 0.6, sensitivity: 1, fov: 80, sway: false, shake: 0.5, blood: 'full', quality: 'high',
-  damageNumbers: false, safeColors: false, swapMouse: false, server: '', name: '',
+  damageNumbers: false, safeColors: false, swapMouse: false, keys: {}, padLook: 1, padInvert: false, rumble: true, server: '', name: '',
 });
 export const defaultProfile = (settings: Settings = defaultSettings()): Profile => ({
   version: 1, gold: 0, hero: 'brenna', nightsWon: 0, best: {}, upgrades: {}, gear: [], seenGuide: false, settings,
@@ -56,6 +57,7 @@ export function cleanSettings(v: unknown): Settings {
     blood: oneOf<Settings['blood']>(v.blood, ['full', 'reduced', 'off'], d.blood),
     quality: oneOf<Settings['quality']>(v.quality, ['low', 'medium', 'high'], d.quality),
     damageNumbers: bool(v.damageNumbers, d.damageNumbers), safeColors: bool(v.safeColors, d.safeColors), swapMouse: bool(v.swapMouse, d.swapMouse),
+    keys: cleanKeys(v.keys), padLook: num(v.padLook, d.padLook, 0.2, 3), padInvert: bool(v.padInvert, d.padInvert), rumble: bool(v.rumble, d.rumble),
     server: cleanServer(v.server), name: cleanName(v.name),
   };
 }

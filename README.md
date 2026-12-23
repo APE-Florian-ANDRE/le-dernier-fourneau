@@ -22,3 +22,5 @@ Mêlée 3D à la première personne, en application Mac et Windows ou dans le na
 | Regarder son arme de près | R, au calme |
 | Journal des quêtes | J, au village |
 | Pause | Échap |
+
+Toutes ces touches se changent dans Réglages, « Touches et manette ». Le jeu se joue aussi à la manette, menus compris : la page donne la liste des boutons.
