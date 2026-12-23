@@ -147,6 +147,13 @@ describe('journal et bilan', () => {
     expect(root.querySelectorAll('.entry')).toHaveLength(6); expect(text('.entries')).toContain('2 mises à mort, élan de 23'); expect(text('.re-quests')).toContain('à rendre');
     ui.show('report', { ...base, won: false, night: 6, vigil: 7 }); expect(text('.entries')).toContain('Vagues tenues7');
   });
+  it('le carnet nomme les trois pires assaillants et les défenses ; absent sans combat', async () => {
+    await open(2); const base = { won: false, night: 2, time: 60, kills: 40, level: 5, gold: 80, record: false };
+    ui.show('report', base); expect(root.querySelector('.re-notes')).toBeNull();
+    ui.show('report', { ...base, notes: { wounds: [{ kind: 'piocheur', lost: 64 }, { kind: 'rodeur', lost: 31 }, { kind: null, lost: 9 }, { kind: 'enclume', lost: 2 }], blocked: 12, wrongSide: 3, parried: 4, dodged: 9, perfect: 1 } });
+    const t = text('.re-notes'); expect(t).toContain('Piocheur64 PV'); expect(t).toContain('Autre9 PV'); expect(t).not.toContain('Porte-enclume'); expect(t).toContain('Parades4'); expect(t).toContain('12, 3 du mauvais côté'); expect(t).toContain('9, 1 parfaite');
+    ui.show('report', { ...base, notes: { wounds: [], blocked: 1, wrongSide: 0, parried: 0, dodged: 0, perfect: 0 } }); expect(text('.re-notes')).toContain('Pas une blessure');
+  });
 });
 
 describe('enchaîner depuis le bilan', () => {

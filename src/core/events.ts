@@ -8,7 +8,7 @@ export interface GameEvents {
   /* héros */
   'player:swing': { dir: Dir; kind: AttackKind; chain: number };
   'player:guard': { up: boolean; dir: Dir };
-  'player:hurt': { amount: number; from: THREE.Vector3; dir: Dir; result: HitResult };
+  'player:hurt': { amount: number; from: THREE.Vector3; dir: Dir; result: HitResult; /** Id de l'assaillant. */ source?: number };
   'player:exhausted': Record<string, never>;
   'player:refused': Record<string, never>;
   'player:dodge': Record<string, never>;

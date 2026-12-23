@@ -1,15 +1,23 @@
 /** Observe la nuit pour en tirer un conseil utile après une défaite. */
 import { fill } from '../core/controls';
 import type { EventBus } from '../core/events';
-import type { FoeKind, RunState } from '../core/types';
+import type { FoeKind, NightNotes, RunState } from '../core/types';
 
 export interface NightLog {
   taken: number; blocked: number; wrongSide: number; parried: number; dodged: number;
   exhausted: number; refused: number; killer: FoeKind | null; skills: number;
   /** Part de vie la plus basse atteinte. */ low: number;
   /** Vagues tenues, plus long élan, mises à mort. */ waves: number; combo: number; executions: number;
+  /** Esquives parfaites. */ perfect: number; /** PV perdus par espèce ; `null` : origine inconnue. */ wounds: Map<FoeKind | null, number>;
 }
-export const emptyLog = (): NightLog => ({ taken: 0, blocked: 0, wrongSide: 0, parried: 0, dodged: 0, exhausted: 0, refused: 0, killer: null, skills: 0, low: 1, waves: 0, combo: 0, executions: 0 });
+export const emptyLog = (): NightLog => ({ taken: 0, blocked: 0, wrongSide: 0, parried: 0, dodged: 0, exhausted: 0, refused: 0, killer: null, skills: 0, low: 1, waves: 0, combo: 0, executions: 0, perfect: 0, wounds: new Map() });
+
+/** Carnet du bilan ; rien si la nuit s'est passée sans un coup échangé. */
+export function nightNotes(l: NightLog): NightNotes | undefined {
+  const wounds = [...l.wounds].map(([kind, lost]) => ({ kind, lost: Math.round(lost) })).filter((w) => w.lost > 0).sort((a, b) => b.lost - a.lost);
+  const { blocked, wrongSide, parried, dodged, perfect } = l;
+  return wounds.length || blocked || wrongSide || parried || dodged ? { wounds, blocked, wrongSide, parried, dodged, perfect } : undefined;
+}
 
 /** Du plus précis au plus général : le premier motif avéré l'emporte. */
 export function defeatHint(l: NightLog, run: RunState, night = 0): string {
@@ -30,16 +38,20 @@ export function defeatHint(l: NightLog, run: RunState, night = 0): string {
 export class NightWatch {
   log = emptyLog();
   private off: (() => void)[] = [];
+  /** Espèce de chaque Sourd apparu : un trait peut blesser après la mort de son tireur. */ private readonly kinds = new Map<number, FoeKind>();
   constructor(bus: EventBus) {
     this.off.push(
+      bus.on('foe:spawn', (e) => { this.kinds.set(e.foe.id, e.foe.kind); }),
       bus.on('player:hurt', (e) => {
-        const l = this.log;
+        const l = this.log, kind = this.kinds.get(e.source ?? -1) ?? null;
+        if (e.amount > 0) l.wounds.set(kind, (l.wounds.get(kind) ?? 0) + e.amount);
         if (e.result === 'parried') l.parried++;
         else if (e.result === 'blocked') { if (e.amount > 0) l.wrongSide++; else l.blocked++; }
         l.taken += e.amount;
       }),
       // Une esquive compte au geste, pas à chaque coup qu'elle évite.
       bus.on('player:dodge', () => { this.log.dodged++; }),
+      bus.on('player:perfect', () => { this.log.perfect++; }),
       bus.on('player:exhausted', () => { this.log.exhausted++; }),
       bus.on('player:refused', () => { this.log.refused++; }),
       bus.on('player:skill', () => { this.log.skills++; }),
@@ -50,6 +62,6 @@ export class NightWatch {
       bus.on('player:death', (e) => { this.log.killer = e.by; this.log.low = 0; }),
     );
   }
-  reset(): void { this.log = emptyLog(); }
+  reset(): void { this.log = emptyLog(); this.kinds.clear(); }
   dispose(): void { for (const f of this.off) f(); this.off.length = 0; }
 }

@@ -1,3 +1,4 @@
+import * as THREE from 'three';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Card } from '../src/core/types';
 import { HERO_BASE, xpToNext } from '../src/game/balance';
@@ -52,6 +53,13 @@ describe('nuit', () => {
     expect(p.profile).toMatchObject({ gold: 50, nightsWon: 1, best: { 1: 200 } });
     p.endRun(true, 1); expect(p.profile.gold).toBe(50);
     p.startRun('brenna'); p.update(300, 0); expect(p.endRun(true, 1).record).toBe(false); expect(p.profile.best[1]).toBe(200);
+  });
+  it('carnet : blessures par espèce, même après la mort du tireur, remis à zéro chaque nuit', () => {
+    const { p, ctx } = setup(), at = new THREE.Vector3(), foe = (id: number, kind: string) => ctx.bus.emit('foe:spawn', { foe: { id, kind } as never });
+    const hurt = (source: number, amount: number, result: 'hit' | 'blocked' | 'parried') => ctx.bus.emit('player:hurt', { amount, from: at, dir: 'left', result, source });
+    p.startRun('brenna'); foe(1, 'rodeur'); foe(2, 'arbaletrier'); hurt(1, 10, 'hit'); hurt(2, 25.4, 'hit'); hurt(1, 4, 'blocked'); hurt(1, 0, 'blocked'); hurt(1, 0, 'parried'); ctx.bus.emit('player:dodge', {}); ctx.bus.emit('player:perfect', { at });
+    expect(p.endRun(true, 1).notes).toEqual({ wounds: [{ kind: 'arbaletrier', lost: 25 }, { kind: 'rodeur', lost: 14 }], blocked: 1, wrongSide: 1, parried: 1, dodged: 1, perfect: 1 });
+    p.startRun('brenna'); expect(p.endRun(true, 1).notes).toBeUndefined();
   });
   it('défaite : conseil selon ce qui s’est passé', () => {
     const { p, ctx } = setup(); p.startRun('brenna'); ctx.bus.emit('player:death', { by: 'enclume' });

@@ -9,7 +9,7 @@ import { bonusText, chestCost, DUPLICATE_GOLD, DUPLICATE_SHARDS, EVENT_COST, EVE
 import { BOONS, CONTRACTS, DOOR_GIFT, doorLine, edgeBoon, giftDoor, MARBLES, posted, type BoonId, type ContractId } from './errands';
 import { browserStore, defaultProfile, defaultVillage, loadSave, writeSave, type Store, type VillageMemory } from './profile';
 import { claimReceipt, dropReceipt, keepReceipt } from './receipt';
-import { defeatHint, NightWatch } from './report';
+import { defeatHint, nightNotes, NightWatch } from './report';
 import { arsenalPower, computeStats, type StatsInput, type Surge } from './stats';
 
 /** Sourds abattus à partir desquels une nuit perdue compte comme un vrai retour. */
@@ -152,6 +152,7 @@ export class ProgressImpl implements GameProgress {
     if (!won) report.hint = defeatHint(l, r, night);
     if (this.inRun) {
       const died = !won && !this.ctx.player().alive, shut = OPENINGS.filter((w) => !this.unlocked(w));
+      const notes = nightNotes(l); if (notes) report.notes = notes;
       report.bestCombo = l.combo; report.executions = l.executions;
       if (heat > 0) report.heat = heat;
       let shards = 0;
