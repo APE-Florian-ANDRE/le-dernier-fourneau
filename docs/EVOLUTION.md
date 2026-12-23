@@ -117,7 +117,7 @@ Chacune est de taille P et peut se glisser entre deux chantiers.
 | Sujet | Action | Quand |
 |---|---|---|
 | Fluidité | GTX 1060 en 1904 × 985 : 144 images par seconde, plafond de l'écran, nuits 1 et 5. Reste à fixer une machine plus modeste | 1.1 |
-| À-coups | **Fait** : première image de la nuit, de 175 à 27 ms. Sous Windows, la matière de l'arme coûtait 208 ms en pleine nuit : corrigé. L'interface affichée pour la première fois coûtait 70 à 250 ms : elle est désormais dessinée une fois pendant le chargement, effet à mesurer sur le PC Windows | 1.1 |
+| À-coups | **Fait** : première image de la nuit, de 175 à 27 ms. Sous Windows, la matière de l'arme coûtait 208 ms en pleine nuit : corrigé. L'interface affichée pour la première fois coûtait 70 à 250 ms : elle est dessinée une fois pendant le chargement. Mesuré sur le PC Windows, premier lancement, 25 s de nuit 1 : environ 850 ms d'arrêts cumulés avant, 49 ms après. Il reste parfois un arrêt isolé d'environ 60 ms | 1.1 |
 | Équilibre | Garder les bancs, mais trancher avec des joueurs | Toujours |
 | Taille du code | Environ 21 600 lignes : pas de nouveau lieu sans partager le code des nuits | 1.2 |
 | Signature | Certificats Apple et Windows, payants, avant toute diffusion large | Avant la page publique |
