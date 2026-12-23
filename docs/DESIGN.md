@@ -11,7 +11,7 @@ Au pied du col, le village de **Val-Tison** vit de la chaleur que la montagne lu
 | id | Nom | Arme | PV | Compétence E | Passif |
 |---|---|---|---|---|---|
 | brenna | Brenna Valdrec, capitaine de la garde des feux | épée longue et bouclier | 110 | Cri de ralliement : 6 s, dégâts +30 %, endurance gratuite | parade : fenêtre 0,24 s au lieu de 0,20 |
-| oric | Oric Tannefer, maître de forge | marteau à deux mains | 135 | Coup d'enclume : onde de 5 m qui renverse | garde encaisse 25 % de mieux |
+| oric | Oric Tannefer, maître de forge | marteau à deux mains | 135 | Coup d’enclume : onde de 5 m qui renverse | garde encaisse 25 % de mieux |
 | sifa | Sifa Corneval, éclaireuse du col | arc (clic maintenu = bander) ; dague en estoc | 90 | Volée : 5 flèches en éventail | courir coûte moitié moins |
 
 ## Ennemis : les Sourds
@@ -151,7 +151,8 @@ Les coutures entre systèmes sont vérifiées par `tests/coutures.test.ts`. `tes
 - Duel à un contre un, deux manches gagnantes, 90 s par manche ; à la fin du temps, la plus grande part de PV l'emporte.
 - Au plus cinq manches, nulles comprises : deux chutes à moins de 0,25 s l'une de l'autre font une manche nulle. Un départ avant la fin est une défaite ; une liaison perdue pour les deux ne condamne personne.
 - Lieu (`src/world/arena`) : sol libre de 11,35 m de rayon, margelle, rigole de métal en fusion, quatorze gradins, portes closes au nord et au sud, départs face à face à 11 m. Le public (6, 10 ou 14 silhouettes selon la qualité, dont les quatre du village) réagit aux manches. Le gong sonne le départ et la fin de chaque manche.
-- Forces égales : valeurs de base du héros, ni équipement, ni améliorations, ni cartes, ni préparatifs. PV ×2 et compétences actives, pour que le duel dure. Mêmes gestes que la nuit : quatre directions, garde orientée, parade, esquive, bourrade, élan. Pas de mise à mort.
+- Forces égales : valeurs de base du héros, ni équipement, ni améliorations, ni cartes, ni préparatifs. PV ×2 et compétences actives, pour que le duel dure ; `fit` (`src/duel/rules.ts`) rapproche Brenna et Oric, 10 % au plus par valeur, en duel seulement. Mêmes gestes que la nuit : quatre directions, garde orientée, parade, esquive, bourrade, élan. Pas de mise à mort.
+- Étourdissement (`Player.daze`) : le geste en cours est perdu, aucun ordre ne passe ni n'est gardé, même sous le Cri ; regard libre, marche freinée, souffle intact. Un coup d'arme ordinaire n'étourdit que 0,25 s, avec un répit de 1,3 s. Jamais appelé la nuit.
 - Accès : le point `arene` du village et le portail, qui demande « Monter en nuit » ou « Descendre à l'arène ». Tout marche sans réseau.
 - `entrainement` : adversaire au choix, sans gain. `defi` : six champions originaux de rang croissant, joués par l'ordinateur ; chacun paie une seule fois (or, éclats, une pièce au dernier) et ouvre le rang suivant. `ligne` : salon à code ou premier venu, sans gain.
 - L'IA et l'adversaire en ligne passent par le même `DuelLink` et le même corps `d_*`. L'IA obéit aux mêmes règles, coûts et délais que le joueur, avec un temps de réaction humain (0,2 s au moins) et un geste montré avant chaque coup.
@@ -165,10 +166,16 @@ Les coutures entre systèmes sont vérifiées par `tests/coutures.test.ts`. `tes
 | 5 | Gaspard Lorme, Double-Trempe | oric | 210 or, 2 éclats | presse sans relâche |
 | 6 | Hersande Tisonnier, Maîtresse de la Fosse | oric | 300 or, 3 éclats, une pièce précieuse | tout cela à la fois |
 
-Réglages dans `CHAMPIONS` (`src/game/arena.ts`), sens de chaque nombre dans `Style` (`src/duel/brain.ts`). `poise` : une fois touché, le champion se couvre, pare en cadence ou répond au lieu de subir la série.
+Réglages dans `CHAMPIONS` (`src/game/arena.ts`), sens de chaque nombre dans `Style` (`src/duel/brain.ts`). `poise` : une fois touché, le champion se couvre, pare en cadence ou répond au lieu de subir la série ; au-dessus de 0,5 (rangs 4 à 6), deux coups au même rythme annoncent le troisième, qu'il pare ou esquive avant d'en rendre deux.
+
+Chaque champion qui partage un corps porte son accessoire : nœud `acc_<id>` du modèle `d_*`, montré par `DuelBody` pour lui seul, masqué en ligne et face à un simple partenaire d'entraînement.
+
+Parcours : la présentation se passe d'une touche hors ligne ; un champion battu propose le suivant, sa revanche est un entraînement. En ligne, on peut renoncer jusqu'à l'entrée dans la Fosse, une panne relance la même demande (`ArenaData.ask`), la souris n'est reprise qu'à la nouvelle manche et aucun ralenti ne joue (`GameMode.shared`) ; l'arrêt sur image reste. Tout voyage passe par `GameHost.go`, qui rend faux si le jeu est occupé ; `idle()` attend la fin du voyage en cours.
+
+Premier duel hors ligne sans `seenGuide` : le guide du HUD montre frapper, enchaîner, garder, esquiver, pendant le combat seulement, sans rien retenir.
 ### Réseau (`src/net`, `server/`)
-- Serveur Node minuscule (paquet `ws`), sans base ni compte ni journal personnel. Il tient salons, manches, score et temps ; il relaie poses, coups et verdicts. Chaque message est vérifié des deux côtés par `src/net/verify.ts` (forme, bornes, taille 2 Ko, 60 par seconde). `wss://` partout, `ws://` seulement chez soi. Réglages et hébergement : `server/README.md`.
-- L'attaquant annonce le coup, le défenseur tranche. 20 poses par seconde, affichées avec 0,1 s de retard. Silence de 4 s : l'autre est déclaré absent. Coupure : 15 s pour revenir avec le jeton, 45 s au plus par duel ; la manche reprend. Limite assumée : un client modifié peut tricher, d'où l'absence de gain en ligne.
+- Serveur Node minuscule (paquet `ws`), sans base ni compte ni journal personnel. Il tient salons, manches, score et temps ; il relaie poses, coups et verdicts. Chaque message est vérifié des deux côtés par `src/net/verify.ts` (forme, bornes, taille 2 Ko, 60 par seconde). Le plafond par adresse compte aussi les joueurs coupés que le serveur garde en mémoire. `wss://` partout, `ws://` seulement chez soi. Réglages et hébergement : `server/README.md`.
+- L'attaquant annonce le coup, le défenseur tranche. 20 poses par seconde, affichées avec 0,18 s de retard : à 150 ms de ping, une taille s'annonce 0,4 s avant le choc. L'esquive se juge chez le défenseur seul. Silence de 4 s : l'autre est déclaré absent ; en plein combat, seules les poses comptent, un onglet caché ne tient donc pas sa place. Deux absents : personne ne gagne. Coupure : 15 s pour revenir avec le jeton, 45 s au plus par duel ; la manche reprend. Limite assumée : un client modifié peut tricher, d'où l'absence de gain en ligne.
 ### Écrans
 Lancement, chargement par lieu (gravure, conseil, avancement réel), titre, choix nuit ou arène, salon et recherche, présentation des duellistes, compte à rebours, fin de manche, bilan de duel, connexion perdue, crédits, quitter (bureau). Export et import de la sauvegarde dans les réglages, avec confirmation et copie de l'ancienne. Table : `src/ui/registry.ts` ; hors table : `loading.ts` (chargement), `rounds.ts` (compte et fin de manche), `savebox.ts` (sauvegarde), `field.ts` (champs), `desktop.ts` (pont avec l'application).
 ### Animations

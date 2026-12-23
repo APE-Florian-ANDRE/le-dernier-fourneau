@@ -185,19 +185,49 @@ describe('de bout en bout', () => {
     expect(warned.filter((w) => w.includes('non préchargé') || w.includes('indisponible'))).toEqual([]); expect([...mute]).toEqual([]); expect(failed).toEqual([]);
   }, 240_000);
 
+  it('un code tapé puis Entrée, une panne puis Réessayer, et un inconnu déjà là', async () => {
+    const path = '../server/source/serveur.ts', { startServer } = await import(/* @vite-ignore */ path) as { startServer(o: object): Promise<Running> };
+    const server = await startServer({ port: 0, parAdresse: 50, ...(TRUE ? null : { rules: FAST }) }); servers.push(server);
+    const line = await wire(server.port), a = await new Side('Maud').open('brenna', `ws://127.0.0.1:${server.port}`), b = await new Side('Isaure').open('sifa', line.url), both = [a, b];
+    const pit = async (s: Side): Promise<void> => { s.as(() => s.game.openArena()); await vi.waitFor(() => expect(s.screen).toBe('arena')); }, retry = (s: Side): void => { s.as(() => { s.ui.querySelector('.gate')!.click(); }); };
+    const type = (s: Side, code: string): void => { const f = s.ui.querySelectorAll('.pit-two input')[1] as El & { value: string }; f.value = code; let kept = true; s.as(() => { for (const fn of f.on.get('keydown')!) fn({ code: 'Enter', preventDefault: () => { kept = false; } }); }); expect(kept).toBe(false); };
+    for (const s of both) await pit(s);
+
+    // La ligne d'Isaure est morte : chaque demande est relancée telle quelle.
+    line.down(true); b.key('KeyC'); await live(both, () => b.screen === 'offline', 'la panne'); expect(b.text()).toContain('Le serveur ne répond pas');
+    line.down(false); retry(b); await live(both, () => b.actions.arena.state().net === 'salon', 'le salon redemandé'); expect(b.actions.arena.state().code).toMatch(/^[A-Z0-9]{5}$/); b.key('Escape'); expect(b.actions.arena.state().net).toBe('ferme');
+    line.down(true); b.key('KeyV'); await live(both, () => b.screen === 'offline', 'la panne'); line.down(false); retry(b); await live(both, () => b.actions.arena.state().net === 'recherche', 'la recherche redemandée'); b.key('Escape');
+    a.key('KeyC'); await live(both, () => !!a.actions.arena.state().code, 'le code'); const code = a.actions.arena.state().code!;
+    line.down(true); type(b, code.toLowerCase()); await live(both, () => b.screen === 'offline', 'la panne'); expect(b.text('.gate')).toContain(code); line.down(false); retry(b);
+    await live(both, () => both.every((s) => s.fighting), 'le combat', 30);
+
+    // Le serveur oublie Isaure pour de bon : nouveau salon proposé, jamais l'ancien.
+    b.as(() => { b.game.duel!.desk.link!.close(); }); await live(both, () => b.screen === 'offline', 'la coupure'); expect(b.text()).toContain('Ouvrir un nouveau salon'); expect(b.report.why).toBe('coupure');
+    await live(both, () => a.game.phase === 'report', 'le bilan de Maud', 20); a.key('Escape'); await still(a); await pit(a);
+    // Depuis la Fosse, avec un inconnu qui cherche et des chargements lents.
+    a.key('KeyV'); await live(both, () => a.actions.arena.state().net === 'recherche', 'l’inconnu'); const { places } = b.game, load = places.load.bind(places); places.load = async (m, k) => { await wait(1000); await load(m, k); };
+    b.as(() => { (b.game.duel as unknown as { offline(why: string, code: string | null): void }).offline('coupure', null); }); expect(b.text()).toContain('Chercher un autre adversaire'); retry(b);
+    await live(both, () => both.every((s) => s.fighting), 'le duel malgré la lenteur', 40); expect(failed).toEqual([]);
+  }, 120_000);
+
   it('hors ligne : un défi contre chaque champion, payé une fois, puis le village et la nuit', async () => {
     const s = await new Side('Oric').open('oric'); let gold = s.game.progress.profile.gold, weight: number[] = [];
     for (const [i, c] of CHAMPIONS.entries()) {
       s.as(() => { s.game.openArena(); }); await vi.waitFor(() => expect(s.screen).toBe('arena'));
       expect(s.actions.arena.rivals().map((r) => r.open)).toEqual(CHAMPIONS.map((_, k) => k <= i));
       s.key(`Digit${i + 1}`); await still(s); await play(s, () => s.game.phase === 'duel', c.name, 5); expect(s.text()).toContain(c.name); s.only('arene');
-      s.bot.enable(true); await play(s, () => s.fighting, 'le combat', 10); await play(s, () => !s.fighting || s.game.duel!.machine!.time > 8, 'un échange', 20); s.bot.enable(false);
+      s.bot.enable(true); await play(s, () => s.fighting, 'le combat', 10); s.step(DT); s.step(DT); expect((s.ui.querySelector('.guide') as unknown as { classes: string[] }).classes.includes('on'), c.name).toBe(i === 0); await play(s, () => !s.fighting || s.game.duel!.machine!.time > 8, 'un échange', 20); s.bot.enable(false);
       await play(s, () => s.game.phase === 'report', 'le bilan', 400, () => { s.smite(); });
       expect(s.report).toMatchObject({ mode: 'defi', won: true, rival: c.name }); expect(s.report.reward).toContain(`${c.gold} or`); expect(s.game.progress.profile.gold).toBe(gold += c.gold); expect(s.text()).toContain('La Fosse est à vous');
+      const after = CHAMPIONS[i + 1]; if (after) expect(s.text('.page-f')).toContain(`Affronter ${after.name}`); else expect(s.text('.page-f')).not.toContain('Affronter');
       s.key('Escape'); await still(s); expect(s.game.phase).toBe('village'); s.only('village');
       if (i === 0) weight = s.weight; else expect(s.weight, c.name).toEqual(weight);
     }
     expect(s.game.progress.profile.arena).toMatchObject({ beaten: CHAMPIONS.map((c) => c.id), won: 6, lost: 0 });
+    // Sans repasser par le village : présentation passée d'une touche, puis le rang suivant depuis le bilan.
+    s.game.progress.profile.arena.beaten = ['perrine']; s.as(() => { s.actions.arena.fight('perrine'); }); await still(s); await play(s, () => s.screen === 'versus', 'la présentation', 5); s.key('Space'); s.step(DT); s.step(DT); expect(s.screen).toBe('play');
+    await play(s, () => s.game.phase === 'report', 'le bilan', 400, () => { s.smite(); }); s.key('KeyN'); await still(s); await play(s, () => s.screen === 'versus', 'le suivant', 5); expect(s.text()).toContain(CHAMPIONS[1]!.name); s.only('arene'); s.key('Enter'); s.step(DT); s.step(DT); expect(s.screen).toBe('play');
+    s.as(() => { s.actions.arena.leave(); }); await still(s); Object.assign(s.game.progress.profile.arena, { beaten: CHAMPIONS.map((c) => c.id), won: 6, lost: 0 });
     // Un champion déjà battu ne paie plus.
     s.as(() => { s.actions.arena.fight('perrine'); }); await still(s); await play(s, () => s.game.phase === 'report', 'le bilan', 400, () => { s.smite(); }); expect(s.report.mode).toBe('entrainement'); expect(s.report.reward).toBeUndefined(); expect(s.game.progress.profile.gold).toBe(gold);
     s.key('Escape'); await still(s);
