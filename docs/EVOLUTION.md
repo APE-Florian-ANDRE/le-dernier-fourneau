@@ -20,9 +20,9 @@ Le jeu a un combat validé, un village, une arène et une version Mac et Windows
 | Nuits | 5 nuits, serments, élites, veille sans fin | Un deuxième lieu, un deuxième chef |
 | Ennemis | 5 Sourds et Vorgar | Des ennemis qui obligent à jouer autrement |
 | Village | 4 personnages, quêtes, coffres, équipement | Un village qui change avec les victoires |
-| Arène | 6 champions, entraînement, duel par code, serveur hébergé | Classement, tournoi |
+| Arène | 6 champions, Coupe à quatre combats, entraînement, duel par code, serveur hébergé | Classement |
 | Accès | Couleurs contrastées, sang, secousses, balancement, manette, touches au choix | Anglais |
-| Technique | 659 tests, bancs de mesure, applications, essai automatique | Signature, mises à jour |
+| Technique | 665 tests, bancs de mesure, applications, essai automatique | Signature, mises à jour |
 
 ## Ce qui ne change pas
 
@@ -42,7 +42,7 @@ Taille : **P** petite, **M** moyenne, **G** grande, comparées entre elles.
 |---|---|---|
 | Séances avec 5 à 8 joueurs, nuits 1 à 3 puis arène | P | **À faire**, fiche prête : `docs/SEANCES.md` |
 | Lancer et corriger la version Windows | P | **Fait** sur un vrai PC (i5-13600KF, GTX 1060, Windows 11) : tests, construction et ouverture jusqu'au village ; reste une partie jouée par une personne |
-| Héberger le serveur de duels en `wss://`, adresse déjà réglée | P | **Fait** : offre gratuite de Render, à Francfort, adresse intégrée au jeu, duels complets rejoués dessus. Il s'endort après 15 minutes sans joueur |
+| Héberger le serveur de duels en `wss://`, adresse déjà réglée | P | **Fait** : offre gratuite de Render, à Francfort, adresse intégrée au jeu, duels complets rejoués dessus. Il s'endort après 15 minutes sans joueur ; réveil mesuré : 14 secondes, le jeu patiente jusqu'à 75 |
 | Manette, avec la direction du coup au stick droit | M | **Fait**, reste à régler avec une vraie manette |
 | Touches au choix | P | **Fait** |
 | Carnet de fin de nuit : ce qui a tué, parades réussies, conseil | P | **Fait** |
@@ -77,7 +77,7 @@ Après Vorgar, la cloche sonne encore, plus bas. On descend dans les galeries de
 
 | Chantier | Taille | Remarque |
 |---|---|---|
-| Tournoi hors ligne : 4 combats, un bonus au choix entre deux | P | Réutilise presque tout l'existant |
+| Tournoi hors ligne : 4 combats, un bonus au choix entre deux | P | **Fait** : la Coupe des Braises, ouverte après trois champions. Huit trempes qui donnent et qui prennent, sans toucher au rythme des coups. Équilibre à confirmer avec des joueurs |
 | Défi du jour : même nuit, mêmes tirages pour tous | P | Les tirages sont déjà reproductibles |
 | Recherche d'adversaire sans code | M | Utile seulement avec assez de joueurs |
 | Revoir un duel | M | Les poses sont déjà transmises |
@@ -137,7 +137,7 @@ Chacune est de taille P et peut se glisser entre deux chantiers.
 |---|---|
 | Ajouter sans fin et ne jamais montrer le jeu | Pas de 1.2 avant les séances de jeu |
 | Régler pour des robots | Un réglage d'équilibre se confirme avec trois joueurs |
-| Arène en ligne vide | Tournoi hors ligne et défi du jour avant la recherche d'adversaire |
+| Arène en ligne vide | Tournoi hors ligne (fait) et défi du jour avant la recherche d'adversaire |
 | Coût des modèles 3D | Partir des squelettes et des gestes existants |
 
 ## Les cinq prochaines actions

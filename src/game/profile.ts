@@ -29,7 +29,7 @@ export const defaultSettings = (): Settings => ({
 });
 export const defaultProfile = (settings: Settings = defaultSettings()): Profile => ({
   version: 1, gold: 0, hero: 'brenna', nightsWon: 0, best: {}, upgrades: {}, gear: [], seenGuide: false, settings,
-  equipped: {}, gearLevels: {}, shards: 0, oaths: {}, heatBest: {}, bestVigil: 0, arena: { beaten: [], won: 0, lost: 0 }, quests: {},
+  equipped: {}, gearLevels: {}, shards: 0, oaths: {}, heatBest: {}, bestVigil: 0, arena: { beaten: [], won: 0, lost: 0, cups: 0 }, quests: {},
 });
 export const defaultVillage = (): VillageMemory => ({ event: null, last: null, discount: false, blessed: false, freeChests: 0, turn: 0, used: [], boons: [], contract: null, marbles: [], marblesPaid: false, news: null });
 
@@ -101,7 +101,7 @@ export function cleanSave(v: unknown): SaveData {
   if (isObj(raw.arena)) {
     const { beaten } = raw.arena;
     if (Array.isArray(beaten)) profile.arena.beaten = [...new Set(beaten.filter((k): k is string => typeof k === 'string' && /^\w{1,32}$/.test(k)))].slice(0, 32);
-    profile.arena.won = int(raw.arena.won, 0, 0, 99_999); profile.arena.lost = int(raw.arena.lost, 0, 0, 99_999);
+    profile.arena.won = int(raw.arena.won, 0, 0, 99_999); profile.arena.lost = int(raw.arena.lost, 0, 0, 99_999); profile.arena.cups = int(raw.arena.cups, 0, 0, 99_999);
   }
   if (isObj(raw.quests)) for (const id of NPCS) {
     const q = raw.quests[id];

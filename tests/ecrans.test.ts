@@ -339,13 +339,24 @@ describe('changer de héros sur place', () => {
 describe('arène', () => {
   const rival = (id: string, o: object = {}) => ({ id, name: id, title: 'Titre', hero: 'oric', rank: 1, line: 'Phrase', beaten: false, open: true, reward: '40 or', ...o });
   const calls: unknown[][] = []; let net = { net: 'ferme', code: null as string | null, ping: 0, mode: null };
+  let door = { open: false, need: 3, won: 0, prize: '160 or' };
   const pit = async (server = 'wss://duel.exemple.fr'): Promise<void> => {
     calls.length = 0; net = { net: 'ferme', code: null, ping: 0, mode: null };
     const log = (k: string) => (...a: unknown[]): void => { calls.push([k, ...a]); };
-    await open(1, {}, { arena: { rivals: () => [rival('un', { beaten: true }), rival('deux'), rival('trois', { open: false })], state: () => net, last: () => null, fight: log('fight'), online: log('online'), cancel: log('cancel'), rematch: log('rematch'), leave: log('leave') } as unknown as GameActions['arena'], applySettings: (s) => Object.assign(ctx.settings, s) });
+    await open(1, {}, { arena: { rivals: () => [rival('un', { beaten: true }), rival('deux'), rival('trois', { open: false })], state: () => net, last: () => null, fight: log('fight'), online: log('online'), cancel: log('cancel'), rematch: log('rematch'), leave: log('leave'), cup: () => door, enterCup: log('enterCup'), temper: log('temper') } as unknown as GameActions['arena'], applySettings: (s) => Object.assign(ctx.settings, s) });
     ctx.settings.server = server;
   };
   const wait = (): void => ui.update(0.25);
+  it('la Coupe : scellée, ouverte, trempe au choix, départ confirmé', async () => {
+    await pit(); ui.show('arena'); expect(text('.cup')).toContain('Après 3 champions'); press('KeyB'); expect(calls).toEqual([]); expect(text('.pit-note')).toContain('encore 2');
+    door = { ...door, open: true }; await pit(); ui.show('arena'); expect(text('.cup')).toContain('160 or'); press('KeyB'); expect(calls).toEqual([['enterCup']]); door = { ...door, open: false };
+    const t = (id: string) => ({ id, name: `Trempe ${id}`, good: 'Donne.', bad: 'Prend.' }), r = { mode: 'tournoi', won: true, score: [2, 0], why: 'score', rival: 'un', time: 60, parries: 1, hits: 5, reward: '20 or', rematch: false, cup: { bout: 1, of: 4, held: [], offer: [t('a'), t('b')], next: 'Côme', over: null } };
+    const now = vi.spyOn(performance, 'now').mockReturnValue(1000); await pit(); ui.show('duel', r); expect(text('.page-h')).toContain('combat 1 sur 4'); expect(text('.tempers')).toContain('Côme'); expect(text('.page-f')).not.toContain('Affronter');
+    press('Digit2'); expect(calls).toEqual([]); now.mockReturnValue(1600); press('Escape'); expect(calls).toEqual([]); expect(text('.dl-wait')).toContain('confirmer'); press('Digit2'); press('Digit1'); expect(calls).toEqual([['temper', 'b']]);
+    ui.show('duel', r); press('Escape'); press('Escape'); expect(calls.at(-1)).toEqual(['leave']); now.mockRestore();
+    ui.show('duel', { ...r, cup: { ...r.cup, bout: 4, held: ['Fil nu'], offer: [], next: null, over: 'gagnee' } }); expect(text('h1')).toBe('La Coupe est à vous'); expect(text('.page')).toContain('Vos trempes : Fil nu'); press('Escape'); expect(calls.at(-1)).toEqual(['leave']);
+    ui.show('duel', { ...r, won: false, cup: { ...r.cup, offer: [], over: 'perdue' } }); expect(text('h1')).toBe('La Coupe s’arrête là');
+  });
   it('le portail demande nuit ou arène ; Lise ouvre droit au registre', async () => {
     await pit(); const gate = (id: string): void => { ui.show('play'); ctx.bus.emit('interact:use', { id }); ui.show('nights', { ready: ['cotte'] }); };
     gate('portail'); expect(ui.screen).toBe('arena'); expect(root.querySelectorAll('.way')).toHaveLength(2);
@@ -353,7 +364,7 @@ describe('arène', () => {
     gate('lise'); expect(ui.screen).toBe('nights');
   });
   it('champions, entraînement et héros au clavier', async () => {
-    await pit(); ui.show('arena'); expect(root.querySelectorAll('.rival')).toHaveLength(3); expect(El.active?.textContent).toContain('deux');
+    await pit(); ui.show('arena'); expect(root.querySelectorAll('.rival')).toHaveLength(4); expect(El.active?.textContent).toContain('deux');
     press('Digit3'); expect(calls).toEqual([]); expect(text('.pit-note')).toContain('rang précédent');
     press('KeyH'); expect(progress.profile.hero).toBe('oric'); press('Digit2'); press('KeyT'); expect(calls).toEqual([['fight', 'deux'], ['fight', null]]);
   });

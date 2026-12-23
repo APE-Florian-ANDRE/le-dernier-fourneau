@@ -19,7 +19,7 @@ export function pauseScreen(env: ScreenEnv): ScreenView {
     const b = gate(label, what, () => {
       if (!inNight && !inDuel) { fn(); return; }
       const no = gate('Rester', inDuel ? 'Le duel continue' : vigil ? 'La veille continue' : 'La nuit continue', () => { yes.replaceWith(b); no.remove(); b.focus(); });
-      const yes = inDuel ? gate('Oui, quitter la Fosse', mode === 'entrainement' ? 'L’entraînement ne compte pas' : 'Le duel compte comme perdu', fn) : vigil ? gate('Oui, passer au bilan', wasted ? `La veille s’arrête ici.${wasted}` : 'La veille s’arrête ici', fn) : gate(`${label} et perdre la nuit`, wasted ? `Les cartes prises sont perdues.${wasted}` : 'Les cartes prises sont perdues', fn);
+      const yes = inDuel ? gate('Oui, quitter la Fosse', mode === 'entrainement' ? 'L’entraînement ne compte pas' : mode === 'tournoi' ? 'La Coupe s’arrête ici, vos gains restent' : 'Le duel compte comme perdu', fn) : vigil ? gate('Oui, passer au bilan', wasted ? `La veille s’arrête ici.${wasted}` : 'La veille s’arrête ici', fn) : gate(`${label} et perdre la nuit`, wasted ? `Les cartes prises sont perdues.${wasted}` : 'Les cartes prises sont perdues', fn);
       b.replaceWith(yes, no);
       no.focus();
     });

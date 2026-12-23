@@ -8,7 +8,8 @@ import { LocalLink, type Spot } from '../duel/local';
 import { Mirror } from '../duel/mirror';
 import { Face, Rival } from '../duel/rival';
 import { facing, isShove, reel, RULES } from '../duel/rules';
-import { ArenaDesk, championById, claim, duelSheet, sparring, type DuelOrder } from '../game/arena';
+import { ArenaDesk, championById, claim, duelSheet, settleCup, sparring, type DuelOrder } from '../game/arena';
+import { tempered } from '../game/cup';
 import { HERO_IDS } from '../game/balance';
 import { GUARD, SHOVE } from '../player/tuning';
 import type { GameHost, GameMode, Mood } from './mode';
@@ -98,6 +99,8 @@ export class DuelMode implements GameMode<DuelOrder> {
     // Raccroché pendant le voyage : retour au salon.
     if (order.online && !this.desk.link) { void this.lounge(); return; }
     this.order = order; this.side = order.online?.side ?? 0;
+    // Les trempes de la Coupe comptent dès la mise en place : les PV s'y règlent.
+    this.desk.cup = order.cup ?? null; this.sheet = tempered(duelSheet(progress.profile.hero), order.cup?.held ?? []);
     host.place(true); host.phase = 'duel';
     const hero: HeroId = order.online?.hero ?? foe!.hero, stats = duelSheet(hero); this.name = order.online?.name || foe?.name || 'Votre adversaire'; this.desk.mode = order.mode;
     if (foe) this.link = this.local = new LocalLink({ level: () => ctx.level(), rng: () => ctx.rng() }, { name: foe.name, stats, style: foe.style, spot: () => this.spot(1) }); else this.link = this.desk.link;
@@ -107,7 +110,7 @@ export class DuelMode implements GameMode<DuelOrder> {
       send: (m) => this.link?.send(m), blow: (h) => this.blow(h), parried: () => this.stun(GUARD.parryStagger),
     });
     this.fresh(); this.stand();
-    ui.show('versus', { mode: order.mode, me: { hero: progress.profile.hero, name: ctx.settings.name }, rival: { hero, name: this.name, title: foe?.title ?? 'Duel en ligne', line: foe?.line ?? '' } });
+    ui.show('versus', { mode: order.mode, me: { hero: progress.profile.hero, name: ctx.settings.name }, rival: { hero, name: this.name, title: foe?.title ?? 'Duel en ligne', line: foe?.line ?? '' }, ...(order.cup && { bout: { n: order.cup.bout + 1, of: order.cup.field.length } }) });
     ctx.bus.emit('duel:start', { rival: this.name, mode: order.mode });
     if (!link) { this.cut(); return; }
     if (local) { this.off.push(link.on((m) => this.read(m))); link.send({ k: 'bonjour', v: 0, hero: progress.profile.hero, name: ctx.settings.name }); } else this.desk.attach((m) => this.read(m));
@@ -127,7 +130,7 @@ export class DuelMode implements GameMode<DuelOrder> {
   private clear(): void {
     this.daze = 0; for (const f of this.off.splice(0)) f();
     if (this.local) this.local.close(); else if (this.link && this.link === this.desk.link) this.desk.drop();
-    this.rival?.dispose(); this.body?.dispose(); this.foes.rival = this.rival = null; this.body = null; this.link = this.local = null; this.order = null; this.desk.mode = null; this.beat = 'fin';
+    this.rival?.dispose(); this.body?.dispose(); this.foes.rival = this.rival = null; this.body = null; this.link = this.local = null; this.order = null; this.desk.mode = null; this.desk.cup = null; this.beat = 'fin';
     if (this.veiled) { this.veiled = false; this.host.overlay.fade(false); }
   }
 
@@ -210,7 +213,9 @@ export class DuelMode implements GameMode<DuelOrder> {
     this.sealed = true;
     const { mode, rival } = this.order, { profile } = this.host.progress, reward = won && mode === 'defi' && rival ? claim(profile, rival) : null;
     if (mode !== 'entrainement' && why !== 'coupure' && won !== null) { if (won) profile.arena.won++; else profile.arena.lost++; }
-    this.desk.report = { mode, won, score: this.score, why, rival: this.name, time: Math.round(this.time), parries: this.parries, hits: this.hits, ...(reward ? { reward } : null), rematch: why === 'score' };
+    const { cup } = this.order, run = cup ? settleCup(profile, cup, won, () => this.host.ctx.rng()) : null, gain = reward ?? run?.reward;
+    // En Coupe, seule une égalité se rejoue.
+    this.desk.report = { mode, won, score: this.score, why, rival: this.name, time: Math.round(this.time), parries: this.parries, hits: this.hits, ...(gain ? { reward: gain } : null), ...(run ? { cup: run.view } : null), rematch: why === 'score' && (!run || won === null) };
     this.host.progress.save();
   }
   private show(): void {

@@ -2,7 +2,7 @@
  * Unités : mètres, secondes, radians. Y vers le haut. Yaw 0 regarde -Z ; avant = (-sin yaw, 0, -cos yaw). */
 import type { Keys } from './controls';
 import type * as THREE from 'three';
-import type { DuelReport, DuelMode, NetState, RivalView } from './duel';
+import type { DuelReport, DuelMode, NetState, RivalView, CupDoor } from './duel';
 import type { EventBus } from './events';
 
 export type Dir = 'up' | 'down' | 'left' | 'right';
@@ -244,7 +244,7 @@ export interface Profile { version: 1; gold: number; hero: HeroId; nightsWon: nu
   equipped: Partial<Record<GearSlot, string>>; gearLevels: Record<string, number>; shards: number;
   oaths: Oaths; /** Meilleure ferveur tenue par nuit. */ heatBest: Record<number, number>;
   /** Meilleure vague de la veille sans fin. */ bestVigil: number;
-  /** Arène : champions battus, duels gagnés et perdus. */ arena: { beaten: string[]; won: number; lost: number };
+  /** Arène : champions battus, duels gagnés et perdus. */ arena: { beaten: string[]; won: number; lost: number; /** Coupes gagnées. */ cups: number };
   /** Suites de quêtes : rang atteint, avancement et état, par personnage. */
   quests: Partial<Record<NpcId, { step: number; count: number; accepted: boolean }>> }
 export interface ShopItem { id: string; name: string; text: string; price: number; level: number; max: number }
@@ -274,6 +274,7 @@ export interface GameActions {
     /** Duel hors ligne : un champion du tableau, ou null pour s'entraîner. */ fight(rival: string | null): void;
     /** `code` : rejoindre un salon. 'nouveau' : en ouvrir un. null : premier venu. */ online(code: string | 'nouveau' | null): void;
     cancel(): void; rematch(): void; leave(): void; last(): DuelReport | null;
+    /** La Coupe : ce qu'en montre le salon, s'y engager, puis prendre une trempe et passer au combat suivant. */ cup(): CupDoor; enterCup(): void; temper(id: string): void;
   };
 }
 export interface Ui {

@@ -173,6 +173,8 @@ Réglages dans `CHAMPIONS` (`src/game/arena.ts`), sens de chaque nombre dans `St
 
 Chaque champion qui partage un corps porte son accessoire : nœud `acc_<id>` du modèle `d_*`, montré par `DuelBody` pour lui seul, masqué en ligne et face à un simple partenaire d'entraînement.
 
+Coupe des Braises (`tournoi`, `src/game/cup.ts`) : ouverte après trois champions battus. Quatre champions tirés au sort, du plus indulgent au plus rude ; entre deux combats, une trempe à choisir parmi deux, qui donne et qui prend, sans jamais toucher au rythme des coups. Une défaite ou un départ y met fin, une égalité se rejoue. 20 or par combat gagné, 80 or et 1 éclat de plus pour la Coupe, à chaque fois.
+
 Parcours : la présentation se passe d'une touche hors ligne ; un champion battu propose le suivant, sa revanche est un entraînement. En ligne, on peut renoncer jusqu'à l'entrée dans la Fosse, une panne relance la même demande (`ArenaData.ask`), la souris n'est reprise qu'à la nouvelle manche et aucun ralenti ne joue (`GameMode.shared`) ; l'arrêt sur image reste. Tout voyage passe par `GameHost.go`, qui rend faux si le jeu est occupé ; `idle()` attend la fin du voyage en cours.
 
 Premier duel hors ligne sans `seenGuide` : le guide du HUD montre frapper, enchaîner, garder, esquiver, pendant le combat seulement, sans rien retenir.

@@ -93,7 +93,7 @@ export function createUi(root: HTMLElement, ctx: Ctx, progress: Progress, asked:
     arena: asked.arena && {
       ...asked.arena,
       fight: (id) => { aim('arene'); asked.arena.fight(id); }, online: (c) => { aim('arene'); asked.arena.online(c); },
-      rematch: () => { aim('arene'); asked.arena.rematch(); }, leave: () => { aim('village'); asked.arena.leave(); },
+      rematch: () => { aim('arene'); asked.arena.rematch(); }, enterCup: () => { aim('arene'); asked.arena.enterCup(); }, temper: (id) => { aim('arene'); asked.arena.temper(id); }, leave: () => { aim('village'); asked.arena.leave(); },
     },
   };
 
