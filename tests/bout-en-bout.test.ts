@@ -248,7 +248,7 @@ if (DUELS > 0) describe('banc des champions', () => {
     const hero = (process.env['HEROS'] ?? 'brenna') as HeroId, s = await new Side('Robot').open(hero); s.bot.enable(true);
     const blind = Number(process.env['DISTRAIT'] ?? 0), luck = mulberry32(5), seen = (s.bot as unknown as { threats: unknown[] }); let hurt = 0;
     s.game.ctx.bus.on('foe:windup', () => { if (luck() < blind) seen.threats.pop(); }); s.game.ctx.bus.on('player:hurt', (e) => { hurt += e.amount; });
-    for (const c of CHAMPIONS) {
+    for (const c of CHAMPIONS.filter((_, i) => (process.env['RANGS'] ?? '123456').includes(String(i + 1)))) {
       hurt = 0; let won = 0, mine = 0, his = 0, time = 0;
       for (let k = 0; k < DUELS; k++) {
         s.game.seed(101 + k * 17); s.game.progress.profile.arena.beaten = CHAMPIONS.map((x) => x.id); await s.as(() => s.game.startDuel(c.id)); await play(s, () => s.game.phase === 'report', c.name, 900);

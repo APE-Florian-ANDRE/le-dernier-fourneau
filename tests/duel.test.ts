@@ -46,13 +46,12 @@ const STEP = 1 / 60;
 
 describe('règles communes', () => {
   it('garde les côtés et retourne les coups verticaux', () => { expect((['left', 'right', 'up', 'down'] as const).map(facing)).toEqual(['left', 'right', 'down', 'up']); });
-  it('la vie double, à une retouche de 10 % près ; ni le rythme, ni la parade, ni Sifa ne changent', () => {
+  it('la vie double, à une retouche de 10 % près ; ni le rythme ni la parade ne changent', () => {
     for (const id of ['brenna', 'oric', 'sifa'] as HeroId[]) {
       const base = HERO_BASE[id], st = fit(base), near = (a: number, b: number): void => { expect(Math.abs(a / b - 1)).toBeLessThan(0.1 + 1e-9); };
       near(st.maxHp, base.maxHp * RULES.hp); near(st.damage, base.damage); near(st.reach, base.reach); near(st.staminaRegen, base.staminaRegen); expect(Number.isInteger(st.maxHp)).toBe(true);
       expect({ ...st, maxHp: 0, damage: 0, reach: 0, staminaRegen: 0 }).toEqual({ ...base, maxHp: 0, damage: 0, reach: 0, staminaRegen: 0 }); near(duelSheet(id).maxHp, base.maxHp * RULES.hp);
     }
-    expect(fit(HERO_BASE.sifa)).toEqual({ ...HERO_BASE.sifa, maxHp: HERO_BASE.sifa.maxHp * 2 });
   });
   it('un déséquilibre est borné et ne se répète pas aussitôt', () => {
     expect(reel(hit({ stagger: 5, kind: 'slam' }), 'hit', 9)).toBe(RULES.stun); expect(reel(hit({ stagger: 5, kind: 'area', amount: 0 }), 'hit', 9)).toBe(RULES.stun);
@@ -227,6 +226,16 @@ describe('les champions', () => {
     const mind = new Brain(f, { ...CHAMPIONS[5]!.style, react: 0, guard: 1, read: 1, parry: 0, dodge: 0, caution: 0, skill: 0 }, g.level, g.rng); mind.reset();
     let seen = -1; for (let i = 0; i < 60 && seen < 0; i++) { const t = i * STEP; mind.watch({ ...newPose(), z: -2, hp: 1, maxHp: 1, anim: t < 0.2 ? 'idle' : 'windup', dir: 'left' }); mind.think(STEP); if (f.guard.up) seen = t - 0.2; f.update(STEP, { ...newPose(), z: -2, hp: 1 }); }
     expect(seen).toBeGreaterThanOrEqual(HUMAN - STEP * 1.5); expect(seen).toBeLessThan(0.3);
+  });
+  it('au contact d’une archère, les trois derniers frappent au lieu d’attendre la flèche', () => {
+    let blows = 0; for (const c of CHAMPIONS.slice(3)) for (let seed = 1; seed <= 6; seed++) {
+      const level = flatLevel(60), rng = mulberry32(seed), g = { level: () => level, rng }; const f = new Fighter(g, duelSheet(c.hero), (h) => { if (h.kind !== 'area') blows++; }), mind = new Brain(f, c.style, g.level, g.rng); f.reset(0, 0, 0); mind.reset(); mind.against = 'sifa';
+      // Elle recule en tirant une flèche par seconde.
+      const p = { ...newPose(), z: -4, vz: -2.2, hp: 1, maxHp: 1 };
+      for (let i = 1; i <= 720; i++) { p.z = Math.max(p.z - 2.2 * STEP, f.position.z - 6); p.x = f.position.x; p.anim = i % 60 < 43 ? 'draw' : 'loose'; mind.watch(p); mind.think(STEP); f.update(STEP, p); if (i % 60 === 43) f.receive(hit({ n: i, amount: 4, kind: 'arrow', from: [p.x, 0, p.z] })); }
+    }
+    // Avant qu'ils ne serrent la poursuite : 77 coups portés sur ces dix-huit essais.
+    expect(blows).toBeGreaterThanOrEqual(90);
   });
   it('à forces d’esprit égales, le bouclier vaut le marteau', () => {
     const mid: Style = { ...sparring('brenna').style, tell: 0.06, react: 0.28, chain: 0.4, punish: 0.6, cunning: 0.5, pace: [0.5, 1.1], ring: 0.8, wobble: 0.08 }, sheet = (id: HeroId): HeroStats => fit(HERO_BASE[id]);
