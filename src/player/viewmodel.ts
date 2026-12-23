@@ -140,6 +140,8 @@ export class ViewModel {
     for (const g of [this.rig, this.held]) g.traverse((o) => { o.castShadow = false; o.frustumCulled = false; });
     this.shift.reset(); this.turn.reset(); this.trail.clear(); this.skill = this.hold = this.takeR = this.tension = 0; this.lower = 1; this.twang = this.bash = this.gestureAge = 9; this.gesture = 'rest';
     this.emotes.reset(); this.armed = false; this.freed = 0; this.ring = 9;
+    // Rien à l'écran avant la première mise à jour : elle seule sait si l'arme est rangée.
+    this.rig.visible = this.held.visible = false;
   }
   private socket(x: number, root: THREE.Object3D): THREE.Object3D {
     const b = new THREE.Object3D(); b.position.set(x, -0.3, -0.6); root.add(b); return b;
