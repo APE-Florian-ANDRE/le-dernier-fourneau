@@ -33,6 +33,12 @@ export interface DevApi {
   quete(etat?: QuestState, npc?: NpcId): QuestView[];
   /** Fait apparaître un élite devant le héros ; rend son trait. */
   elite(trait?: EliteId, kind?: FoeKind): EliteId | null;
+  /** Descend dans la Fosse contre ce champion (perrine, come, nielle, gaspard, mahaut, hersande), ou `entrainement:sifa`. */
+  duel(rival?: string | null, hero?: HeroId): Promise<DevState>;
+  /** Décide la manche en cours, puis avance jusqu'à la suivante ou au bilan. */
+  manche(gagnee?: boolean): DevState;
+  /** Règle le temps de combat restant, en secondes. */
+  tempsDuel(secondes: number): void;
 }
 declare global { interface Window { __jeu?: DevApi } }
 
@@ -54,7 +60,7 @@ export function install(game: Game): void {
     if (god) p.receiveHit = () => 'ignored'; else Reflect.deleteProperty(p, 'receiveHit');
   };
   const state = (): DevState => {
-    const p = game.ctx.player(); const { run } = game.progress; const dir = game.phase === 'night' || game.phase === 'report' ? game.director : null; const s = game.progress.stats(); const { x, y, z } = p.position;
+    const p = game.ctx.player(); const { run } = game.progress; const dir = game.phase === 'night' || (game.phase === 'report' && game.mode?.id === 'night') ? game.director : null; const s = game.progress.stats(); const { x, y, z } = p.position;
     return {
       phase: game.phase, ecran: game.ui.screen, lieu: game.places.id, heros: s.hero, pv: round(p.hp), pvMax: s.maxHp, endurance: round(p.stamina), vivant: p.alive,
       position: [round(x), round(y), round(z)], vague: (dir?.wave ?? 0) + 1, directeur: dir?.state ?? 'idle', ennemis: game.ctx.foes().aliveCount(),
@@ -132,6 +138,28 @@ export function install(game: Game): void {
       }
       return progress.quests();
     },
+    async duel(rival = null, hero) {
+      if (hero) game.progress.setHero(hero);
+      await game.startDuel(rival);
+      return state();
+    },
+    manche(gagnee = true) {
+      const until = (ok: () => boolean): void => { for (let i = 0; i < 1200 && !ok(); i++) game.advance(STEP, true); };
+      const open = (): boolean => !!game.duel?.opponent?.open || game.phase !== 'duel';
+      until(open);
+      const { duel } = game, foe = duel?.opponent, { player } = game.ctx;
+      if (game.phase === 'duel' && foe) {
+        // Il peut garder ou esquiver : on insiste.
+        if (gagnee) until(() => {
+          if (foe.alive && open()) foe.takeHit({ amount: 1e4, dir: 'left', kind: 'area', source: 'hero', point: foe.position.clone().setY(foe.position.y + 1.2), push: foe.position.clone().sub(player().position).setY(0).setLength(4) });
+          return !foe.alive || !open();
+        });
+        else player().receiveHit({ amount: 1e3, dir: 'left', kind: 'light', from: foe.position.clone(), sourceId: foe.id, unblockable: true });
+        until(() => !open()); until(open);
+      }
+      return state();
+    },
+    tempsDuel(secondes) { game.duel?.machine?.hurry(secondes); },
     elite(trait, kind = 'piocheur') {
       const { ctx } = game; const p = ctx.player(); const { mods, rng } = ctx;
       const at = p.position.clone(); at.x -= Math.sin(p.yaw) * 5; at.z -= Math.cos(p.yaw) * 5;

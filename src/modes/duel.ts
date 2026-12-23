@@ -1,23 +1,227 @@
-/** L'arène, à un contre un. Bouchon chargé à la demande : le chantier du duel remplit `actions`, `enter`, `step` et `leave`. */
-import type { DuelMode as Kind } from '../core/duel';
-import type { GameActions } from '../core/types';
+/** L'arène, à un contre un : manches, coups échangés par le lien, bilan. Le lien vient de l'ordinateur (src/duel) ou d'Internet (src/net) ; ce mode ne fait pas la différence. */
+import * as THREE from 'three';
+import { DUEL, type DuelHit, type DuelLink, type DuelReport, type NetState, type ToClient } from '../core/duel';
+import type { HeroId, HeroStats } from '../core/types';
+import { DuelBody } from '../duel/body';
+import { LocalLink, type Spot } from '../duel/local';
+import { Mirror } from '../duel/mirror';
+import { Face, Rival } from '../duel/rival';
+import { facing, isShove, reel, RULES } from '../duel/rules';
+import { ArenaDesk, championById, claim, duelSheet, sparring, type DuelOrder } from '../game/arena';
+import { HERO_IDS } from '../game/balance';
+import { GUARD, SHOVE } from '../player/tuning';
 import type { GameHost, GameMode, Mood } from './mode';
 
-export interface DuelOrder { mode: Kind; /** Champion du tableau, ou null pour s'entraîner. */ rival: string | null }
+export type { DuelOrder };
+/** Secondes : présentation, voile avant de reprendre place, délai du bilan après un départ. */
+const PACE = { versus: 3.2, veil: 0.35, bye: 1.8, note: 4 };
+const OFFLINE: ReadonlySet<string> = new Set(['play', 'versus']), ONLINE: ReadonlySet<string> = new Set(['play', 'versus', 'pause', 'settings', 'offline']);
+type Beat = 'versus' | 'attente' | 'compte' | 'combat' | 'pause' | 'fin';
+type Won = boolean | null;
 
 export class DuelMode implements GameMode<DuelOrder> {
-  readonly id = 'duel'; readonly place = 'arene';
-  /** Un duel en ligne ne s'arrête pas : le chantier du duel ajoutera ici les écrans qui ne le suspendent pas. */
-  readonly live: ReadonlySet<string> = new Set(['play']);
-  /** Ce que l'interface demande à l'arène ; `fight` finira par `host.go('duel', ordre)`. */
-  readonly actions: GameActions['arena'] = {
-    rivals: () => [], state: () => ({ net: 'ferme', code: null, ping: 0, mode: null }), last: () => null,
-    fight: () => undefined, online: () => undefined, cancel: () => undefined, rematch: () => undefined, leave: () => undefined,
-  };
-  constructor(private readonly host: GameHost) {}
+  readonly id = 'duel'; readonly place = 'arene'; readonly foes = new Face();
+  readonly desk: ArenaDesk; readonly actions: ArenaDesk['actions'];
+  private readonly mirror: Mirror; private samples: DuelBody[] = [];
+  private order: DuelOrder | null = null; private link: DuelLink | null = null; private local: LocalLink | null = null; private off: (() => void)[] = [];
+  private body: DuelBody | null = null; private rival: Rival | null = null; private name = ''; private sheet: HeroStats = duelSheet('brenna');
+  private side: 0 | 1 = 0; private beat: Beat = 'versus'; private wait = 0; private round = 0; private score: [number, number] = [0, 0]; private veiled = false; private away = false;
+  private daze = 0; private breath = 0; private since = 9; private over: 'victory' | 'defeat' | null = null; private byeIn = 0;
+  private time = 0; private parries = 0; private hits = 0; /** Issue scellée : payée, comptée, sauvegardée. */ private sealed = false;
 
-  enter(_order: DuelOrder): void { this.host.place(true); this.host.phase = 'duel'; this.host.ui.show('play'); }
-  leave(): void { /* à venir */ }
-  step(_dt: number, _time: number): void { /* à venir */ }
+  constructor(private readonly host: GameHost) {
+    const { ctx, progress, lock, ui } = host;
+    this.mirror = new Mirror(ctx);
+    this.desk = new ArenaDesk({
+      profile: () => progress.profile, me: () => ({ hero: progress.profile.hero, name: ctx.settings.name, server: ctx.settings.server }), rng: () => ctx.rng(), busy: () => host.busy,
+      net: async () => (await import('../net')).createLink,
+      start: (o) => { lock.request(); void host.go('duel', o); },
+      rematch: () => { if (host.phase === 'report' && this.desk.report?.rematch) { lock.request(); this.link?.send({ k: 'revanche' }); } },
+      leave: () => { if (!host.busy) { lock.request(); void host.go('village', false); } },
+      lounge: () => { if (host.phase !== 'village' && !host.busy) void host.go('village', false).then(() => host.openArena()); },
+      fault: (why) => { if (host.phase !== 'village' || host.busy) return; if (why === 'serveur') ui.show('offline', { why }); else ui.show('arena', { fault: why }); },
+    });
+    this.actions = this.desk.actions;
+    const { bus } = ctx;
+    bus.on('player:death', () => { if (this.beat === 'combat') this.link?.send({ k: 'tombe', round: this.round }); });
+    bus.on('foe:hit', (e) => { if (e.foe === this.rival) this.hits++; });
+  }
+
+  private get online(): boolean { return this.order?.mode === 'ligne'; }
+  /** En ligne, rien ne s'arrête derrière la pause. */
+  get live(): ReadonlySet<string> { return this.online ? ONLINE : OFFLINE; }
+  /** Le compte à rebours tient les deux duellistes en place. */
+  get still(): boolean { return this.host.phase === 'duel' && (this.beat === 'versus' || this.beat === 'attente' || this.beat === 'compte'); }
+  /** Pour les outils de développement et les essais. */ get machine(): LocalLink | null { return this.local; } get opponent(): Rival | null { return this.rival; }
+  stats(): HeroStats { const { hero } = this.host.progress.profile; return this.sheet.hero === hero ? this.sheet : (this.sheet = duelSheet(hero)); }
+
+  prepare(): THREE.Object3D {
+    const g = new THREE.Group(), { assets } = this.host.ctx;
+    this.samples = HERO_IDS.map((h) => new DuelBody(h, assets, duelSheet(h)));
+    for (const b of this.samples) g.add(b.root);
+    g.add(assets.spawn('w_fleche').root);
+    return g;
+  }
+  release(): void { this.clear(); for (const b of this.samples) b.dispose(); this.samples = []; }
+
+  /* ---------- entrer, sortir ---------- */
+  enter(order: DuelOrder): void {
+    const { host } = this, { ctx, progress, ui } = host, foe = order.online ? null : this.opponentOf(order.rival);
+    this.clear(); this.order = order; this.side = order.online?.side ?? 0;
+    host.place(true); host.phase = 'duel';
+    const hero: HeroId = order.online?.hero ?? foe!.hero, stats = duelSheet(hero); this.name = order.online?.name || foe?.name || 'Votre adversaire'; this.desk.mode = order.mode;
+    if (foe) this.link = this.local = new LocalLink({ level: () => ctx.level(), rng: () => ctx.rng() }, { name: foe.name, stats, style: foe.style, spot: () => this.spot(1) }); else this.link = this.desk.link;
+    const { link, local } = this;
+    this.body = new DuelBody(hero, ctx.assets, stats);
+    this.rival = this.foes.rival = new Rival(ctx, { hero, stats, body: this.body, delay: local ? 0 : DUEL.delay, tell: () => local?.telling ?? 0 }, {
+      send: (m) => this.link?.send(m), blow: (h) => this.blow(h), parried: () => this.stun(GUARD.parryStagger),
+    });
+    this.fresh(); this.stand();
+    ui.show('versus', { mode: order.mode, me: { hero: progress.profile.hero, name: ctx.settings.name }, rival: { hero, name: this.name, title: foe?.title ?? 'Duel en ligne', line: foe?.line ?? '' } });
+    ctx.bus.emit('duel:start', { rival: this.name, mode: order.mode });
+    if (!link) { this.cut(); return; }
+    if (local) { this.off.push(link.on((m) => this.read(m))); link.send({ k: 'bonjour', v: 0, hero: progress.profile.hero, name: ctx.settings.name }); } else this.desk.attach((m) => this.read(m));
+    this.off.push(link.onState((s) => this.net(s))); this.net(link.state);
+  }
+  private opponentOf(id: string | null): ReturnType<typeof sparring> {
+    const hero = HERO_IDS.find((h) => id === `entrainement:${h}`);
+    return (id !== null && championById(id)) || sparring(hero ?? this.host.progress.profile.hero);
+  }
+  /** Compteurs d'un duel, remis à zéro à la revanche aussi. */
+  private fresh(): void { this.beat = 'versus'; this.wait = PACE.versus; this.round = 0; this.score = [0, 0]; this.time = this.parries = this.hits = this.byeIn = 0; this.sealed = this.away = this.veiled = false; this.over = null; this.since = 9; this.daze = 0; }
+  leave(): void { this.quit(); this.clear(); }
+  /** Partir avant l'issue, c'est perdre ; l'entraînement ne compte pas. */
+  private quit(): void { if (this.order && !this.sealed && this.host.phase !== 'report' && this.beat !== 'fin') this.seal(false, 'abandon'); }
+  /** Aucun bilan pour qui s'en va : le duel est soldé sur place. */
+  settle(closing: boolean): boolean { if (closing) { this.quit(); this.desk.drop(); } return false; }
+  private clear(): void {
+    this.wake(); for (const f of this.off.splice(0)) f();
+    if (this.local) this.local.close(); else if (this.link) this.desk.drop();
+    this.rival?.dispose(); this.body?.dispose(); this.foes.rival = this.rival = null; this.body = null; this.link = this.local = null; this.order = null; this.desk.mode = null; this.beat = 'fin';
+    if (this.veiled) { this.veiled = false; this.host.overlay.fade(false); }
+  }
+
+  /** Deux places face à face, la seconde en miroir de la première. */
+  private spot(side: 0 | 1): Spot { const { position: p, yaw } = this.host.ctx.level().spawn; return side === 0 ? { x: p.x, z: p.z, yaw } : { x: -p.x, z: -p.z, yaw: yaw + Math.PI }; }
+  private readonly at = new THREE.Vector3();
+  private stand(): void {
+    const me = this.spot(this.side), him = this.spot(this.side ? 0 : 1);
+    this.wake(); this.host.ctx.player().teleport(this.at.set(me.x, 0, me.z), me.yaw); this.rival?.reset(him.x, him.z, him.yaw);
+    if (this.veiled) { this.veiled = false; this.host.overlay.fade(false); }
+  }
+
+  /* ---------- le lien ---------- */
+  private mine(s: readonly [number, number]): [number, number] { return this.side ? [s[1], s[0]] : [s[0], s[1]]; }
+  private read(m: ToClient): void {
+    const { rival } = this, { bus } = this.host.ctx; if (!rival) return;
+    switch (m.k) {
+      case 'pose': rival.push(m.p); return;
+      case 'coup': rival.queue(m.h); return;
+      case 'verdict': rival.verdict(m.r); return;
+      case 'manche': this.begin(m.round, this.mine(m.score), m.in); return;
+      case 'fin_manche': {
+        if (this.beat === 'pause') return;
+        const won: Won = m.winner === null ? null : m.winner === this.side; this.score = this.mine(m.score);
+        const final = Math.max(...m.score) >= DUEL.wins || this.round >= RULES.rounds, [a, b] = this.score, all: Won = a === b ? null : a > b;
+        this.hush(); if (won && m.why === 'ko') rival.die();
+        this.over = won === null ? null : won ? 'victory' : 'defeat'; this.beat = 'pause'; this.wait = final ? Infinity : DUEL.pause - PACE.veil;
+        if (final) this.seal(all, 'score');
+        bus.emit('duel:end', { winner: final ? who(all) : who(won), final, score: this.score }); return;
+      }
+      case 'fin': {
+        this.score = this.mine(m.score); const won: Won = m.winner === null ? null : m.winner === this.side;
+        if (this.sealed) { this.show(); return; }
+        this.hush(); this.seal(won, m.why); this.beat = 'fin'; this.byeIn = PACE.bye;
+        this.over = won ? 'victory' : null; bus.emit('duel:end', { winner: who(won), final: true, score: this.score }); return;
+      }
+      case 'absent':
+        if (this.sealed) { if (m.left <= 0) this.alone(); return; }
+        this.away = true; this.hold(); this.host.overlay.announce(`${this.name} ne répond plus`, 'Le duel attend son retour.', Math.max(PACE.note, m.left)); return;
+      case 'retour': this.away = false; this.hold(); this.host.overlay.hush(); return;
+      case 'revanche': if (!m.mine && this.online) this.host.overlay.announce(`${this.name} propose une revanche`, 'La même Fosse, les mêmes règles.', 8);
+    }
+  }
+  private net(s: NetState): void {
+    if (this.online) this.host.ctx.bus.emit('duel:net', { state: s });
+    if (s === 'coupe') { this.away = true; this.hold(); if (!this.sealed) this.host.overlay.announce('La liaison est coupée', 'On essaie de la rétablir.', DUEL.grace); }
+    else if (s === 'ferme') { if (this.sealed) this.alone(); else this.cut(); }
+  }
+  /** Les coups ne portent qu'en plein combat, les deux présents. */
+  private hold(): void { if (this.rival) this.rival.open = this.beat === 'combat' && !this.away; }
+  private hush(): void { this.beat = 'pause'; this.hold(); this.wake(); }
+  /** L'autre est parti après le bilan : plus de revanche. */
+  private alone(): void {
+    const r = this.desk.report; if (!r?.rematch) return;
+    this.desk.report = { ...r, rematch: false };
+    if (this.host.ui.screen === 'duel') this.host.ui.show('duel', this.desk.report);
+  }
+  /** Liaison perdue pour de bon : ni gagné, ni perdu. */
+  private cut(): void { if (this.sealed) return; this.hush(); this.seal(null, 'coupure'); this.show(); }
+
+  /* ---------- manches ---------- */
+  private begin(round: number, score: [number, number], left: number): void {
+    const { host } = this, again = host.phase === 'report' || this.sealed;
+    // Le décompte peut repartir après un retour de coupure : même manche, mêmes places.
+    if (again) { this.fresh(); host.overlay.hush(); host.phase = 'duel'; host.ctx.bus.emit('duel:start', { rival: this.name, mode: this.order!.mode }); }
+    if (host.ui.screen === 'versus' || again) host.ui.show('play');
+    this.round = round; this.score = score; this.over = null; this.away = false; this.beat = 'compte'; this.wait = left;
+    this.stand(); host.ctx.bus.emit('duel:round', { round, score, in: left });
+  }
+  private seal(won: Won, why: DuelReport['why']): void {
+    if (this.sealed || !this.order) return;
+    this.sealed = true;
+    const { mode, rival } = this.order, { profile } = this.host.progress, reward = won && mode === 'defi' && rival ? claim(profile, rival) : null;
+    if (mode !== 'entrainement' && why !== 'coupure' && won !== null) { if (won) profile.arena.won++; else profile.arena.lost++; }
+    this.desk.report = { mode, won, score: this.score, why, rival: this.name, time: Math.round(this.time), parries: this.parries, hits: this.hits, ...(reward ? { reward } : null), rematch: why === 'score' };
+    this.host.progress.save();
+  }
+  private show(): void {
+    const { host } = this, r = this.desk.report; if (!r || host.phase === 'report') return;
+    this.beat = 'fin'; host.phase = 'report'; host.overlay.hush(); host.lock.release();
+    if (r.why === 'coupure') host.ui.show('offline', { why: 'coupure' }); else host.ui.show('duel', r);
+  }
+
+  /* ---------- les coups ---------- */
+  /** Un coup d'en face m'atteint à l'écran : mon héros le reçoit par sa voie ordinaire, et je rends le verdict. */
+  private blow(h: DuelHit): void {
+    const p = this.host.ctx.player(), before = p.hp, { rival, link } = this; if (!rival || !link) return;
+    if (this.beat !== 'combat' || this.away || !p.alive) { link.send({ k: 'verdict', r: { n: h.n, result: 'ignored', damage: 0, hp: Math.max(0, p.hp) } }); return; }
+    const shove = isShove(h), from = new THREE.Vector3(...h.from), result = p.receiveHit({ amount: h.amount, dir: facing(h.dir), kind: h.kind, from, sourceId: rival.id, unblockable: shove });
+    if (result === 'parried') this.parries++;
+    if (shove && result === 'hit') { const x = p.position.x - from.x, z = p.position.z - from.z, l = Math.max(0.1, Math.hypot(x, z)); p.velocity.x += x / l * SHOVE.push; p.velocity.z += z / l * SHOVE.push; }
+    // Le contrat laisse TypeScript croire que rien n'a bougé : le coup a pu l'abattre.
+    const alive = this.host.ctx.player().alive, span = alive ? reel(h, result, this.since) : 0; if (span > 0) this.stun(span);
+    link.send({ k: 'verdict', r: { n: h.n, result, damage: Math.max(0, before - p.hp), hp: alive ? Math.max(0.01, p.hp) : 0 } });
+  }
+  /** Déséquilibre : souffle coupé un instant, comme sous la cloche de Vorgar. La vue reste libre. */
+  private stun(seconds: number): void { const p = this.host.ctx.player(); if (!p.alive) return; if (this.daze <= 0) this.breath = p.stamina; this.daze = Math.max(this.daze, seconds); this.reel(0); }
+  private reel(dt: number): void {
+    this.since = this.daze > 0 ? 0 : this.since + dt; if (this.daze <= 0) return;
+    this.daze -= dt; if (this.daze <= 0) { this.daze = 1e-6; this.wake(); return; }
+    const p = this.host.ctx.player(), k = Math.exp(-5 * dt); p.stamina = 0; p.exhausted = true; p.velocity.x *= k; p.velocity.z *= k;
+  }
+  private wake(): void { if (this.daze <= 0) return; this.daze = 0; const p = this.host.ctx.player(); if (p.alive) { p.stamina = Math.max(30, this.breath); p.exhausted = false; } }
+
+  /* ---------- la boucle ---------- */
+  step(dt: number): void {
+    const { host, local } = this; if (!this.rival) return;
+    if (this.beat === 'combat') this.time += dt;
+    this.reel(dt); this.clock(dt);
+    if (local) { local.send({ k: 'pose', p: this.mirror.read(dt, this.daze > 0, this.over) }); local.update(dt); }
+    if (host.phase === 'duel') this.rival?.update(dt);
+  }
+  late(real: number): void { if (this.online) this.link?.send({ k: 'pose', p: this.mirror.read(real, this.daze > 0, this.over) }); }
+  /** Derrière le bilan, l'adversaire respire encore. */
+  after(real: number): void { this.local?.update(real); this.rival?.update(real); }
+
+  private clock(dt: number): void {
+    const { host } = this;
+    if (this.byeIn > 0 && (this.byeIn -= dt) <= 0) { this.show(); return; }
+    if (this.beat === 'fin' || this.beat === 'attente' || this.beat === 'combat' || (this.wait -= dt) > 0) return;
+    if (this.beat === 'versus') { this.beat = 'attente'; if (host.ui.screen === 'versus') host.ui.show('play'); this.link?.send({ k: 'pret' }); }
+    else if (this.beat === 'compte') { this.beat = 'combat'; this.hold(); host.ctx.bus.emit('duel:go', {}); }
+    else { this.wait = Infinity; this.veiled = true; host.overlay.fade(true); }
+  }
   mood(): Mood { return this.host.phase === 'report' ? 'silence' : 'combat'; }
 }
+const who = (won: Won): 'me' | 'rival' | null => (won === null ? null : won ? 'me' : 'rival');
