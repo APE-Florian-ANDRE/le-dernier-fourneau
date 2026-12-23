@@ -183,6 +183,14 @@ describe('coupures', () => {
   });
 });
 
+it('serveur endormi : on patiente le temps donné, puis on le dit', async () => {
+  const name = 'node:net', { createServer } = await import(/* @vite-ignore */ name) as { createServer(f: (s: { on(e: string, f: () => void): void; destroy(): void }) => void): { listen(p: number, h: string, f: () => void): void; address(): { port: number }; close(): void } };
+  const socks: { destroy(): void }[] = [], mute = createServer((s) => { s.on('error', () => undefined); socks.push(s); });
+  await new Promise<void>((r) => { mute.listen(0, '127.0.0.1', r); }); proxies.push({ close: () => { for (const s of socks) s.destroy(); mute.close(); } });
+  const l = createLink(`ws://127.0.0.1:${mute.address().port}`, 1500); links.push(l); l.send({ k: 'bonjour', v: PROTOCOL, hero: 'brenna', name: 'Maud' });
+  await wait(1000); expect(l.state).toBe('connexion'); await until(() => l.state === 'ferme', 'abandon');
+});
+
 describe('serveur sur ses gardes', () => {
   const hello = JSON.stringify({ k: 'bonjour', v: PROTOCOL, hero: 'oric', name: 'Brut' });
   it('messages malveillants : signalés, puis raccrochés ; les autres jouent', async () => {

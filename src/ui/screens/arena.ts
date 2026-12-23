@@ -110,7 +110,7 @@ function lounge(env: ScreenEnv, d: ArenaData): ScreenView {
   };
   function paintNet(): void {
     if (waiting()) {
-      const [t, sub] = WAIT[net as Wait], code = arena.state().code;
+      const [t, usual] = WAIT[net as Wait], sub = net === 'connexion' && serverOf(st).startsWith('wss') ? 'S’il dormait, il lui faut jusqu’à une minute pour se réveiller.' : usual, code = arena.state().code;
       codeOut.value = code ?? ''; copied.textContent = '';
       const cancel = button('Annuler', 'Échap', stop);
       line.replaceChildren(h('p', { class: 'pit-wait' }, h('i', { class: 'ember', 'aria-hidden': 'true' }), h('strong', null, t)), h('p', null, sub),

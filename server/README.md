@@ -52,11 +52,11 @@ Lancez alors le serveur avec `MANDATAIRE=1`. Sans cette variable, tous les joueu
 
 ### Le plus court : Render
 
-L’offre gratuite s’endort après 15 minutes sans joueur et met environ une minute à se réveiller : le premier peut voir « Le serveur ne répond pas » et devra réessayer. Une offre payante ne dort pas.
+L’offre gratuite s’endort après 15 minutes sans joueur et met environ une minute à se réveiller : le jeu patiente jusqu’à 75 secondes et le dit au joueur. Une offre payante ne dort pas.
 
 `render.yaml`, à la racine, décrit le service. Sur Render : New, Blueprint, choisir ce dépôt, valider. Vérification : `https://<nom>.onrender.com/sante`. L’adresse à donner au jeu est `wss://<nom>.onrender.com`.
 
-Pour l’intégrer aux applications, créez la variable `SERVEUR_DUELS` dans GitHub (Settings, Secrets and variables, Actions, Variables) : les prochaines constructions l’utilisent, et les joueurs n’ont rien à entrer. Sur votre machine : `VITE_SERVEUR=wss://… npm run mac`.
+Le service du jeu est `wss://fourneau-duels.onrender.com`. Son adresse est dans `.env.production` : les applications construites l’utilisent, et les joueurs n’ont rien à entrer. Pour une autre : `VITE_SERVEUR=wss://… npm run mac`. Pour rejouer deux duels complets sur un serveur en ligne : `DISTANT=wss://… npx vitest run tests/bout-en-bout.test.ts`.
 
 Avec Docker, depuis la racine du projet :
 
