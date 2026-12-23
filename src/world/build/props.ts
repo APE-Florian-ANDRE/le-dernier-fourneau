@@ -4,8 +4,8 @@ import type { Assets, ModelId, ModelInstance } from '../../core/types';
 import { boxGeo, cylGeo, Kit, place } from './kit';
 import type { Materials } from './materials';
 
-/** `p_ratelier` manque encore au contrat des modèles, comme ceux de balance.ts. */
-export type PropId = Extract<ModelId, `p_${string}`> | 'p_ratelier';
+/** Les prises au sol ont leur propre instanciation (game/pickups.ts). */
+export type PropId = Exclude<Extract<ModelId, `p_${string}`>, 'p_scorie' | 'p_miche'>;
 export interface PropAt { x: number; y: number; z: number; ry?: number; scale?: number }
 /** Taille visée : [axe mesuré, mètres]. Le modèle garde ses proportions. */
 const FIT: Record<PropId, ['x' | 'y' | 'z', number]> = { p_enclume: ['y', 0.95], p_coffre: ['x', 1.1], p_brasero: ['y', 1.15], p_soufflet: ['y', 1.25], p_tonneau: ['y', 1.0], p_charrette: ['y', 1.5], p_mannequin: ['y', 1.85], p_gradin: ['y', 2.184], p_banniere: ['y', 3.416], p_gong: ['y', 2.531], p_ratelier: ['y', 1.673] };
@@ -68,7 +68,7 @@ export class Props {
   /** Rend les modèles animés, que le lieu fait jouer ; les autres sont instanciés. */
   put(id: PropId, list: readonly PropAt[]): ModelInstance[] {
     const out: ModelInstance[] = []; if (!list.length) return out;
-    const inst = this.assets.spawn(id as ModelId);
+    const inst = this.assets.spawn(id);
     let root: THREE.Object3D = inst.root, scale = 1, dy = 0;
     if (inst.placeholder) { const kit = new Kit(), g = new THREE.Group(); fallback(id, kit); kit.build(g, this.mats); for (const m of kit.meshes) this.owned.push(m.geometry); root = g; }
     else { box.setFromObject(root).getSize(dim); const [axis, want] = FIT[id]; scale = dim[axis] > 0.01 ? want / dim[axis] : 1; dy = -box.min.y * scale; }
@@ -76,7 +76,7 @@ export class Props {
     // Un modèle animé (soufflet) garde ses os : il est cloné, pas instancié.
     if (!inst.placeholder && (skinned || inst.clips.length > 0) && list.length <= 6) {
       list.forEach((p, i) => {
-        const m = i ? this.assets.spawn(id as ModelId) : inst; m.root.position.set(p.x, p.y + dy, p.z); m.root.rotation.y = p.ry ?? 0; m.root.scale.multiplyScalar(scale * (p.scale ?? 1));
+        const m = i ? this.assets.spawn(id) : inst; m.root.position.set(p.x, p.y + dy, p.z); m.root.rotation.y = p.ry ?? 0; m.root.scale.multiplyScalar(scale * (p.scale ?? 1));
         if (id === 'p_soufflet' && m.clips.length) { m.play(m.clips[0].name, { fade: 0 }); this.live.push(m); }
         this.group.add(m.root); out.push(m);
       });

@@ -92,7 +92,7 @@ export function createUi(root: HTMLElement, ctx: Ctx, progress: Progress, asked:
 
   const live = h('div', { class: 'sr', role: 'status', 'aria-live': 'polite' });
   const say = (t: string): void => { live.textContent = t; };
-  const hud = new Hud(ctx, progress, say);
+  const hud = new Hud(ctx, progress, say, () => asked.arena?.state().ping ?? 0);
   const host = h('div', { class: 'host' });
   const loading = new Loading(), rounds = new Rounds(ctx, say), sweep = h('div', { class: 'sweep', 'aria-hidden': 'true' });
   root.classList.add('lf');
@@ -109,9 +109,8 @@ export function createUi(root: HTMLElement, ctx: Ctx, progress: Progress, asked:
     openNights: (data) => { trail = [{ screen, data: lastData, over: 'nights' }]; render('nights', data); },
     openHero: () => { trail.push({ screen, data: lastData, over: 'hero' }); render('hero', undefined); },
     setHero: (id) => {
-      const p = progress as Progress & { setHero?(h: typeof id): void };
-      if (id === progress.profile.hero || !p.setHero) return;
-      p.setHero(id);
+      if (id === progress.profile.hero || !progress.setHero) return;
+      progress.setHero(id);
       // Au village, le corps change tout de suite ; ailleurs, le prochain départ s'en charge.
       if (levelId() === 'village') ctx.player().setHero(id);
     },

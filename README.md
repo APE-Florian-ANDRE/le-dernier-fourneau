@@ -1,9 +1,11 @@
 # Le Dernier Fourneau
 
-Mêlée 3D à la première personne, dans le navigateur. Tranche jouable : 3 héros, 5 types d'ennemis et un chef, 5 nuits, un village.
+Mêlée 3D à la première personne, en application Mac et Windows ou dans le navigateur. Tranche jouable : 3 héros, 5 types d’ennemis et un chef, 5 nuits, un village, une arène à un contre un (six champions, entraînement, duels en ligne).
 
 - Jouer : `npm install`, puis `npm run dev`, et ouvrir http://localhost:5183
-- Tests : `npm test` · Version finale : `npm run build` (dossier `dist`)
+- Duels en ligne : ils passent par le petit serveur de `server/` (`server/README.md`) ; son adresse se donne dans les réglages
+- Application de bureau : `desktop/`
+- Tests : `npm test`, après `npm install` dans `server/` · Version finale : `npm run build` (dossier `dist`)
 - Conception : `docs/DESIGN.md` · Modules : `docs/MODULES.md`
 - Régénérer les modèles : `tools/blender/build_all.sh` (Blender 4.5)
 
@@ -17,5 +19,6 @@ Mêlée 3D à la première personne, dans le navigateur. Tranche jouable : 3 hé
 | Bourrade | clic gauche, garde levée |
 | Compétence, interagir | E |
 | Appeler la vague suivante | G, pendant un répit |
+| Regarder son arme de près | R, au calme |
 | Journal des quêtes | J, au village |
 | Pause | Échap |

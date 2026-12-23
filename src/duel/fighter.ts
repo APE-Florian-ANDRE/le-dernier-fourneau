@@ -37,7 +37,7 @@ export class Fighter {
   readonly foe: Mark; readonly w: WeaponTuning;
   readonly breath = new Stamina(); readonly swing = new SwingMachine(); readonly bow = new BowMachine(); readonly guard = { up: false, dir: 'left' as Dir };
   readonly skill = { cooldown: 0, active: 0 };
-  stun = 0; riposte = 0;
+  stun = 0; riposte = 0; /** Coups arrêtés, garde ou parade. */ stops = 0;
   /** Ce que veulent les jambes et le regard. */ strafe = 0; forward = 0; run = false; lookYaw = 0; lookPitch = 0;
   /** La corde est tenue ; la lâcher tire. */ pull = false;
   /** Geste montré avant d'armer : le joueur le lit, et le champion y perd du temps. */ tell: { kind: SwingKind; dir: Dir; left: number; chained: boolean } | null = null;
@@ -128,6 +128,7 @@ export class Fighter {
     const d = resolveDefense(s, h.amount, facing(h.dir), h.kind, bearing(this.position.x, this.position.z, this.yaw, h.from[0], h.from[2]), shove, this.out);
     if (d.result === 'dodged') return no('dodged');
     if (d.result === 'hit' && this.mercy > 0) return no('ignored');
+    if (d.result === 'parried' || d.result === 'blocked') this.stops++;
     if (d.result === 'parried') { this.spend(STAMINA.parry); this.riposte = GUARD.riposteWindow; this.combo.gain(COMBO.parry); this.show = { anim: 'parry', left: 0.3 }; return no('parried'); }
     const heavy = clamp(h.amount / 30, 0.35, 1.3), px = this.position.x - h.from[0], pz = this.position.z - h.from[2], l = Math.max(0.1, Math.hypot(px, pz)), push = shove ? SHOVE.push : (d.result === 'blocked' ? 2.2 : 3.4) * heavy;
     this.move.shove(px / l * push, pz / l * push);

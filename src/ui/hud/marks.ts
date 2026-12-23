@@ -12,8 +12,6 @@ const TRAITS = { cuirasse: cap(ELITES.cuirasse.trait), enrage: cap(ELITES.enrage
 const HALF_KILL = 2.4, TALL_KILL = 3.6, HALF_TRAIT = 2.6, TALL_TRAIT = 1.5, GAP = 0.6;
 /** Le guide, tel que les marques le voient. */
 interface Panel { readonly shown: boolean; readonly box: { left: number; top: number; right: number; bottom: number; rem: number } }
-/** Un Sourd cuirassé perd son étiquette avec sa plaque. Hors contrat `Foe` : absent, on s'en tient au trait. */
-type Plated = Foe & { readonly plated?: boolean };
 /** Les murs sont relus sept fois par seconde, pas à chaque image. */
 const LOOK_EVERY = 0.15;
 interface Mark { el: HTMLElement; label: TextCell; on: boolean; kill: boolean }
@@ -47,7 +45,7 @@ export class FoeMarks {
     const p = this.ctx.player().position, r = kill ? FINISH_RANGE : ELITE_RANGE;
     for (const f of this.ctx.foes().list) {
       if (n >= POOL) break;
-      if (!f.alive || (kill ? !f.finishable : f.finishable || !f.elite || (f.elite === 'cuirasse' && (f as Plated).plated === false)) || f.position.distanceToSquared(p) > r * r || !this.sighted(f)) continue;
+      if (!f.alive || (kill ? !f.finishable : f.finishable || !f.elite || (f.elite === 'cuirasse' && f.plated === false)) || f.position.distanceToSquared(p) > r * r || !this.sighted(f)) continue;
       if (this.place(this.pool[n]!, f, kill)) n++;
     }
     return n;

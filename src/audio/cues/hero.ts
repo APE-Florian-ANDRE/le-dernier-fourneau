@@ -56,6 +56,11 @@ export function heroCues(k: Kit): { update(dt: number): void; dispose(): void } 
     if (lost) voices.play('elan', { rate: 0.6, rateTo: 0.8, cut: 1100, gain: 0.7, prio: 2, gap: 0.3 });
     else if (tier > 0) voices.play('elan', { rate: [1, 1, 1.1225, 1.3348][tier] ?? 1, gain: 0.8 + tier * 0.12, spread: 0.01, prio: 3, gap: 0.15, send: 0.3 });
   }));
+  // L'arme qu'on tire ou qu'on regarde de près ; salut, victoire et défaite ont déjà leur musique.
+  off.push(bus.on('hero:emote', ({ what }) => {
+    if (what === 'unsheathe') voices.play('garde', { rate: hero() === 'oric' ? 0.7 : 0.85, delay: 0.15, gain: 0.9, gap: 0.5 });
+    else if (what === 'inspect') voices.play('sangle', { delay: 0.1, gain: 0.7, gap: 0.5 });
+  }));
   off.push(bus.on('player:exhausted', () => { say('expire', 1.6); inhale = true; breath = 0.55; }));
 
   off.push(bus.on('player:hurt', (e) => {

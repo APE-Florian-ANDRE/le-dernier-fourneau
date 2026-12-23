@@ -1,5 +1,4 @@
 /** Arène, écrans et serments : gong, public, issue du duel, rideau. */
-import type { Foe } from '../../core/types';
 import type { Voice } from '../mix/voices';
 import type { Kit } from './kit';
 
@@ -27,7 +26,7 @@ export function duelCues(k: Kit): { update(dt: number): void; dispose(): void } 
   // Seule une connexion rompue s'entend ; tout le reste se lit.
   off.push(bus.on('duel:net', ({ state }) => { if (on && state === 'coupe') flat('defaite', 0.5, 0, 1.3); }));
   off.push(bus.on('player:hurt', (e) => { if (e.result === 'parried') lively(0.5); }));
-  off.push(bus.on('foe:hit', (e) => { if (e.crit && (e.foe as Foe & { duelist?: string }).duelist) lively(0.5); }));
+  off.push(bus.on('foe:hit', (e) => { if (e.crit && e.foe.duelist) lively(0.5); }));
 
   // Un rang de plus sonne plus grave ; un serment délié ne laisse que l'anneau qui s'ouvre.
   off.push(bus.on('oath:set', ({ rank }) => { voices.play('serment', { bus: 'ui', prio: 3, gap: 0.05, spread: 0.02, gain: rank > 0 ? 1 : 0.55, rate: rank > 0 ? 1.06 - rank * 0.08 : 1.35 }); }));

@@ -39,7 +39,8 @@ export interface GameEvents {
   /** Un élite ardent a éclaté. */
   'elite:burst': { at: THREE.Vector3; radius: number };
   /* arsenal */
-  'arsenal:fire': { id: WeaponId; at: THREE.Vector3; radius: number; duration: number };
+  /** `mode` : variante d'une pièce unique (`aspire` : l'onde rentre ; `forge` : version reforgée). */
+  'arsenal:fire': { id: WeaponId; at: THREE.Vector3; radius: number; duration: number; mode?: 'aspire' | 'forge' };
   'pickup': { what: 'xp' | 'food'; at: THREE.Vector3 };
   /* nuit */
   'night:start': { name: string; intro: string };
@@ -79,7 +80,6 @@ export interface GameEvents {
   'gear:improve': { id: string; level: number };
   'gold:spent': { amount: number };
   'chest:open': { rarity: string };
-  /** Bref ralenti du monde (part de vitesse, durée réelle), sans toucher à la caméra. */
   /** Geste arme en main, demandé au héros. */
   'hero:emote': { what: import('./types').HeroEmote };
   'oath:set': { id: string; rank: number };
@@ -89,6 +89,7 @@ export interface GameEvents {
   'duel:go': Record<string, never>;
   'duel:end': { winner: 'me' | 'rival' | null; final: boolean; score: [number, number] };
   'duel:net': { state: import('./duel').NetState };
+  /** Bref ralenti du monde (part de vitesse, durée réelle), sans toucher à la caméra. */
   'slowmo': { rate: number; time: number };
   /** Secousse et arrêt sur image demandés par le combat. */
   'shake': { power: number };

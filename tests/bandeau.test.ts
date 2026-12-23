@@ -68,7 +68,7 @@ describe('sons de l’arène', () => {
     bus.emit('oath:set', { id: 'hate', rank: 1 }); expect(w.take()).toEqual(['serment']); c.dispose();
   });
   it('un duelliste crie comme un humain', () => {
-    const w = cues(); foeCues(w.kit); const f = Object.assign(new FakeFoe(w.ctx.bus, 0, -2), { duelist: 'oric' }), g = new FakeFoe(w.ctx.bus, 0, -2);
+    const w = cues(); foeCues(w.kit); const f = Object.assign(new FakeFoe(w.ctx.bus, 0, -2), { duelist: 'oric' as const }), g = new FakeFoe(w.ctx.bus, 0, -2);
     w.ctx.bus.emit('foe:death', { foe: f, point: f.position }); expect(w.take()).toContain('agonie'); w.ctx.bus.emit('foe:death', { foe: g, point: g.position }); expect(w.take()).toContain('sourd_mort');
   });
   it('chaque recette rend un son franc, sans valeur folle', () => {

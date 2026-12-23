@@ -33,7 +33,7 @@ export interface DevApi {
   quete(etat?: QuestState, npc?: NpcId): QuestView[];
   /** Fait apparaître un élite devant le héros ; rend son trait. */
   elite(trait?: EliteId, kind?: FoeKind): EliteId | null;
-  /** Descend dans la Fosse contre ce champion (perrine, come, nielle, gaspard, mahaut, hersande), ou `entrainement:sifa`. */
+  /** Descend dans la Fosse contre ce champion (perrine, nielle, come, mahaut, gaspard, hersande), ou `entrainement:sifa`. */
   duel(rival?: string | null, hero?: HeroId): Promise<DevState>;
   /** Décide la manche en cours, puis avance jusqu'à la suivante ou au bilan. */
   manche(gagnee?: boolean): DevState;

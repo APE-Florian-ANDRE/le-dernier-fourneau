@@ -1,6 +1,6 @@
-# Le Dernier Fourneau — conception de la tranche jouable
+# Le Dernier Fourneau : conception de la tranche jouable
 
-Mêlée 3D à la première personne, navigateur, ordinateur, solo. Français soigné, ton adulte, sang réaliste.
+Mêlée 3D à la première personne, sur ordinateur : application Mac et Windows, ou navigateur. Nuits en solo, duels contre l'ordinateur ou par Internet. Français soigné, ton adulte, sang réaliste.
 **Univers original.** Aucun nom, personnage, lieu, objet, citation ni silhouette d'une œuvre existante. Pas d'elfes, d'orques, de nains ni d'anneaux.
 
 ## Univers
@@ -24,7 +24,7 @@ Au pied du col, le village de **Val-Tison** vit de la chaleur que la montagne lu
 | enclume | Porte-enclume | 150 | lourd, bloc de fonte au bout d'une chaîne | cercle rouge 3,2 m, 1,1 s |
 | sonneur | Vorgar, le Sonneur (chef) | 2800 | coiffé d'une cloche fêlée ; frappe directionnelle, coup circulaire 4 m (anneau rouge, 1,1 s), sonne pour appeler 4 Sourds à 66 % et 33 % (cloche à briser) ; phase 2 : charge en couloir ; phase 3 : la masse retombe après le cercle ; à découvert (+35 % de dégâts) après une parade, une cloche brisée ou un grand coup évité | barre de chef |
 
-Démarche : le pas joué suit la direction réelle du déplacement (Walk, Back, Side_L, Side_R ; choix dans `FoeBody.walk`, vitesses `clip*` dans `specs.ts`). Porte-enclume et Fouisseur n'ont que Walk.
+Démarche : le pas joué suit la direction réelle du déplacement (Walk, Back, Side_L, Side_R ; choix dans `FoeBody.walk`, vitesses `clip*` dans `specs.ts`). Chute : `falls` (`specs.ts`) choisit Death, Death_B ou Death_C selon le côté et la force du coup ; Executed pour une mise à mort au contact, Entrance pour le chef et les élites. Vorgar n'a qu'une chute.
 
 ## Combat
 - Clic gauche : le mouvement de souris des ~90 ms autour du clic choisit haut/bas/gauche/droite (sans mouvement : alterne gauche/droite). **Clic maintenu** : l'arme enchaîne, chaque coup suivant prend la direction courante de la souris, jusqu'au relâchement ou à l'épuisement. La caméra n'est jamais figée.
@@ -54,12 +54,13 @@ Répit de 9 s sans soin. Flèche ambre 4 s avant la vague. Aube après la derni�
 Renommée → niveau → 3 cartes, jeu figé. 4 armes et 4 dons au plus, niveaux 1-5. Relance ×2, bannissement ×1.
 Armes : `arme_heros` (dégâts/allonge de l'arme tenue), `javelots`, `braseros` (sol en feu), `cor_de_brume` (repousse et terrifie), `chaines` (chaînes brûlantes qui tournent), `carreaux` (tireurs alliés depuis le rempart).
 Dons : `souffle` (endurance), `cuir_bouilli` (armure), `coeur` (PV), `pas_leger` (vitesse), `poing` (dégâts), `allonge`.
-Uniques (arme 5 + don) : arme_heros+poing = **Lame de la Mère-Fonte** (coups enflammés) ; braseros+coeur = **Coulée vive** ; javelots+pas_leger = **Pluie de pointes**.
+Uniques, six en tout (arme 5 + don ; trois plus bas, « Pièces uniques ajoutées ») : arme_heros+poing = **Lame de la Mère-Fonte** (coups enflammés) ; braseros+coeur = **Coulée vive** ; javelots+pas_leger = **Pluie de pointes**.
 
-## Village de Val-Tison (entre les nuits ; futur lobby coop)
+## Village de Val-Tison (entre les nuits ; salon du jeu : portail vers la nuit, porche vers l'arène)
 Exploration libre à pied, sans combat, de jour. PNJ : **Maud** l'armurière (améliorations permanentes), **Père Anselin** le coffrier (coffres : or → équipement aléatoire), **Lise** la guetteuse (tableau des nuits), **Tobin** l'enfant (événements).
-Événements spéciaux tirés entre les nuits : `marchand_ambulant` (rabais 30 %), `blesse_du_col` (choix : payer 40 or ou refuser ; bonus à la nuit suivante), `fete_du_feu` (coffre offert). Portail vers la montagne : ouvre le choix de nuit.
-Sauvegarde locale `fourneau.v1`.
+Événements spéciaux tirés entre les nuits : `marchand_ambulant` (rabais 30 %), `blesse_du_col` (choix : payer 40 or ou refuser ; bonus à la nuit suivante), `fete_du_feu` (coffre offert). Portail vers la montagne : « Monter en nuit » ou « Descendre à l'arène ».
+Les quatre personnages travaillent (`Work`), saluent au retour (`Greet`), remettent la récompense d'une quête (`Give`) et font le public de l'arène (`Cheer`).
+Sauvegarde locale `fourneau.v1` ; avant un import, l'ancienne passe dans `fourneau.v1.avant`, une sauvegarde illisible dans `fourneau.v1.abime`. `fourneau.v1.veille` est le reçu d'une veille en cours : après un arrêt brutal, les vagues tenues sont payées au lancement suivant, une seule fois.
 
 ### Vivre au village
 | Lieu | Geste | Effet |
@@ -83,12 +84,13 @@ Les préparatifs servent une fois par retour et se lisent dans le registre des n
 - Les mains se ferment réellement sur l'objet (`src/player/hold.ts`) ; la corde plie jusqu'à la main (`src/player/bowflex.ts`).
 - Pas de zoom à l'arc : la tension se lit sur quatre repères autour du réticule.
 - Au village, mains nues ; elles se balancent avec le pas et accomplissent chaque geste. Jamais de roulis ni de zoom de caméra.
+- Gestes arme en main (`src/player/emotes.ts`, événement `hero:emote`) : dégainer au début d'une nuit ou d'une manche, saluer, victoire, défaite, et regarder son arme de près (touche R, au calme). Seuls les bras bougent ; tout ordre du joueur les coupe aussitôt.
 
 ## Rendu
 Réaliste poussé, PBR, textures cuites dans Blender ou générées par code : aucun modèle ni texture téléchargés. ACES, bloom, GTAO, ombres, brume, neige, braises. Cible 60 images/s sur Mac M4. Sang : gerbe directionnelle, gouttes, taches au sol persistantes (plafonnées), éclaboussures sur l'arme ; réglage « Sang : plein, réduit, aucun ».
 - **Corps en feu** : l'émission uniforme reste sous 0,05 ; la braise vient d'un motif fixe dans le repère du modèle (`body.ts`), avec un seul programme pour tous les corps, préparé au chargement, et des flammes en particules.
-- **Renommée et miche** : modèles Blender `p_scorie` et `p_miche`. Leurs identifiants, absents de `src/core`, sont convertis dans `pickups.ts`.
-- **Écrans** : coffre et mannequin sont des images rendues par `tools/blender/images_ecrans.py` vers `public/images/`.
+- **Renommée et miche** : modèles Blender `p_scorie` et `p_miche`. Instanciés par `pickups.ts`, chargés avec la forge.
+- **Écrans** : coffre et mannequin sont des images rendues par `tools/blender/images_ecrans.py` vers `public/images/` ; les fonds du chargement, du choix et de l'arène viennent de `tools/blender/ecrans/rendus.py`, vers `public/images/ecrans/`.
 - **Bouclier** : l'avant-bras suit la sangle (`SHIELD_FOREARM`, à garder d'accord avec `w_bouclier.py`).
 
 ## Défi, quêtes, équipement, élan (contrat commun)
@@ -100,14 +102,14 @@ Choisis au registre, ouverts après la nuit 1, sauvegardés. Chaque rang ajoute 
 |---|---|---|---|---|
 | fonte | Serment de fonte | PV des Sourds +8 % | 3 | 1 |
 | tranchant | Serment du tranchant | dégâts des Sourds +12 % | 3 | 1 |
-| hate | Serment de hâte | Sourds +6 % plus vifs, annonces 7 % plus courtes (jamais sous 0,8) | 2 | 2 |
-| meute | Serment de la meute | groupes +20 % ; un attaquant simultané de plus au rang 2 | 2 | 2 |
+| hate | Serment de hâte | Sourds 5 % plus vifs, annonces 6 % plus courtes | 2 | 2 |
+| meute | Serment de la meute | groupes +12 % ; un attaquant simultané de plus au rang 2 | 2 | 2 |
 | elites | Serment des masques | 7 % des Sourds sont des élites | 3 | 1 |
 | disette | Serment de disette | provisions deux fois plus rares, puis aucune hors chef | 2 | 1 |
-| fragile | Serment de chair | PV du héros -12 % | 2 | 1 |
-| relache | Serment sans relâche | répits raccourcis de 28 % (jamais sous les 4 s d'annonce) | 2 | 1 |
+| fragile | Serment de chair | PV du héros -8 %, soins -10 % | 2 | 1 |
+| relache | Serment sans relâche | répits raccourcis de 28 % (jamais sous les 4 s d'annonce), endurance maximum -8 % | 2 | 1 |
 Récompenses : or +7 % et renommée +2 % par point ; à la victoire, 2 éclats + ceil(ferveur × nuit / 5), pour que la cinquième nuit paie plus que la première (`nightShards`, repris à l'écran par `heatPays`) ; nouveau record de ferveur sur une nuit : +3 éclats par point gagné sur l'ancien record. Une nuit perdue ne rend pas d'éclats, sauf la veille. Le registre et la page des serments annoncent le plus gros gain parmi les nuits ouvertes, record compris (`topDawn`). La renommée est majorée au fil de la nuit, l'or seulement au bilan, si la nuit est tenue ou si la veille a duré 3 vagues.
-`NightMods.healing` et `NightMods.stamina` sont lus par le jeu mais aucun serment ne les règle encore : réservés, toujours à 1. `healing` n'est appliqué que par `Hero.heal`.
+`NightMods.healing` (chair) n'est appliqué que par `Hero.heal`.
 
 ### Élites
 Quatre traits (`cuirasse`, `enrage`, `ardent`, `meneur`), lisibles de loin par la silhouette ou la lueur, jamais par la seule couleur. PV ×1,8, or ×3. Jamais le chef. La plaque du cuirassé cède à une parade, à une bourrade (sauf porte-enclume), à un coup lourd, à une riposte ou à un trait au visage, et le coup qui la brise en profite ; jamais à l'arsenal. Elle ne protège pas le dos. Un élite ardent annonce son éclatement par un cercle au sol (3 m, 1,3 s) : sa hotte s'emballe, puis une couronne de flammes va jusqu'au bord du rayon et laisse une tache de suie. La suie a ses places réservées parmi les taches et reste avec « Sang : aucun ».
@@ -116,7 +118,7 @@ Quatre traits (`cuirasse`, `enrage`, `ardent`, `meneur`), lisibles de loin par l
 Vagues tirées par `next(wave)`, dureté croissante (`vigilHardness` : +2,5 % par vague, puis un terme quadratique passé la dixième, pour qu'une veille finisse toujours), un élite garanti toutes les 3 vagues, Vorgar toutes les 10. Se termine par la mort ou par l'abandon : or et éclats selon les vagues tenues (1 éclat par vague à partir de la 3e). N'entre ni dans `nightsWon` ni dans `best` ; son record est `bestVigil`. Vorgar y passe au milieu d'une vague : musique du chef, mais la veille continue.
 
 ### Équipement
-Six emplacements : arme, torse, mains, ceinture, pieds, talisman. Une pièce portée par emplacement ; seules les pièces portées agissent. Les 13 pièces d'origine gardent leur `id` et leur effet ; on en ajoute pour que chaque emplacement ait au moins 3 choix aux usages différents. Niveaux 1 à 5 (effet +25 % par niveau), payés en or et en éclats. Un doublon de coffre rend des éclats (1, 2, 4) en plus de l'or. Trois ensembles de 3 pièces, paliers à 2 et 3 pièces, le palier 3 changeant la façon de jouer : `fondeur` (feu et dégâts), `guetteur` (parade, esquive, vitesse), `sourd` (robustesse, élan). Vieille sauvegarde : la meilleure pièce possédée de chaque emplacement est portée d'office.
+Six emplacements : arme, torse, mains, ceinture, pieds, talisman. Une pièce portée par emplacement ; seules les pièces portées agissent. Les 13 pièces d'origine gardent leur `id` et leur effet ; on en ajoute pour que chaque emplacement ait au moins 3 choix aux usages différents. Niveaux 1 à 5 (effet +25 % par niveau), payés en or et en éclats. Un doublon de coffre rend des éclats (1, 2, 4) en plus de l'or. Collection complète : le père Anselin remet au feu une pièce au hasard, une pièce portée d'abord, pour 210 or (`REFORGE_COST`) et sans éclats ; elle gagne un niveau. Trois ensembles de 3 pièces, paliers à 2 et 3 pièces, le palier 3 changeant la façon de jouer : `fondeur` (feu et dégâts), `guetteur` (parade, esquive, vitesse), `sourd` (robustesse, élan). Vieille sauvegarde : la meilleure pièce possédée de chaque emplacement est portée d'office.
 Une pièce de coffre est portée d'office si son emplacement est libre ; sinon l'écran le dit et propose « Porter » (touche P). L'écran compte les pièces trouvées parmi celles des coffres. Pendant l'ouverture, le premier appui (Échap, Partir, Ouvrir) montre la pièce, le suivant agit : une ouverture ne se paie qu'une fois et ne reste jamais muette.
 Lieu : un mannequin d'armure près de la forge de Maud (`mannequin`), écran `gear` ; accessible aussi depuis le registre et la boutique.
 
@@ -136,7 +138,9 @@ Une suite de 4 ou 5 quêtes par personnage : Maud, Père Anselin, Lise, Tobin. U
 - Confort : ni roulis, ni zoom, ni balancement, ni rotation forcée. Le poids des coups (arrêts, morsure, secousses) reste celui déjà validé.
 
 ### Mesurer l'équilibre
-`BILAN=1 npx vitest run tests/nuit.test.ts` fait jouer un robot ; `BILAN=brenna|oric|sifa` un seul héros. `GRAINES=40` nuits par case (5 par défaut, trop peu pour juger une case seule), `FERVEUR=fonte:2,meute:1` des serments, `TENUE=3` une tenue complète au niveau donné, `VEILLE=1` la veille. Les coutures entre systèmes sont vérifiées par `tests/coutures.test.ts`.
+`BILAN=1 npx vitest run tests/nuit.test.ts` fait jouer un robot ; `BILAN=brenna|oric|sifa` un seul héros. `GRAINES=40` nuits par case (5 par défaut, trop peu pour juger une case seule), `FERVEUR=fonte:2,meute:1` des serments, `TENUE=3` une tenue complète au niveau donné, `VEILLE=1` la veille. Une case sur 20 nuits varie de trois ou quatre victoires sans qu'aucun chiffre ait bougé : comparer deux versions sur `GRAINES=100`.
+Champions : `DUELS=20 HEROS=sifa npx vitest run tests/bout-en-bout.test.ts -t banc` ; `DISTRAIT=0.5` cache au robot la moitié des annonces, sans quoi il pare tout.
+Les coutures entre systèmes sont vérifiées par `tests/coutures.test.ts`. `tests/bout-en-bout.test.ts` lance le vrai serveur et deux jeux complets : salon, duel, revanche, coupure, abandon, six défis, retour et nuit ; modèles non préchargés, clips absents et écouteurs oubliés l'arrêtent. `REGLES=vraies` y garde les durées réelles. Il faut `npm install` dans `server/`.
 
 ## Modules, arène, écrans, animations, bureau (contrat commun)
 ### Modules
@@ -145,16 +149,29 @@ Une suite de 4 ou 5 quêtes par personnage : Maud, Père Anselin, Lise, Tobin. U
 - Chargés à la demande par `import()` : la nuit (foes, arsenal), l'arène (duel, net, world/arena), les écrans rares. Le lancement ne télécharge que le titre et le village. Modèles et matières chargés par lieu, libérés en le quittant.
 ### Arène (« La Fosse aux étincelles », ancien puits de coulée au bord de Val-Tison)
 - Duel à un contre un, deux manches gagnantes, 90 s par manche ; à la fin du temps, la plus grande part de PV l'emporte.
+- Au plus cinq manches, nulles comprises : deux chutes à moins de 0,25 s l'une de l'autre font une manche nulle. Un départ avant la fin est une défaite ; une liaison perdue pour les deux ne condamne personne.
+- Lieu (`src/world/arena`) : sol libre de 11,35 m de rayon, margelle, rigole de métal en fusion, quatorze gradins, portes closes au nord et au sud, départs face à face à 11 m. Le public (6, 10 ou 14 silhouettes selon la qualité, dont les quatre du village) réagit aux manches. Le gong sonne le départ et la fin de chaque manche.
 - Forces égales : valeurs de base du héros, ni équipement, ni améliorations, ni cartes, ni préparatifs. PV ×2 et compétences actives, pour que le duel dure. Mêmes gestes que la nuit : quatre directions, garde orientée, parade, esquive, bourrade, élan. Pas de mise à mort.
 - Accès : le point `arene` du village et le portail, qui demande « Monter en nuit » ou « Descendre à l'arène ». Tout marche sans réseau.
-- `entrainement` : adversaire au choix, sans gain. `defi` : six champions originaux de rang croissant, joués par l'ordinateur ; chacun paie une seule fois (or, éclats, une pièce au dernier). `ligne` : salon à code ou premier venu, sans gain.
-- L'IA et l'adversaire en ligne passent par le même `DuelLink` et le même corps `d_*`. L'IA obéit aux mêmes règles, coûts et délais que le joueur, avec un temps de réaction humain.
+- `entrainement` : adversaire au choix, sans gain. `defi` : six champions originaux de rang croissant, joués par l'ordinateur ; chacun paie une seule fois (or, éclats, une pièce au dernier) et ouvre le rang suivant. `ligne` : salon à code ou premier venu, sans gain.
+- L'IA et l'adversaire en ligne passent par le même `DuelLink` et le même corps `d_*`. L'IA obéit aux mêmes règles, coûts et délais que le joueur, avec un temps de réaction humain (0,2 s au moins) et un geste montré avant chaque coup.
+
+| Rang | Champion | Héros joué | Gain | Manière |
+|---|---|---|---|---|
+| 1 | Perrine Lagoutte, la Souffletière | brenna | 60 or | lente, lisible |
+| 2 | Nielle Corvaz, l'Œil du col | sifa | 90 or | tient la distance, visée flottante |
+| 3 | Côme Brandevin, le Portefaix | oric | 120 or, 1 éclat | peu de coups, lourds |
+| 4 | Mahaut Ferrecroix, la Riposte | brenna | 160 or, 1 éclat | pare en cadence, feinte, punit |
+| 5 | Gaspard Lorme, Double-Trempe | oric | 210 or, 2 éclats | presse sans relâche |
+| 6 | Hersande Tisonnier, Maîtresse de la Fosse | oric | 300 or, 3 éclats, une pièce précieuse | tout cela à la fois |
+
+Réglages dans `CHAMPIONS` (`src/game/arena.ts`), sens de chaque nombre dans `Style` (`src/duel/brain.ts`). `poise` : une fois touché, le champion se couvre, pare en cadence ou répond au lieu de subir la série.
 ### Réseau (`src/net`, `server/`)
-- Serveur Node minuscule (paquet `ws`), sans base ni compte ni journal personnel. Il tient salons, manches, score et temps ; il relaie poses, coups et verdicts. Chaque message est vérifié (forme, bornes, taille 2 Ko, 60 par seconde).
-- L'attaquant annonce le coup, le défenseur tranche. Coupure : 15 s pour revenir avec le jeton. Limite assumée : un client modifié peut tricher, d'où l'absence de gain en ligne.
+- Serveur Node minuscule (paquet `ws`), sans base ni compte ni journal personnel. Il tient salons, manches, score et temps ; il relaie poses, coups et verdicts. Chaque message est vérifié des deux côtés par `src/net/verify.ts` (forme, bornes, taille 2 Ko, 60 par seconde). `wss://` partout, `ws://` seulement chez soi. Réglages et hébergement : `server/README.md`.
+- L'attaquant annonce le coup, le défenseur tranche. 20 poses par seconde, affichées avec 0,1 s de retard. Silence de 4 s : l'autre est déclaré absent. Coupure : 15 s pour revenir avec le jeton, 45 s au plus par duel ; la manche reprend. Limite assumée : un client modifié peut tricher, d'où l'absence de gain en ligne.
 ### Écrans
-Lancement, chargement par lieu (gravure, conseil, avancement réel), titre, choix nuit ou arène, salon et recherche, présentation des duellistes, compte à rebours, fin de manche, bilan de duel, connexion perdue, crédits, quitter (bureau). Export et import de la sauvegarde dans les réglages, avec confirmation et copie de l'ancienne.
+Lancement, chargement par lieu (gravure, conseil, avancement réel), titre, choix nuit ou arène, salon et recherche, présentation des duellistes, compte à rebours, fin de manche, bilan de duel, connexion perdue, crédits, quitter (bureau). Export et import de la sauvegarde dans les réglages, avec confirmation et copie de l'ancienne. Table : `src/ui/registry.ts` ; hors table : `loading.ts` (chargement), `rounds.ts` (compte et fin de manche), `savebox.ts` (sauvegarde), `field.ts` (champs), `desktop.ts` (pont avec l'application).
 ### Animations
 Blender, clips nommés dans `FoeClip`, `DuelistClip`, `NpcClip`, `ArmsClip`. Tout clip absent se rabat sur un clip existant. Aucun geste ne prend la caméra ni ne retarde un ordre du joueur.
 ### Pièces uniques ajoutées
-cor_de_brume + souffle = **Cor des profondeurs** ; chaines + cuir_bouilli = **Ronde de fer** ; carreaux + allonge = **Tir de barrage**.
+cor_de_brume + souffle = **Cor des profondeurs** (l'onde attire, puis rejette) ; chaines + cuir_bouilli = **Ronde de fer** (tourne plus vite, abat les carreaux) ; carreaux + allonge = **Tir de barrage** (cinq carreaux sur le Sourd que l'on frappe). `arsenal:fire` porte `mode` (`aspire`, `forge`) pour leurs effets et leurs sons.

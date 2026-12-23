@@ -46,7 +46,7 @@ export function worldCues(k: Kit): { update(dt: number): void; dispose(): void }
   }));
 
   off.push(bus.on('arsenal:fire', (e) => {
-    const { id, at, duration } = e, { mode } = e as { mode?: 'aspire' | 'forge' };
+    const { id, at, duration, mode } = e;
     if (id === 'braseros') {
       voices.play('embrasement', { at, gap: 0.12, max: 3 });
       voices.play('feu', { at, hold: Math.max(0.6, duration), fadeIn: 0.25, fadeOut: 0.6, prio: 1, gap: 0.1, max: 3 });
