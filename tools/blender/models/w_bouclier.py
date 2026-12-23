@@ -83,8 +83,27 @@ def build():
         k.add(geo.xf(geo.sweep('ailette', geo.smooth_path(q, 9), [.002, .0042, .005, .005, .005, .005, .0045, .004, .002], 8, (1.2, .7), up=(math.cos(a), math.sin(a), 1)), M), br)
         k.add(geo.xf(geo.rivet((math.cos(a + .39) * .082, math.sin(a + .39) * .082, .009), (0, 0, 1), .0055, k=9), M), ir)
     k.add(geo.xf(geo.lathe('bouton', [(.015, .054), (.015, .061), (.010, .066), (.0006, .068)], 18, cap=(False, False)), M), br)
-    # revers : poignée à l'origine, sangle d'avant-bras, traverses
-    k.add(geo.sweep('poignee', geo.smooth_path([(0, -.075, .085), (0, -.018, .072), (0, 0, .045), (0, 0, 0), (0, 0, -.045), (0, -.018, -.072), (0, -.075, -.085)], 40), [.007] * 8 + [.0125] * 24 + [.007] * 8, 14), le, den=.8)
-    for z in (.10, -.10):
-        k.add(geo.box('traverse', (0, -.080 + 0 * z, z), (.20, .008, .016), .003), wd, den=.7)
+    # revers : poignée pleine sous la paume (à l'origine, le long de Z), tenue par deux pattes de fer rivées aux traverses
+    k.add(geo.sweep('poignee', geo.smooth_path([(0, 0, .056), (0, 0, .02), (0, 0, -.02), (0, 0, -.056)], 24), [.0135] * 3 + [.0152] * 18 + [.0135] * 3, 16), le, den=.9)
+    for s in (1, -1):
+        k.add(geo.sweep('patte', geo.smooth_path([(0, 0, s * .050), (0, -.004, s * .064), (0, -.030, s * .080), (0, -.066, s * .086), (0, -.074, s * .100), (0, -.074, s * .112)], 22), .0068, 10, (1.35, .8), up=(1, 0, 0)), ir)
+        k.add(geo.sweep('bague', [(0, 0, s * .050), (0, 0, s * .053), (0, 0, s * .058), (0, 0, s * .061)], [.0140, .0168, .0168, .0140], 16), ir)
+        k.add(geo.box('traverse', (0, -.080, s * .10), (.112, .008, .016), .003), wd, den=.7)
+        for x in (-.082, .082):
+            k.add(geo.rivet((x, -.0755, s * .10), (0, 1, 0), .0052, k=7), ir)
+    # sangle d'avant-bras : même axe que SHIELD_FOREARM (src/player/poses.ts), cotes relevées sur le bras posé
+    d, e = A((.9, 0, -.42)) / .9932, A((.42, 0, .9)) / .9932
+    c = d * .172 + e * .035
+    back = lambda p: A((p[0], dome(p[0], p[2]) + .0205, p[2]))
+    feet = [back(c + e * t) for t in (-.098, -.080)], [back(c + e * t) for t in (.080, .098)]
+    loop = [c + e * t + A((0, y, 0)) for t, y in ((-.068, -.052), (-.0635, -.005), (-.046, .044), (0, .0625), (.046, .044), (.0635, -.005), (.068, -.052))]
+    P = A(geo.smooth_path([*feet[0], *loop, *feet[1]], 44))
+    g = np.gradient(P, axis=0)
+    N = np.cross(g, d)
+    N /= np.linalg.norm(N, axis=1)[:, None]
+    if N[22][1] < 0:
+        N = -N
+    k.add(geo.strap('sangle', list(P), .036, .0042, list(N)), le, den=.9)
+    for q in (feet[0][0], feet[1][1]):
+        k.add(geo.rivet(q + A((0, .004, 0)), (0, 1, 0), .0060, k=9), br)
     finish(k)
