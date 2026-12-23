@@ -6,7 +6,7 @@ Mêlée 3D à la première personne, en application Mac et Windows ou dans le na
 - Duels en ligne : ils passent par le petit serveur de `server/` (`server/README.md`) ; son adresse se donne dans les réglages
 - Application de bureau : `desktop/`
 - Tests : `npm test`, après `npm install` dans `server/` · Version finale : `npm run build` (dossier `dist`)
-- Conception : `docs/DESIGN.md` · Modules : `docs/MODULES.md`
+- Conception : `docs/DESIGN.md` · Modules : `docs/MODULES.md` · Suite du projet : `docs/EVOLUTION.md`
 - Régénérer les modèles : `tools/blender/build_all.sh` (Blender 4.5)
 
 | Action | Commande |
