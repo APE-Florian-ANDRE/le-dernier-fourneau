@@ -28,7 +28,7 @@ const score = (v: unknown): [number, number] => (Array.isArray(v) && v.length ==
 const winner = (v: unknown): 0 | 1 | null => (v === 0 || v === 1 || v === null ? v : bad());
 
 const TOKEN = /^[0-9a-f]{32}$/, CODE = /^[A-Z0-9]{5}$/;
-/** Un nom montrable : lettres, chiffres et ponctuation simple, 16 signes au plus. */
+/** Un nom montrable : lettres, chiffres et ponctuation simple, 16 signes au plus. Même règle dans src/game/profile.ts, au vide près. */
 export const cleanName = (v: unknown): string => (typeof v !== 'string' ? '' : Array.from(v.slice(0, 200).normalize('NFKC')
   .replace(/[^\p{L}\p{M}\p{N} '’._-]/gu, ' ').replace(/(\p{M})\p{M}+/gu, '$1').replace(/\s+/g, ' ').trim()).slice(0, 16).join('').trim()) || 'Sans nom';
 export const cleanCode = (v: string): string => v.trim().toUpperCase();

@@ -8,8 +8,8 @@ const REAL_NIGHT_KILLS = 10;
 
 export function pauseScreen(env: ScreenEnv): ScreenView {
   // Nuit déjà tenue : la quitter mène au bilan gagné.
-  const { on: inNight, vigil, held } = env.night(), inDuel = env.place() === 'arene', online = inDuel && env.actions.arena.state().mode === 'ligne', run = env.progress.run;
-  const resume = gate('Reprendre', 'Entrée', () => env.actions.resume());
+  const { on: inNight, vigil, held } = env.night(), inDuel = env.place() === 'arene', mode = inDuel ? env.actions.arena.state().mode : null, online = mode === 'ligne', run = env.progress.run;
+  const resume = gate('Reprendre', 'Touche Échap', () => env.actions.resume());
   const journal = gate('Journal', 'Quêtes de Val-Tison, touche J', () => env.openJournal()), settings = gate('Réglages', 'Image, son, souris et commandes', () => env.openSettings());
   journal.dataset['open'] = 'journal'; settings.dataset['open'] = 'settings';
   const menu = h('nav', { class: 'spine', 'aria-label': 'Menu de pause' }, resume, !inDuel && journal, settings);
@@ -19,7 +19,7 @@ export function pauseScreen(env: ScreenEnv): ScreenView {
     const b = gate(label, what, () => {
       if (!inNight && !inDuel) { fn(); return; }
       const no = gate('Rester', inDuel ? 'Le duel continue' : vigil ? 'La veille continue' : 'La nuit continue', () => { yes.replaceWith(b); no.remove(); b.focus(); });
-      const yes = inDuel ? gate('Oui, quitter la Fosse', 'Le duel s’arrête ici', fn) : vigil ? gate('Oui, passer au bilan', wasted ? `La veille s’arrête ici.${wasted}` : 'La veille s’arrête ici', fn) : gate(`${label} et perdre la nuit`, wasted ? `Les cartes prises sont perdues.${wasted}` : 'Les cartes prises sont perdues', fn);
+      const yes = inDuel ? gate('Oui, quitter la Fosse', mode === 'entrainement' ? 'L’entraînement ne compte pas' : 'Le duel compte comme perdu', fn) : vigil ? gate('Oui, passer au bilan', wasted ? `La veille s’arrête ici.${wasted}` : 'La veille s’arrête ici', fn) : gate(`${label} et perdre la nuit`, wasted ? `Les cartes prises sont perdues.${wasted}` : 'Les cartes prises sont perdues', fn);
       b.replaceWith(yes, no);
       no.focus();
     });
@@ -37,6 +37,10 @@ export function pauseScreen(env: ScreenEnv): ScreenView {
       ...run.gifts.map((g) => h('li', null, icon(g.id), h('span', null, GIFTS[g.id]), h('small', null, `niveau ${g.level}`)))));
   const el = h('section', { class: 'scr veil pause', 'aria-label': 'Pause' },
     h('div', { class: 'pause-in' }, h('div', null, h('h1', null, 'Pause'), menu, pledge ? h('p', { class: 'gate-s' }, pledge) : null, online ? h('p', { class: 'pause-live' }, 'En ligne, le combat ne s’arrête pas pendant la pause.') : null), gear),
-    h('p', { class: 'pause-tip' }, key('↑'), key('↓'), 'pour choisir, ', key('Entrée'), 'pour valider'));
-  return { el, focus: resume, onKey(code) { if (code === 'KeyJ' && !inDuel) { env.openJournal(); return true; } return false; } };
+    h('p', { class: 'pause-tip' }, key('↑'), key('↓'), 'pour choisir, ', key('Entrée'), 'pour valider, ', key('Échap'), 'pour reprendre'));
+  return { el, focus: resume, onKey(code) {
+    if (code === 'Escape') { env.actions.resume(); return true; }
+    if (code === 'KeyJ' && !inDuel) { env.openJournal(); return true; }
+    return false;
+  } };
 }

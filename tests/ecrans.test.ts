@@ -362,13 +362,31 @@ describe('arène', () => {
     await pit(''); ui.show('arena'); press('KeyC'); expect(calls).toEqual([]); expect(text('.pit-net')).toContain('Serveur de duels');
     await pit('ws://duel.exemple.fr'); ui.show('arena'); press('KeyC'); expect(calls).toEqual([]); expect(text('.pit-note')).toContain('wss://');
   });
+  it('Entrée dans un champ valide sans presser le bouton qui reçoit le focus', async () => {
+    const enter = (el: El): boolean => { let kept = true; for (const f of el.on.get('keydown') ?? []) f({ code: 'Enter', preventDefault: () => { kept = false; } }); return !kept; };
+    const fields = (): (El & { value: string })[] => root.querySelectorAll('.field input') as (El & { value: string })[];
+    await pit(); ui.show('arena'); const [name, code] = fields(); name!.value = 'Zoé'; expect(enter(name!)).toBe(true); expect(ctx.settings.name).toBe('Zoé');
+    expect(enter(code!)).toBe(true); expect(calls).toEqual([]); code!.value = 'k7m'; expect(enter(code!)).toBe(true); expect(calls).toEqual([]); code!.value = 'k7m2p'; expect(enter(code!)).toBe(true); expect(calls).toEqual([['online', 'K7M2P']]);
+    await pit(''); ui.show('arena'); expect(text('.pit-net')).toContain('partagée avec l’autre joueur'); expect(text('.pit-net')).not.toContain('« server »'); const [url] = fields(); url!.value = 'wss://a.fr'; expect(enter(url!)).toBe(true); expect(ctx.settings.server).toContain('wss://a.fr');
+  });
+  it('une demande à relancer part à l’ouverture du salon, une seule fois', async () => {
+    await pit(); const data = { ask: { code: null } }; ui.show('arena', data); expect(calls).toEqual([['online', null]]); ui.show('arena', data); expect(calls).toHaveLength(1);
+  });
+  it('champion battu : le bilan propose d’abord le suivant', async () => {
+    await pit(); const r = { mode: 'defi', won: true, score: [2, 1], why: 'score', rival: 'un', time: 71, parries: 3, hits: 12, rematch: true };
+    ui.show('duel', r); expect(El.active?.textContent).toContain('Affronter deux'); press('KeyN'); expect(calls).toEqual([['fight', 'deux']]);
+    ui.show('duel', { ...r, won: false }); expect(text('h1')).toBe('La Fosse l’emporte'); expect(text('.page-f')).not.toContain('Affronter'); ui.show('duel', { ...r, mode: 'ligne', rematch: false }); expect(text('.page-f')).not.toContain('Affronter'); expect(text('.hint')).toContain('pas de revanche');
+  });
   it('bilan : la revanche en ligne ne se demande qu’une fois', async () => {
     await pit(); const r = { mode: 'ligne', won: true, score: [2, 1], why: 'score', rival: 'Ada', time: 71, parries: 3, hits: 12, rematch: true };
     ui.show('duel', r); expect(text('.entries')).toContain('Manches2 à 1'); press('KeyR'); press('KeyR'); expect(calls).toEqual([['rematch']]); expect(text('.dl-wait')).toContain('réponse de Ada');
     ui.show('duel', { ...r, mode: 'defi', won: null, rematch: false, why: 'abandon' }); expect(text('h1')).toBe('Personne ne l’emporte'); press('KeyR'); expect(calls).toHaveLength(1); press('Escape'); expect(calls.at(-1)).toEqual(['leave']);
   });
   it('connexion perdue : compte ce qui reste, réessaie une fois, ou rend la main', async () => {
-    await pit(); net = { ...net, code: 'K7M2P' }; ui.show('offline'); const again = root.querySelector('.gate')!; again.click(); again.click(); expect(calls).toEqual([['online', 'K7M2P']]);
+    const gate = (): string => text('.gate'), retry = vi.fn();
+    await pit(); ui.show('offline', { why: 'serveur', code: 'K7M2P', retry }); expect(gate()).toBe('RéessayerRejoindre le salon K7M2P'); const again = root.querySelector('.gate')!; again.click(); again.click(); expect(retry).toHaveBeenCalledOnce(); expect(calls).toEqual([]);
+    ui.show('offline', { why: 'coupure', code: 'nouveau' }); expect(gate()).toContain('Ouvrir un nouveau salon'); expect(text('section')).not.toContain('même salon'); root.querySelector('.gate')!.click(); expect(calls).toEqual([['online', 'nouveau']]);
+    ui.show('offline', { why: 'coupure', code: null }); expect(gate()).toContain('Chercher un autre adversaire');
     ui.show('offline', { why: 'coupure', left: 2 }); ui.update(0.5); expect(text('.of-time')).toContain('2 s'); ui.update(3); expect(text('.of-time')).toBe('Le délai est passé.');
     ui.show('offline', { why: 'version' }); expect(text('.of-why')).toContain('même version');
   });

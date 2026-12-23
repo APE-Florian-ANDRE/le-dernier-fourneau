@@ -12,7 +12,10 @@ const WHY: Record<DuelReport['why'], [won: string, lost: string]> = {
 
 export function duelScreen(env: ScreenEnv, data: unknown): ScreenView {
   const { arena } = env.actions, r = (isObj(data) && Array.isArray(data['score']) ? (data as unknown as DuelReport) : arena.last()) ?? null;
-  const out = h('button', { class: `ink${r?.rematch ? '' : ' strong'}`, type: 'button', onclick: () => env.goArena(true) }, 'Retour au salon');
+  // Un champion battu ouvre le rang suivant : on y va sans repasser par le village.
+  const rivals = r?.won && r.mode !== 'ligne' ? arena.rivals() : [], next = rivals.some((x) => x.beaten && x.name === r?.rival) ? rivals.find((x) => x.open && !x.beaten) : undefined;
+  const onward = next && h('button', { class: 'ink strong', type: 'button', onclick: () => arena.fight(next.id) }, `Affronter ${next.name}`, key('N'));
+  const out = h('button', { class: `ink${r?.rematch || onward ? '' : ' strong'}`, type: 'button', onclick: () => env.goArena(true) }, 'Retour au salon');
   const home = h('button', { class: 'ink', type: 'button', onclick: () => env.actions.arena.leave() }, 'Rentrer à Val-Tison', key('Échap'));
   const wait = h('p', { class: 'dl-wait', role: 'status' });
   let sent = false;
@@ -22,10 +25,10 @@ export function duelScreen(env: ScreenEnv, data: unknown): ScreenView {
     if (r.mode === 'ligne') { sent = true; more.setAttribute('aria-disabled', 'true'); wait.textContent = `Revanche proposée. On attend la réponse de ${r.rival}.`; }
     arena.rematch();
   };
-  const more = h('button', { class: 'ink strong', type: 'button', onclick: again }, 'Revanche', key('R'));
+  const more = h('button', { class: `ink${onward ? '' : ' strong'}`, type: 'button', onclick: again }, 'Revanche', key('R'));
   const row = (what: string, val: string): HTMLElement => h('div', { class: 'entry' }, h('dt', null, what), h('dd', null, val));
-  const title = !r || r.won === null ? 'Personne ne l’emporte' : r.won ? 'La Fosse est à vous' : 'La Fosse garde le dernier mot';
-  const why = r ? WHY[r.why][r.won === false ? 1 : 0] : '';
+  const title = !r || r.won === null ? 'Personne ne l’emporte' : r.won ? 'La Fosse est à vous' : 'La Fosse l’emporte';
+  const why = !r ? '' : r.why === 'score' && r.mode === 'ligne' && !r.rematch ? 'L’adversaire est parti : pas de revanche.' : WHY[r.why][r.won === false ? 1 : 0];
   const el = h('section', { class: `scr ledger report ${r?.won ? 'won' : 'lost'}`, 'aria-label': 'Bilan du duel' },
     h('div', { class: 'page narrow' },
       h('header', { class: 'page-h' }, h('h1', null, title), h('p', null, r ? `${r.mode === 'entrainement' ? 'Entraînement' : 'Duel'} contre ${r.rival}` : '')),
@@ -33,10 +36,11 @@ export function duelScreen(env: ScreenEnv, data: unknown): ScreenView {
       why ? h('p', { class: 'hint' }, why) : null,
       r?.reward ? h('div', { class: 're-open' }, icon('coin'), h('p', null, h('strong', null, 'Gain : '), r.reward)) : null,
       h('div', { class: 'stamp', 'aria-hidden': 'true' }, !r || r.won === null ? 'Nul' : r.won ? 'Gagné' : 'Perdu'),
-      h('footer', { class: 'page-f' }, r?.rematch ? more : null, out, home), wait));
+      h('footer', { class: 'page-f' }, onward, r?.rematch ? more : null, out, home), wait));
   return {
-    el, focus: r?.rematch ? more : out,
+    el, focus: onward ?? (r?.rematch ? more : out),
     onKey(code) {
+      if (code === 'KeyN' && onward) { onward.click(); return true; }
       if (code === 'KeyR' && r?.rematch) { again(); return true; }
       if (code === 'Escape') { env.actions.arena.leave(); return true; }
       return false;

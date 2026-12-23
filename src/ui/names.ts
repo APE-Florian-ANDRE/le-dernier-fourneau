@@ -10,7 +10,7 @@ export const HEROES: HeroText[] = [
   },
   {
     id: 'oric', name: 'Oric Tannefer', role: 'Maître de forge', weapon: 'Marteau à deux mains', hp: 135,
-    skill: "Coup d'enclume", skillText: 'Une onde de 5 m renverse tout ce qui se tient debout.',
+    skill: 'Coup d’enclume', skillText: 'Une onde de 5 m renverse tout ce qui se tient debout.',
     passive: 'Sa garde encaisse 25 % de mieux.', note: 'Lent, solide, brutal. Chaque coup compte, chaque raté aussi.',
   },
   {
@@ -77,7 +77,7 @@ export function commands(swap: boolean): Command[] {
     { keys: ['G'], what: 'Appeler la vague suivante pendant un répit' },
     { keys: ['R'], what: 'Regarder son arme de près' },
     { keys: ['J'], what: 'Journal des quêtes, au village' },
-    { keys: ['Échap'], what: 'Pause' },
+    { keys: ['Échap'], what: 'Mettre en pause, puis reprendre' },
     { keys: ['1', '2', '3'], what: 'Prendre une carte' },
     { keys: ['R', 'B'], what: 'Relancer ou bannir des cartes, quand elles sont à l’écran' },
   ];

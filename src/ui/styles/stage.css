@@ -40,7 +40,12 @@
 /* Manches d'un duel */
 .lf .rounds { position: absolute; left: 0; right: 0; top: 17%; display: grid; justify-items: center; gap: .3rem; text-align: center; text-shadow: 0 .1rem .5rem #0c0907, 0 0 .15rem #0c0907; }
 .lf .rounds > span { font-size: 1.5rem; font-style: italic; }
+/* Fin de manche : sous le bandeau, au-dessus de la tête d'en face. */
+.lf .rounds.end { top: 6.2rem; gap: .15rem; }
+.lf .rounds.end > span { font-size: 1.15rem; }
+.lf .rounds > span:empty { display: none; }
 .lf .rounds > strong { min-height: 1em; font-family: var(--stamp); font-size: 5.4rem; font-weight: 700; line-height: 1; color: var(--melt-0); }
+.lf .rounds.end > strong { font-size: 2.6rem; }
 .lf .rd-score { display: grid; grid-template-columns: 1fr auto auto 1fr; align-items: center; gap: .9rem; min-width: 24rem; font-family: var(--stamp); font-size: 1.15rem; font-weight: 600; }
 .lf .rd-score > :first-child { text-align: right; }
 .lf .rd-name { text-align: left; }

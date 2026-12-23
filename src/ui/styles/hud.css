@@ -3,7 +3,7 @@
 .lf.show-hud .hud { visibility: visible; }
 .lf .hud > * { position: absolute; }
 /* Hors des combats, seuls l'or, les annonces, l'invite et les gens à voir restent. */
-.lf .hud:not(.is-night, .is-duel) :is(.vitals, .kit, .reticle, .chevrons, .numbers, .edge, .combo), .lf .hud:not(.is-night) :is(.fame, .wave, .boss, .warns, .guide, .marks, .quests, .wave-call), .lf .hud:not(.is-duel) .duel { display: none; }
+.lf .hud:not(.is-night, .is-duel) :is(.vitals, .kit, .reticle, .chevrons, .numbers, .edge, .combo, .guide), .lf .hud:not(.is-night) :is(.fame, .wave, .boss, .warns, .marks, .quests, .wave-call), .lf .hud:not(.is-duel) .duel { display: none; }
 .lf .hud:is(.is-night, .is-duel) :is(.purse-h, .errands), .lf .hud.is-duel .kit-c { display: none; }
 
 /* Jauges : auge de fonte, contenu en scaleX */

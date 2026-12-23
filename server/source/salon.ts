@@ -7,7 +7,7 @@ export interface Rules { wins: number; roundTime: number; countdown: number; pau
   /** Délai laissé à l'autre pour tomber aussi. */ twin: number; /** Absence cumulée admise par duel. */ away: number }
 export type Seat = 0 | 1;
 export interface Player {
-  hero: HeroId; name: string; room: Room | null; seat: Seat; /** Ligne muette ou coupée. */ away: boolean; /** Secondes d'absence restantes : cette fois, et pour tout le duel. */ left: number; credit: number;
+  hero: HeroId; name: string; room: Room | null; seat: Seat; /** Ligne muette ou coupée. */ away: boolean; /** Secondes d'absence restantes : cette fois, et pour tout le duel. */ left: number; credit: number; /** Secondes de combat sans pose. */ mute: number;
   send(m: ToClient): void;
 }
 type Phase = 'attente' | 'face' | 'compte' | 'combat' | 'pause' | 'fin';
@@ -21,13 +21,14 @@ export class Room {
   // Champs écrits en toutes lettres : Node retire les types, il ne traduit pas.
   constructor(code: string | null, rules: Rules, gone: (r: Room) => void) { this.code = code; this.rules = rules; this.gone = gone; }
 
+  /** En plein combat, seule une pose prouve qu'on joue encore. */ get fighting(): boolean { return this.phase === 'combat'; }
   get open(): boolean { const p = this.seats[0]; return this.phase === 'attente' && !!p && !p.away; }
   private other(p: Player): Player | null { return this.seats[p.seat === 0 ? 1 : 0]; }
   private all(m: ToClient): void { this.seats[0]?.send(m); this.seats[1]?.send(m); }
 
   join(p: Player): void {
     const seat: Seat = this.seats[0] ? 1 : 0;
-    this.seats[seat] = p; p.room = this; p.seat = seat; p.left = this.rules.grace; p.credit = this.rules.away;
+    this.seats[seat] = p; p.room = this; p.seat = seat; p.left = this.rules.grace; p.credit = this.rules.away; p.mute = 0;
     if (seat === 0) { p.send(this.code ? { k: 'salon', code: this.code } : { k: 'attente' }); return; }
     this.phase = 'face'; this.left = this.rules.ready;
     for (const s of this.seats) { const o = this.other(s!)!; s!.send({ k: 'face', side: s!.seat, hero: o.hero, name: o.name }); }
@@ -36,8 +37,11 @@ export class Room {
   /** Départ voulu, ou absence trop longue. */
   leave(p: Player, why: 'abandon' | 'absence'): void {
     const o = this.other(p), playing = this.phase !== 'attente' && this.phase !== 'fin';
-    if (o && playing) o.send({ k: 'fin', winner: o.away && why === 'absence' ? null : o.seat, score: this.score, why });
-    else o?.send({ k: 'absent', left: 0 });
+    if (o && playing) {
+      const end: ToClient = { k: 'fin', winner: o.away && why === 'absence' ? null : o.seat, score: this.score, why };
+      // Un onglet caché garde sa ligne : lui aussi doit apprendre qu'il a perdu.
+      o.send(end); if (why === 'absence') p.send(end);
+    } else o?.send({ k: 'absent', left: 0 });
     this.shut();
   }
   shut(): void { for (const s of this.seats) if (s?.room === this) s.room = null; this.seats[0] = this.seats[1] = null; this.gone(this); }
@@ -47,7 +51,7 @@ export class Room {
     this.other(p)?.send({ k: 'absent', left: p.left });
   }
   back(p: Player): void {
-    p.away = false; const o = this.other(p);
+    p.away = false; p.mute = 0; const o = this.other(p);
     if (o?.away) { p.send({ k: 'absent', left: o.left }); return; }
     p.send({ k: 'retour' }); o?.send({ k: 'retour' });
     // Personne ne doit reprendre le décompte en cours de route.
@@ -59,7 +63,7 @@ export class Room {
     if (!o) return;
     const fight = this.phase === 'combat' && !o.away && !p.away;
     switch (m.k) {
-      case 'pose': if (fight) this.share[i] = m.p.hp / m.p.maxHp; if (!o.away) o.send(m); return;
+      case 'pose': p.mute = 0; if (fight) this.share[i] = m.p.hp / m.p.maxHp; if (!o.away) o.send(m); return;
       case 'coup': if (fight && !this.fell[i]) o.send(m); return;
       case 'verdict': if (fight) { o.send(m); if (m.r.hp <= 0) this.fall(i); } return;
       case 'tombe': if (this.phase === 'combat' && m.round === this.round) this.fall(i); return;
@@ -88,6 +92,8 @@ export class Room {
 
   step(dt: number): void {
     let frozen = false;
+    // Compté aussi pendant l'absence de l'autre : deux onglets cachés ne se départagent pas.
+    if (this.fighting) for (const p of this.seats) if (p && !p.away && (p.mute += dt) > this.rules.silence) this.away(p);
     for (const p of this.seats) if (p?.away) {
       frozen = true; p.left -= dt; p.credit -= dt;
       if (p.left <= 0) { p.room = null; this.leave(p, 'absence'); return; }
@@ -101,7 +107,7 @@ export class Room {
       return;
     }
     if (this.left > 0) return;
-    if (this.phase === 'compte') { this.phase = 'combat'; this.left = this.rules.roundTime; }
+    if (this.phase === 'compte') { this.phase = 'combat'; this.left = this.rules.roundTime; for (const s of this.seats) if (s) s.mute = 0; }
     else if (this.phase === 'pause') { if (this.done) this.end('score'); else this.next(); }
     else if (this.phase === 'face') { this.all({ k: 'fin', winner: null, score: this.score, why: 'absence' }); this.shut(); }
     else { this.all({ k: 'absent', left: 0 }); this.shut(); }

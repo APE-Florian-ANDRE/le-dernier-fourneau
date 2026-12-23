@@ -39,8 +39,9 @@ const int = (v: unknown, d: number, a: number, b: number): number => Math.floor(
 const bool = (v: unknown, d: boolean): boolean => (typeof v === 'boolean' ? v : d);
 const oneOf = <T>(v: unknown, all: readonly T[], d: T): T => (all.includes(v as T) ? (v as T) : d);
 
-/** Nom montré à l'adversaire : une ligne courte, sans caractère de contrôle. */
-export const cleanName = (v: unknown): string => (typeof v === 'string' ? v.replace(/[\p{C}\s]+/gu, ' ').trim().slice(0, 16).trim() : '');
+/** Nom montré à l'adversaire, vide si rien n'est saisi. Même règle que src/net/verify.ts, que le lancement ne doit pas charger ; tests/accueil.test.ts les compare. */
+export const cleanName = (v: unknown): string => (typeof v !== 'string' ? '' : Array.from(v.slice(0, 200).normalize('NFKC')
+  .replace(/[^\p{L}\p{M}\p{N} '’._-]/gu, ' ').replace(/(\p{M})\p{M}+/gu, '$1').replace(/\s+/g, ' ').trim()).slice(0, 16).join('').trim());
 /** Adresse ws:// ou wss:// ; vide si elle ne se lit pas, et l'arène reste hors ligne. */
 export const cleanServer = (v: unknown): string => { const s = typeof v === 'string' ? v.trim() : ''; return s.length <= 200 && /^wss?:\/\/[^\s/]+(\/\S*)?$/i.test(s) ? s : ''; };
 

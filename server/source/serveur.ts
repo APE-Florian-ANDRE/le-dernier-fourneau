@@ -20,7 +20,8 @@ const HELLO = 10, FAULTS = 20;
 const LASTING: ReadonlySet<string> = new Set(['salon', 'attente', 'face', 'manche', 'fin_manche', 'fin', 'revanche']);
 
 class Client implements Player {
-  hero: Player['hero'] = 'brenna'; name = ''; room: Room | null = null; seat: Seat = 0; away = false; left = 0; credit = 0;
+  hero: Player['hero'] = 'brenna'; name = ''; room: Room | null = null; seat: Seat = 0; away = false; left = 0; credit = 0; mute = 0;
+  /** Adresse dont il occupe une place depuis sa coupure. */ place: string | null = null;
   readonly back = randomBytes(16).toString('hex');
   ws: WebSocket | null = null; heard = 0;
   private journal: { at: number; m: ToClient }[] = [];
@@ -43,6 +44,10 @@ const post = (ws: WebSocket | null, m: ToClient): void => {
 export const startServer = (o: Options = {}): Promise<Running> => {
   const rules = { ...RULES, ...o.rules }, maxRooms = o.salons ?? 500, maxPlayers = o.joueurs ?? 1000, perAddress = o.parAdresse ?? 8;
   const clients = new Map<string, Client>(), codes = new Map<string, Room>(), rooms = new Set<Room>(), addresses = new Map<string, number>();
+  /** Places prises par une adresse : lignes ouvertes, et joueurs gardés en mémoire après une coupure. */
+  const tally = (a: string, d: 1 | -1): void => { const n = (addresses.get(a) ?? 0) + d; if (n > 0) addresses.set(a, n); else addresses.delete(a); };
+  const release = (c: Client): void => { if (c.place !== null) tally(c.place, -1); c.place = null; };
+  const forget = (c: Client): void => { release(c); clients.delete(c.back); };
 
   const http = createServer((req, res) => {
     const ok = req.url === '/sante' && (req.method === 'GET' || req.method === 'HEAD');
@@ -91,17 +96,18 @@ export const startServer = (o: Options = {}): Promise<Running> => {
   wss.on('error', () => { /* le serveur http porte l'erreur d'écoute */ });
   wss.on('connection', (ws, req) => {
     const address = addressOf(req); let mine: Client | null = null, faults = 0, credit = MAX_RATE * 2, at = performance.now();
-    addresses.set(address, (addresses.get(address) ?? 0) + 1);
+    tally(address, 1);
     ws.on('error', () => { /* « close » suit */ });
     const refuse = (why: NetFault, code: number): void => { post(ws, { k: 'faute', why }); ws.close(code); setTimeout(() => ws.terminate(), 1000).unref(); };
     const hello = setTimeout(() => ws.close(1008), HELLO * 1000);
     ws.on('close', () => {
       clearTimeout(hello);
-      const n = (addresses.get(address) ?? 1) - 1; if (n > 0) addresses.set(address, n); else addresses.delete(address);
-      if (mine?.ws !== ws) return;
-      mine.ws = null; if (mine.blank) clients.delete(mine.back); else if (mine.room && !mine.away) mine.room.away(mine);
+      if (mine?.ws !== ws) { tally(address, -1); return; }
+      // La ligne tombe, sa place reste au joueur jusqu'à son retour ou son oubli.
+      mine.ws = null; mine.place = address;
+      if (mine.blank) forget(mine); else if (mine.room && !mine.away) mine.room.away(mine);
     });
-    if (wss.clients.size > maxPlayers || addresses.get(address)! > perAddress) { refuse('serveur_plein', 1013); return; }
+    if (wss.clients.size > maxPlayers) { refuse('serveur_plein', 1013); return; }
 
     const fault = (why: NetFault): void => { if (++faults > FAULTS) refuse(why, 1008); else post(ws, { k: 'faute', why }); };
     ws.on('message', (data: RawData, binary: boolean) => {
@@ -116,8 +122,9 @@ export const startServer = (o: Options = {}): Promise<Running> => {
       if (!m || (!mine && m.k !== 'bonjour')) { fault('message'); return; }
       if (m.k === 'bonjour') {
         const old = mine ?? (m.back ? clients.get(m.back) : undefined), c = old ?? new Client(), since = c.heard;
-        if (!old && clients.size >= maxPlayers * 2) { refuse('serveur_plein', 1013); return; }
-        clearTimeout(hello); mine = c; clients.set(c.back, c); c.heard = now;
+        // Le plafond se juge ici : avant le bonjour, rien ne distingue un retour d'un nouveau venu.
+        if (!old && (clients.size >= maxPlayers * 2 || addresses.get(address)! > perAddress)) { refuse('serveur_plein', 1013); return; }
+        clearTimeout(hello); release(c); mine = c; clients.set(c.back, c); c.heard = now;
         if (!c.room) { c.hero = m.hero; c.name = m.name; }
         const last = c.ws; c.ws = ws; if (last && last !== ws) last.close(4001);
         post(ws, { k: 'bienvenue', back: c.back });
@@ -125,7 +132,7 @@ export const startServer = (o: Options = {}): Promise<Running> => {
         return;
       }
       const c = mine!; if (c.ws !== ws) return;
-      c.heard = now; if (c.away && c.room) c.room.back(c);
+      c.heard = now; if (c.away && c.room && (m.k === 'pose' || !c.room.fighting)) c.room.back(c);
       const why = serve(c, m); if (why) { if (why === 'serveur_plein') post(ws, { k: 'faute', why }); else fault(why); }
     });
   });
@@ -137,7 +144,7 @@ export const startServer = (o: Options = {}): Promise<Running> => {
       const quiet = (now - c.heard) / 1000;
       if (c.ws && c.room && !c.away && quiet > rules.silence) c.room.away(c);
       if (c.ws && quiet > rules.grace) c.ws.terminate();
-      if (!c.ws && !c.room && quiet > rules.grace) clients.delete(c.back);
+      if (!c.ws && !c.room && quiet > rules.grace) forget(c);
     }
     for (const r of rooms) r.step(dt);
   }, 50);
