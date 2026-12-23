@@ -29,6 +29,8 @@ const DIRS: readonly Dir[] = ['left', 'right', 'up', 'down'];
 /** Poses gardées : une par pas de simulation, soit une seconde pour les plus lentes réactions. */
 const SEEN = 64;
 const from = new THREE.Vector3(), to = new THREE.Vector3();
+/** Face à un archer : souffle gardé avant de courir, repos plus court que dans un duel d'armes. */
+const CHASE = { sprint: 25, rest: 14, back: 15, dash: 50, close: 0.9 };
 const BOWMAN = { near: 3.6, ideal: 7.5 };
 
 export class Brain {
@@ -68,11 +70,14 @@ export class Brain {
     this.feel();
     if (!f.alive || f.stun > 0) { this.reply = null; this.hold = 0; this.keep = 0; return; }
     this.brace(d); this.answer(dt, d);
-    if (f.breath.value < s.rest || f.breath.exhausted) this.spent = true; else if (f.breath.value > Math.min(90, s.rest + 38)) this.spent = false;
-    this.steps(dt, d, armed ? BOWMAN.ideal : this.spent ? reach + s.ring + 1.4 : this.next > this.clock && !this.chase ? reach + s.ring : reach - 0.45, p);
+    const chase = this.chase, rest = chase ? Math.min(s.rest, CHASE.rest) : s.rest;
+    if (f.breath.value < rest || f.breath.exhausted) this.spent = true; else if (f.breath.value > Math.min(90, s.rest + (chase ? CHASE.back : 38))) this.spent = false;
+    this.steps(dt, d, armed ? BOWMAN.ideal : this.spent && !chase ? reach + s.ring + 1.4 : this.next > this.clock && !chase ? reach + s.ring : reach - (chase ? CHASE.close : 0.45), p);
     this.fled = Math.max(0, this.fled - dt);
     if (this.twist >= 0) this.feint(dt);
     if (this.bash > 0) { this.shove(dt, d); return; }
+    // Au contact d'un archer, attendre la flèche suivante lui rend l'avantage : il frappe.
+    if (chase && d < reach + 0.2 && this.next <= this.clock && !f.breath.exhausted) { this.reply = null; if (this.keep > 0) { this.keep = 0; f.lower(); } }
     if (this.reply || this.keep > 0) return;
     if (armed && d > BOWMAN.near) this.archery(dt, d); else this.fence(d, reach, p);
     if (f.free && !f.guard.up) this.power(d, p);
@@ -155,14 +160,14 @@ export class Brain {
     // Pendant son geste, il suit sa cible plutôt que de reprendre ses distances.
     if (f.tell || f.swing.phase === 'windup' || f.swing.phase === 'active') f.forward = d > f.st.reach - 0.25 ? 1 : 0;
     if (p.anim === 'stagger' && f.st.hero !== 'sifa') f.forward = d > f.st.reach ? 1 : 0;
-    f.run = f.forward > 0 && gap > (this.chase ? 0.5 : 2.2) && !this.spent;
+    f.run = f.forward > 0 && gap > (this.chase ? 0.5 : 2.2) && !this.spent && (!this.chase || f.breath.value > CHASE.sprint || p.anim === 'draw');
     if ((this.orbitFor -= dt) <= 0) { this.orbitFor = this.between(0.9, 2.4); if (this.chance(0.45)) this.orbit = -this.orbit; }
     f.strafe = (gap < 1.6 && !this.chase) || away ? this.orbit * (away ? 0.7 : 1) : this.orbit * 0.3;
     // Dos au mur : il glisse de l'autre côté.
     if ((f.strafe || f.forward) && !f.dodging && Math.hypot(f.velocity.x, f.velocity.z) < 0.25 && this.orbitFor < 1.6 && !f.swing.busy) { this.orbit = -this.orbit; this.orbitFor = 2; }
     if (f.dodging || f.stun > 0) return;
     const pinned = away && f.st.hero === 'sifa' && d < 2.8 && !this.fled;
-    if (this.chase && d > 2.6 && d < 5 && this.saw.anim === 'draw' && this.chance(this.s.dodge * dt * 2.5)) f.dodge(this.orbit, 1);
+    if (this.chase && d > 2.6 && d < 5 && this.saw.anim === 'draw' && f.breath.value > CHASE.dash && this.chance(this.s.dodge * dt * 2.5)) f.dodge(this.orbit, 1);
     if (pinned && this.chance(this.s.dodge * dt * 2.5) && f.dodge(this.orbit, -0.8)) this.fled = 0.8;
   }
 

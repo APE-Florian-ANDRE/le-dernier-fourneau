@@ -12,8 +12,8 @@ export const RULES = {
 } as const;
 
 type Lean = Readonly<Partial<Record<'maxHp' | 'damage' | 'reach' | 'staminaRegen', number>>>;
-/** Forces égales entre bouclier et marteau : facteurs, 10 % au plus chacun, en duel seulement. Aucun ne touche au rythme ni au poids des coups. */
-const FIT: Readonly<Record<HeroId, Lean>> = { brenna: { maxHp: 1.1, damage: 1.1, reach: 1.05, staminaRegen: 1.1 }, oric: { maxHp: 0.9, damage: 0.9, reach: 0.95, staminaRegen: 0.9 }, sifa: {} };
+/** Forces égales entre les trois armes : facteurs, 10 % au plus chacun, en duel seulement. Aucun ne touche au rythme ni au poids des coups. */
+const FIT: Readonly<Record<HeroId, Lean>> = { brenna: { maxHp: 1.1, damage: 1.1, reach: 1.05, staminaRegen: 1.1 }, oric: { maxHp: 0.9, damage: 0.9, reach: 0.95, staminaRegen: 0.9 }, sifa: { maxHp: 0.95, damage: 0.95 } };
 /** Fiche de duel tirée des valeurs de base d'un héros. */
 export const fit = (st: HeroStats): HeroStats => {
   const k = FIT[st.hero];
