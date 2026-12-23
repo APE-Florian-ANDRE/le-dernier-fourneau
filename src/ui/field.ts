@@ -1,6 +1,6 @@
 /** Champs de l'arène en ligne, communs au salon et aux réglages. */
 import type { Settings } from '../core/types';
-import { cleanName, cleanServer } from '../game/profile';
+import { cleanName, cleanServer, HOUSE } from '../game/profile';
 import type { ScreenEnv } from './data';
 import { h } from './dom';
 
@@ -26,8 +26,8 @@ export const nameField = (env: ScreenEnv, note = 'Seize lettres au plus. C’est
   return f;
 };
 /** `done` : l'adresse vient d'être acceptée. */
-export const serverField = (env: ScreenEnv, done?: () => void): Field => field('Serveur de duels', 'wss:// par Internet, ws:// seulement chez vous. Vide : l’arène reste hors ligne.', {
-  value: env.ctx.settings.server, max: 200, hint: 'wss://exemple.fr',
+export const serverField = (env: ScreenEnv, done?: () => void): Field => field('Serveur de duels', `wss:// par Internet, ws:// seulement chez vous. ${HOUSE ? 'Vide : celui du jeu.' : 'Vide : l’arène reste hors ligne.'}`, {
+  value: env.ctx.settings.server, max: 200, hint: HOUSE || 'wss://exemple.fr',
   save: (v) => {
     const s = cleanServer(v);
     if (v.trim() && !s) return 'Cette adresse ne se lit pas. Elle commence par wss:// ou ws://.';

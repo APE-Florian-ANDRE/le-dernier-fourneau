@@ -1,6 +1,6 @@
 /** Export et import : rien ne remplace une partie sans vérification ni copie. */
 import { describe, expect, it, vi } from 'vitest';
-import { cleanSave, defaultProfile, defaultVillage, exportSave, FORMER_KEY, formerSave, loadSave, readSave, replaceSave, SAVE_KEY, writeSave, type SaveData } from '../src/game/profile';
+import { cleanSave, cleanSettings, defaultProfile, defaultVillage, exportSave, FORMER_KEY, formerSave, loadSave, readSave, replaceSave, SAVE_KEY, serverOf, writeSave, type SaveData } from '../src/game/profile';
 import { MemoryStore } from './aide';
 
 const save = (gold: number, nightsWon = 2): SaveData => { const profile = defaultProfile(); Object.assign(profile, { gold, nightsWon }); return { profile, village: defaultVillage() }; };
@@ -44,4 +44,9 @@ describe('remplacement', () => {
     }
     expect(replaceSave(null, save(1))).toBe(false);
   });
+});
+
+it('serveur : celui du joueur passe avant celui du jeu, qui n’entre jamais dans la sauvegarde', () => {
+  expect(serverOf({ server: '' }, 'wss://jeu.fr')).toBe('wss://jeu.fr'); expect(serverOf({ server: 'ws://localhost:8790' }, 'wss://jeu.fr')).toBe('ws://localhost:8790');
+  expect(cleanSettings({}).server).toBe('');
 });

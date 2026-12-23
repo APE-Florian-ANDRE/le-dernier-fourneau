@@ -50,6 +50,12 @@ location / {
 
 Lancez alors le serveur avec `MANDATAIRE=1`. Sans cette variable, tous les joueurs semblent venir du proxy et le plafond par adresse les bloque vite. Ne la mettez pas sans proxy : chacun pourrait annoncer l’adresse de son choix. Avec plusieurs proxys en chaîne, c’est l’adresse du dernier relais qui compte ; montez `PAR_ADRESSE`. Le proxy tient peut-être son propre journal d’adresses : à couper là-bas si vous n’en voulez pas.
 
+### Le plus court : Render
+
+`render.yaml`, à la racine, décrit le service. Sur Render : New, Blueprint, choisir ce dépôt, valider. Vérification : `https://<nom>.onrender.com/sante`. L’adresse à donner au jeu est `wss://<nom>.onrender.com`.
+
+Pour l’intégrer aux applications, créez la variable `SERVEUR_DUELS` dans GitHub (Settings, Secrets and variables, Actions, Variables) : les prochaines constructions l’utilisent, et les joueurs n’ont rien à entrer. Sur votre machine : `VITE_SERVEUR=wss://… npm run mac`.
+
 Avec Docker, depuis la racine du projet :
 
 ```sh

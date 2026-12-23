@@ -1,4 +1,5 @@
 /** L'arène, à un contre un : manches, coups échangés par le lien, bilan. Le lien vient de l'ordinateur (src/duel) ou d'Internet (src/net) ; ce mode ne fait pas la différence. */
+import { serverOf } from '../game/profile';
 import * as THREE from 'three';
 import { DUEL, type DuelHit, type DuelLink, type DuelReport, type NetFault, type NetState, type ToClient } from '../core/duel';
 import type { HeroId, HeroStats } from '../core/types';
@@ -33,7 +34,7 @@ export class DuelMode implements GameMode<DuelOrder> {
     const { ctx, progress, lock } = host;
     this.mirror = new Mirror(ctx);
     this.desk = new ArenaDesk({
-      profile: () => progress.profile, me: () => ({ hero: progress.profile.hero, name: ctx.settings.name, server: ctx.settings.server }), rng: () => ctx.rng(), busy: () => host.busy,
+      profile: () => progress.profile, me: () => ({ hero: progress.profile.hero, name: ctx.settings.name, server: serverOf(ctx.settings) }), rng: () => ctx.rng(), busy: () => host.busy,
       net: async () => (await import('../net')).createLink,
       start: (o) => { void this.depart(o); },
       // En ligne, l'autre peut refuser : la souris n'est reprise qu'à la nouvelle manche.

@@ -1,0 +1,14 @@
+# Serveur des duels chez Render : New, Blueprint, choisir ce dépôt. Le certificat (wss://) est fourni.
+services:
+  - type: web
+    name: fourneau-duels
+    runtime: docker
+    dockerfilePath: ./server/Dockerfile
+    dockerContext: .
+    plan: free
+    numInstances: 1
+    healthCheckPath: /sante
+    envVars:
+      - { key: MANDATAIRE, value: "1" }
+      # Derrière plusieurs relais, beaucoup de joueurs paraissent venir de la même adresse.
+      - { key: PAR_ADRESSE, value: "200" }

@@ -7,6 +7,8 @@ on:
     inputs:
       mac: { description: Essayer aussi le Mac, type: boolean, default: false }
 permissions: { contents: read }
+# Variable du dépôt : l'adresse wss:// du serveur des duels, intégrée au jeu. Absente, chaque joueur entre la sienne.
+env: { VITE_SERVEUR: "${{ vars.SERVEUR_DUELS }}" }
 jobs:
   windows:
     runs-on: windows-latest
