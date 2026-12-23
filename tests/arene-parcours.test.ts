@@ -12,7 +12,7 @@ vi.mock('../src/world', () => ({
   createRenderer: () => ({ renderer: { domElement: new EventTarget(), compileAsync: async () => undefined, getRenderTarget: () => null, setRenderTarget: () => undefined, renderLists: { dispose: () => undefined } }, render: () => undefined, resize: () => undefined, applySettings: () => undefined }),
   createLevel: async (id: 'arene' | 'village') => ({ ...flatLevel(9), id, spawn: { position: new THREE.Vector3(0, 0, 5), yaw: 0 } }),
 }));
-vi.mock('../src/fx', () => ({ createFx: () => ({ update: () => undefined, clear: () => undefined }) }));
+vi.mock('../src/fx', () => ({ createFx: () => ({ dress() {}, update: () => undefined, clear: () => undefined }) }));
 vi.mock('../src/audio', () => ({ createAudio: () => ({ unlock: () => undefined, setMood: () => undefined, update: () => undefined, applySettings: () => undefined }) }));
 vi.mock('../src/ui', () => ({
   createUi: (_r: unknown, _c: unknown, _p: unknown, actions: GameActions): Ui => {

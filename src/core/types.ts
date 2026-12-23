@@ -281,5 +281,5 @@ export interface Ui {
   setLoading(k: number | null): void;
   update(dt: number): void;
 }
-export interface Fx { update(dt: number, time: number): void; clear(): void }
+export interface Fx { update(dt: number, time: number): void; clear(): void; /** Pose sur l'arme tenue sa matière de combat, avant la première image. */ dress(): void }
 export interface Audio { unlock(): void; setMood(m: 'silence' | 'village' | 'calm' | 'combat' | 'boss' | 'dawn'): void; update(dt: number): void; applySettings(): void }

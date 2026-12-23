@@ -24,14 +24,17 @@ export interface FirstLook { dress(): void; draw(): void }
 /** Montre tout, même hors champ ou caché, et rend de quoi tout remettre. Les lampes gardent leur état : en changer le nombre
  * demanderait d'autres programmes que ceux du jeu. */
 export function reveal(scene: THREE.Object3D): () => void {
-  const was: [THREE.Object3D, boolean, boolean][] = [];
+  const was: [THREE.Object3D, boolean, boolean][] = [], empty: THREE.InstancedMesh[] = [];
   const walk = (o: THREE.Object3D, shown: boolean): void => {
     was.push([o, o.visible, o.frustumCulled]); shown &&= o.visible;
     o.visible = (o as THREE.Light).isLight ? shown : true; o.frustumCulled = false;
+    // Une série vide ne se dessine pas du tout : un exemplaire suffit à la préparer.
+    const lot = o as THREE.InstancedMesh;
+    if (lot.isInstancedMesh && lot.count === 0) { lot.count = 1; empty.push(lot); }
     for (const c of o.children) walk(c, shown);
   };
   walk(scene, true);
-  return () => { for (const [o, v, f] of was) { o.visible = v; o.frustumCulled = f; } };
+  return () => { for (const [o, v, f] of was) { o.visible = v; o.frustumCulled = f; } for (const lot of empty) lot.count = 0; };
 }
 
 export class Places {

@@ -76,7 +76,7 @@ export class Game implements GameHost {
     // La progression d'abord : elle recopie les réglages sauvegardés dans ctx.settings.
     this.progress = createGameProgress(ctx);
     this.gfx = createRenderer(app, settings);
-    this.places = new Places(ctx, assets, this.gfx.renderer, { dress: () => this.player.setHero(this.progress.profile.hero), draw: () => this.gfx.render(ctx.scene, ctx.camera, 0) });
+    this.places = new Places(ctx, assets, this.gfx.renderer, { dress: () => { this.player.setHero(this.progress.profile.hero); this.fx.dress(); }, draw: () => this.gfx.render(ctx.scene, ctx.camera, 0) });
     this.audio = createAudio(ctx);
     this.lock = new PointerLock(app, () => { if (this.ui.screen === 'play') this.pause(); });
     this.overlay = new Overlay(app, () => this.lock.insist());
