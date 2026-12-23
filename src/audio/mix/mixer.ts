@@ -1,6 +1,6 @@
 /** Console : bus, réverbérations, atténuation de la musique, limiteur, volumes. */
 import { clamp, mulberry32 } from '../../core/math';
-import type { Ctx } from '../../core/types';
+import type { Ctx, LevelId } from '../../core/types';
 import { MIX } from '../levels';
 import { impulseBuffer } from './impulse';
 
@@ -25,6 +25,7 @@ export class Mixer {
   private duckMusic: GainNode; private duckAmbience: GainNode; private musicVolume: GainNode; private master: GainNode; private gate: GainNode;
   private village: AudioBuffer; private outside: AudioBuffer;
   private duckUntil = 0; private duckDepth = 1; private inVillage = false; private inside = -1;
+  private pit: AudioBuffer | null = null; private inPit = false;
 
   constructor(readonly ac: AudioContext, private ctx: Pick<Ctx, 'settings'>) {
     const gain = (v: number, to?: AudioNode) => { const g = ac.createGain(); g.gain.value = v; if (to) g.connect(to); return g; };
@@ -64,12 +65,19 @@ export class Mixer {
     glide(this.master.gain, v(this.ctx.settings.volume), t);
     glide(this.musicVolume.gain, v(this.ctx.settings.music), t);
   }
+  /** L'arène a son propre écho, calculé la première fois qu'on y descend. */
+  enter(place: LevelId): void {
+    const on = place === 'arene'; if (on === this.inPit) return;
+    this.inPit = on; if (on) this.pit ??= impulseBuffer('arene', this.ac.sampleRate, mulberry32(0x0a2e));
+    this.openVerb.buffer = this.room();
+  }
+  private room(): AudioBuffer { return this.inPit && this.pit ? this.pit : this.inVillage ? this.village : this.outside; }
   /** 0 = plein air, 1 = sous la voûte. */
   setEnclosure(k: number, village: boolean): void {
     const t = this.ac.currentTime;
     if (village !== this.inVillage) {
       this.inVillage = village; this.inside = -1;
-      this.openVerb.buffer = village ? this.village : this.outside;
+      this.openVerb.buffer = this.room();
     }
     if (Math.abs(k - this.inside) < 0.02) return;
     this.inside = k;

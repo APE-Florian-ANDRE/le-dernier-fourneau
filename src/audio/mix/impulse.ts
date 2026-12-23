@@ -1,12 +1,14 @@
 /** Réponses de réverbération générées : halle de fonte, col ouvert, place du village. */
 import { Svf, type Rnd } from '../dsp/core';
 
-export type Space = 'hall' | 'outside' | 'village';
+export type Space = 'hall' | 'outside' | 'village' | 'arene';
 interface Spec { dur: number; low: number; high: number; pre: number; tail: number; early: number; span: number; slaps: readonly (readonly [number, number])[] }
 const SPECS: Record<Space, Spec> = {
   hall: { dur: 2.8, low: 2.6, high: 0.75, pre: 0.018, tail: 1, early: 16, span: 0.09, slaps: [] },
   // Dehors : presque pas de queue, mais les parois du col renvoient trois échos.
   outside: { dur: 2.2, low: 1.3, high: 0.4, pre: 0.03, tail: 0.22, early: 5, span: 0.05, slaps: [[0.31, 0.5], [0.52, 0.3], [0.88, 0.17]] },
+  // Un puits à ciel ouvert : le mur rond renvoie vite, puis tout s'échappe par le haut.
+  arene: { dur: 1.3, low: 1, high: 0.45, pre: 0.012, tail: 0.6, early: 14, span: 0.08, slaps: [[0.075, 0.55], [0.15, 0.28]] },
   village: { dur: 0.9, low: 0.7, high: 0.3, pre: 0.01, tail: 0.5, early: 9, span: 0.06, slaps: [[0.14, 0.2]] },
 };
 /** Remplit un canal. Chaque canal reçoit son propre aléa : l'image stéréo s'ouvre d'elle-même. */

@@ -16,10 +16,19 @@ export const HOUSES: readonly House[] = [
 export const SMITHY = { x: 14.2, z: -7.2, ry: toward(14.2, -7.2), w: 7, d: 5 };
 /** Mannequin d'armure : devant la forge, tourné vers l'arrivée (0 ; 16,5). De là, il se détache entre Maud et le mât des fanions (6,6 ; 6,4), qui le cacherait s'il restait dans l'axe du poteau. */
 export const MANNEQUIN = { x: 11.9, z: -3.1, ry: Math.atan2(-11.9, 16.5 + 3.1), reach: 1.6 };
-export const WAGON = { x: -11.4, z: 0.6, ry: 1.15 }, CHEST = { x: -9.3, z: -1, ry: 1.3 }, BOARD = { x: -4.6, z: -14.6, ry: 0.5 }, WELL = { x: 7.6, z: 9.8 };
+/** Râtelier d'armes à droite du mannequin, tourné comme lui vers l'arrivée : il dit de loin qu'ici l'on s'équipe. */
+export const RACK = { x: 13.4, z: -1.5, ry: Math.atan2(-13.4, 16.5 + 1.5) };
+/** Porche de la Fosse, entre deux maisons de l'ouest : `mouth` est l'endroit où l'on s'arrête, `half` la demi-largeur de la cage d'escalier. */
+export const PORCH = { x: -20.6, z: -1.6, ry: toward(-20.6, -1.6), w: 3.5, h: 3, depth: 3.9, half: 0.95, mouth: 1.15, reach: 2.3 };
+export const WAGON = { x: -11.8, z: 2.4, ry: 1.15 }, CHEST = { x: -9.3, z: -1, ry: 1.3 }, BOARD = { x: -4.6, z: -14.6, ry: 0.5 }, WELL = { x: 7.6, z: 9.8 };
 /** Repère local vers monde (rotation Y de three). */
 export function local(o: { x: number; z: number; ry: number }, lx: number, lz: number): [number, number] {
   const c = Math.cos(o.ry), s = Math.sin(o.ry); return [o.x + lx * c + lz * s, o.z - lx * s + lz * c];
+}
+/** Mailles du sol retirées sous le porche : l'escalier y descend. */
+export function stairwell(x: number, z: number): boolean {
+  const dx = x - PORCH.x, dz = z - PORCH.z, c = Math.cos(PORCH.ry), s = Math.sin(PORCH.ry), lx = dx * c - dz * s, lz = dx * s + dz * c;
+  return Math.abs(lx) < PORCH.half + 0.36 && lz < -0.35 && lz > -PORCH.depth + 0.3;
 }
 export const TREES: readonly (readonly [number, number, number])[] = (() => {
   const t: [number, number, number][] = [];
@@ -30,7 +39,7 @@ export const TREES: readonly (readonly [number, number, number])[] = (() => {
   }
   return t;
 })();
-export const INNER_TREES: readonly (readonly [number, number, number])[] = [[-25, -14.5, 1], [-15.8, -1.2, 0.72], [24.6, -3.4, 0.95], [22.6, 13, 1.1], [-24, 13.6, 1.05], [2.8, 24.6, 0.8], [18.5, -16.5, 0.9]];
+export const INNER_TREES: readonly (readonly [number, number, number])[] = [[-25, -14.5, 1], [-26.4, -4.9, 0.72], [24.6, -3.4, 0.95], [22.6, 13, 1.1], [-24, 13.6, 1.05], [2.8, 24.6, 0.8], [18.5, -16.5, 0.9]];
 export const BARRELS: readonly (readonly [number, number])[] = [[9.4, -9.9], [18.4, -2.2], [-15.6, 9.2], [-16.3, 9.8], [9.8, 15.2]];
 export const NPC_AT = {
   maud: [...local(SMITHY, -0.6, 3.5)] as [number, number], anselin: [...local(CHEST, 1.5, 0.35)] as [number, number], lise: [...local(BOARD, 1.75, 0.8)] as [number, number], tobin: [3.4, 5.1] as [number, number],
@@ -40,7 +49,7 @@ export function heightAt(x: number, z: number): number {
   const r = Math.hypot(x, z), rise = smooth(18, 29, -z) * Math.exp(-(x * x) / 60) * 1.1;
   return rise + (fbm3(x * 0.13, 7, z * 0.13, 3) - 0.35) * 0.55 * smooth(23.5, 28, r);
 }
-const PATHS: readonly (readonly [number, number, number, number, number])[] = [[0, 24, 0, 8, 1.7], [0, -5, 0, -30, 1.9], ...HOUSES.map((h) => { const [a, b] = local(h, 0, h.d / 2); return [a, b, a * 0.25, HEARTH.z + (b - HEARTH.z) * 0.25, 1.15] as const; }), [SMITHY.x, SMITHY.z, 3, 0, 2.4], [WAGON.x, WAGON.z, -3, 0, 2], [BOARD.x, BOARD.z, 0, -13, 1.6]];
+const PATHS: readonly (readonly [number, number, number, number, number])[] = [[0, 24, 0, 8, 1.7], [0, -5, 0, -30, 1.9], ...HOUSES.map((h) => { const [a, b] = local(h, 0, h.d / 2); return [a, b, a * 0.25, HEARTH.z + (b - HEARTH.z) * 0.25, 1.15] as const; }), [SMITHY.x, SMITHY.z, 3, 0, 2.4], [WAGON.x, WAGON.z, -3, 0, 2], [BOARD.x, BOARD.z, 0, -13, 1.6], [...local(PORCH, 0, 0.6), -4, 0, 1.7]];
 export function snowAt(x: number, z: number): number {
   let clear = 1 - smooth(7.5, 11, Math.hypot(x - HEARTH.x, z - HEARTH.z));
   for (const [ax, az, bx, bz, w] of PATHS) {
@@ -59,7 +68,8 @@ export function solids(): Solids {
   const { w, d, ry } = SMITHY, wall = (lx: number, lz: number, a: number, b: number, top: number) => { const [x, z] = local(SMITHY, lx, lz); s.box(x, z, a, b, ry, top); };
   wall(0, -d / 2, w + 0.4, 0.5, 4); wall(-w / 2, -0.6, 0.5, d - 1.2, 4); wall(w / 2, -0.6, 0.5, d - 1.2, 4); wall(1.7, -1.3, 2.2, 1.7, 4); wall(-w / 2, d / 2, 0.45, 0.45, 3.2); wall(w / 2, d / 2, 0.45, 0.45, 3.2);
   const [ax, az] = local(SMITHY, 0.9, 1.7); s.circle(ax, az, 0.5, 0.95);
-  s.circle(MANNEQUIN.x, MANNEQUIN.z, 0.34, 1.85);
+  s.circle(MANNEQUIN.x, MANNEQUIN.z, 0.34, 1.85); s.box(RACK.x, RACK.z, 1.5, 0.66, RACK.ry, 1.7);
+  { const [x, z] = local(PORCH, 0, -PORCH.depth / 2 + 0.05); s.box(x, z, PORCH.w, PORCH.depth, PORCH.ry, PORCH.h + 0.8); for (const [bx, bz] of PORCH_BANNERS) s.circle(bx, bz, 0.3, 3.4); }
   s.circle(HEARTH.x, HEARTH.z, 2.35, 1.2); s.circle(WELL.x, WELL.z, 1.25, 2.4);
   s.box(WAGON.x, WAGON.z, 1.9, 3, WAGON.ry, 1.6); s.box(CHEST.x, CHEST.z, 1.2, 0.8, CHEST.ry, 0.8); s.box(BOARD.x, BOARD.z, 2.4, 0.4, BOARD.ry, 2.6);
   s.box(PORTAL.x - 3.1, PORTAL.z, 1.8, 1.8, 0, 6); s.box(PORTAL.x + 3.1, PORTAL.z, 1.8, 1.8, 0, 6);
@@ -69,10 +79,11 @@ export function solids(): Solids {
   for (const [x, z] of BENCHES) s.box(x, z, 1.8, 0.45, benchTurn(x, z), 0.5);
   return s;
 }
+export const PORCH_BANNERS: readonly [number, number][] = [local(PORCH, -2.15, 0.42), local(PORCH, 2.15, 0.42)];
 export const BENCHES: readonly (readonly [number, number])[] = [[-3.6, 3.9], [4.4, -0.6], [-2.6, -2.4]];
 /** Seuils : la porte est décalée du côté opposé à la fenêtre, une maison sur deux. */
 export const doorstep = (i: number): [number, number] => { const h = HOUSES[i]!; return local(h, (i & 1 ? 1 : -1) * h.w * 0.12, h.d / 2 + 0.45); };
 /** Là où ont roulé les billes de Tobin : près du puits, de la charrette, d'un tonneau de la forge, du tableau et d'un sapin derrière l'arrivée ; toujours accessibles. Les indices de Tobin (villagers.ts) suivent cet ordre. */
-export const MARBLES_AT: readonly (readonly [number, number])[] = [[9.3, 10.6], [-13.1, 2.4], [16.9, -1.9], [-6.2, -14.9], [1.6, 23.2]];
+export const MARBLES_AT: readonly (readonly [number, number])[] = [[9.3, 10.6], [-13.5, 4.2], [16.9, -1.9], [-6.2, -14.9], [1.6, 23.2]];
 export const benchTurn = (x: number, z: number) => Math.atan2(HEARTH.x - x, HEARTH.z - z);
 export const spawn = new THREE.Vector3(0, 0, 16.5);

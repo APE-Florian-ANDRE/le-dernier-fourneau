@@ -10,12 +10,13 @@ interface Layer { src: AudioBufferSourceNode; tone: BiquadFilterNode; gain: Gain
 const PLACE = {
   forge: { wind: 0.5, windTone: 620, whistle: 0.1, rumble: 0.55, fire: 0.16 },
   village: { wind: 0.17, windTone: 420, whistle: 0.02, rumble: 0, fire: 0.1 },
-  arene: { wind: 0.22, windTone: 380, whistle: 0.03, rumble: 0.3, fire: 0.14 },
+  arene: { wind: 0.2, windTone: 380, whistle: 0.03, rumble: 0.9, fire: 0.13 },
   none: { wind: 0.2, windTone: 380, whistle: 0.02, rumble: 0.12, fire: 0 },
 };
 
 export class Ambience {
   private wind: Layer | null = null; private whistle: Layer | null = null; private rumble: Layer | null = null; private fire: Layer | null = null;
+  /** Rumeur du public : du souffle filtré dans la bande des voix, qui enfle et retombe. */ private murmur: Layer | null = null; private talk = 0.4; private talkTo = 0.5; private talkIn = 0;
   private gust = 0.4; private gustTo = 0.5; private gustIn = 0; private tick = 0; private bellows = 3; private hammer = 5; private strokes = 0;
   private forge = { x: 0, y: 2, z: -22 }; private anvil = { x: 30, y: 1, z: -12 }; private level: Level | null = null;
 
@@ -32,6 +33,7 @@ export class Ambience {
   }
   private enter(level: Level): void {
     this.level = level; this.bellows = 2.5; this.hammer = 4;
+    this.mix.enter(level.id); if (level.id === 'arene') { this.anvil.x = -46; this.anvil.y = 3; this.anvil.z = 30; }
     const g = level.gates.galerie?.[0];
     if (level.id === 'forge' && g) { this.forge.x = g.x; this.forge.y = g.y + 2; this.forge.z = g.z; }
     // Le marteau du village sonne derrière l'armurière, un peu plus loin qu'elle.
@@ -44,11 +46,14 @@ export class Ambience {
     this.whistle ??= this.layer('vent', 'bandpass', 900, 14, 1.13);
     this.rumble ??= this.layer('grondement', 'lowpass', 240, 0.5);
     this.fire ??= this.layer('feu', 'lowpass', 5000, 0.5);
+    const pit = level?.id === 'arene'; if (pit) this.murmur ??= this.layer('vent', 'bandpass', 480, 1.6, 1.7);
 
     // Rafales : cible nouvelle toutes les 2 à 7 secondes.
     this.gustIn -= dt;
     if (this.gustIn <= 0) { this.gustIn = this.voices.range(2, 7); this.gustTo = this.voices.chance(0.3) ? this.voices.range(0.7, 1) : this.voices.range(0.15, 0.6); }
     this.gust = damp(this.gust, this.gustTo, 0.7, dt);
+    if (pit && (this.talkIn -= dt) <= 0) { this.talkIn = this.voices.range(0.25, 0.9); this.talkTo = this.voices.range(0.2, 0.75); }
+    this.talk = damp(this.talk, this.talkTo, 4, dt);
     this.tick -= dt;
     if (this.tick <= 0) {
       this.tick = 0.12;
@@ -56,6 +61,7 @@ export class Ambience {
       if (this.wind) { glide(this.wind.gain.gain, p.wind * calm * (0.35 + g) * (0.25 + 0.75 * out), t, 0.25); glide(this.wind.tone.frequency, p.windTone * (0.5 + g * 1.6) * (0.35 + 0.65 * out), t, 0.25); }
       if (this.whistle) { glide(this.whistle.gain.gain, p.whistle * calm * g * g * 6 * out, t, 0.3); glide(this.whistle.tone.frequency, 520 + g * 620, t, 0.4); }
       if (this.rumble) glide(this.rumble.gain.gain, p.rumble * (0.3 + 0.7 * inside), t, 0.4);
+      if (this.murmur) { glide(this.murmur.gain.gain, pit ? 0.05 + this.talk * 0.12 : 0, t, 0.12); glide(this.murmur.tone.frequency, 400 + this.talk * 330, t, 0.15); }
       if (this.fire) glide(this.fire.gain.gain, p.fire * (level?.id === 'forge' ? inside : 1), t, 0.4);
     }
     if (!level) return;
