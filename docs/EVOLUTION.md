@@ -1,0 +1,149 @@
+# Le Dernier Fourneau : plan d'évolution
+
+Écrit le 23 décembre 2026. À relire à chaque version. La conception actuelle est dans `DESIGN.md`, ce fichier ne dit que la suite.
+
+## En bref
+
+Le jeu a un combat validé, un village, une arène et une version Mac et Windows. Il lui manque trois choses, dans cet ordre :
+
+1. **Des vrais joueurs.** L'équilibre vient surtout de robots, pas de séances de jeu.
+2. **De la variété de lieux.** Les cinq nuits se passent toutes sur la même terrasse.
+3. **Une raison de jouer à plusieurs.** Le duel en ligne existe, mais il n'est hébergé nulle part.
+
+**Recommandation : la version 1.1 d'abord (consolider et faire jouer), puis « La Descente » (1.2), un deuxième lieu sous la montagne.** Ne pas commencer par la coopération : c'est l'idée la plus attirante et la plus coûteuse.
+
+## Où en est le jeu
+
+| Domaine | Présent | Manque |
+|---|---|---|
+| Combat | 3 héros, 4 directions, parade, bourrade, élan, mises à mort | Un quatrième style de jeu |
+| Nuits | 5 nuits, serments, élites, veille sans fin | Un deuxième lieu, un deuxième chef |
+| Ennemis | 5 Sourds et Vorgar | Des ennemis qui obligent à jouer autrement |
+| Village | 4 personnages, quêtes, coffres, équipement | Un village qui change avec les victoires |
+| Arène | 6 champions, entraînement, duel par code | Serveur hébergé, classement, tournoi |
+| Accès | Couleurs contrastées, sang, secousses, balancement | Manette, touches au choix, anglais |
+| Technique | 636 tests, bancs de mesure, applications | Essai automatique à chaque envoi, signature, mises à jour |
+
+## Ce qui ne change pas
+
+- La caméra ne roule pas, ne zoome pas et ne tourne jamais seule.
+- Le poids des coups validé reste intact.
+- Les cinq nuits sans serment gardent leur difficulté. On ajoute à côté.
+- Tout ce qui se voit est modelé dans Blender. L'univers reste original.
+- Une nouveauté doit créer une décision en jeu. Un simple bonus de chiffres ne suffit pas.
+
+## Feuille de route
+
+Taille : **P** petite, **M** moyenne, **G** grande, comparées entre elles.
+
+### 1.1 « Mise au feu » : consolider et faire jouer
+
+| Chantier | Taille | Pourquoi |
+|---|---|---|
+| Séances avec 5 à 8 joueurs, nuits 1 à 3 puis arène | P | Tout le reste en dépend |
+| Lancer et corriger la version Windows | P | Elle n'a jamais été ouverte |
+| Héberger le serveur de duels en `wss://`, adresse déjà réglée | P | Sans lui, le duel en ligne demande un bricolage |
+| Manette, avec la direction du coup au stick droit | M | Beaucoup de joueurs PC l'attendent |
+| Touches au choix | P | Confort et accessibilité |
+| Carnet de fin de nuit : ce qui a tué, parades réussies, conseil | P | Aide à progresser |
+| Essai automatique et publication des applications à chaque étiquette | P | Évite les livraisons à la main |
+
+**Terminé quand** : 5 personnes sur 8 finissent la nuit 1 sans aide, et deux joueurs éloignés font un duel sans rien configurer.
+
+### 1.2 « La Descente » : un deuxième lieu
+
+Après Vorgar, la cloche sonne encore, plus bas. On descend dans les galeries de Haute-Fonte.
+
+| Chantier | Taille | Ce que ça change en jeu |
+|---|---|---|
+| Lieu « Les Galeries mortes » : couloirs, wagonnets, puits | G | Combat étroit, l'allonge et le recul comptent autrement |
+| La lumière comme ressource : braseros à rallumer | M | Avancer ou tenir la clarté |
+| **Le Porte-lanterne** : les Sourds proches sont plus vifs tant que sa lampe brûle | M | Une cible à choisir |
+| **Le Bouclier de fonte** : ne cède qu'à la bourrade ou de dos | M | Fait servir tous les gestes |
+| Trois nuits, puis **la Fondeuse**, chef qui coule du métal au sol | G | Un combat sur le placement, là où Vorgar teste la parade |
+
+**Terminé quand** : une nuit de galerie ne se gagne pas avec les mêmes réflexes que la terrasse, vérifié avec des joueurs.
+
+### 1.3 « Val-Tison se relève » : progression et récit
+
+| Chantier | Taille | Ce que ça change |
+|---|---|---|
+| Village qui se reconstruit : toits, étals, habitants de retour | M | Chaque victoire se voit |
+| Choix de quête avec une conséquence visible | M | Donne du poids aux personnages |
+| Arbre de maîtrise par héros, 6 à 8 nœuds qui changent un geste | M | Deux Brenna ne se jouent plus pareil |
+| Quatrième héros : **Ilse Morvane**, lance et chaîne, qui attire et tient à distance | G | Un style absent aujourd'hui |
+
+### 1.4 « La Fosse ouverte » : l'arène en société
+
+| Chantier | Taille | Remarque |
+|---|---|---|
+| Tournoi hors ligne : 4 combats, un bonus au choix entre deux | P | Réutilise presque tout l'existant |
+| Défi du jour : même nuit, mêmes tirages pour tous | P | Les tirages sont déjà reproductibles |
+| Recherche d'adversaire sans code | M | Utile seulement avec assez de joueurs |
+| Revoir un duel | M | Les poses sont déjà transmises |
+| Classement en ligne | G | Demande un serveur qui arbitre : aujourd'hui un client modifié peut tricher |
+
+### 2.0 À décider plus tard
+
+**Coopération à deux** : tenir la nuit ensemble. C'est la plus belle suite, et elle touche tout : ennemis à synchroniser, réanimation, difficulté, pause. À n'ouvrir que si le duel en ligne vit.
+
+## Axes d'exploration
+
+Des essais courts, jetables. Chacun répond à une question ; si la réponse est non, on arrête.
+
+| Essai | Question | On continue si |
+|---|---|---|
+| Ouïe : les Sourds n'entendent pas, mais sentent les vibrations du sol | Marcher doucement peut-il devenir une tactique ? | Les joueurs s'en servent sans qu'on leur dise |
+| Forge active : frapper soi-même son arme avant la nuit | Le rituel plaît-il encore à la dixième fois ? | On ne cherche pas à le passer |
+| Temps de la montagne : tempête, dégel, éboulement | Une même nuit devient-elle différente ? | Les choix de cartes changent |
+| Le poids du feu : le fourneau baisse si on le néglige | Défendre un objectif enrichit-il le combat ? | Plus de décisions, pas plus de stress |
+| Expédition : enchaîner trois lieux sans revenir au village | Une partie de 25 minutes tient-elle ? | On relance aussitôt |
+| Écran partagé en arène | Deux images tiennent-elles la fluidité ? | 60 images par seconde |
+
+## Petites nouveautés à fort effet
+
+Chacune est de taille P et peut se glisser entre deux chantiers.
+
+- Salle d'entraînement au village : choisir un Sourd et répéter sa parade.
+- Mode photo, caméra libre pendant la pause.
+- Carnet des Sourds : une page par ennemi, remplie en le combattant.
+- Apparences gagnées en arène, sans effet sur les chiffres.
+- Succès liés au style : une nuit sans esquive, dix parades de suite.
+- Musique du village qui s'étoffe à mesure qu'on gagne.
+- Traduction anglaise, à faire avant une page publique.
+
+## Technique
+
+| Sujet | Action | Quand |
+|---|---|---|
+| Fluidité | Fixer une machine modeste de référence et y tenir 60 images par seconde | 1.1 |
+| À-coups | Trouver l'image isolée de 0,2 s vue au début d'une nuit | 1.1 |
+| Équilibre | Garder les bancs, mais trancher avec des joueurs | Toujours |
+| Taille du code | Environ 21 600 lignes : pas de nouveau lieu sans partager le code des nuits | 1.2 |
+| Signature | Certificats Apple et Windows, payants, avant toute diffusion large | Avant la page publique |
+| Sauvegarde | Prévoir le passage d'une version à l'autre et le tester | Chaque version |
+| Mesures de jeu | Seulement avec accord du joueur, sans identité | 1.1 |
+
+## Équilibre : ce que l'on sait et ce que l'on ignore
+
+- Un robot **qui défend** gagne au moins 7 duels sur 10 contre les six champions, sauf Sifa contre Nielle, environ un sur deux.
+- Un robot **qui ne défend pas** perd toujours contre Gaspard et Hersande avec Brenna et Oric, et gagne environ un duel sur deux avec Sifa contre les trois derniers. L'arc reste donc l'arme la plus indulgente.
+- Pour Oric, Mahaut (17 victoires sur 20) est redevenue plus facile que Hersande (14 sur 20).
+- Le duel entre deux humains n'a jamais été mesuré. C'est la première chose à observer.
+
+## Risques
+
+| Risque | Parade |
+|---|---|
+| Ajouter sans fin et ne jamais montrer le jeu | Pas de 1.2 avant les séances de jeu |
+| Régler pour des robots | Un réglage d'équilibre se confirme avec trois joueurs |
+| Arène en ligne vide | Tournoi hors ligne et défi du jour avant la recherche d'adversaire |
+| Coût des modèles 3D | Partir des squelettes et des gestes existants |
+
+## Les cinq prochaines actions
+
+1. Ouvrir la version Windows sur un vrai PC et noter ce qui cloche.
+2. Faire jouer cinq personnes 20 minutes, sans les aider, et noter où elles bloquent.
+3. Choisir un hébergeur pour le serveur de duels.
+4. Ajouter la manette et les touches au choix.
+5. Prendre la décision sur « La Descente » avec ces retours en main.
