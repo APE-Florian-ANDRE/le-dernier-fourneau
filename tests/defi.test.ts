@@ -22,8 +22,8 @@ describe('serments', () => {
   it('chaque rang change la règle et la phrase, la ferveur s’additionne', () => {
     const all = Object.fromEntries(OATH_IDS.map((id) => [id, OATHS[id].max]));
     expect(heatOf(all)).toBe(MAX_HEAT); expect(MAX_HEAT).toBe(23);
-    expect(computeMods(all)).toMatchObject({ foeHp: 1.24, foeDamage: 1.36, foeSpeed: 1.12, windup: 0.86, count: 1.4, attackers: 1, eliteChance: 0.21, food: 0, heroHp: 0.76, respite: 0.44, gold: 2.61, xp: 1.46 });
-    expect(computeMods({ meute: 1, disette: 1 })).toMatchObject({ heat: 3, count: 1.2, attackers: 0, food: 0.5, gold: 1.21 });
+    expect(computeMods(all)).toMatchObject({ foeHp: 1.24, foeDamage: 1.36, foeSpeed: 1.1, windup: 0.88, count: 1.24, attackers: 1, eliteChance: 0.21, food: 0, heroHp: 0.84, healing: 0.8, stamina: 0.84, respite: 0.44, gold: 2.61, xp: 1.46 });
+    expect(computeMods({ meute: 1, disette: 1 })).toMatchObject({ heat: 3, count: 1.12, attackers: 0, food: 0.5, gold: 1.21 });
     for (const id of OATH_IDS) { const t = Array.from({ length: OATHS[id].max }, (_, i) => OATHS[id].text(i + 1)); expect(new Set(t).size).toBe(t.length); }
     expect(oathViews({})[0]).toMatchObject({ id: 'fonte', rank: 0, text: 'PV des Sourds +8 %.' });
   });
@@ -36,7 +36,7 @@ describe('serments', () => {
     p.profile.nightsWon = 1; p.setOath('fonte', 7); p.setOath('fragile', 1); p.setOath('hate', Number.NaN);
     expect(p.profile.oaths).toEqual({ fonte: 3, fragile: 1 }); expect(loadSave(store).profile.oaths).toEqual({ fonte: 3, fragile: 1 }); expect(p.mods()).toEqual(NEUTRAL);
     p.startRun('brenna'); const m = p.mods(); expect(m).toMatchObject({ heat: 4, foeHp: 1.24 }); expect(p.mods()).toBe(m);
-    expect(p.stats().maxHp).toBe(Math.round(HERO_BASE.brenna.maxHp * 0.88));
+    expect(p.stats().maxHp).toBe(Math.round(HERO_BASE.brenna.maxHp * 0.92));
     p.setOath('fonte', 0); expect(p.profile.oaths.fonte).toBe(3); p.endRun(false, 1);
     expect(p.mods()).toEqual(NEUTRAL); expect(p.stats().maxHp).toBe(HERO_BASE.brenna.maxHp); p.setOath('fonte', 0); expect(p.profile.oaths).toEqual({ fragile: 1 });
   });

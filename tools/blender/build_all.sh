@@ -13,8 +13,10 @@ for a in "$@"; do
 done
 if (( ! ${#ids} )); then
   ids=(w_epee w_bouclier fps_arms f_piocheur f_rodeur f_arbaletrier f_fouisseur f_enclume f_sonneur
+       d_brenna d_oric d_sifa
        w_marteau w_arc w_fleche w_dague w_javelot n_maud n_anselin n_lise n_tobin
        p_enclume p_coffre p_brasero p_soufflet p_tonneau p_charrette p_mannequin p_scorie p_miche
+       p_gradin p_banniere p_gong p_ratelier
        e_plaque e_fers e_hotte e_fanion)
 fi
 for m in "${ids[@]}"; do
@@ -23,8 +25,10 @@ for m in "${ids[@]}"; do
   case $m in
     f_*) frames=(--frames "Walk:.25;Attack_A:.3,.5;Attack_B:.5;Death:1") ;;
     n_*) frames=(--frames "Talk:.3") ;;
+    d_*) frames=(--frames "Walk:.25;Swing_Left:.32,.47;Guard_Up:0;Death:1") ;;
     fps_arms) frames=(--frames "Swing_Left:.3,.5;Block:.5;Bow_Draw:1" --fps --r w_epee --l w_bouclier) ;;
     p_soufflet) frames=(--frames "Souffle:.5") ;;
+    p_gong) frames=(--frames "Frappe:.1,.15") ;;
   esac
   ./run.sh "$m" "${fast[@]}" -- "${frames[@]}"
 done
