@@ -7,7 +7,7 @@ export const DUEL = {
   /** Manches gagnantes, durée d'une manche, compte à rebours, pause entre deux manches (secondes). */
   wins: 2, roundTime: 90, countdown: 3, pause: 4,
   /** États envoyés par seconde, et retard d'affichage de l'adversaire. */
-  rate: 20, delay: 0.1,
+  rate: 20, delay: 0.18,
   /** Silence après lequel l'adversaire est déclaré absent, et délai laissé pour revenir. */
   silence: 4, grace: 15,
 } as const;
