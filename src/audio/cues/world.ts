@@ -45,12 +45,15 @@ export function worldCues(k: Kit): { update(dt: number): void; dispose(): void }
     if (v) flights.push({ object: e.object, alive: e.alive, voice: v, dist: voices.distance(p) });
   }));
 
-  off.push(bus.on('arsenal:fire', ({ id, at, duration }) => {
+  off.push(bus.on('arsenal:fire', (e) => {
+    const { id, at, duration } = e, { mode } = e as { mode?: 'aspire' | 'forge' };
     if (id === 'braseros') {
       voices.play('embrasement', { at, gap: 0.12, max: 3 });
       voices.play('feu', { at, hold: Math.max(0.6, duration), fadeIn: 0.25, fadeOut: 0.6, prio: 1, gap: 0.1, max: 3 });
-    } else if (id === 'cor_de_brume') { voices.play('corne', { at, prio: 3, gain: 1.5, gap: 0.5, send: 0.9 }); mix.duck(0.6, 0.8, 0.8); }
-    else if (id === 'chaines') voices.play('chaine', { at, gap: 0.2, max: 2 });
+    } else if (mode === 'aspire') { voices.play('corne', { at, prio: 3, gain: 1, rate: 0.55, rateTo: 1.5, gap: 0.5, send: 1 }); mix.duck(0.5, 0.6, 0.5); }
+    else if (id === 'cor_de_brume') { voices.play('corne', { at, prio: 3, gain: 1.5, gap: 0.5, send: 0.9 }); mix.duck(0.6, 0.8, 0.8); }
+    else if (id === 'chaines') voices.play('chaine', mode ? { at, gap: 0.2, max: 2, rate: 1.2, gain: 1.5 } : { at, gap: 0.2, max: 2 });
+    else if (id === 'carreaux' && mode) voices.play('arbalete', { at, rate: 0.7, gain: 1.4, gap: 0, prio: 3, send: 0.6 });
     else if (id === 'arme_heros') voices.play('embrasement', { at, gain: 0.6, rate: 1.3, gap: 0.2 });
   }));
   off.push(bus.on('pickup', ({ what }) => {

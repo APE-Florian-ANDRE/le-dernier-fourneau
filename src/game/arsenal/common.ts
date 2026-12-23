@@ -30,8 +30,10 @@ export class ArsenalKit {
     return !foe.alive;
   }
 
-  fire(id: WeaponId, p: THREE.Vector3, radius: number, duration: number): void {
-    this.ctx.bus.emit('arsenal:fire', { id, at: p.clone(), radius, duration });
+  /** `mode` : variante d'une pièce unique, pour les effets et le son (`aspire` : l'onde rentre ; `forge` : version reforgée). */
+  fire(id: WeaponId, p: THREE.Vector3, radius: number, duration: number, mode?: 'aspire' | 'forge'): void {
+    const e = { id, at: p.clone(), radius, duration, mode };
+    this.ctx.bus.emit('arsenal:fire', e);
   }
 
   nearest(from: THREE.Vector3, range: number, skip: readonly Foe[], sight: boolean): Foe | null {

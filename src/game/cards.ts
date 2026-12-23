@@ -11,6 +11,9 @@ export const RECIPES: readonly Recipe[] = [
   { id: 'lame_mere_fonte', name: 'Lame de la Mère-Fonte', weapon: 'arme_heros', gift: 'poing', text: 'Vos coups s’enflamment : la chair touchée continue de brûler.' },
   { id: 'coulee_vive', name: 'Coulée vive', weapon: 'braseros', gift: 'coeur', text: 'Chaque brasero libère trois nappes de métal en fusion. Un Sourd qui y meurt vous rend 1 PV.' },
   { id: 'pluie_de_pointes', name: 'Pluie de pointes', weapon: 'javelots', gift: 'pas_leger', text: 'À chaque lancer, neuf javelots s’abattent sur le groupe le plus dense.' },
+  { id: 'cor_des_profondeurs', name: 'Cor des profondeurs', weapon: 'cor_de_brume', gift: 'souffle', text: 'L’onde attire d’abord les Sourds de loin, puis les rejette tous, terrifiés.' },
+  { id: 'ronde_de_fer', name: 'Ronde de fer', weapon: 'chaines', gift: 'cuir_bouilli', text: 'Les chaînes se resserrent, tournent plus vite et abattent les carreaux qui vous visent.' },
+  { id: 'tir_de_barrage', name: 'Tir de barrage', weapon: 'carreaux', gift: 'allonge', text: 'Les tireurs lâchent cinq carreaux d’un coup sur le Sourd que vous frappez.' },
 ];
 
 const HERO_WEAPON_NAME: Record<HeroId, string> = { brenna: 'Épée de la garde', oric: 'Marteau de forge', sifa: 'Arc du col' };

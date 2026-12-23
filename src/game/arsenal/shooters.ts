@@ -67,19 +67,26 @@ export class Javelins implements ArsenalWeapon {
 const BOLT: Record<'interval' | 'count' | 'damage' | 'pierce', Steps> = {
   interval: [2.7, 2.6, 2.5, 1.9, 1.8], count: [1, 1, 2, 2, 3], damage: [22, 29, 31, 35, 42], pierce: [1, 1, 1, 1, 2],
 };
+/** Tir de barrage : salve serrée sur la cible du héros ; ce qu'elle a en trop va à ses voisins. */
+const BARRAGE = { bolts: 5, damage: 1, memory: 4, aim: 24, spread: 4 } as const;
 const THREAT: Record<FoeKind, number> = { sonneur: 5, enclume: 5, arbaletrier: 4.5, fouisseur: 3, piocheur: 2, rodeur: 1.5 };
 
 export class RampartShooters implements ArsenalWeapon {
   private wait = 1.2; private turn = 0;
+  /** Dernier Sourd frappé par le héros, et temps pendant lequel il reste la cible. */
+  private marked: Foe | null = null; private hold = 0;
+  private readonly off: () => void;
   private readonly picked: Foe[] = [];
   private readonly pool: ProjectilePool;
   constructor(private readonly kit: ArsenalKit) {
-    this.pool = new ProjectilePool(kit, 'bolt', () => kit.ctx.assets.spawn('w_fleche').root, 14);
+    this.pool = new ProjectilePool(kit, 'bolt', () => kit.ctx.assets.spawn('w_fleche').root, 18);
+    this.off = kit.ctx.bus.on('foe:hit', (e) => { if (e.source === 'hero') { this.marked = e.foe; this.hold = BARRAGE.memory; } });
   }
-  update(dt: number, _time: number, level: number): number {
+  update(dt: number, _time: number, level: number, unique: boolean): number {
     const interval = at(BOLT.interval, level);
     this.wait -= dt;
-    if (this.wait <= 0) this.wait = this.shoot(level) ? interval : 0.3;
+    if (this.hold > 0) this.hold -= dt; else this.marked = null;
+    if (this.wait <= 0) this.wait = (unique ? this.barrage(level) : this.shoot(level)) ? interval : 0.3;
     this.pool.update(dt);
     return Math.min(1, Math.max(0, this.wait / interval));
   }
@@ -94,22 +101,55 @@ export class RampartShooters implements ArsenalWeapon {
     }
     return best;
   }
+  /** Celui que le héros frappe, sinon celui qu'il vise, sinon le plus dangereux. */
+  private chosen(): Foe | null {
+    if (this.marked?.alive) return this.marked;
+    const p = this.kit.ctx.player(), list = this.kit.ctx.foes().list, fx = -Math.sin(p.yaw), fz = -Math.cos(p.yaw);
+    let best: Foe | null = null, score = 0.9;
+    for (let i = 0; i < list.length; i++) {
+      const f = list[i] as Foe, dx = f.position.x - p.position.x, dz = f.position.z - p.position.z, d = Math.hypot(dx, dz);
+      if (!f.alive || d > BARRAGE.aim) continue;
+      const k = (dx * fx + dz * fz) / (d || 1);
+      if (k > score) { score = k; best = f; }
+    }
+    return best ?? this.target();
+  }
+  private barrage(level: number): boolean {
+    this.picked.length = 0;
+    let f = this.chosen(), left = f?.hp ?? 0;
+    if (!f) return false;
+    const damage = at(BOLT.damage, level) * BARRAGE.damage;
+    for (let n = 0; n < BARRAGE.bolts; n++) {
+      if (left <= 0) {
+        this.picked.push(f);
+        const next = this.kit.nearest(f.position, BARRAGE.spread, this.picked, false);
+        if (next) { f = next; left = f.hp; } else left = Infinity;
+      }
+      left -= damage * this.kit.damage;
+      this.loose(f, level, damage, n);
+      if (!n) this.kit.fire('carreaux', from, 0.5, 0.2, 'forge');
+    }
+    return true;
+  }
   private shoot(level: number): boolean {
-    const spawn = this.kit.ctx.level().spawn.position;
     this.picked.length = 0;
     for (let n = at(BOLT.count, level); n > 0; n--) {
       const f = this.target();
       if (!f) break;
       this.picked.push(f);
-      // Le trait plonge depuis le rempart, derrière le point de départ du héros ; assez raide pour passer les murets.
-      const a = Math.atan2(spawn.x - f.position.x, spawn.z - f.position.z) + ((this.turn++ % 3) - 1) * 0.35;
-      from.set(f.position.x + Math.sin(a) * 13, f.position.y + 10, f.position.z + Math.cos(a) * 13);
-      to.set(f.position.x, f.position.y + f.height * 0.6, f.position.z);
-      this.pool.launch(from, to, { damage: at(BOLT.damage, level), pierce: at(BOLT.pierce, level), speed: 38, force: 2.5 });
+      this.loose(f, level, at(BOLT.damage, level), 0);
       if (this.picked.length === 1) this.kit.fire('carreaux', from, 0.5, 0.2);
     }
     return this.picked.length > 0;
   }
-  clear(): void { this.wait = 1.2; this.pool.clear(); }
-  dispose(): void { this.pool.dispose(); }
+  /** Le trait plonge depuis le rempart, derrière le point de départ du héros ; assez raide pour passer les murets. `rank` : place dans la salve, chacun part d'un peu plus loin. */
+  private loose(f: Foe, level: number, damage: number, rank: number): void {
+    const spawn = this.kit.ctx.level().spawn.position, far = 1 + rank * 0.12;
+    const a = Math.atan2(spawn.x - f.position.x, spawn.z - f.position.z) + ((this.turn++ % 3) - 1) * 0.35;
+    from.set(f.position.x + Math.sin(a) * 13 * far, f.position.y + 10 * far, f.position.z + Math.cos(a) * 13 * far);
+    to.set(f.position.x, f.position.y + f.height * 0.6, f.position.z);
+    this.pool.launch(from, to, { damage, pierce: at(BOLT.pierce, level), speed: 38, force: 2.5, quiet: rank > 1 });
+  }
+  clear(): void { this.wait = 1.2; this.marked = null; this.pool.clear(); }
+  dispose(): void { this.off(); this.pool.dispose(); }
 }
