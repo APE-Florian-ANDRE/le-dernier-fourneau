@@ -38,7 +38,7 @@ describe('nom', () => {
 
 describe('titre et pause', () => {
   const env = (o: Partial<Profile>, mode: string | null = null, resume = vi.fn(), goArena = vi.fn()): ScreenEnv => ({
-    progress: { profile: { ...defaultProfile(), ...o }, run: { kills: 0, level: 1, weapons: [], gifts: [] }, quests: () => [] }, from: () => 'title', night: () => ({ on: false, vigil: false, held: false }), place: () => (mode ? 'arene' : 'village'),
+    progress: { profile: { ...defaultProfile(), ...o }, run: { kills: 0, level: 1, weapons: [], gifts: [] }, quests: () => [] }, from: () => 'title', night: () => ({ on: false, vigil: false, held: false }), drill: () => null, place: () => (mode ? 'arene' : 'village'),
     actions: { resume, arena: { state: () => ({ mode }) } }, goArena,
   }) as unknown as ScreenEnv;
   it('une quête acceptée ou un duel joué ouvre « Reprendre »', async () => {

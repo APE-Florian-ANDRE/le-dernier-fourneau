@@ -1,5 +1,5 @@
 """Images des écrans de chargement et de l'arène, rendues depuis les GLB du jeu (lecture seule) vers public/images/ecrans/*.webp.
-blender -b --python rendus.py -- [nuit] [village] [arene] [brenna] [oric] [sifa] [--fast] [--out=DOSSIER]"""
+blender -b --python rendus.py -- [nuit] [village] [arene] [brenna] [oric] [sifa] [rodeur] [piocheur] [arbaletrier] [fouisseur] [enclume] [sonneur] [--fast] [--out=DOSSIER]"""
 import math
 import os
 import random
@@ -326,5 +326,27 @@ def sifa():
     kit('sifa', [('w_arc', (.16, 0, .56), (0, math.radians(-14), 1.25)), ('w_dague', (-.20, -.16, .32), (0, math.radians(24), .3)), ('w_fleche', (-.02, -.08, .16), (0, math.radians(24), .2))])
 
 
+def sourd(kind, clip, k, turn=.45, fill=.94):
+    """Portrait en pied d'un Sourd pour le carnet, fond transparent."""
+    sc = scene((.42, .50, .62), .34, clear=True)
+    lo, hi = bounds(load('f_' + kind, (0, 0, 0), (0, 0, turn), clip, k))
+    mid, tall = (lo + hi) / 2, hi.z - lo.z
+    for at, watt, col, size in (((-1.6, -2.4, 1.3), 230, (1, .84, .66), 1.2), ((2.0, -1.5, .2), 70, (.70, .82, 1), 1.4), ((.6, 2.0, 1.1), 260, (1, .50, .20), .9)):
+        lamp(mid + Vector(at) * tall / 1.8, mid, watt * (tall / 1.8) ** 2, col, size)
+    camera(sc, mid + Vector((0, -7, .35)), mid, 60, (480, 600))
+    c = sc.camera.data
+    c.sensor_fit, c.sensor_height, c.sensor_width = 'VERTICAL', 30, 24
+    # Les boîtes des modèles animés sont larges : on cadre sur la silhouette, pas sur elles.
+    dg = bpy.context.evaluated_depsgraph_get()
+    pts = [o.matrix_world @ v.co for o in bpy.data.objects if o.type == 'MESH' for v in o.evaluated_get(dg).data.vertices]
+    x0, x1, z0, z1 = min(q.x for q in pts), max(q.x for q in pts), min(q.z for q in pts), max(q.z for q in pts)
+    at = Vector(((x0 + x1) / 2, 0, (z0 + z1) / 2))
+    sc.camera.location = at + Vector((0, -7, .35))
+    look(sc.camera, at)
+    c.lens = 7 * fill * min(30 / (z1 - z0), 24 / (x1 - x0))
+    shoot(sc, 'sourd_' + kind)
+
+
+SOURDS = dict(rodeur=('Walk', .3), piocheur=('Attack_A', .3), arbaletrier=('Attack_B', .35), fouisseur=('Run', .2), enclume=('Walk', .3), sonneur=('Walk', .3))
 for w in want:
-    globals()[w]()
+    sourd(w, *SOURDS[w]) if w in SOURDS else globals()[w]()

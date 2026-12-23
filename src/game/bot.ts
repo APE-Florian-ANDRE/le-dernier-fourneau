@@ -47,7 +47,7 @@ export class Bot {
   }
 
   step(dt: number): void {
-    if (!this.on || (this.game.phase !== 'night' && this.game.phase !== 'duel')) return;
+    if (!this.on || (this.game.phase !== 'night' && this.game.phase !== 'essai' && this.game.phase !== 'duel')) return;
     if (this.game.phase === 'duel' && !this.game.duel?.opponent?.open) { this.releaseAll(); return; }
     const p = this.game.ctx.player();
     if (!p.alive) { this.releaseAll(); return; }

@@ -79,6 +79,9 @@ export class NightMode implements GameMode<NightSpec> {
     this.offer(false);
   }
 
+  /** L'exercice emprunte la population : il la rend vide, butin compris. */
+  tidy(): void { this.foes.clear(); this.pickups?.clear(); }
+
   step(dt: number, time: number): void {
     this.director.update(dt, time);
     this.foes.update(dt, time);

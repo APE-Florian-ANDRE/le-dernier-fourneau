@@ -6,6 +6,8 @@
 .lf .hud:not(.is-night, .is-duel) :is(.vitals, .kit, .reticle, .chevrons, .numbers, .edge, .combo, .guide), .lf .hud:not(.is-night) :is(.fame, .wave, .boss, .warns, .marks, .quests, .wave-call), .lf .hud:not(.is-duel) .duel { display: none; }
 .lf .hud:is(.is-night, .is-duel) :is(.purse-h, .errands), .lf .hud.is-duel .kit-c { display: none; }
 
+.lf .hud.is-drill :is(.fame, .kit-c, .purse, .quests, .wave-call) { display: none; }
+
 /* Jauges : auge de fonte, contenu en scaleX */
 .lf .bar { position: relative; overflow: hidden; border: .13rem solid var(--iron-4); background: #0a0807; box-shadow: 0 0 0 .1rem #0a0807; }
 .lf .bar i { position: absolute; }
