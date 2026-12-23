@@ -1,10 +1,10 @@
-/** Flèches ambre : d'où viendra la prochaine vague ; et, au répit, la touche qui l'appelle. */
+/** Flèches ambre : d'où viendra la prochaine vague ; et la touche qui fait venir la suite. */
 import * as THREE from 'three';
 import type { Ctx } from '../../core/types';
 import { FlagCell, h, markup, TextCell } from '../dom';
 import { GATES } from '../names';
 import type { Projector } from './project';
-import { callLabel } from './texts';
+import { callLabel, NEXT_LABEL } from './texts';
 
 const MAX = 6;
 /** Deux points d'arrivée plus proches que cela partagent une flèche. */
@@ -55,21 +55,27 @@ export class WaveArrows {
   }
 }
 
-/** Un répit trop court annonce aussitôt la suite : sans ce délai, la ligne clignoterait. */
-const CALL_AFTER = 0.3;
+/** Un répit trop court annonce aussitôt la suite : sans ce délai, la ligne clignoterait. En vague, il faut un vrai calme. */
+const CALL_AFTER = 0.3, NEXT_AFTER = 1;
 
-/** « G : appeler la vague », du début du répit à l'annonce. */
+/** « G : appeler la vague », du début du répit à l'annonce ; « G : faire venir la suite », quand la vague s'éclaircit. */
 export class CallHint {
   readonly el = h('div', { class: 'wave-call' });
-  private text = new TextCell(this.el); private on = new FlagCell(this.el, 'on');
-  private open = false; private age = 0;
+  private text = new TextCell(this.el); private on = new FlagCell(this.el, 'on'); private inWave = new FlagCell(this.el, 'in-wave');
+  private open: 'vague' | 'suite' | null = null; private age = 0;
   constructor(ctx: Ctx) {
     const b = ctx.bus, off = (): void => this.clear();
     b.on('wave:end', () => this.offer(true));
     b.on('wave:warn', off); b.on('wave:start', off); b.on('boss:start', off); b.on('night:dawn', off); b.on('player:death', off);
   }
   /** `paid` : faux pendant la mise en place d'ouverture. Appelé par le HUD au départ de la nuit, après sa remise à zéro. */
-  offer(paid: boolean): void { this.open = true; this.age = 0; this.text.set(callLabel(paid)); }
-  clear(): void { this.open = false; this.on.set(false); }
-  update(dt: number): void { if (this.open && (this.age += dt) >= CALL_AFTER) this.on.set(true); }
+  offer(paid: boolean): void { this.show('vague', callLabel(paid)); }
+  /** Appelé par le jeu, au changement seulement. Se taire ne touche pas à la ligne du répit. */
+  next(on: boolean): void { if (on) this.show('suite', NEXT_LABEL); else if (this.open === 'suite') this.clear(); }
+  clear(): void { this.open = null; this.on.set(false); }
+  update(dt: number): void { if (this.open && (this.age += dt) >= (this.open === 'suite' ? NEXT_AFTER : CALL_AFTER)) this.on.set(true); }
+  private show(what: 'vague' | 'suite', text: string): void {
+    this.open = what; this.age = 0;
+    this.on.set(false); this.inWave.set(what === 'suite'); this.text.set(text);
+  }
 }

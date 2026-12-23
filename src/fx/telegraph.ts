@@ -166,6 +166,8 @@ export class Telegraphs {
       this.touch(this.time, i);
     }
   }
+  /** Efface tout de suite l'annonce d'un Sourd, sans éclair blanc : autre chose montre déjà l'impact. */
+  drop(owner: number): void { for (let i = 0; i < SLOTS; i++) if (this.slots[i].on && this.slots[i].owner === owner) this.close(i); }
   private close(i: number): void {
     this.slots[i].on = false; this.slots[i].e = null;
     // Grille repliée : rien à dessiner, y compris dans les passes à matériau imposé.

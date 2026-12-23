@@ -124,6 +124,9 @@ export class Hud {
     if (id !== 'forge') { this.near = null; this.reset(); this.errands.refresh(); } else this.promptOn.set(false);
   }
 
+  /** La touche G ferait venir le groupe suivant de la vague. */
+  callNext(on: boolean): void { this.call.next(on); }
+
   update(dt: number): void {
     const night = this.place === 'forge';
     this.vitals.update(dt, night);

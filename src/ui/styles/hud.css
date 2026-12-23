@@ -49,7 +49,7 @@
 .lf .purse-h .shard { margin-left: .6rem; color: #b9c6cc; }
 .lf .purse-h:not(.has-shards) :is(.shard, .shard-n) { display: none; }
 /* Quêtes suivies, sous le compte des vagues */
-.lf .quests { right: 2rem; top: 5.6rem; width: 20rem; opacity: 0; transition: opacity .25s; }
+.lf .quests { right: 2rem; top: 6.2rem; width: 20rem; opacity: 0; transition: opacity .25s; }
 .lf .quests.on { opacity: 1; }
 .lf .quest { display: none; align-items: baseline; justify-content: flex-end; gap: .6rem; margin-top: .3rem; font-size: 1.02rem; font-weight: 500; text-align: right; color: #ded1bc; }
 .lf .quest.on { display: flex; }
@@ -59,6 +59,8 @@
 /* Au répit, à la place du compte des Sourds : il est alors vide */
 .lf .wave-call { right: 2rem; top: 3.55rem; font-size: 1.05rem; font-weight: 500; color: #ded1bc; white-space: nowrap; opacity: 0; transition: opacity .2s; }
 .lf .wave-call.on { opacity: 1; }
+/* En pleine vague, sous ce compte et au-dessus des quêtes */
+.lf .wave-call.in-wave { top: 4.95rem; }
 /* Au village, sous la bourse : à qui parler */
 .lf .errands { right: 2rem; top: 4.8rem; display: flex; flex-direction: column; align-items: flex-end; font-size: 1.05rem; font-weight: 500; line-height: 1.5; white-space: nowrap; color: var(--bone); }
 .lf .errand { display: none; }

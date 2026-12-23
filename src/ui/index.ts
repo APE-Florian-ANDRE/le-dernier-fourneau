@@ -58,7 +58,13 @@ export type { CardsData, ChestData, DialogData, GearData, NightsData, ReportData
 const OVER: ReadonlySet<Screen> = new Set<Screen>(['settings', 'gear', 'journal']);
 const ORIGIN: ReadonlySet<Screen> = new Set<Screen>(['title', 'hero', 'nights', 'pause', 'report', 'shop', 'chest', 'settings', 'gear', 'journal']);
 
-export function createUi(root: HTMLElement, ctx: Ctx, progress: Progress, actions: GameActions): Ui {
+/** Le contrat Ui, plus ce que seule la boucle de jeu sait. */
+export interface GameUi extends Ui {
+  /** En pleine vague, la touche G ferait venir le groupe suivant. À appeler au changement seulement. */
+  callNext?(on: boolean): void;
+}
+
+export function createUi(root: HTMLElement, ctx: Ctx, progress: Progress, actions: GameActions): GameUi {
   let screen: Screen = 'title', view: ScreenView | null = null, lastData: unknown;
   /** La veille ne se quitte pas comme une nuit écrite, ni une nuit déjà tenue comme une nuit en cours. */
   let vigil = false, held = false;
@@ -128,7 +134,8 @@ export function createUi(root: HTMLElement, ctx: Ctx, progress: Progress, action
     quiet = false;
   }
 
-  const ui: Ui = {
+  const ui: GameUi = {
+    callNext: (on) => hud.callNext(on),
     get screen() { return screen; },
     show(s, data) {
       if (!OVER.has(s) || !(ORIGIN.has(screen) || s === 'settings')) trail = [];

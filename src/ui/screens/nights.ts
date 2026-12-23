@@ -1,12 +1,13 @@
 import type { OathView } from '../../core/types';
 import type { NightsData, ScreenEnv, ScreenView } from '../data';
-import { digit, heatOf, heatPays, isObj, recordPays } from '../data';
+import { dawnPay, digit, heatOf, heatPays, isObj, topDawn, type DawnPay } from '../data';
 import { clock, h, key } from '../dom';
 import { icon } from '../icons';
 import { NIGHT_TEXTS, VIGIL } from '../names';
 
 const ROMAN = ['', 'I', 'II', 'III', 'IV', 'V'];
-const shards = (n: number): string => `${n} éclat${n > 1 ? 's' : ''}`;
+/** « 30 éclats à l’aube, dont 21 de record », ou la forme courte s'il n'y a plus de record à battre. */
+const dawn = (d: DawnPay): string => `${d.total} éclat${d.total > 1 ? 's' : ''} à l’aube${d.record ? `, dont ${d.record} de record` : ''}`;
 
 export function nightsScreen(env: ScreenEnv, data: unknown): ScreenView {
   const prog = env.progress, p = prog.profile;
@@ -24,10 +25,10 @@ export function nightsScreen(env: ScreenEnv, data: unknown): ScreenView {
     const heat = sworn ? heatOf(prog.oaths()) : 0;
     rows = texts.map((t) => {
       const name = given?.find((x) => x.index === t.n)?.name ?? t.name, last = t.n === VIGIL.n;
-      const best = p.best[t.n], won = last ? p.bestVigil > 0 : t.n <= p.nightsWon, ok = open(t.n), held = p.heatBest[t.n] ?? 0, more = last ? 0 : recordPays(heat, held), gain = heatPays(heat, t.n).shards + more;
+      const best = p.best[t.n], won = last ? p.bestVigil > 0 : t.n <= p.nightsWon, ok = open(t.n), held = p.heatBest[t.n] ?? 0, gain = dawnPay(heat, t.n, held);
       const state = last ? (won ? `${p.bestVigil} vague${p.bestVigil > 1 ? 's' : ''} au mieux` : 'À veiller') : won ? (best ? `Tenue en ${clock(best)}` : 'Tenue') : ok ? 'À tenir' : `Tenez d’abord la nuit ${t.n - 1}`;
       // La veille paie à la vague : pas de gain connu d'avance.
-      const pay = !ok || last ? null : `${shards(gain)} à l’aube${more ? `, dont ${more} de record` : held ? `, ferveur record : ${held}` : ''}`;
+      const pay = !ok || last ? null : `${dawn(gain)}${!gain.record && held ? `, ferveur record : ${held}` : ''}`;
       return h('button', { class: `night${won ? ' won' : ''}${ok ? '' : ' locked'}`, type: 'button', 'aria-disabled': ok ? undefined : 'true', onclick: () => start(t.n) },
         h('span', { class: 'night-n' }, ok ? key(String(t.n)) : icon('lock')),
         h('span', { class: 'night-t' }, h('strong', null, name), h('span', null, ok ? t.text : 'Page encore scellée.')),
@@ -40,7 +41,7 @@ export function nightsScreen(env: ScreenEnv, data: unknown): ScreenView {
   /* ---------- les serments ---------- */
   const swear = h('button', { class: 'ink', type: 'button', onclick: () => setView(true) }, 'Serments', key('S'));
   const strip = h('div', { class: 'oa-strip' });
-  const pays = (heat: number): string => { const r = heatPays(heat); return `or +${r.gold} %, renommée +${r.xp} %, jusqu’à ${shards(r.shards)} à l’aube, selon la nuit`; };
+  const pays = (heat: number): string => { const r = heatPays(heat); return `or +${r.gold} %, renommée +${r.xp} %, jusqu’à ${dawn(topDawn(heat, p.nightsWon, p.heatBest))}`; };
   const paintStrip = (): void => {
     const on = sworn ? prog.oaths().filter((o) => o.rank > 0) : [], heat = heatOf(on);
     strip.replaceChildren(
@@ -82,7 +83,7 @@ export function nightsScreen(env: ScreenEnv, data: unknown): ScreenView {
   const clear = h('button', { class: 'ink', type: 'button', onclick: clearAll }, 'Tout lever', key('0'));
   const oaths = h('div', { class: 'oa-view', hidden: true }, table,
     h('div', { class: 'oa-sum' }, icon('heat'), total),
-    h('p', { class: 'oa-note' }, 'Battre votre record de ferveur sur une nuit rend 3 éclats de plus par point gagné. La veille sans fin paie ses éclats à la vague, dès la troisième.'));
+    h('p', { class: 'oa-note' }, 'Chaque nuit garde sa plus haute ferveur tenue : la dépasser rend 3 éclats de plus par point gagné. La veille sans fin paie ses éclats à la vague, dès la troisième.'));
 
   /* ---------- la page ---------- */
   const title = h('h1', null), sub = h('p', null);

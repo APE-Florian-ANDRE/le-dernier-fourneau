@@ -29,8 +29,13 @@ export const M = {
   flake: make(MODE.sprite, TILE.drop, 0.022, 0.012, 1.4, 6.5, 0.8, 3, 0, [0.85, 0.9, 0.97], 0.9),
   ember: make(MODE.sprite, TILE.glow, 0.05, 0.018, 0.9, -1.2, 1.5, 0, 1, [6, 1.9, 0.4], 1),
   flame: make(MODE.flame, TILE.flame, 0.5, 0.34, 1, -1.9, 0.62, 0, 0.72, [2.6, 1.2, 0.42], 0.9),
+  /** Éclatement d'un ardent : freinées net, les langues s'arrêtent au bord du rayon, plus hautes que le feu ordinaire. */
+  burstFlame: make(MODE.flame, TILE.flame, 1.05, 0.75, 10, -2.4, 0.56, 0, 0.62, [2.5, 1, 0.3], 0.95),
+  /** Tison projeté : lourd, il retombe et roule. */
+  brand: make(MODE.streak, TILE.glow, 0.035, 0.012, 0.6, 9.8, 1.1, 0.03, 1, [6, 1.7, 0.32], 1),
   bladeFlame: make(MODE.flame, TILE.flame, 0.13, 0.05, 1.5, -2.6, 0.24, 0, 0.8, [2.8, 1.3, 0.45], 0.8),
   smoke: make(MODE.sprite, TILE.puffB, 0.4, 1.5, 1, -0.75, 2, 0.35, 0, [0.09, 0.08, 0.08], 0.2),
+  soot: make(MODE.sprite, TILE.puffB, 0.7, 2.3, 1.5, -1.1, 2.4, 0.4, 0, [0.035, 0.03, 0.028], 0.5),
   /** Tailles unitaires : `size` vaut le diamètre en mètres. */
   fireBed: make(MODE.ground, TILE.embers, 1, 1, 1, 0, 1, 0, 0.75, [2.8, 1, 0.24], 0.9),
   scorch: make(MODE.ground, TILE.puffA, 0.25, 1, 1, 0, 0.7, 0, 0.9, [3, 1.1, 0.3], 0.5),
