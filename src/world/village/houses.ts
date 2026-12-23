@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { mulberry32 } from '../../core/math';
 import { archWall, boxGeo, cylGeo, Kit, place, roughen } from '../build/kit';
 import { boulder, cliff } from '../build/terrain';
-import { BENCHES, benchTurn, BOARD, heightAt, HEARTH, HOUSES, PORTAL, RING, SMITHY, WAGON, WELL, type House } from './plan';
+import { BENCHES, benchTurn, BOARD, heightAt, HEARTH, HOUSES, PORCH, PORTAL, RING, SMITHY, WAGON, WELL, type House } from './plan';
 
 function gable(d: number, h: number, t: number): THREE.BufferGeometry {
   const s = new THREE.Shape(); s.moveTo(-d / 2, 0); s.lineTo(d / 2, 0); s.lineTo(0, h); s.closePath(); return new THREE.ExtrudeGeometry(s, { depth: t, bevelEnabled: false });
@@ -104,14 +104,31 @@ function portal(k: Kit): void {
   for (const s of [-1, 1]) { k.box('moellons', 1.7, 5.4, 1.7, s * 3.1, 2.7, 0, 0, 0.08).box('dalles', 2, 0.35, 2, s * 3.1, 5.5, 0, 0, 0.03).box('dalles', 2.05, 0.7, 2.05, s * 3.1, 0.4, 0, 0, 0.04); k.add('fer', cylGeo(0.25, 0.42, 0.4, 12), place(s * 3.1, 5.9, 0)); }
   k.add('moellons', archWall(-3, 3, 6.3, 1, [{ x: 0, w: 4.4, spring: 2.6 }]), place(0, 0, -0.5)); k.voussoirs('dalles', { x: 0, w: 4.4, spring: 2.6 }, 1.25, 0.5, place(0, 0, 0)); k.box('dalles', 5, 0.35, 1.4, 0, 6.4, 0, 0, 0.04);
   for (const s of [-1, 1]) { const m = place(s * 2.15, 0.3, -0.7, s * 1.15); for (let i = 0; i < 5; i++) k.add('bois', boxGeo(0.4, 3.1 + Math.sin(i) * 0.1, 0.1), new THREE.Matrix4().multiplyMatrices(m, place(-s * (0.2 + i * 0.41), 1.6, 0))); for (const h of [0.7, 2.5]) k.add('fer', boxGeo(2, 0.13, 0.13), new THREE.Matrix4().multiplyMatrices(m, place(-s * 1, h, 0))); }
-  k.from(null); cliff(k, 'roche', [[34, -30.5], [4.6, -30.2], [6, -46]], { height: 9, back: 6, amp: 2, seed: 61, step: 1.2 }); cliff(k, 'roche', [[-6, -46], [-4.6, -30.2], [-34, -30.5]], { height: 10, back: 6, amp: 2, seed: 72, step: 1.2 });
+  k.from(null); 
+  // Deux épaules rocheuses, tournées vers la place ; l'angle est arrondi pour que la paroi ne se replie pas sur elle-même.
+  const right: [number, number][] = [[5.4, -46], ...Array.from({ length: 7 }, (_, i): [number, number] => { const a = (i / 6) * Math.PI / 2; return [12.4 - Math.cos(a) * 7, -37.2 + Math.sin(a) * 7]; }), [34, -30.5]];
+  cliff(k, 'roche', right, { height: 9, back: 3.4, amp: 1.4, seed: 61, step: 1.2 }); cliff(k, 'roche', right.map(([x, z]): [number, number] => [-x, z]).reverse(), { height: 10, back: 3.4, amp: 1.4, seed: 72, step: 1.2 });
 }
 function fence(k: Kit): void {
   k.area('cloture'); const n = 84, at = (i: number): [number, number, number] => { const a = (i / n) * Math.PI * 2, x = Math.sin(a) * (RING + 0.1), z = Math.cos(a) * (RING + 0.1); return [x, heightAt(x, z), z]; };
   for (let i = 0; i < n; i++) { const p = at(i), q = at(i + 1); if (Math.abs(p[0]) < 5 && p[2] < 0) continue; k.beam('rondins', [p[0], p[1] - 0.3, p[2]], [p[0], p[1] + 1.2, p[2]], 0.16, 0.16, true); if (i % 11 === 4 || (Math.abs(q[0]) < 5 && q[2] < 0)) continue; for (const h of [0.5, 0.95]) k.beam('rondins', [p[0], p[1] + h, p[2]], [q[0], q[1] + h + Math.sin(i) * 0.05, q[2]], 0.09, 0.09, true); }
   for (let i = 0; i < 9; i++) { const a = i * 0.71 + 0.4, x = Math.sin(a) * (RING + 1.4), z = Math.cos(a) * (RING + 1.4); if (Math.abs(x) > 6) boulder(k, 'roche', x, heightAt(x, z) + 0.2, z, 1 + (i % 3) * 0.3, i * 3.3); }
 }
-export function buildVillage(k: Kit): void { HOUSES.forEach((h, i) => buildHouse(k, h, i)); smithy(k); square(k); boardAndWagon(k); portal(k); fence(k); }
+/** Porche de la Fosse : une arche basse, un escalier qui plonge vers la lueur du métal. */
+function porch(k: Kit): void {
+  const { x, z, ry, w, h, depth, half } = PORCH, e = w / 2; k.area('porche').from(place(x, heightAt(x, z), z, ry));
+  k.add('moellons', archWall(-e, e, h, 0.6, [{ x: 0, w: half * 2, spring: 1.35 }]), place(0, 0, -0.6)); k.voussoirs('dalles', { x: 0, w: half * 2, spring: 1.35 }, 0.42, 0.34, place(0, 0, -0.14));
+  // Cage : joues, fond, plafond en pente, marches.
+  for (const s of [-1, 1]) k.box('moellons', e - half, h + 1.9, depth - 0.6, s * (half + e) / 2, h / 2 - 0.95, -0.55 - (depth - 0.6) / 2, 0, 0.04); k.box('moellons', w, h + 1.9, 0.4, 0, h / 2 - 0.95, -depth + 0.2, 0, 0.05);
+  for (let i = 0; i < 8; i++) k.box('dalles', half * 2, 0.2, 0.42, 0, -0.06 - i * 0.2, -0.36 - i * 0.38, 0, 0.012); k.box('braise', half * 2, 0.02, 0.5, 0, -1.66, -3.42); k.box('dalles', half * 2 + 0.3, 0.14, 0.75, 0, 0.03, 0.22, 0, 0.02);
+  // Toit bas à deux pans sous la neige, linteau peint d'étincelles de laiton.
+  const L = depth + 0.7, run = e + 0.35, p = 0.5, l = run / Math.cos(p); for (const s of [-1, 1]) { const g = place((s * run) / 2, h + 0.36, -depth / 2 + 0.1, 0, 0, -s * p); k.add('tavaillons', boxGeo(l, 0.12, L), g); k.add('neige', roughen(new THREE.BoxGeometry(l * 0.96, 0.24, L * 0.97, 6, 2, 12), 0.07, 0.9, 40 + s), place((s * run) / 2, h + 0.52, -depth / 2 + 0.1, 0, 0, -s * p)); k.beam('rondins', [0, h + 0.82, 0.22], [s * run, h + 0.82 - Math.tan(p) * run, 0.22], 0.17); }
+  { const s = new THREE.Shape(); s.moveTo(-e, 0); s.lineTo(e, 0); s.lineTo(0, e * Math.tan(p)); s.closePath(); k.add('bois', new THREE.ExtrudeGeometry(s, { depth: 0.12, bevelEnabled: false }), place(0, h - 0.12, -0.2)); }
+  k.add('laiton', new THREE.TorusGeometry(0.17, 0.026, 6, 24, 5).rotateZ(2.21), place(0, h + 0.27, -0.04)); for (const [a, b, r] of [[0, 0.17, 0.05], [-0.09, 0.32, 0.035], [0.09, 0.32, 0.035], [0, 0.44, 0.04]] as const) k.add('laiton', new THREE.OctahedronGeometry(r).scale(0.6, 1.2, 0.35), place(a, h + 0.24 + b * 0.85, -0.04));
+  for (const s of [-1, 1]) k.beam('fer', [s * 1.38, 2.2, 0], [s * 1.38, 2.2, 0.32], 0.045).box('lampe', 0.13, 0.2, 0.13, s * 1.38, 2, 0.3).box('fer', 0.2, 0.05, 0.2, s * 1.38, 2.13, 0.3);
+  k.from(null);
+}
+export function buildVillage(k: Kit): void { HOUSES.forEach((h, i) => buildHouse(k, h, i)); smithy(k); square(k); boardAndWagon(k); portal(k); porch(k); fence(k); }
 
 /** Sapin : tronc et jupes tombantes irrégulières ; la neige vient du matériau. */
 export function treeGeometry(seed: number): THREE.BufferGeometry {

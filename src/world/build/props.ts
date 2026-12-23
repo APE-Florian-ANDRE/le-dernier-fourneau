@@ -4,10 +4,11 @@ import type { Assets, ModelId, ModelInstance } from '../../core/types';
 import { boxGeo, cylGeo, Kit, place } from './kit';
 import type { Materials } from './materials';
 
-export type PropId = Extract<ModelId, `p_${string}`>;
+/** `p_ratelier` manque encore au contrat des modèles, comme ceux de balance.ts. */
+export type PropId = Extract<ModelId, `p_${string}`> | 'p_ratelier';
 export interface PropAt { x: number; y: number; z: number; ry?: number; scale?: number }
 /** Taille visée : [axe mesuré, mètres]. Le modèle garde ses proportions. */
-const FIT: Record<PropId, ['x' | 'y' | 'z', number]> = { p_enclume: ['y', 0.95], p_coffre: ['x', 1.1], p_brasero: ['y', 1.15], p_soufflet: ['y', 1.25], p_tonneau: ['y', 1.0], p_charrette: ['y', 1.5], p_mannequin: ['y', 1.85], p_gradin: ['y', 1.6], p_banniere: ['y', 2.8], p_gong: ['y', 2] };
+const FIT: Record<PropId, ['x' | 'y' | 'z', number]> = { p_enclume: ['y', 0.95], p_coffre: ['x', 1.1], p_brasero: ['y', 1.15], p_soufflet: ['y', 1.25], p_tonneau: ['y', 1.0], p_charrette: ['y', 1.5], p_mannequin: ['y', 1.85], p_gradin: ['y', 2.184], p_banniere: ['y', 3.416], p_gong: ['y', 2.531], p_ratelier: ['y', 1.673] };
 
 function fallback(id: PropId, kit: Kit): void {
   const ring = (r: number, y: number, t = 0.03) => { const g = new THREE.TorusGeometry(r, t, 6, 20); kit.add('fer', g, place(0, y, 0, 0, Math.PI / 2)); };
@@ -45,13 +46,29 @@ function fallback(id: PropId, kit: Kit): void {
   }
 }
 
+const FLAG = { value: 0 };
+/** Toile des bannières : elle seule flotte, jamais jusqu'au mât. La toile est devant (z > 0,06) et pend sous la vergue (y < 2,95). */
+function waving(src: THREE.Material): THREE.Material {
+  const m = src.clone();
+  m.onBeforeCompile = (s) => {
+    s.uniforms.uFlag = FLAG;
+    s.vertexShader = 'uniform float uFlag;\n' + s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+  #ifdef USE_INSTANCING
+    float fw = smoothstep(.055, .066, position.z) * step(.8, position.y) * clamp((2.95 - position.y) * .5, 0., 1.), fp = instanceMatrix[3].x + instanceMatrix[3].z * 1.7;
+    transformed.z += fw * (.09 + sin(uFlag * 1.5 + fp + position.y * 1.8) * .085 + sin(uFlag * 3.1 + fp * 2. + position.x * 5.) * .025);
+    transformed.x += fw * sin(uFlag * 1.1 + fp) * .035;
+  #endif`);
+  };
+  m.customProgramCacheKey = () => 'banniere'; return m;
+}
 const box = new THREE.Box3(), dim = new THREE.Vector3();
 export class Props {
-  readonly group = new THREE.Group(); private live: ModelInstance[] = []; private instanced: THREE.InstancedMesh[] = []; private owned: THREE.BufferGeometry[] = [];
+  readonly group = new THREE.Group(); private live: ModelInstance[] = []; private instanced: THREE.InstancedMesh[] = []; private owned: { dispose(): void }[] = [];
   constructor(private assets: Assets, private mats: Materials) {}
-  put(id: PropId, list: readonly PropAt[]): void {
-    if (!list.length) return;
-    const inst = this.assets.spawn(id);
+  /** Rend les modèles animés, que le lieu fait jouer ; les autres sont instanciés. */
+  put(id: PropId, list: readonly PropAt[]): ModelInstance[] {
+    const out: ModelInstance[] = []; if (!list.length) return out;
+    const inst = this.assets.spawn(id as ModelId);
     let root: THREE.Object3D = inst.root, scale = 1, dy = 0;
     if (inst.placeholder) { const kit = new Kit(), g = new THREE.Group(); fallback(id, kit); kit.build(g, this.mats); for (const m of kit.meshes) this.owned.push(m.geometry); root = g; }
     else { box.setFromObject(root).getSize(dim); const [axis, want] = FIT[id]; scale = dim[axis] > 0.01 ? want / dim[axis] : 1; dy = -box.min.y * scale; }
@@ -59,22 +76,24 @@ export class Props {
     // Un modèle animé (soufflet) garde ses os : il est cloné, pas instancié.
     if (!inst.placeholder && (skinned || inst.clips.length > 0) && list.length <= 6) {
       list.forEach((p, i) => {
-        const m = i ? this.assets.spawn(id) : inst; m.root.position.set(p.x, p.y + dy, p.z); m.root.rotation.y = p.ry ?? 0; m.root.scale.multiplyScalar(scale * (p.scale ?? 1));
+        const m = i ? this.assets.spawn(id as ModelId) : inst; m.root.position.set(p.x, p.y + dy, p.z); m.root.rotation.y = p.ry ?? 0; m.root.scale.multiplyScalar(scale * (p.scale ?? 1));
         if (id === 'p_soufflet' && m.clips.length) { m.play(m.clips[0].name, { fade: 0 }); this.live.push(m); }
-        this.group.add(m.root);
+        this.group.add(m.root); out.push(m);
       });
-      return;
+      return out;
     }
     root.updateMatrixWorld(true);
-    const one = new THREE.Matrix4(), s = new THREE.Vector3(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), v = new THREE.Vector3();
+    const wave = id === 'p_banniere' && !inst.placeholder, one = new THREE.Matrix4(), s = new THREE.Vector3(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), v = new THREE.Vector3();
     root.traverse((o) => {
       const src = o as THREE.Mesh; if (!src.isMesh) return;
-      const im = new THREE.InstancedMesh(src.geometry, src.material, list.length); im.castShadow = im.receiveShadow = true; im.name = id;
+      let mat = src.material; if (wave && !Array.isArray(mat)) { mat = waving(mat); this.owned.push(mat); }
+      const im = new THREE.InstancedMesh(src.geometry, mat, list.length); im.castShadow = im.receiveShadow = true; im.name = id;
       list.forEach((p, i) => { const k = scale * (p.scale ?? 1); one.compose(v.set(p.x, p.y + dy * (p.scale ?? 1), p.z), q.setFromAxisAngle(up, p.ry ?? 0), s.setScalar(k)).multiply(src.matrixWorld); im.setMatrixAt(i, one); });
       im.computeBoundingSphere(); this.instanced.push(im); this.group.add(im);
     });
+    return out;
   }
-  update(dt: number): void { for (const m of this.live) m.mixer.update(dt); }
+  update(dt: number): void { FLAG.value = (FLAG.value + dt) % 3600; for (const m of this.live) m.mixer.update(dt); }
   /** Les géométries des GLB appartiennent à la bibliothèque : seules les nôtres sont libérées. */
   dispose(): void { for (const m of this.instanced) m.dispose(); for (const g of this.owned) g.dispose(); for (const m of this.live) m.mixer.stopAllAction(); }
 }
