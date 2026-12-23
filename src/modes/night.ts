@@ -48,7 +48,7 @@ export class NightMode implements GameMode<NightSpec> {
     this.samples = BODIES.map((k) => new FoeBody(k, assets));
     for (const b of this.samples) extras.add(b.root);
     // Une matière instanciée a son propre programme : on la prépare sous la forme où les prises la dessinent.
-    for (const id of [SLAG_MODEL, LOAF_MODEL]) assets.spawn(id).root.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh) extras.add(new THREE.InstancedMesh(m.geometry, m.material, 1)); });
+    for (const id of [SLAG_MODEL, LOAF_MODEL] as const) assets.spawn(id).root.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh) extras.add(new THREE.InstancedMesh(m.geometry, m.material, 1)); });
     extras.add(haloSample());
     return extras;
   }

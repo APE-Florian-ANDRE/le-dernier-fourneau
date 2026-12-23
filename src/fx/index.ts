@@ -12,7 +12,6 @@ import { Telegraphs } from './telegraph';
 import { WeaponFx } from './weapon';
 
 /** Variante d'une pièce unique, posée par l'arsenal à côté du contrat. */
-const modeOf = (e: GameEvents['arsenal:fire'] & { mode?: string }): string | undefined => e.mode;
 
 export function createFx(ctx: Ctx): Fx & { dispose(): void } {
   const kit = new FxKit(ctx), blood = new Blood(kit), impacts = new Impacts(kit), fires = new Fires(kit);
@@ -95,8 +94,8 @@ export function createFx(ctx: Ctx): Fx & { dispose(): void } {
     bus.on('projectile', (e) => fires.track(e)),
     bus.on('arsenal:fire', (e) => {
       if (e.id === 'braseros') fires.open(e.at, e.radius, e.duration);
-      else if (e.id === 'chaines') { fires.chains(e.radius, e.duration); if (modeOf(e) === 'forge') impacts.ring(e.at, e.radius); }
-      else if (e.id === 'cor_de_brume') { if (modeOf(e) === 'aspire') impacts.inhale(e.at, e.radius, e.duration); else impacts.horn(e.at, e.radius); }
+      else if (e.id === 'chaines') { fires.chains(e.radius, e.duration); if (e.mode === 'forge') impacts.ring(e.at, e.radius); }
+      else if (e.id === 'cor_de_brume') { if (e.mode === 'aspire') impacts.inhale(e.at, e.radius, e.duration); else impacts.horn(e.at, e.radius); }
     }),
     // Arène : le fer salue le départ, les braises saluent qui l'emporte. Rien à hauteur d'yeux, rien sur la caméra.
     bus.on('duel:go', () => { impacts.ring(ctx.player().position, 1.6); const f = rival(); if (f) impacts.ring(f.position, 1.6); }),

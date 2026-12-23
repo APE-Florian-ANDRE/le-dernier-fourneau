@@ -67,7 +67,7 @@ export function commands(swap: boolean): Command[] {
     { keys: ['Z', 'Q', 'S', 'D'], what: 'Se déplacer (W, A, S, D sur un clavier QWERTY)' },
     { keys: ['Maj'], what: 'Courir' },
     { keys: [hit], what: 'Frapper, dans le sens du mouvement de souris' },
-    { keys: [`${hit} maintenu`], what: "Enchaîner les coups ; bander l'arc avec Sifa" },
+    { keys: [`${hit} maintenu`], what: 'Enchaîner les coups ; bander l’arc avec Sifa' },
     { keys: ['F', 'Clic molette'], what: 'Estoc' },
     { keys: [`${guard} maintenu`], what: 'Garder, du côté visé par la souris' },
     { keys: [guard, hit], what: 'Bourrade : repousser, garde levée' },
@@ -75,9 +75,10 @@ export function commands(swap: boolean): Command[] {
     { keys: ['C'], what: 'Sauter pendant la nuit' },
     { keys: ['E'], what: 'Compétence la nuit, interagir au village' },
     { keys: ['G'], what: 'Appeler la vague suivante pendant un répit' },
+    { keys: ['R'], what: 'Regarder son arme de près' },
     { keys: ['J'], what: 'Journal des quêtes, au village' },
     { keys: ['Échap'], what: 'Pause' },
     { keys: ['1', '2', '3'], what: 'Prendre une carte' },
-    { keys: ['R', 'B'], what: 'Relancer ou bannir des cartes' },
+    { keys: ['R', 'B'], what: 'Relancer ou bannir des cartes, quand elles sont à l’écran' },
   ];
 }

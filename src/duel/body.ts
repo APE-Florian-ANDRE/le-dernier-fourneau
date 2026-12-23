@@ -4,6 +4,7 @@ import { dropSkeletons } from '../core/assets';
 import type { DuelAnim, DuelPose } from '../core/duel';
 import { clamp, damp } from '../core/math';
 import type { Assets, Dir, DuelistClip, HeroId, HeroStats, ModelInstance } from '../core/types';
+import { bowFlex, NOCK, REST } from '../player/bowflex';
 import { wrap } from '../player/guard';
 import { BOW, MOVE, SHOVE, WEAPONS } from '../player/tuning';
 import { RULES } from './rules';
@@ -21,6 +22,9 @@ const SPARE: Readonly<Partial<Record<DuelistClip, readonly DuelistClip[]>>> = {
   Thrust: ['Swing_Down'], Guard_Left: ['Guard_Right', 'Guard_Up'], Guard_Right: ['Guard_Left', 'Guard_Up'], Guard_Down: ['Guard_Left', 'Guard_Up'], Guard_Up: ['Guard_Left', 'Guard_Right'],
   Parry: ['Guard_Up', 'Guard_Left'], Shove: ['Parry', 'Thrust'], Dodge: ['Side_L'], Skill: ['Swing_Down'], Salute: ['Idle'], Victory: ['Salute', 'Idle'], Defeat: ['Stagger', 'Idle'], Death: ['Defeat'], Stagger: ['Idle'], Bow_Draw: ['Guard_Left'], Bow_Release: ['Idle'],
 };
+/** Compétence de Sifa : la volée part à cet instant du geste. */
+const VOLLEY = 0.15;
+const TIP = new THREE.Vector3(0, 1, 0), aim = new THREE.Vector3();
 const cap = (d: Dir): 'Up' | 'Down' | 'Left' | 'Right' => (d === 'up' ? 'Up' : d === 'down' ? 'Down' : d === 'left' ? 'Left' : 'Right');
 const ARMS: Readonly<Record<HeroId, readonly ['w_epee' | 'w_marteau' | 'w_dague', 'w_bouclier' | 'w_arc' | null]>> = { brenna: ['w_epee', 'w_bouclier'], oric: ['w_marteau', null], sifa: ['w_dague', 'w_arc'] };
 
@@ -32,13 +36,21 @@ export class DuelBody {
   /** Ressorts de recul : avant, côté, torsion. */
   private rx = 0; private rz = 0; private ry = 0; private vx = 0; private vz = 0; private vy = 0;
 
+  /** Sifa : la dague s'efface quand la main droite tire la corde. */
+  private blade: THREE.Object3D | null = null; private shaft: THREE.Object3D | null = null; private flex: ((k: number) => void) | null = null; private pull = 0;
+
   constructor(readonly hero: HeroId, assets: Assets, private readonly st: HeroStats) {
     this.model = assets.spawn(`d_${hero}`); this.root = this.model.root; this.root.rotation.order = 'YXZ'; this.root.name = 'duelliste';
     this.names = new Set(this.model.clips.map((c) => c.name));
     if (this.model.placeholder) this.root.traverse((o) => { if ((o as THREE.Mesh).isMesh) { o.scale.set(0.62, 1.98, 0.42); o.position.y = 0.89; } });
     const [right, left] = ARMS[hero];
-    (this.model.bone('weapon_r') ?? this.socket(-0.38)).add(assets.spawn(right).root);
-    if (left) (this.model.bone('shield_l') ?? this.socket(0.38)).add(assets.spawn(left).root);
+    const main = assets.spawn(right).root, off = left ? assets.spawn(left).root : null;
+    (this.model.bone('weapon_r') ?? this.socket(-0.38)).add(main);
+    if (off) (this.model.bone('shield_l') ?? this.socket(0.38)).add(off);
+    if (off && left === 'w_arc') {
+      // La déformation se prépare avant d'encocher : la flèche, elle, ne plie pas.
+      this.blade = main; this.flex = bowFlex(off); this.shaft = assets.spawn('w_fleche').root; this.shaft.visible = false; off.add(this.shaft);
+    }
     // Un seul corps à l'écran : le tri par volume, faux dès que les os bougent, n'épargnerait rien.
     this.root.traverse((o) => { o.frustumCulled = false; });
   }
@@ -47,7 +59,7 @@ export class DuelBody {
 
   reset(): void {
     this.model.mixer.stopAllAction(); this.anim = this.clip = ''; this.rate = 1; this.age = this.fall = this.veer = this.veerTo = this.stride = 0;
-    this.rx = this.rz = this.ry = this.vx = this.vz = this.vy = 0; this.root.visible = true;
+    this.rx = this.rz = this.ry = this.vx = this.vz = this.vy = 0; this.root.visible = true; this.pull = 0; this.flex?.(0);
   }
   /** Le meilleur clip disponible ; '' s'il n'y en a aucun. */
   find(want: DuelistClip): string { return this.names.has(want) ? want : SPARE[want]?.find((c) => this.names.has(c)) ?? (this.names.has('Idle') ? 'Idle' : ''); }
@@ -90,6 +102,17 @@ export class DuelBody {
       case 'dead': this.play('Death', false, 0, 0.06);
     }
   }
+  /** Corde, flèche encochée et dague suivent le geste. */
+  private string(dt: number, p: DuelPose): void {
+    if (!this.flex || !this.shaft || !this.blade) return;
+    const drawing = p.anim === 'draw', volley = p.anim === 'skill' && this.age < VOLLEY;
+    this.blade.visible = !drawing && p.anim !== 'loose' && p.anim !== 'skill';
+    this.shaft.visible = drawing || volley;
+    // La corde suit la main ; lâchée, elle revient d'un coup.
+    this.pull = drawing ? damp(this.pull, clamp(p.draw, 0, 1), 18, dt) : volley ? this.age / VOLLEY : damp(this.pull, 0, 45, dt);
+    this.flex(this.pull);
+    if (this.shaft.visible) { this.shaft.position.set(0, NOCK.y, NOCK.rest + NOCK.draw * this.pull); this.shaft.quaternion.setFromUnitVectors(TIP, aim.subVectors(REST, this.shaft.position).normalize()); }
+  }
   private walk(p: DuelPose, heading: number): void {
     const v = Math.hypot(p.vx, p.vz);
     if (v < 0.35) { this.veerTo = 0; this.play('Idle', true, 0, 0.18); return; }
@@ -111,6 +134,7 @@ export class DuelBody {
       this.vx += (-150 * this.rx - 15 * this.vx) * h; this.rx += this.vx * h; this.vz += (-150 * this.rz - 15 * this.vz) * h; this.rz += this.vz * h; this.vy += (-110 * this.ry - 13 * this.vy) * h; this.ry += this.vy * h;
     }
     this.veer = damp(this.veer, this.veerTo, 7, dt);
+    this.string(dt, p);
     let pitch = this.rx, roll = this.rz, twist = this.ry, y = 0;
     if (this.bare || !this.clip) [pitch, roll, twist, y] = this.mime(dt, p, pitch, roll, twist);
     const r = this.root;

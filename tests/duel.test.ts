@@ -117,6 +117,16 @@ function bout(h1: HeroId, s1: Style, h2: HeroId, s2: Style, seed: number): numbe
   for (let t = 0; t < DUEL.roundTime && a.alive && b.alive; t += STEP) { x.watch(b.read(t)); y.watch(a.read(t)); x.think(STEP); y.think(STEP); a.update(STEP, b.read(t)); b.update(STEP, a.read(t)); }
   return a.hp / a.st.maxHp > b.hp / b.st.maxHp ? 1 : 0;
 }
+describe('l’arc de Sifa, vu d’en face', () => {
+  it('la dague s’efface quand la corde se tend, la flèche part avec elle', async () => {
+    const { ctx } = fakeWorld(), { realModels } = await import('./modeles'); await realModels(ctx, ['d_sifa', 'w_dague', 'w_arc', 'w_fleche']); const b = new DuelBody('sifa', ctx.assets, duelSheet('sifa')), p = { ...newPose(), hp: 180, maxHp: 180 };
+    const hand = b.model.bone('weapon_r')!.children.at(-1)!, bow = b.model.bone('shield_l')!.children.at(-1)!, arrow = bow.children.at(-1)!, bent = (): number => { let k = 0; bow.traverse((o) => { k = Math.max(k, (o as THREE.Mesh).morphTargetInfluences?.[0] ?? 0); }); return k; };
+    const run = (s: number, o: object): void => { Object.assign(p, o); for (let i = Math.round(s * 60); i > 0; i--) b.update(STEP, p, 0); };
+    run(0.3, {}); expect([hand.visible, arrow.visible, bent()]).toEqual([true, false, 0]);
+    run(0.7, { anim: 'draw', draw: 1 }); expect([hand.visible, arrow.visible]).toEqual([false, true]); expect(bent()).toBeGreaterThan(0.95); run(0.15, { anim: 'loose' }); expect([hand.visible, arrow.visible]).toEqual([false, false]); expect(bent()).toBeLessThan(0.05);
+    run(0.1, { anim: 'windup', dir: 'left' }); expect([hand.visible, arrow.visible]).toEqual([true, false]); run(0.1, { anim: 'skill' }); expect([hand.visible, arrow.visible]).toEqual([false, true]); run(0.2, {}); expect(arrow.visible).toBe(false); b.dispose();
+  });
+});
 describe('les champions', () => {
   it('sont six, tous différents, au temps de réaction humain', () => {
     expect(new Set(CHAMPIONS.map((c) => c.id)).size).toBe(6); expect(new Set(CHAMPIONS.map((c) => c.line)).size).toBe(6);

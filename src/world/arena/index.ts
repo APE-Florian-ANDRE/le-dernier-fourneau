@@ -49,10 +49,10 @@ export async function createArena(ctx: Ctx): Promise<Level> {
   const gong = st.props.put('p_gong', [{ x: 0, y: GATE.h + 0.26, z: -(GATE.r0 + 1.3), ry: 0 }])[0], crowd = new Crowd(ctx); st.group.add(crowd.group);
   let ringIn = Infinity, ringing = 0;
   const strike = (): void => { ringIn = Infinity; if (!gong) return; gong.play('Frappe', { loop: false, restart: true, fade: 0 }); ringing = 3.1; };
-  // Le gong tombe sur le départ de la manche : le marteau part juste avant.
+  // Le gong tombe sur le départ de la manche : le marteau part juste avant. Il sonne aussi la fin de chacune.
   const off = [
     ctx.bus.on('duel:round', (e) => { ringIn = Math.max(0, e.in - STRIKE); crowd.cheer(1.6); }), ctx.bus.on('duel:go', () => crowd.cheer(2.4)),
-    ctx.bus.on('duel:end', (e) => { if (e.final) strike(); crowd.cheer(e.final ? 12 : 4); }),
+    ctx.bus.on('duel:end', (e) => { strike(); crowd.cheer(e.final ? 12 : 4); }),
   ];
   st.ticks.push((dt, time) => {
     for (let i = 0; i < flows.length; i++) flows[i]!.uniforms.uTime.value = time;

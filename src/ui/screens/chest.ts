@@ -89,7 +89,7 @@ export function chestScreen(env: ScreenEnv, data: unknown): ScreenView {
   refresh();
   const all = pool.length > 0 && found() === pool.length;
   // Collection complète : le mystère n'a plus lieu d'être, mais un coffre offert ou une quête en cours se dit encore.
-  if (all) loot.append(h('p', null, 'Vous avez tout trouvé. Un coffre ne rend plus que de l’or et des éclats.'));
+  if (all) loot.append(h('p', null, 'Vous avez tout trouvé. Le père Anselin remet désormais vos pièces au feu, un niveau à la fois.'));
   if (d.note || !all) loot.append(h('p', null, d.note ?? 'On ne sait pas ce qu’il contient. Le père Anselin non plus, dit-il.'));
   loot.classList.add('on');
   if (d.loot) reveal(d.loot);

@@ -20,6 +20,9 @@ const D: Record<string, string> = {
   /* pièces uniques */
   lame_mere_fonte: 'M12 2 9 7v9h6V7zM6 16h12M12 16v6M5 12c-2-2 0-4-1-7M19 12c2-2 0-4 1-7',
   coulee_vive: 'M3 5h10l-2 5H6zM12 7c4 0 6 2 6 6v2M3 21c3-3 5 1 8-1s5 1 10-1M18 15l-2 3h4z',
+  cor_des_profondeurs: 'M21 4c-6 0-7 8-12 8-4 0-5-2-6-4M21 4v10c-6 0-7 3-11 3-5 0-7-4-7-9M12 2v5M10 5l2 2 2-2M16 22v-4M14 20l2-2 2 2',
+  ronde_de_fer: 'M12 3a9 9 0 1 0 9 9M12 7a5 5 0 1 0 5 5M21 12l-2.500-3M21 12l-3 2.500M12 11v2M11 12h2',
+  tir_de_barrage: 'M2 7h13M12 4l3 3-3 3M2 12h18M17 9l3 3-3 3M2 17h13M12 14l3 3-3 3M21 3v5M21 16v5',
   pluie_de_pointes: 'M6 2v11M6 13l-2-4h4zM12 6v13M12 19l-2-4h4zM18 2v11M18 13l-2-4h4zM3 22h18',
   /* héros et compétences */
   brenna: 'M4 4h10v8c0 5-3 7-5 8-2-1-5-3-5-8zM9 4v16M4 10h10M19 2v14M16.500 16h5M19 16v5',

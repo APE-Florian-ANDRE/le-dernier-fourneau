@@ -98,9 +98,7 @@ describe('événements', () => {
   it('chaque événement du contrat est émis, et chacun a au moins un auditeur', () => {
     const contract = src['../src/core/events.ts']!, rest = Object.entries(src).filter(([f]) => !f.endsWith('core/events.ts')).map(([, t]) => t).join('\n');
     const names = [...contract.matchAll(/^ {2}'?([a-z]+(?::[a-z]+)?)'?: /gm)].map((m) => m[1]!); expect(names.length).toBe(67);
-    // Contrat posé, chantiers en cours (gestes, arène, serments) : à retirer d'ici dès que l'événement vit.
-    const coming = new Set(['hero:emote']);
-    for (const k of names.filter((n) => !coming.has(n))) { expect(new RegExp(`emit\\(\\s*'${k}'`).test(rest), `${k} : jamais émis`).toBe(true); expect(new RegExp(`\\.on\\(\\s*'${k}'`).test(rest), `${k} : jamais écouté`).toBe(true); }
+    for (const k of names) { expect(new RegExp(`emit\\(\\s*'${k}'`).test(rest), `${k} : jamais émis`).toBe(true); expect(new RegExp(`\\.on\\(\\s*'${k}'`).test(rest), `${k} : jamais écouté`).toBe(true); }
   });
   it('les gains annoncés au registre sont ceux que verse la progression', async () => {
     const { dawnPay, heatPays, topDawn } = await import('../src/ui/data');

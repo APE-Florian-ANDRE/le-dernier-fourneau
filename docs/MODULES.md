@@ -12,6 +12,8 @@ Chaque module exporte sa fabrique depuis `index.ts` :
 | effets | src/fx | `createFx(ctx: Ctx): Fx` |
 | interface | src/ui | `createUi(root, ctx, progress, actions): GameUi`, table des écrans dans `registry.ts` |
 | audio | src/audio | `createAudio(ctx: Ctx): Audio` |
+| duel | src/duel | `LocalLink` (champion), `Rival`, `DuelBody`, règles communes |
+| réseau | src/net, server | `createLink(url): DuelLink` ; serveur Node à part, `npm start` dans `server/` |
 | modes | src/modes | `VillageMode`, `NightMode`, `DuelMode`, contrat `GameMode` / `GameHost` dans `mode.ts` |
 | jeu | src/game, src/main.ts, tests | `Game` : boucle, menus, voyages ; règles et progression ; tests |
 

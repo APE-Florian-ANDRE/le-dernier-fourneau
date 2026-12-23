@@ -27,7 +27,9 @@ export type ModelId =
   | 'n_maud' | 'n_anselin' | 'n_lise' | 'n_tobin'
   /** Attributs d'élite, attachés à l'os « chest » (repère de l'os, mètres). */
   | 'e_plaque' | 'e_fers' | 'e_hotte' | 'e_fanion'
-  | 'p_mannequin' | 'p_enclume' | 'p_coffre' | 'p_brasero' | 'p_soufflet' | 'p_tonneau' | 'p_charrette';
+  | 'p_mannequin' | 'p_enclume' | 'p_coffre' | 'p_brasero' | 'p_soufflet' | 'p_tonneau' | 'p_charrette' | 'p_ratelier'
+  /** Prises au sol : éclat de scorie et miche. */
+  | 'p_scorie' | 'p_miche';
 /** Clips fps_arms (os d'attache : 'weapon_r', 'shield_l'). */
 export type ArmsClip = 'Idle' | 'Run' | 'Swing_Left' | 'Swing_Right' | 'Swing_Up' | 'Swing_Down' | 'Thrust' | 'Block' | 'Parry' | 'Stagger' | 'Bow_Draw' | 'Bow_Release' | 'Skill';
 /** Clips des duellistes d_*. Mêmes noms que les Sourds pour la marche. Shove, Dodge : gestes courts. */
@@ -161,6 +163,8 @@ export interface PlayerSystem {
   readonly draw: number;
   /** Élan : coups enchaînés sans être touché. `tier` 0 à 3, `left` 0 à 1 = temps restant avant de le perdre. */
   readonly combo?: { count: number; tier: number; left: number };
+  /** Geste du moment, tel que l'adversaire du duel doit le voir. Objet réutilisé. */
+  readonly posture?: { anim: import('./duel').DuelAnim; dir: Dir; guard: boolean; draw: number };
   receiveHit(hit: IncomingHit): HitResult;
   heal(n: number): void;
   /** false : menus, cartes, dialogue. */
@@ -184,6 +188,10 @@ export interface Foe {
   readonly elite?: EliteId | null;
   /** Chancelant et assez affaibli : une attaque du héros l'achève (mise à mort). Jamais vrai pour le chef. */
   readonly finishable?: boolean;
+  /** Cuirassé : faux dès que la plaque a sauté. */
+  readonly plated?: boolean;
+  /** Duelliste humain : le héros qu'il joue. */
+  readonly duelist?: HeroId;
 }
 export interface FoeSystem {
   readonly list: readonly Foe[]; aliveCount(): number;
@@ -209,6 +217,7 @@ export interface RunState {
 }
 export interface Progress {
   readonly run: RunState; readonly profile: Profile;
+  /** Change de héros entre deux combats. */ setHero?(h: HeroId): void;
   startRun(hero: HeroId): void; endRun(won: boolean, night: number): NightReport;
   stats(): HeroStats; draw(): Card[]; pick(c: Card): void; reroll(): Card[] | null; banish(c: Card): Card[] | null;
   /** Armes automatiques de l'arsenal. */

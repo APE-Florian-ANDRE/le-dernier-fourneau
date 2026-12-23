@@ -14,6 +14,7 @@ export interface Style {
   /** Geste montré avant chaque coup, en plus de l'armement. */ tell: number;
   /** Garder un coup vu venir, du bon côté, au bon instant. */ guard: number; read: number; parry: number; dodge: number;
   /** Garde tenue d'avance, à portée. */ caution: number;
+  /** Sang-froid : touché, il se couvre ou se dégage au lieu de subir la série. */ poise: number;
   /** Souffle sous lequel il se retire. */ rest: number;
   /** Repos entre deux assauts, et chance d'enchaîner. */ pace: readonly [number, number]; chain: number;
   /** Goût pour gauche, droite, haut, bas, estoc. */ taste: readonly [number, number, number, number, number];
@@ -34,14 +35,14 @@ export class Brain {
   private readonly past: DuelPose[] = Array.from({ length: SEEN }, newPose); private n = 0; private readonly saw = newPose(); private was = ''; private wasDir: Dir = 'left';
   private clock = 0; private next = 0; private orbit = 1; private orbitFor = 0; private hold = 0; private twist = -1; private links = 0; private react: number;
   /** Réponse en attente : garde, parade ou esquive. */ private reply: { at: number; what: 'guard' | 'parry' | 'dodge'; dir: Dir } | null = null;
-  private keep = 0; private careIn = 0; private bash = 0; private wide = 0; private fled = 0; private spent = false;
+  private keep = 0; private careIn = 0; private bash = 0; private wide = 0; private fled = 0; private spent = false; private life = 0; private stops = 0;
   /** Coups déjà vus, par côté : il apprend les habitudes. */ private readonly habit = [1, 1, 1, 1];
 
   /** Arme d'en face : dit combien de temps met sa lame à arriver. */ against: HeroId = 'brenna';
   constructor(private readonly f: Fighter, private readonly s: Style, private readonly level: () => Level, private readonly rng: () => number) { this.react = Math.max(HUMAN, s.react); }
 
   reset(): void {
-    this.n = 0; this.was = ''; this.reply = null; this.keep = this.bash = this.clock = this.hold = this.fled = 0; this.twist = -1; this.links = 0; this.spent = false; this.orbitFor = 0;
+    this.n = 0; this.was = ''; this.reply = null; this.keep = this.bash = this.clock = this.hold = this.fled = 0; this.twist = -1; this.links = 0; this.spent = false; this.orbitFor = 0; this.life = this.f.hp;
     this.next = 0.4 + this.rng() * 0.8; this.careIn = 0.5;
   }
   watch(p: DuelPose): void { copyPose(this.past[this.n++ % SEEN]!, p).t = this.clock; }
@@ -64,7 +65,7 @@ export class Brain {
     this.look(dt, x, z, d, p);
     f.run = false; f.strafe = 0; f.forward = 0;
     if (!f.alive || f.stun > 0) { this.reply = null; this.hold = 0; this.keep = 0; return; }
-    this.answer(dt, d);
+    this.brace(d); this.answer(dt, d);
     if (f.breath.value < s.rest || f.breath.exhausted) this.spent = true; else if (f.breath.value > Math.min(90, s.rest + 38)) this.spent = false;
     this.steps(dt, d, armed ? BOWMAN.ideal : this.spent ? reach + s.ring + 1.4 : this.next > this.clock && !this.chase ? reach + s.ring : reach - 0.45, p);
     this.fled = Math.max(0, this.fled - dt);
@@ -84,10 +85,23 @@ export class Brain {
     if (p.anim === 'draw') { if (this.chance(s.dodge)) this.orbit = -this.orbit; if (d > 2.5 && this.chance(this.chase ? s.guard * 0.35 : s.guard)) this.reply = { at: this.clock + 0.12, what: 'guard', dir: f.guard.dir }; return; }
     const right = facing(p.dir), dir = this.chance(s.read) ? right : DIRS[Math.floor(this.rng() * 4)]!;
     if (slam || this.chance(s.dodge * 0.5)) { if (this.chance(slam ? s.guard : 1)) this.reply = { at: this.clock + (slam ? 0.12 : 0), what: 'dodge', dir }; return; }
-    if (!this.chance(s.guard)) return;
+    // Sans souffle, chaque garde rapproche de l'épuisement.
+    if (!this.chance(s.guard) || (f.breath.value < 26 && this.chance(s.poise))) return;
     // Une parade se place à l'instant du choc : il retient son geste d'ici là.
     const w = WEAPONS[this.against], parry = this.chance(s.parry);
     this.reply = { at: this.clock + (parry ? Math.max(0, w.time * (w.windup + w.active * 0.5) - this.react - 0.1) : 0), what: parry ? 'parry' : 'guard', dir };
+  }
+  /** Une série se subit coup après coup si l'on ne réagit qu'au geste : l'aguerri compte la cadence et pare le coup d'après, se couvre, se dégage, ou frappe à son tour. */
+  private brace(d: number): void {
+    const { f, s } = this, hit = f.hp < this.life - 0.5, stopped = f.stops !== this.stops; this.life = f.hp; this.stops = f.stops;
+    // Un coup arrêté laisse la main : il lâche sa garde et répond.
+    if (stopped && d < f.st.reach + 0.8 && this.chance(s.poise * s.punish)) { f.lower(); this.keep = 0; this.reply = null; this.next = Math.min(this.next, this.clock); return; }
+    if (!hit || this.reply || d > 4.2 || !this.chance(s.poise)) return;
+    const side = this.chance(s.read * 0.7) ? facing(this.saw.dir) : DIRS[this.dread()]!, wind = f.breath.value;
+    if (this.chance(s.parry)) this.reply = { at: this.clock + Math.max(0, WEAPONS[this.against].time * 1.1 - 0.15), what: 'parry', dir: side };
+    else if (wind > 25 && this.chance(s.dodge)) this.reply = { at: this.clock + 0.08, what: 'dodge', dir: side };
+    else if (wind > 50 && !f.guard.up && this.chance(s.guard * 0.6)) { f.raise(side, false); if (f.guard.up) { this.keep = 0.74; this.twist = -1; this.hold = 0; } }
+    else this.next = Math.min(this.next, this.clock);
   }
   private answer(dt: number, d: number): void {
     const { f, s } = this, r = this.reply;
@@ -97,9 +111,9 @@ export class Brain {
       this.reply = null;
       if (r.what === 'dodge') { if (f.dodge(this.orbit, -0.4)) return; }
       // Déjà engagé dans son propre coup : tant pis, il échange.
-      if (!f.swing.busy || f.swing.phase === 'windup') { if (r.what === 'parry') f.lower(); f.raise(r.dir, r.what === 'parry'); this.keep = this.saw.anim === 'draw' ? 0.85 : 0.42; this.twist = -1; this.hold = 0; }
+      if (!f.swing.busy || f.swing.phase === 'windup') { if (r.what === 'parry') f.lower(); f.raise(r.dir, r.what === 'parry'); this.keep = Math.max(this.keep, this.saw.anim === 'draw' ? 0.85 : 0.42 + s.poise * 0.32); this.twist = -1; this.hold = 0; }
     }
-    if (this.keep > 0 && (this.keep -= dt) <= 0) f.lower();
+    if (this.keep > 0 && (this.keep -= dt) <= 0) { f.lower(); if (this.chance(s.poise * s.punish)) this.next = Math.min(this.next, this.clock); }
     // À portée et sans rien à faire, un prudent lève la garde du côté qu'il redoute.
     if ((this.careIn -= dt) > 0) return;
     this.careIn = this.between(0.35, 0.8);
@@ -145,7 +159,8 @@ export class Brain {
   }
   private fence(d: number, reach: number, p: DuelPose): void {
     const { f, s } = this, open = p.anim === 'stagger' || p.anim === 'recover', close = d < reach - 0.1;
-    if (!f.free || !close || this.spent || this.clock < 0.25) return;
+    // Même à bout de souffle, on ne laisse pas passer un adversaire qui chancelle.
+    if (!f.free || !close || (this.spent && !(p.anim === 'stagger' && s.poise > 0.5)) || this.clock < 0.25) return;
     if (open && this.next > this.clock && this.chance(s.punish)) this.next = this.clock; else if (open && this.next > this.clock) this.next += 0.12;
     if (this.next > this.clock) return;
     if (p.guard && f.shoveReady && d < 1.6 && this.chance(s.shove)) { f.raise(DIRS[this.dread()]!, false); this.bash = 0.45; return; }

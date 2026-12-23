@@ -23,7 +23,7 @@ export function foeCues(k: Kit): { update(dt: number): void; dispose(): void } {
   /** Point réutilisé : la lecture copie aussitôt les coordonnées. */
   const at = (f: Foe, h: number) => { mouth.x = f.position.x; mouth.y = f.position.y + f.height * h; mouth.z = f.position.z; return mouth; };
   /** Arène : un humain, sans masque ni voix de Sourd. */
-  const human = (f: Foe): HeroId | undefined => (f as Foe & { duelist?: HeroId }).duelist;
+  const human = (f: Foe): HeroId | undefined => f.duelist;
   const cry = (f: Foe, n: SoundName, gain = 1, prio = 2, gap = 0.1) => {
     const who = human(f);
     if (who) { voices.play(n === 'sourd_mort' ? 'agonie' : 'douleur', { at: at(f, 0.9), rate: THROAT[who], prio: 3, gap: 0.12, spread: 0.05, send: 0.5 }); return; }
