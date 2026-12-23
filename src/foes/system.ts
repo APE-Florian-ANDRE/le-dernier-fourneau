@@ -1,7 +1,7 @@
 /** Population des Sourds : apparition, mise à jour, contacts, cadavres, déroute. */
 import * as THREE from 'three';
 import type { Ctx, EliteId, Foe, FoeKind, FoeSystem, GateId } from '../core/types';
-import { damp } from '../core/math';
+import { damp, stream } from '../core/math';
 import { modsOf } from '../core/mods';
 import { PACK } from './specs';
 import { BodyPool } from './body';
@@ -37,6 +37,7 @@ export class Foes implements FoeSystem, Pack {
     this.bolts = new Bolts(ctx);
   }
 
+  /** Rang du prochain Sourd, pour les tirages du défi du jour. */ private born = 0;
   get list(): readonly Foe[] { return this.units; }
   aliveCount(): number {
     let n = 0;
@@ -46,7 +47,7 @@ export class Foes implements FoeSystem, Pack {
 
   /** `elite` : trait imposé, `true` pour un trait au sort ; sinon la chance de la nuit décide. Jamais le chef. */
   spawn(kind: FoeKind, at: THREE.Vector3, hardness = 1, elite?: EliteId | true): Foe {
-    const mods = modsOf(this.ctx), rng = this.ctx.rng;
+    const mods = modsOf(this.ctx), rng = mods.seed ? stream(mods.seed, 2, this.born++) : this.ctx.rng;
     let trait: EliteId | null = null;
     if (kind !== 'sonneur') {
       if (typeof elite === 'string') trait = elite;
@@ -175,6 +176,7 @@ export class Foes implements FoeSystem, Pack {
   }
 
   clear(): void {
+    this.born = 0;
     this.calm = false; this.queue.length = 0;
     this.douse();
     for (const u of this.units) { if (u.alive && u.attack) this.ctx.bus.emit('telegraph:cancel', { ownerId: u.id }); u.alive = false; this.pool.give(u.body); }

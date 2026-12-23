@@ -4,7 +4,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { AssetLibrary } from '../src/core/assets';
 import { EventBus } from '../src/core/events';
 import { mulberry32 } from '../src/core/math';
-import type { Ctx, FoeSystem, HeroId, NpcId, OathId, PlayerSystem, Progress, QuestView } from '../src/core/types';
+import type { Ctx, DailyPlan, FoeSystem, HeroId, NpcId, OathId, PlayerSystem, Progress, QuestView } from '../src/core/types';
 import { createDirector, createFoes, NIGHTS, VIGIL_SPEC } from '../src/foes';
 import { Arsenal } from '../src/game/arsenal';
 import { Bot } from '../src/game/bot';
@@ -12,6 +12,7 @@ import type { Game } from '../src/game/game';
 import { Pickups } from '../src/game/pickups';
 import { defaultSettings } from '../src/game/profile';
 import { ProgressImpl } from '../src/game/progress';
+import { dailyPlan } from '../src/game/daily';
 import { createPlayer } from '../src/player';
 import { PACE } from '../src/foes/director';
 import { errands } from '../src/ui/hud/texts';
@@ -21,7 +22,7 @@ import { type El, fakeDocument } from './fauxdom';
 class Key extends Event { code: string; repeat = false; ctrlKey = false; metaKey = false; constructor(t: string, o: { code: string }) { super(t, { cancelable: true }); this.code = o.code; } }
 class Mouse extends Event { button: number; movementX: number; movementY: number; constructor(t: string, o: { button?: number; movementX?: number; movementY?: number }) { super(t, { cancelable: true }); this.button = o.button ?? 0; this.movementX = o.movementX ?? 0; this.movementY = o.movementY ?? 0; } }
 /** `BILAN=1 npx vitest run tests/nuit.test.ts` joue 75 nuits pour juger l'équilibre ; BILAN=oric n'en joue que 25.
- * FERVEUR=fonte:2,meute:1 y ajoute des serments ; VEILLE=1 joue la veille sans fin à la place des nuits. */
+ * FERVEUR=fonte:2,meute:1 y ajoute des serments ; VEILLE=1 joue la veille sans fin à la place des nuits, DEFI=1 (ou un héros) seize défis du jour, avec et sans leurs serments. */
 const ENV = (globalThis as { process?: { env: Record<string, string | undefined> } }).process?.env ?? {};
 const ONLY = ENV['BILAN'] ?? (ENV['VEILLE'] ? '1' : undefined), VEILLE = !!ENV['VEILLE'];
 const BILAN = !!ONLY;
@@ -39,7 +40,7 @@ beforeAll(() => {
 });
 afterAll(() => { vi.unstubAllGlobals(); vi.restoreAllMocks(); });
 
-function play(hero: HeroId, night: number, seed: number, god: boolean, bought: Record<string, number> = {}, duel = 0, oaths: typeof OATHS = []) {
+function play(hero: HeroId, night: number, seed: number, god: boolean, bought: Record<string, number> = {}, duel = 0, oaths: typeof OATHS = [], daily?: DailyPlan) {
   const rng = mulberry32(seed); const level = flatLevel(); let player: PlayerSystem; let foes: FoeSystem; let progress: ProgressImpl;
   const ctx: Ctx = {
     scene: new THREE.Scene(), camera: new THREE.PerspectiveCamera(), bus: new EventBus(), assets: new AssetLibrary(), settings: defaultSettings(),
@@ -58,7 +59,7 @@ function play(hero: HeroId, night: number, seed: number, god: boolean, bought: R
   ctx.bus.on('night:won', () => { seen.won = true; }); ctx.bus.on('player:death', () => { seen.dead = true; }); ctx.bus.on('level:up', () => { seen.levels++; });
   ctx.bus.on('player:hurt', (e) => { seen.results[e.result] = (seen.results[e.result] ?? 0) + 1; });
   if (god) player.receiveHit = () => 'ignored';
-  progress.startRun(hero); player.setHero(hero); player.setCombat(true); player.teleport(level.spawn.position, 0); player.setControl(true);
+  progress.startRun(hero, daily); player.setHero(hero); player.setCombat(true); player.teleport(level.spawn.position, 0); player.setControl(true);
   const spec = [...NIGHTS, VIGIL_SPEC].find((n) => n.index === night); if (!spec) throw new Error('nuit inconnue');
   // Duel seul : aucune vague, mais la renommée qu'elles auraient donnée.
   director.start(duel ? { ...spec, waves: [] } : spec);
@@ -99,6 +100,13 @@ describe('nuit simulée', () => {
     for (const h of ['sifa', 'oric'] as const) { const r = play(h, 5, 100, true, {}, 220); expect(r.won).toBe(true); expect(r.fight.open).toBeGreaterThan(0); for (const [k, n] of Object.entries(r.fight.windups)) seen[k] = (seen[k] ?? 0) + n; }
     for (const k of ['heavy', 'spin', 'area', 'leap', 'slam']) expect(seen[k] ?? 0, k).toBeGreaterThan(0);
   }, 60_000);
+  if (ENV['DEFI']) it('défi du jour', () => {
+    for (const h of (['brenna', 'oric', 'sifa'] as const).filter((x) => ENV['DEFI'] === '1' || ENV['DEFI'] === x)) for (let n = 1; n <= 4; n++) {
+      const plans = Array.from({ length: 16 }, (_, i) => dailyPlan(20_812 + i)).filter((p) => p.night === n), shop = { trempe: 2, plastron: 2, rivets: 1 };
+      const runs = (on: boolean): string => { const l = plans.flatMap((p) => [7, 14].map((s) => play(h, n, s, false, shop, 0, [], on ? p : undefined))); return `${l.filter((r) => r.won).length}/${l.length} ${l.map((r) => `${r.won ? 'G' : 'm'}v${r.wave + 1}`).join(' ')}`; };
+      console.log('DEFI', h, n, 'défi', runs(true), '| nue', runs(false), plans.map((p) => JSON.stringify(p.oaths)).join(' '));
+    }
+  }, 3_000_000);
   if (VEILLE) it('veille', () => {
     for (const h of (['brenna', 'oric', 'sifa'] as const).filter((x) => ONLY === '1' || ONLY === x)) {
       const l = SEEDS.map((s) => play(h, VIGIL_SPEC.index, s * 7, false, LAST, 0, OATHS));

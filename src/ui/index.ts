@@ -40,7 +40,7 @@ import { burst, h, reducedMotion, repaint } from './dom';
 import { cycle, moveFocus, typing } from './focus';
 import { Hud } from './hud';
 import { Loading, warmScenery } from './loading';
-import { nightName, VIGIL } from './names';
+import { DAILY, nightName, VIGIL } from './names';
 import { loadScreens, SCREENS } from './registry';
 import { dummy, kits, rehearse } from './rehearse';
 import { Rounds } from './rounds';
@@ -86,7 +86,7 @@ export function createUi(root: HTMLElement, ctx: Ctx, progress: Progress, asked:
   const aim = (place: LevelId, line?: string): void => { bound = { place, line }; };
   const actions: GameActions = {
     ...asked,
-    startNight: (n) => { aim('forge', `${n === VIGIL.n ? '' : `Nuit ${n} : `}${nightName(n)}`); asked.startNight(n); },
+    startNight: (n) => { const d = n === DAILY ? progress.daily() : null; aim('forge', d ? `Défi du jour : ${nightName(d.night)}` : `${n === VIGIL.n ? '' : `Nuit ${n} : `}${nightName(n)}`); asked.startNight(n); },
     chooseHero: (id) => { aim('village'); asked.chooseHero(id); }, toVillage: () => { aim('village'); asked.toVillage(); }, toTitle: () => { aim('village'); asked.toTitle(); },
     // La page se ferme avec la fenêtre : on sauvegarde d'abord.
     quit: asked.quit ?? (window.bureau ? () => { progress.save(); window.bureau?.quitter(); } : undefined),

@@ -91,7 +91,7 @@ describe('veille sans fin', () => {
   it('serments et veille : le bilan dit ce qui s’ouvre, une seule fois', () => {
     const { p } = setup(0), night = (won: boolean, n: number) => { p.startRun('brenna'); return p.endRun(won, n).opened; };
     expect(night(false, 1)).toBeUndefined(); expect(night(true, 1)).toEqual(['serments']); expect(night(true, 1)).toBeUndefined(); expect(p.takeOpened()).toEqual(['serments']); expect(p.takeOpened()).toEqual([]);
-    for (const n of [2, 3, 4]) expect(night(true, n)).toBeUndefined(); expect(night(true, 5)).toEqual(['veille']); expect(night(true, 5)).toBeUndefined();
+    expect(night(true, 2)).toBeUndefined(); expect(night(true, 3)).toEqual(['defi']); expect(night(true, 4)).toBeUndefined(); expect(night(true, 5)).toEqual(['veille']); expect(night(true, 5)).toBeUndefined();
   });
   it('fermée avant la nuit 5', () => { expect(setup(4).p.unlocked('veille')).toBe(false); });
 });

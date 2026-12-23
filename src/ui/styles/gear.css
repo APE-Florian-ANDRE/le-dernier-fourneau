@@ -10,6 +10,15 @@
 .lf .oa-strip { display: flex; align-items: center; gap: .9rem; margin-top: .9rem; padding: .5rem .6rem; border: 1px solid var(--rule); }
 .lf .oa-strip p { flex: 1; font-size: 1.02rem; text-wrap: pretty; }
 .lf .oa-strip .ink { flex: none; }
+.lf .oa-strip + .oa-daily { margin-top: .5rem; }
+/* Veille et défi ouverts : le registre a une page et un encart de plus, tout doit tenir sans défiler. */
+.lf .oa-full { padding-top: 1.3rem; padding-bottom: 1.2rem; }
+.lf .oa-full .page-h { margin-bottom: .4rem; }
+.lf .oa-full .night { padding-top: .12rem; padding-bottom: .12rem; }
+.lf .oa-full .oa-strip { margin-top: .5rem; padding-top: .25rem; padding-bottom: .25rem; }
+.lf .oa-full .oa-strip + .oa-daily { margin-top: .35rem; }
+.lf .oa-full .ready { margin-top: .45rem; }
+.lf .oa-full .page-f { margin-top: .6rem; }
 
 /* Serments : une ligne se règle d'un geste, à la souris ou aux flèches. */
 .lf .oa-list { border-top: .12rem solid var(--ink); }

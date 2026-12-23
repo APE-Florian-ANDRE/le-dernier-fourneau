@@ -108,6 +108,7 @@ describe('nuit tenue, nuit gagnée', () => {
   it('page fermée à l’aube : gagnée ; en veille : vagues tenues payées ; sinon, simple sauvegarde', async () => {
     const leave = (): void => { window.dispatchEvent(new Event('pagehide')); }, save = vi.spyOn(game.progress, 'save');
     await toDawn(); leave(); expect(h.data).toMatchObject({ won: true, night: 1 }); expect(game.progress.profile.nightsWon).toBe(1);
+    game.progress.profile.nightsWon = 2; await game.startNight(7); expect(game.phase).not.toBe('night'); game.progress.profile.nightsWon = 3; await game.startNight(7); run(1); expect(game.phase).toBe('night'); expect(game.progress.mods().seed).toBeGreaterThan(0); act().toVillage(); await vi.waitFor(() => expect(game.phase).toBe('village')); expect(game.progress.profile).toMatchObject({ nightsWon: 3, daily: { tries: 1, held: 0 } });
     game.progress.profile.nightsWon = 5; await game.startNight(6); run(1); const { gold, shards } = game.progress.profile;
     for (let i = 0; i < 5; i++) game.ctx.bus.emit('wave:end', { index: i });
     save.mockClear(); leave(); expect(save).toHaveBeenCalled(); expect(h.data).toMatchObject({ won: false, night: VIGIL_SPEC.index, vigil: 5, record: true });

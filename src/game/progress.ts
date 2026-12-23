@@ -1,8 +1,10 @@
+import { stream } from '../core/math';
 import { NEUTRAL } from '../core/mods';
-import type { Card, ChestLoot, Ctx, Foe, GearSetId, GearState, HeroId, HeroStats, NightMods, NightReport, OathId, OathView, Profile, Progress, QuestView, RunState, ShopItem, VillageEvent } from '../core/types';
+import type { Card, ChestLoot, Ctx, DailyPlan, DailyView, Foe, GearSetId, GearState, HeroId, HeroStats, NightMods, NightReport, OathId, OathView, Profile, Progress, QuestView, RunState, ShopItem, VillageEvent } from '../core/types';
 import type { Arsenal } from './arsenal';
 import { BANISHES, ELITE_GOLD, GOLD_BY_KIND, HERO_BASE, NIGHT_COUNT, REROLLS, nightBonus, xpToNext } from './balance';
 import { computeMods, isOath, nightShards, oathRank, oathViews, VIGIL, VIGIL_PAYS, vigilGold, vigilShards } from './challenge';
+import { DAILY, dailyEnd, dailyView } from './daily';
 import { QuestBook } from './quests';
 import { applyCard, drawCards, readyUniques, RECIPES, type CardKey } from './cards';
 import { bonusText, chestCost, DUPLICATE_GOLD, DUPLICATE_SHARDS, EVENT_COST, EVENT_DISCOUNT, EVENT_IDS, EVENTS, gearById, gearLevel, gearScale, gearViews, levelCost, REFORGE_COST, reforgeable, rollGear, setCount, setViews, shopItems, sumBonus, SURGE, type Gear } from './economy';
@@ -15,12 +17,13 @@ import { arsenalPower, computeStats, type StatsInput, type Surge } from './stats
 /** Sourds abattus à partir desquels une nuit perdue compte comme un vrai retour. */
 const REAL_NIGHT_KILLS = 10;
 
-type Opening = 'serments' | 'veille';
+type Opening = 'serments' | 'defi' | 'veille';
 /** Le bilan, plus ce que la nuit vient d'ouvrir et les préparatifs qui resserviront si l'on retente aussitôt. */
 export interface NightOutcome extends NightReport { opened?: Opening[]; prepared?: boolean }
 
 /** Le contrat Progress, plus ce dont la boucle de jeu a besoin. */
 export interface GameProgress extends Progress {
+  startRun(hero: HeroId, daily?: DailyPlan): void;
   readonly village: Readonly<VillageMemory>;
   readonly inRun: boolean;
   addXp(n: number): void;
@@ -53,7 +56,7 @@ export interface GameProgress extends Progress {
   dispose(): void;
 }
 
-const OPENINGS: readonly Opening[] = ['serments', 'veille'];
+const OPENINGS: readonly Opening[] = ['serments', 'defi', 'veille'];
 const emptyRun = (): RunState => ({ level: 1, xp: 0, xpNext: xpToNext(1), gold: 0, kills: 0, time: 0, weapons: [], gifts: [], rerolls: 0, banishes: 0 });
 
 export class ProgressImpl implements GameProgress {
@@ -65,6 +68,7 @@ export class ProgressImpl implements GameProgress {
   private readonly cached: HeroStats = { ...HERO_BASE.brenna };
   private readonly banned = new Set<CardKey>();
   private hand: Card[] = [];
+  /** Défi du jour en cours, et rang du prochain tirage de cartes. */ private trial: DailyPlan | null = null; private draws = 0;
   private blessed = false;
   /** La cotte portée vient du village, et non des préparatifs gardés après une mort. */
   private lent = false;
@@ -114,7 +118,8 @@ export class ProgressImpl implements GameProgress {
   }
 
   /* ---------- nuit ---------- */
-  startRun(hero: HeroId): void {
+  startRun(hero: HeroId, daily?: DailyPlan): void {
+    this.trial = daily ?? null; this.draws = 0;
     this.hero = hero; this.profile.hero = hero;
     this.arsenal?.clear();
     Object.assign(this.run, emptyRun());
@@ -130,7 +135,7 @@ export class ProgressImpl implements GameProgress {
     // Les préparatifs partent avec la nuit : recharger la page en plein combat ne doit pas bloquer le puits.
     this.village.used = this.village.used.filter((u) => u === 'cadeau');
     this.watch.reset(); this.calm();
-    this.rules = computeMods(this.unlocked('serments') ? this.profile.oaths : {});
+    this.rules = daily ? { ...computeMods(daily.oaths), seed: daily.seed } : computeMods(this.unlocked('serments') ? this.profile.oaths : {});
     this.inRun = true;
     this.book.begin();
     this.recompute();
@@ -146,8 +151,10 @@ export class ProgressImpl implements GameProgress {
       this.addGold(won ? nightBonus(night) : vigilGold(l.waves));
       r.gold += Math.round(r.gold * (this.rules.gold - 1));
     }
+    // Le défi du jour tient ses propres comptes : ni l'histoire ni les records des nuits n'avancent.
+    const trial = this.inRun && this.trial ? dailyEnd(p.daily, this.trial, won, r.time, l.waves) : null;
     const before = p.best[night];
-    const record = this.inRun && (vigil ? l.waves > p.bestVigil : won && (before === undefined || r.time < before));
+    const record = trial ? trial.record : this.inRun && (vigil ? l.waves > p.bestVigil : won && (before === undefined || r.time < before));
     const report: NightOutcome = { won, night, time: r.time, kills: r.kills, level: r.level, gold: r.gold, record };
     if (!won) report.hint = defeatHint(l, r, night);
     if (this.inRun) {
@@ -157,6 +164,7 @@ export class ProgressImpl implements GameProgress {
       if (heat > 0) report.heat = heat;
       let shards = 0;
       if (vigil) { report.vigil = l.waves; shards = vigilShards(l.waves); p.bestVigil = Math.max(p.bestVigil, l.waves); }
+      else if (trial) { shards = trial.shards; r.gold += trial.gold; report.gold = r.gold; report.daily = { tries: trial.tries, waves: trial.waves, gold: trial.gold, shards }; }
       else if (won) {
         const old = p.heatBest[night] ?? 0;
         shards = nightShards(heat, old, night);
@@ -164,8 +172,8 @@ export class ProgressImpl implements GameProgress {
       }
       if (shards > 0) { p.shards += shards; report.shards = shards; }
       p.gold += r.gold;
-      if (won && record) p.best[night] = r.time;
-      if (won) p.nightsWon = Math.min(NIGHT_COUNT, Math.max(p.nightsWon, night));
+      if (won && record && !trial) p.best[night] = r.time;
+      if (won && !trial) p.nightsWon = Math.min(NIGHT_COUNT, Math.max(p.nightsWon, night));
       const opened = shut.filter((w) => this.unlocked(w));
       if (opened.length) { report.opened = opened; this.opened.push(...opened); }
       this.lost = died && !vigil && (this.boons.length > 0 || this.blessed) ? { boons: this.boons, blessed: this.blessed } : null;
@@ -185,7 +193,7 @@ export class ProgressImpl implements GameProgress {
       if (moved.length) report.quests = moved;
       if (this.counted) { v.used = []; v.turn++; v.news = report.contract?.done ? 'avis' : kept ? 'tenue' : 'perdue'; } else v.used = v.used.filter((u) => u === 'cadeau');
     }
-    this.inRun = false; this.blessed = this.lent = false; this.boons = []; this.hand = [];
+    this.inRun = false; this.trial = null; this.blessed = this.lent = false; this.boons = []; this.hand = [];
     this.rules = { ...NEUTRAL }; this.calm();
     this.arsenal?.clear();
     this.recompute();
@@ -248,7 +256,9 @@ export class ProgressImpl implements GameProgress {
   }
 
   /* ---------- cartes ---------- */
-  draw(): Card[] { return (this.hand = drawCards(this.run, this.hero, this.ctx.rng, { banned: this.banned })); }
+  /** Au défi du jour, chaque main a son propre tirage : mêmes choix, mêmes cartes, pour tout le monde. */
+  private deck(): () => number { return this.trial ? stream(this.trial.seed, 1, this.draws++) : this.ctx.rng; }
+  draw(): Card[] { return (this.hand = drawCards(this.run, this.hero, this.deck(), { banned: this.banned })); }
 
   pick(c: Card): void {
     if (!this.inRun || !applyCard(this.run, c)) return;
@@ -264,7 +274,7 @@ export class ProgressImpl implements GameProgress {
     if (!this.inRun || this.run.rerolls <= 0) return null;
     this.run.rerolls--;
     const avoid = new Set(this.hand.map((c) => c.id));
-    return (this.hand = drawCards(this.run, this.hero, this.ctx.rng, { banned: this.banned, avoid }));
+    return (this.hand = drawCards(this.run, this.hero, this.deck(), { banned: this.banned, avoid }));
   }
 
   banish(c: Card): Card[] | null {
@@ -277,7 +287,7 @@ export class ProgressImpl implements GameProgress {
     // Seule la carte bannie change ; les autres restent à leur place.
     const shown = new Set<CardKey>([...this.banned, ...this.hand.map((k) => k.id)]);
     const forged = readyUniques(this.run).length;
-    const next = drawCards(this.run, this.hero, this.ctx.rng, { banned: shown, count: forged + 1 }).find((k) => k.kind !== 'unique');
+    const next = drawCards(this.run, this.hero, this.deck(), { banned: shown, count: forged + 1 }).find((k) => k.kind !== 'unique');
     if (next) this.hand = this.hand.map((k, j) => (j === i ? next : k));
     else this.hand = this.hand.filter((_, j) => j !== i);
     return this.hand;
@@ -472,7 +482,8 @@ export class ProgressImpl implements GameProgress {
   }
   /** Lu à chaque image par les Sourds : toujours le même objet pendant une nuit. */
   mods(): NightMods { return this.rules; }
-  unlocked(what: 'serments' | 'veille'): boolean { return this.profile.nightsWon >= (what === 'serments' ? 1 : NIGHT_COUNT); }
+  unlocked(what: Opening): boolean { return this.profile.nightsWon >= (what === 'serments' ? 1 : what === 'defi' ? DAILY.after : NIGHT_COUNT); }
+  daily(): DailyView | null { return this.unlocked('defi') ? dailyView(this.profile.daily) : null; }
 
   /* ---------- équipement ---------- */
   gear(): GearState { const p = this.profile; return { shards: p.shards, items: gearViews(p, this.discount()), sets: setViews(p.equipped), stats: this.cached }; }

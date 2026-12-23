@@ -3,11 +3,12 @@ import type { NightsData, ScreenEnv, ScreenView } from '../data';
 import { dawnPay, digit, heatOf, heatPays, isObj, topDawn, type DawnPay } from '../data';
 import { clock, h, key } from '../dom';
 import { icon } from '../icons';
-import { heroOf, NIGHT_TEXTS, VIGIL } from '../names';
+import { heroOf, DAILY, NIGHT_TEXTS, nightName, VIGIL } from '../names';
 
 const ROMAN = ['', 'I', 'II', 'III', 'IV', 'V'];
 /** « 30 éclats à l’aube, dont 21 de record », ou la forme courte s'il n'y a plus de record à battre. */
 const dawn = (d: DawnPay): string => `${d.total} éclat${d.total > 1 ? 's' : ''} à l’aube${d.record ? `, dont ${d.record} de record` : ''}`;
+const short = (name: string): string => name.replace(/^Serment (?:de la |des |du |de )?/, '');
 
 export function nightsScreen(env: ScreenEnv, data: unknown): ScreenView {
   const prog = env.progress, p = prog.profile;
@@ -48,9 +49,16 @@ export function nightsScreen(env: ScreenEnv, data: unknown): ScreenView {
       icon(sworn ? 'heat' : 'lock'),
       h('p', null, ...(!sworn ? [h('strong', null, 'Serments scellés. '), 'Tenez la première nuit : vous pourrez alors durcir les suivantes, contre plus d’or et des éclats.']
         : !heat ? [h('strong', null, 'Aucun serment. '), 'Jurez-en un : la nuit durcit, l’or et les éclats montent.']
-          : [h('strong', null, `Ferveur ${heat} : ${pays(heat)}. `), 'Jurés : ', on.map((o) => `${o.name.replace(/^Serment (?:de la |des |du |de )?/, '')} ${ROMAN[o.rank] ?? o.rank}`).join(', '), '.'])),
+          : [h('strong', null, `Ferveur ${heat} : ${pays(heat)}. `), 'Jurés : ', on.map((o) => `${short(o.name)} ${ROMAN[o.rank] ?? o.rank}`).join(', '), '.'])),
       ...(sworn ? [swear] : []));
   };
+
+  /* ---------- le défi du jour ---------- */
+  const d = prog.daily(), trial = d && h('div', { class: 'oa-strip oa-daily' }, icon('heat'),
+    h('p', null, h('strong', null, `Défi du jour : ${nightName(d.night)}. `), `Imposés : ${d.oaths.map((o) => `${short(o.name)} ${ROMAN[o.rank] ?? o.rank}`).join(', ')}. `,
+      d.time ? `Tenu en ${clock(d.time)}. ` : d.tries ? `${d.waves} vague${d.waves > 1 ? 's' : ''} au mieux. ` : '',
+      d.paid ? 'Gain du jour touché. ' : `${d.gold} or et ${d.shards} éclats de plus à la première réussite. `, h('em', null, `Le suivant dans ${d.hours} h.`)),
+    h('button', { class: 'ink', type: 'button', onclick: () => env.actions.startNight(DAILY) }, 'Relever', key('J')));
 
   const total = h('p', { class: 'oa-total', role: 'status' });
   const set = (id: OathView['id'], rank: number): void => {
@@ -91,7 +99,7 @@ export function nightsScreen(env: ScreenEnv, data: unknown): ScreenView {
   const gear = h('button', { class: 'ink', type: 'button', 'data-open': 'gear', onclick: () => env.openGear() }, 'Équipement', key('G'));
   const hero = h('button', { class: 'ink', type: 'button', 'data-open': 'hero', onclick: () => env.openHero() }, `Changer de héros : ${heroOf(p.hero).name.split(' ')[0]}`, key('H'));
   const prep = ready.length ? h('p', { class: 'ready' }, h('strong', null, 'Prêt pour cette nuit : '), ready.join(' ; '), '.') : null;
-  const nights = h('div', null, list, strip, prep);
+  const nights = h('div', null, list, strip, trial, prep);
   function setView(on: boolean): void {
     if (on && !sworn) return;
     swearing = on;
@@ -104,7 +112,7 @@ export function nightsScreen(env: ScreenEnv, data: unknown): ScreenView {
   const leave = (): void => { if (swearing) { setView(false); swear.focus(); } else env.back(); };
   setView(false);
   const el = h('section', { class: 'scr ledger', 'aria-label': 'Choix de la nuit' },
-    h('div', { class: 'page oa-page' }, h('header', { class: 'page-h' }, title, sub), nights, oaths, h('footer', { class: 'page-f' }, quit, gear, hero, clear)));
+    h('div', { class: `page oa-page${vigil && d ? ' oa-full' : ''}` }, h('header', { class: 'page-h' }, title, sub), nights, oaths, h('footer', { class: 'page-f' }, quit, gear, hero, clear)));
 
   /** Serment qui a le focus. */
   const held = (): OathView | undefined => {
@@ -129,6 +137,7 @@ export function nightsScreen(env: ScreenEnv, data: unknown): ScreenView {
         if (code === 'Digit0' || code === 'Numpad0') { clearAll(); return true; }
         return false;
       }
+      if (code === 'KeyJ' && d) { env.actions.startNight(DAILY); return true; }
       if (code === 'KeyG') { env.openGear(); return true; }
       if (code === 'KeyH') { env.openHero(); return true; }
       const n = digit(code);
