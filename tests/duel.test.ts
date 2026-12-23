@@ -3,18 +3,19 @@ import * as THREE from 'three';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { DUEL, type DuelHit, type DuelLink, type DuelReport, type NetState, type ToClient, type ToServer } from '../src/core/duel';
 import { mulberry32 } from '../src/core/math';
-import type { GameActions, HeroId, OutgoingHit, Screen, Ui } from '../src/core/types';
+import type { Dir, GameActions, HeroId, HeroStats, OutgoingHit, Screen, Ui } from '../src/core/types';
 import { DuelBody } from '../src/duel/body';
 import { Brain, HUMAN, type Style } from '../src/duel/brain';
 import { Fighter } from '../src/duel/fighter';
 import { LocalLink } from '../src/duel/local';
 import { Face, Rival } from '../src/duel/rival';
-import { facing, isShove, newPose, reel, RULES } from '../src/duel/rules';
+import { facing, fit, isShove, newPose, reel, RULES } from '../src/duel/rules';
 import { ArenaDesk, CHAMPIONS, claim, duelSheet, rivalViews, sparring } from '../src/game/arena';
 import { HERO_BASE } from '../src/game/balance';
 import type { Game } from '../src/game/game';
 import { defaultProfile } from '../src/game/profile';
-import { GUARD, STAMINA } from '../src/player/tuning';
+import { createPlayer } from '../src/player';
+import { GUARD, MOVE, SKILL, STAMINA } from '../src/player/tuning';
 import { createUi } from '../src/ui';
 import { fakeWorld, flatLevel } from './aide';
 
@@ -45,9 +46,18 @@ const STEP = 1 / 60;
 
 describe('règles communes', () => {
   it('garde les côtés et retourne les coups verticaux', () => { expect((['left', 'right', 'up', 'down'] as const).map(facing)).toEqual(['left', 'right', 'down', 'up']); });
-  it('la vie double, le reste ne bouge pas', () => { for (const id of ['brenna', 'oric', 'sifa'] as HeroId[]) expect(duelSheet(id)).toEqual({ ...HERO_BASE[id], maxHp: HERO_BASE[id].maxHp * 2 }); });
+  it('la vie double, à une retouche de 10 % près ; ni le rythme, ni la parade, ni Sifa ne changent', () => {
+    for (const id of ['brenna', 'oric', 'sifa'] as HeroId[]) {
+      const base = HERO_BASE[id], st = fit(base), near = (a: number, b: number): void => { expect(Math.abs(a / b - 1)).toBeLessThan(0.1 + 1e-9); };
+      near(st.maxHp, base.maxHp * RULES.hp); near(st.damage, base.damage); near(st.reach, base.reach); near(st.staminaRegen, base.staminaRegen); expect(Number.isInteger(st.maxHp)).toBe(true);
+      expect({ ...st, maxHp: 0, damage: 0, reach: 0, staminaRegen: 0 }).toEqual({ ...base, maxHp: 0, damage: 0, reach: 0, staminaRegen: 0 }); near(duelSheet(id).maxHp, base.maxHp * RULES.hp);
+    }
+    expect(fit(HERO_BASE.sifa)).toEqual({ ...HERO_BASE.sifa, maxHp: HERO_BASE.sifa.maxHp * 2 });
+  });
   it('un déséquilibre est borné et ne se répète pas aussitôt', () => {
-    expect(reel(hit({ stagger: 5 }), 'hit', 9)).toBe(RULES.stun); expect(reel(hit({ stagger: 1 }), 'hit', 0.2)).toBe(0); expect(reel(hit({ stagger: 1 }), 'blocked', 9)).toBe(0);
+    expect(reel(hit({ stagger: 5, kind: 'slam' }), 'hit', 9)).toBe(RULES.stun); expect(reel(hit({ stagger: 5, kind: 'area', amount: 0 }), 'hit', 9)).toBe(RULES.stun);
+    for (const kind of ['light', 'heavy', 'thrust'] as const) expect(reel(hit({ stagger: 5, kind }), 'hit', 9)).toBe(RULES.jolt);
+    expect(RULES.jolt).toBeLessThanOrEqual(0.3); expect(reel(hit({ stagger: 1 }), 'hit', 0.2)).toBe(0); expect(reel(hit({ stagger: 1 }), 'blocked', 9)).toBe(0);
     expect(isShove({ kind: 'area', amount: 0 })).toBe(true); expect(isShove({ kind: 'slam', amount: 0 })).toBe(false);
   });
 });
@@ -81,7 +91,14 @@ describe('l’adversaire, vu par le héros', () => {
     const { r, ctx, pose } = facingRival(), seen: string[] = []; ctx.bus.on('foe:windup', (e) => seen.push(`${e.kind} ${e.dir} ${e.time > 0.2}`)); ctx.bus.on('telegraph:cancel', () => seen.push('annulé'));
     pose(0); pose(0.05, { anim: 'windup', dir: 'down' }); pose(0.1, { anim: 'windup', dir: 'left' }); pose(0.15, { anim: 'guard', dir: 'left' }); expect(seen).toEqual(['light up true', 'light left true', 'annulé']); expect(r.alive).toBe(true);
   });
-  it('n’offre rien à toucher pendant son pas d’esquive', () => { const { r, pose } = facingRival(0), f = new Face(); f.rival = r; pose(0); r.update(STEP); expect(f.list).toHaveLength(1); pose(0.02, { anim: 'dodge' }); r.update(STEP); expect(f.list).toHaveLength(0); });
+  it('hors ligne, n’offre rien à toucher pendant son pas d’esquive', () => {
+    const { r, pose } = facingRival(0), f = new Face(); f.rival = r; pose(0); r.update(STEP); expect(f.list).toHaveLength(1);
+    pose(0.02, { anim: 'dodge' }); r.update(STEP); expect(r.evading).toBe(true); expect(f.list).toHaveLength(0); pose(0.04); r.update(STEP); expect(f.list).toHaveLength(1);
+  });
+  it('en ligne, reste une cible pendant son esquive : le coup part, et lui seul le juge', () => {
+    const { r, pose, sent } = facingRival(DUEL.delay), f = new Face(); f.rival = r; pose(0, { anim: 'dodge' }); r.update(STEP); expect(r.pose.anim).toBe('dodge'); expect(f.list).toEqual([r]);
+    expect(f.list[0]!.takeHit(out())).toBe(0); expect(sent).toHaveLength(1); r.verdict({ n: 1, result: 'dodged', damage: 0, hp: r.maxHp }); expect(r.hp).toBe(r.maxHp);
+  });
   it('sans modèle, chaque geste garde un corps lisible', () => {
     const { body } = facingRival(); const p = { ...newPose(), hp: 1, maxHp: 1 };
     for (const anim of ['idle', 'move', 'run', 'windup', 'swing', 'recover', 'thrust', 'guard', 'parry', 'stagger', 'dodge', 'shove', 'draw', 'loose', 'skill', 'salute', 'victory', 'defeat', 'dead'] as const) for (let i = 0; i < 6; i++) { body.update(STEP, { ...p, anim }, 0.2); expect([body.root.rotation.x, body.root.position.y].every(Number.isFinite)).toBe(true); }
@@ -109,9 +126,81 @@ describe('le corps du champion', () => {
   it('sa lame parée le laisse ouvert', () => { const { f } = one(); f.judged({ n: 1, result: 'parried', damage: 0, hp: 1 }, 'arrow'); expect(f.stun).toBeLessThanOrEqual(0); f.judged({ n: 1, result: 'parried', damage: 0, hp: 1 }, 'light'); expect(f.stun).toBe(GUARD.parryStagger); expect(f.threaten('cut', 'left', 0)).toBe(false); });
 });
 
+describe('en ligne, avec le retard d’affichage convenu', () => {
+  const POSE = 1 / DUEL.rate, at = [0, 0, -1.8] as [number, number, number], ms = (n: number): number => Math.round(n * 60 / 1000);
+  /** L'attaquant frappe à `strike` (son horloge) ; le défenseur, vu avec tout le retard, esquive à `dodge`. Rend le verdict, ou null si la lame n'a rien trouvé. */
+  const clash = (lag: number, dodge: number, strike: number): string | null => {
+    const seenByA = facingRival(DUEL.delay), seenByD = facingRival(DUEL.delay), face = new Face(); face.rival = seenByA.r; let result: string | null = null;
+    const me = new Fighter(GROUND(1), duelSheet('brenna'), () => undefined); me.reset(0, 0, 0);
+    const r = seenByD.r as unknown as { hooks: { blow(h: DuelHit): void } }; r.hooks.blow = (h) => { result = me.receive({ ...h, from: at }).result; };
+    const post: { at: number; go(): void }[] = [], late = ms(lag), every = Math.round(POSE * 60);
+    for (let i = 0; i < 120; i++) {
+      const t = i * STEP; if (i === dodge) expect(me.dodge(1, 0)).toBe(true);
+      if (i % every === 0) { const p = { ...me.read(t) }; post.push({ at: i + late, go: () => { seenByA.r.push(p); } }, { at: i + late, go: () => { seenByD.pose(t); } }); }
+      if (i === strike) for (const f of face.list) { f.takeHit(out()); const b = (seenByA.sent.at(-1) as Extract<ToServer, { k: 'coup' }>).h; post.push({ at: i + late, go: () => { seenByD.r.queue(b); } }); }
+      for (const m of post) if (m.at === i) m.go();
+      seenByA.r.update(STEP); seenByD.r.update(STEP); me.update(STEP, { ...newPose(), z: -1.8, hp: 1, maxHp: 1 });
+    }
+    return result;
+  };
+  it.each([30, 75, 100])('l’esquive protège le temps prévu, à une pose près : %i ms d’aller', (lag) => {
+    let safe = 0, first = -1, last = -1; for (let d = 20; d < 95; d++) { const v = clash(lag, d, 50); expect(v).not.toBeNull(); if (v === 'dodged') { safe++; if (first < 0) first = d; last = d; } else expect(v).toBe('hit'); }
+    expect(last - first + 1).toBe(safe); expect(Math.abs(safe * STEP - MOVE.dodgeInvulnerable)).toBeLessThanOrEqual(POSE);
+  }, 20_000);
+  /** Temps entre l'annonce et le choc, chez celui qui regarde, au pire moment d'envoi des poses. */
+  const notice = (hero: HeroId, kind: 'cut' | 'thrust', lag: number): { seen: number; said: number } => {
+    const out = { seen: Infinity, said: 0 }, every = Math.round(POSE * 60), late = ms(lag);
+    for (let shift = 0; shift < every; shift++) {
+      const w = facingRival(DUEL.delay, hero), post: { at: number; go(): void }[] = []; let i = 0, told = -1, struck = -1;
+      w.ctx.bus.on('foe:windup', (e) => { if (told < 0) { told = i; out.said = Math.max(out.said, e.time); } }); (w.r as unknown as { hooks: { blow(): void } }).hooks.blow = () => { struck = i; };
+      const f = new Fighter(GROUND(1), duelSheet(hero), (h) => { post.push({ at: i + late, go: () => { w.r.queue(h); } }); }); f.reset(0, 0, 0);
+      for (; i < 120 && struck < 0; i++) {
+        if (i === 40 + shift) f.threaten(kind, 'left', 0); f.update(STEP, { ...newPose(), z: -1.8, hp: 1, maxHp: 1 });
+        if (i % every === 0) { const p = { ...f.read(i * STEP) }; post.push({ at: i + late, go: () => { w.r.push(p); } }); }
+        for (const m of post) if (m.at === i) m.go(); w.r.update(STEP);
+      }
+      expect(struck).toBeGreaterThan(told); out.seen = Math.min(out.seen, (struck - told) * STEP);
+    }
+    return out;
+  };
+  it('à 150 ms d’aller-retour, une taille s’annonce assez tôt pour être gardée', () => {
+    for (const hero of ['brenna', 'oric', 'sifa'] as const) { const n = notice(hero, 'cut', 75); expect(n.seen, hero).toBeGreaterThan(0.395); expect(Math.abs(n.said - n.seen), hero).toBeLessThan(POSE); expect(notice(hero, 'thrust', 75).seen, hero).toBeGreaterThan(0.36); }
+  });
+});
+
+/** Le vrai héros, de vrais appuis. */
+describe('l’étourdissement du héros', () => {
+  const win = new EventTarget(), key = (code: string, on = true): void => { win.dispatchEvent(Object.assign(new Event(on ? 'keydown' : 'keyup', { cancelable: true }), { code })); }, button = (n: 0 | 2, on = true): void => { win.dispatchEvent(Object.assign(new Event(on ? 'mousedown' : 'mouseup'), { button: n })); };
+  beforeAll(() => { vi.stubGlobal('window', win); }); afterAll(() => { vi.unstubAllGlobals(); });
+  const arm = (id: HeroId) => {
+    const w = fakeWorld(), acts: string[] = []; w.ctx.stats = () => HERO_BASE[id] as HeroStats; w.ctx.level = () => flatLevel(); const hero = createPlayer(w.ctx, new EventTarget() as unknown as HTMLElement); hero.setHero(id); let t = 0;
+    for (const k of ['player:swing', 'player:draw', 'player:skill', 'player:dodge', 'player:shove'] as const) w.ctx.bus.on(k, () => acts.push(k)); w.ctx.bus.on('player:guard', (e) => { if (e.up) acts.push('garde'); });
+    const run = (s: number): void => { for (let i = Math.round(s * 60); i > 0; i--) hero.update(STEP, t += STEP); }; run(0.05);
+    return { hero, acts, run, end: () => { for (const c of ['KeyE', 'Space', 'KeyC', 'KeyF', 'KeyW']) key(c, false); button(0, false); button(2, false); hero.dispose(); } };
+  };
+  const press = (...a: string[]): void => { for (const k of a) { key(k); key(k, false); } };
+  for (const id of ['brenna', 'oric', 'sifa'] as HeroId[]) for (const rally of id === 'brenna' ? [false, true] : [false]) it(`${id}${rally ? ', sous le Cri' : ''} : aucun ordre ne passe, aucun n’est gardé`, () => {
+    const { hero, acts, run, end } = arm(id); if (rally) { press('KeyE'); run(0.7); expect(hero.skill.active).toBeGreaterThan(SKILL.rallyTime - 1); } acts.length = 0;
+    hero.daze!(0.6); const y = hero.position.y; expect(hero.posture!.anim).toBe('stagger');
+    for (let i = 0; i < 11; i++) { press('KeyE', 'Space', 'KeyC', 'KeyF'); button(2); button(0); button(0, false); button(2, false); run(0.05); expect(hero.posture!.anim).toBe('stagger'); expect(hero.position.y).toBe(y); }
+    expect(acts).toEqual([]); run(0.6); expect(acts).toEqual([]); expect(hero.stamina).toBe(100); if (!rally) expect(hero.skill.cooldown).toBe(0);
+    button(0); run(0.4); button(0, false); run(0.3); expect(acts.length).toBeGreaterThan(0); end();
+  });
+  it('coupe le coup armé, la corde tendue, l’enclume levée et la garde', () => {
+    for (const id of ['brenna', 'oric', 'sifa'] as HeroId[]) { const { hero, acts, run, end } = arm(id); button(0); run(0.1); expect(['windup', 'draw']).toContain(hero.posture!.anim); acts.length = 0; hero.daze!(RULES.jolt); run(1); expect(acts).toEqual([]); expect(hero.draw).toBe(0); end(); }
+    const o = arm('oric'); press('KeyE'); o.run(0.1); expect(o.hero.posture!.anim).toBe('skill'); o.hero.daze!(0.3); o.run(0.35); expect(o.hero.posture!.anim).toBe('idle'); o.end();
+    const g = arm('brenna'); button(2); g.run(0.1); expect(g.hero.guard.up).toBe(true); g.hero.daze!(0.3); expect(g.hero.guard.up).toBe(false); g.end();
+  });
+  it('laisse le regard, freine la marche, et s’efface à la remise à neuf', () => {
+    const { hero, run, end } = arm('brenna'); key('KeyW'); run(0.6); const free = hero.velocity.length(); hero.daze!(1); run(0.5); expect(hero.velocity.length()).toBeLessThan(free * 0.4); expect(hero.velocity.length()).toBeGreaterThan(0.2);
+    const yaw = hero.yaw; win.dispatchEvent(Object.assign(new Event('mousemove'), { movementX: 60, movementY: 0 })); run(0.05); expect(hero.yaw).not.toBe(yaw);
+    key('KeyW', false); hero.teleport(V(), 0); expect(hero.posture!.anim).toBe('idle'); button(0); run(0.1); expect(hero.posture!.anim).toBe('windup'); end();
+  });
+});
+
 /** Deux esprits face à face ; 1 si le premier finit devant. */
-function bout(h1: HeroId, s1: Style, h2: HeroId, s2: Style, seed: number): number {
-  const g = GROUND(seed), a: Fighter = new Fighter(g, duelSheet(h1), (m) => a.judged(b.receive(m), m.kind)), b: Fighter = new Fighter(g, duelSheet(h2), (m) => b.judged(a.receive(m), m.kind));
+function bout(h1: HeroId, s1: Style, h2: HeroId, s2: Style, seed: number, sheet = duelSheet): number {
+  const g = GROUND(seed), a: Fighter = new Fighter(g, sheet(h1), (m) => a.judged(b.receive(m), m.kind)), b: Fighter = new Fighter(g, sheet(h2), (m) => b.judged(a.receive(m), m.kind));
   a.reset(0, 5, 0); b.reset(0, -5, Math.PI);
   const x = new Brain(a, s1, g.level, g.rng), y = new Brain(b, s2, g.level, g.rng); x.reset(); y.reset(); x.against = h2; y.against = h1;
   for (let t = 0; t < DUEL.roundTime && a.alive && b.alive; t += STEP) { x.watch(b.read(t)); y.watch(a.read(t)); x.think(STEP); y.think(STEP); a.update(STEP, b.read(t)); b.update(STEP, a.read(t)); }
@@ -138,6 +227,21 @@ describe('les champions', () => {
     const mind = new Brain(f, { ...CHAMPIONS[5]!.style, react: 0, guard: 1, read: 1, parry: 0, dodge: 0, caution: 0, skill: 0 }, g.level, g.rng); mind.reset();
     let seen = -1; for (let i = 0; i < 60 && seen < 0; i++) { const t = i * STEP; mind.watch({ ...newPose(), z: -2, hp: 1, maxHp: 1, anim: t < 0.2 ? 'idle' : 'windup', dir: 'left' }); mind.think(STEP); if (f.guard.up) seen = t - 0.2; f.update(STEP, { ...newPose(), z: -2, hp: 1 }); }
     expect(seen).toBeGreaterThanOrEqual(HUMAN - STEP * 1.5); expect(seen).toBeLessThan(0.3);
+  });
+  it('à forces d’esprit égales, le bouclier vaut le marteau', () => {
+    const mid: Style = { ...sparring('brenna').style, tell: 0.06, react: 0.28, chain: 0.4, punish: 0.6, cunning: 0.5, pace: [0.5, 1.1], ring: 0.8, wobble: 0.08 }, sheet = (id: HeroId): HeroStats => fit(HERO_BASE[id]);
+    for (const s of [mid, CHAMPIONS[5]!.style]) { let n = 0; for (let i = 1; i <= 200; i++) n += i % 2 ? bout('brenna', s, 'oric', s, i, sheet) : 1 - bout('oric', s, 'brenna', s, i, sheet); expect(n).toBeGreaterThanOrEqual(80); expect(n).toBeLessThanOrEqual(120); }
+  }, 60_000);
+  it('les trois derniers punissent la frappe continue, les premiers la subissent', () => {
+    const answers = (c: (typeof CHAMPIONS)[number]): number => {
+      let n = 0; for (let seed = 1; seed <= 30; seed++) {
+        const g = GROUND(seed); let struck = false; const f = new Fighter(g, duelSheet(c.hero), () => { struck = true; }); f.reset(0, 0, 0); const mind = new Brain(f, c.style, g.level, g.rng); mind.reset(); let safe = false; const beat = Math.round(HERO_BASE.brenna.swingTime * 60);
+        // Il voit un corps immobile et ne sent que les coups : sans le compte de la cadence, rien ne l'avertit.
+        for (let i = 1; i <= beat * 5; i++) { const p = { ...newPose(), z: -1.8, hp: 1, maxHp: 1, dir: 'left' as Dir }; mind.watch(p); mind.think(STEP); f.update(STEP, p); if (i % beat === 0) { const r = f.receive(hit({ n: i, amount: 8, from: [0, 0, -1.8] })).result; if (r === 'parried' || r === 'dodged') { safe = true; struck = false; } } }
+        if (safe && struck) n++;
+      } return n;
+    };
+    const n = CHAMPIONS.map(answers); expect(Math.min(n[3]!, n[4]!, n[5]!)).toBeGreaterThan(Math.max(n[0]!, n[1]!, n[2]!));
   });
   it('montent en force : les trois derniers rangs dominent les trois premiers', () => {
     const s: Style = { ...sparring('brenna').style, tell: 0.06, react: 0.28, chain: 0.4, punish: 0.6, cunning: 0.5, pace: [0.5, 1.1], ring: 0.8, wobble: 0.08 }, wins = CHAMPIONS.map((c) => { let n = 0; for (const id of ['brenna', 'oric', 'sifa'] as HeroId[]) for (let i = 1; i <= 8; i++) n += bout(c.hero, c.style, id, s, i); return n; });
@@ -217,7 +321,7 @@ describe('le mode, de l’entrée au bilan', () => {
   it('le point « arene » ouvre le salon', async () => { game.ctx.bus.emit('interact:use', { id: 'arene' }); await vi.waitFor(() => expect(h.screen).toBe('arena')); expect(act().arena.rivals()).toHaveLength(6); });
   it('présente, tient en place, lance, paie une fois et propose la revanche', async () => {
     const gold = game.progress.profile.gold, seen: string[] = []; for (const k of ['duel:start', 'duel:round', 'duel:go', 'duel:end'] as const) game.ctx.bus.on(k, (e) => seen.push(k === 'duel:end' ? `fin ${(e as { final: boolean }).final}` : k.slice(5)));
-    await start('perrine'); expect(h.screen).toBe('versus'); expect(game.ctx.stats().maxHp).toBe(220); expect(game.ctx.player().hp).toBe(220);
+    await start('perrine'); expect(h.screen).toBe('versus'); expect(game.ctx.stats().maxHp).toBe(duelSheet('brenna').maxHp); expect(game.ctx.player().hp).toBe(duelSheet('brenna').maxHp);
     until(() => h.screen === 'play'); expect(duel().still).toBe(true); const z = game.ctx.player().position.z; run(1); expect(game.ctx.player().position.z).toBeCloseTo(z); win(); expect(game.progress.profile.gold).toBe(gold);
     win(); until(() => game.phase === 'report'); expect(h.screen).toBe('duel'); const r = h.data as DuelReport; expect(r).toMatchObject({ won: true, score: [2, 0], reward: '60 or', rematch: true, mode: 'defi' }); expect(r.hits).toBeGreaterThanOrEqual(2);
     expect(game.progress.profile).toMatchObject({ gold: gold + 60, arena: { beaten: ['perrine'], won: 1, lost: 0 } }); expect(seen).toEqual(['start', 'round', 'go', 'fin false', 'round', 'go', 'fin true']);

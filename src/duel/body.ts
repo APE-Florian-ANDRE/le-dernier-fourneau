@@ -39,9 +39,12 @@ export class DuelBody {
   /** Sifa : la dague s'efface quand la main droite tire la corde. */
   private blade: THREE.Object3D | null = null; private shaft: THREE.Object3D | null = null; private flex: ((k: number) => void) | null = null; private pull = 0;
 
-  constructor(readonly hero: HeroId, assets: Assets, private readonly st: HeroStats) {
+  /** `who` : le champion, qui porte alors son accessoire ; sans lui (en ligne, à l'entraînement), le corps reste nu. */
+  constructor(readonly hero: HeroId, assets: Assets, private readonly st: HeroStats, who?: string | null) {
     this.model = assets.spawn(`d_${hero}`); this.root = this.model.root; this.root.rotation.order = 'YXZ'; this.root.name = 'duelliste';
     this.names = new Set(this.model.clips.map((c) => c.name));
+    // Les accessoires de tous les champions sont dans le modèle : seul celui de `who` se voit.
+    this.root.traverse((o) => { if (o.name.startsWith('acc_')) o.visible = o.name === `acc_${who}`; });
     if (this.model.placeholder) this.root.traverse((o) => { if ((o as THREE.Mesh).isMesh) { o.scale.set(0.62, 1.98, 0.42); o.position.y = 0.89; } });
     const [right, left] = ARMS[hero];
     const main = assets.spawn(right).root, off = left ? assets.spawn(left).root : null;

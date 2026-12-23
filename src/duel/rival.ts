@@ -1,7 +1,7 @@
 /** L'adversaire tel que le héros le voit : une cible comme une autre (contrat Foe), menée par les poses reçues.
  * Le héros frappe, le lien porte le coup, et rien ne saigne avant le verdict de celui qui le reçoit. */
 import * as THREE from 'three';
-import type { DuelHit, DuelPose, DuelVerdict, ToServer } from '../core/duel';
+import { DUEL, type DuelHit, type DuelPose, type DuelVerdict, type ToServer } from '../core/duel';
 import type { AttackKind, Ctx, Foe, FoeSystem, HeroId, HeroStats, OutgoingHit } from '../core/types';
 import { wrap } from '../player/guard';
 import { BOW, SKILL, WEAPONS } from '../player/tuning';
@@ -27,7 +27,7 @@ export class Rival implements Foe {
   /** Ce qu'on voit de lui en ce moment. */ readonly pose = newPose();
   /** Les coups portent : entre « allez » et la fin de la manche. */ open = false;
   private readonly ring: DuelPose[] = Array.from({ length: RING }, newPose);
-  private count = 0; private head = 0; private last = newPose();
+  private count = 0; private head = 0; /** Temps écoulé depuis la dernière pose reçue. */ private age = 0; private last = newPose();
   private readonly due: { at: number; h: DuelHit }[] = [];
   private readonly sent: { n: number; h: OutgoingHit }[] = [];
   private hits = 0; private dealt = 0; private warned = false; private readonly quiver: Quiver;
@@ -35,8 +35,8 @@ export class Rival implements Foe {
   constructor(private readonly ctx: Ctx, private readonly o: RivalSetup, private readonly hooks: RivalHooks) {
     this.duelist = o.hero; this.maxHp = this.hp = o.stats.maxHp; this.quiver = new Quiver(ctx); ctx.scene.add(o.body.root);
   }
-  /** Son pas d'esquive ne laisse aucun corps à toucher. */
-  get evading(): boolean { return this.pose.anim === 'dodge'; }
+  /** Son pas d'esquive ne laisse aucun corps à toucher. En ligne, on le voit en retard : lui seul en juge, chez lui. */
+  get evading(): boolean { return this.o.delay <= 0 && this.pose.anim === 'dodge'; }
 
   /** Nouvelle manche : debout, soigné, à sa place. */
   reset(x: number, z: number, yaw: number): void {
@@ -52,13 +52,13 @@ export class Rival implements Foe {
     const n = this.count ? this.at(0) : null;
     if (n && p.t <= n.t) { if (n.t - p.t < 2) return; this.count = 0; }
     if (!this.count) this.head = p.t - this.o.delay;
-    copyPose(this.ring[this.count++ % RING]!, p);
+    copyPose(this.ring[this.count++ % RING]!, p); this.age = 0;
     this.announce(p);
   }
   /** La pose reçue il y a `back` envois. */
   private at(back: number): DuelPose { return this.ring[(this.count - 1 - back + RING * 2) % RING]!; }
-  /** Le coup se juge quand on le voit partir, pas quand le message arrive. */
-  queue(h: DuelHit): void { this.due.push({ at: this.count ? this.at(0).t : 0, h }); }
+  /** Le coup se juge quand on le voit partir, pas quand le message arrive. En ligne, il est parti entre deux poses : autant de préavis rendu. */
+  queue(h: DuelHit): void { this.due.push({ at: this.count ? this.at(0).t + (this.o.delay > 0 ? Math.min(this.age, 1 / DUEL.rate) : 0) : 0, h }); }
   verdict(r: DuelVerdict): void {
     const i = this.sent.findIndex((s) => s.n === r.n); if (i < 0) return;
     const { h } = this.sent[i]!; this.sent.splice(i, 1);
@@ -110,7 +110,7 @@ export class Rival implements Foe {
 
   /* ---------- à chaque pas ---------- */
   update(dt: number): void {
-    if (this.count) this.follow(dt);
+    this.age += dt; if (this.count) this.follow(dt);
     while (this.due.length && this.due[0]!.at <= this.head + 1e-4) this.hooks.blow(this.due.shift()!.h);
     this.o.body.update(dt, this.pose, this.o.tell()); this.quiver.update(dt);
   }

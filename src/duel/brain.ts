@@ -34,15 +34,16 @@ const BOWMAN = { near: 3.6, ideal: 7.5 };
 export class Brain {
   private readonly past: DuelPose[] = Array.from({ length: SEEN }, newPose); private n = 0; private readonly saw = newPose(); private was = ''; private wasDir: Dir = 'left';
   private clock = 0; private next = 0; private orbit = 1; private orbitFor = 0; private hold = 0; private twist = -1; private links = 0; private react: number;
-  /** Réponse en attente : garde, parade ou esquive. */ private reply: { at: number; what: 'guard' | 'parry' | 'dodge'; dir: Dir } | null = null;
+  /** Réponse en attente : garde, parade ou esquive. */ private reply: { at: number; what: 'guard' | 'parry' | 'dodge'; dir: Dir; /** Coup prédit à la cadence. */ sure?: true } | null = null;
   private keep = 0; private careIn = 0; private bash = 0; private wide = 0; private fled = 0; private spent = false; private life = 0; private stops = 0;
+  /** Dernier coup reçu, écart avec le précédent, coups de la série, et coups qu'il doit rendre. */ private struck = -9; private gap = 0; private run = 0; private hurt = false; private burst = 0;
   /** Coups déjà vus, par côté : il apprend les habitudes. */ private readonly habit = [1, 1, 1, 1];
 
   /** Arme d'en face : dit combien de temps met sa lame à arriver. */ against: HeroId = 'brenna';
   constructor(private readonly f: Fighter, private readonly s: Style, private readonly level: () => Level, private readonly rng: () => number) { this.react = Math.max(HUMAN, s.react); }
 
   reset(): void {
-    this.n = 0; this.was = ''; this.reply = null; this.keep = this.bash = this.clock = this.hold = this.fled = 0; this.twist = -1; this.links = 0; this.spent = false; this.orbitFor = 0; this.life = this.f.hp;
+    this.n = 0; this.was = ''; this.reply = null; this.keep = this.bash = this.clock = this.hold = this.fled = 0; this.twist = -1; this.links = 0; this.spent = false; this.orbitFor = 0; this.life = this.f.hp; this.stops = this.f.stops; this.struck = -9; this.gap = this.run = this.burst = 0; this.hurt = false;
     this.next = 0.4 + this.rng() * 0.8; this.careIn = 0.5;
   }
   watch(p: DuelPose): void { copyPose(this.past[this.n++ % SEEN]!, p).t = this.clock; }
@@ -64,6 +65,7 @@ export class Brain {
     if (p.anim !== this.was || (p.anim === 'windup' && p.dir !== this.wasDir)) this.notice(p, d, reach); this.was = p.anim; this.wasDir = p.dir;
     this.look(dt, x, z, d, p);
     f.run = false; f.strafe = 0; f.forward = 0;
+    this.feel();
     if (!f.alive || f.stun > 0) { this.reply = null; this.hold = 0; this.keep = 0; return; }
     this.brace(d); this.answer(dt, d);
     if (f.breath.value < s.rest || f.breath.exhausted) this.spent = true; else if (f.breath.value > Math.min(90, s.rest + 38)) this.spent = false;
@@ -79,6 +81,7 @@ export class Brain {
   /* ---------- défendre ---------- */
   private notice(p: DuelPose, d: number, reach: number): void {
     const { f, s } = this, blade = p.anim === 'windup' || p.anim === 'thrust', slam = p.anim === 'skill' && d < SKILL.anvilRadius + 0.6;
+    if (this.reply?.sure) return;
     if (blade) this.habit[DIRS.indexOf(facing(p.dir))]! += 1;
     if (p.anim !== 'draw' && p.anim !== 'loose' && !slam && !(blade && d < reach + 1.5)) return;
     // Le corps à corps se garde aussitôt vu ; une flèche, dès que la corde se tend ; une onde s'esquive.
@@ -91,29 +94,45 @@ export class Brain {
     const w = WEAPONS[this.against], parry = this.chance(s.parry);
     this.reply = { at: this.clock + (parry ? Math.max(0, w.time * (w.windup + w.active * 0.5) - this.react - 0.1) : 0), what: parry ? 'parry' : 'guard', dir };
   }
+  /** Même chancelant, il sent la cadence des coups reçus. */
+  private feel(): void {
+    const { f } = this; if (f.hp >= this.life - 0.5) { this.life = f.hp; return; }
+    const gap = this.clock - this.struck; this.life = f.hp; this.hurt = true; this.struck = this.clock;
+    this.run = gap < WEAPONS[this.against].time * 1.7 ? this.run + 1 : 1; this.gap = gap;
+  }
   /** Une série se subit coup après coup si l'on ne réagit qu'au geste : l'aguerri compte la cadence et pare le coup d'après, se couvre, se dégage, ou frappe à son tour. */
   private brace(d: number): void {
-    const { f, s } = this, hit = f.hp < this.life - 0.5, stopped = f.stops !== this.stops; this.life = f.hp; this.stops = f.stops;
+    const { f, s } = this, hit = this.hurt, stopped = f.stops !== this.stops; this.hurt = false; this.stops = f.stops;
     // Un coup arrêté laisse la main : il lâche sa garde et répond.
+    if (stopped && this.burst) { this.strike(); return; }
     if (stopped && d < f.st.reach + 0.8 && this.chance(s.poise * s.punish)) { f.lower(); this.keep = 0; this.reply = null; this.next = Math.min(this.next, this.clock); return; }
-    if (!hit || this.reply || d > 4.2 || !this.chance(s.poise)) return;
+    if (!hit || d > 4.2) return;
+    // Deux coups à la même cadence : le troisième est attendu à son heure, puis rendu.
+    if (this.run > 1 && s.poise > 0.5 && this.chance(s.poise)) {
+      const hop = f.breath.value > 45 && this.chance(s.dodge); f.lower(); this.keep = 0; this.burst = 2;
+      this.reply = { at: Math.max(this.clock, this.struck + this.gap - (hop ? 0.16 : 0.1)), what: hop ? 'dodge' : 'parry', dir: this.saw.dir, sure: true }; return;
+    }
+    if (this.reply || !this.chance(s.poise)) return;
     const side = this.chance(s.read * 0.7) ? facing(this.saw.dir) : DIRS[this.dread()]!, wind = f.breath.value;
     if (this.chance(s.parry)) this.reply = { at: this.clock + Math.max(0, WEAPONS[this.against].time * 1.1 - 0.15), what: 'parry', dir: side };
     else if (wind > 25 && this.chance(s.dodge)) this.reply = { at: this.clock + 0.08, what: 'dodge', dir: side };
     else if (wind > 50 && !f.guard.up && this.chance(s.guard * 0.6)) { f.raise(side, false); if (f.guard.up) { this.keep = 0.74; this.twist = -1; this.hold = 0; } }
     else this.next = Math.min(this.next, this.clock);
   }
+  /** Rendre, tout de suite et sans traîner. */
+  private strike(): void { this.f.lower(); this.keep = 0; this.reply = null; this.links = 0; this.next = Math.min(this.next, this.clock); }
   private answer(dt: number, d: number): void {
     const { f, s } = this, r = this.reply;
     // Le trait est parti : la garde ne sert plus qu'à ralentir.
     if (this.saw.anim === 'loose' && this.keep > 0.12) this.keep = 0.12;
     if (r && this.clock >= r.at) {
       this.reply = null;
-      if (r.what === 'dodge') { if (f.dodge(this.orbit, -0.4)) return; }
+      if (r.sure) r.dir = this.chance(s.read) ? facing(this.saw.dir) : DIRS[this.dread()]!;
+      if (r.what === 'dodge') { if (f.dodge(this.orbit, r.sure ? 0 : -0.4)) { if (r.sure) this.strike(); return; } }
       // Déjà engagé dans son propre coup : tant pis, il échange.
       if (!f.swing.busy || f.swing.phase === 'windup') { if (r.what === 'parry') f.lower(); f.raise(r.dir, r.what === 'parry'); this.keep = Math.max(this.keep, this.saw.anim === 'draw' ? 0.85 : 0.42 + s.poise * 0.32); this.twist = -1; this.hold = 0; }
     }
-    if (this.keep > 0 && (this.keep -= dt) <= 0) { f.lower(); if (this.chance(s.poise * s.punish)) this.next = Math.min(this.next, this.clock); }
+    if (this.keep > 0 && (this.keep -= dt) <= 0) { f.lower(); this.burst = 0; if (this.chance(s.poise * s.punish)) this.next = Math.min(this.next, this.clock); }
     // À portée et sans rien à faire, un prudent lève la garde du côté qu'il redoute.
     if ((this.careIn -= dt) > 0) return;
     this.careIn = this.between(0.35, 0.8);
@@ -167,7 +186,7 @@ export class Brain {
     const { kind, dir } = this.pick(p), tell = Math.max(0.06, s.tell * this.between(0.85, 1.2) * (this.links ? 0.6 : 1));
     if (!f.threaten(kind, dir, tell, this.links > 0)) return;
     this.twist = kind === 'cut' && this.chance(s.feint) ? tell * 0.5 : -1;
-    if (this.links < 3 && this.chance(s.chain)) { this.links++; this.next = this.clock + tell + f.st.swingTime * 0.9; } else { this.links = 0; this.next = this.clock + tell + f.st.swingTime + this.between(s.pace[0], s.pace[1]); }
+    if (this.burst ? --this.burst > 0 : this.links < 3 && this.chance(s.chain)) { this.links++; this.next = this.clock + tell + f.st.swingTime * 0.9; } else { this.links = 0; this.next = this.clock + tell + f.st.swingTime + this.between(s.pace[0], s.pace[1]); }
   }
   private feint(dt: number): void {
     if ((this.twist -= dt) > 0) return;
