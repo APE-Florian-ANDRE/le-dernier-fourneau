@@ -1,5 +1,6 @@
 /** De bout en bout : le vrai serveur, deux jeux complets (vrais lieux, modèles, héros, écrans, HUD et effets) qui se battent par de vrais WebSocket.
- * Seuls la carte graphique, la sortie audio et le navigateur manquent. REGLES=vraies : manches, comptes et pauses à leur vraie durée. */
+ * Seuls la carte graphique, la sortie audio et le navigateur manquent. REGLES=vraies : manches, comptes et pauses à leur vraie durée.
+ * DISTANT=wss://… : les deux parcours passent par un serveur déjà en ligne, avec ses vraies durées. */
 import * as THREE from 'three';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { DuelReport } from '../src/core/duel';
@@ -22,7 +23,7 @@ vi.mock('../src/world', async (real) => ({
 vi.mock('../src/game/overlay', async (real) => ({ ...(await real<object>()), showFailure: (m: string, e: unknown) => { throw new Error(m, { cause: e }); } }));
 
 declare const process: { env: Record<string, string | undefined> };
-const TRUE = process.env['REGLES'] === 'vraies', FAST = { roundTime: 60, countdown: 0.4, pause: 0.4, twin: 0.1, silence: 1.5, grace: 6 };
+const AWAY = process.env['DISTANT'] ?? '', TRUE = !!AWAY || process.env['REGLES'] === 'vraies', FAST = { roundTime: 60, countdown: 0.4, pause: 0.4, twin: 0.1, silence: 1.5, grace: 6 };
 interface Running { port: number; close(): Promise<void> }
 interface Sock { on(e: string, f: (...a: never[]) => void): void; send(d: unknown, o: object): void; terminate(): void; readyState: number }
 
@@ -90,14 +91,21 @@ async function play(s: Side, ok: () => boolean, what: string, max = 200, each?: 
 }
 const still = async (s: Side): Promise<void> => { await vi.waitFor(() => { if (s.game.busy) throw new Error('en route'); }, { timeout: 20000, interval: 5 }); };
 
+/** Le serveur des duels : lancé ici, ou celui de DISTANT. */
+async function host(): Promise<string> {
+  if (AWAY) { console.info(`serveur distant : ${AWAY}`); return AWAY; }
+  const path = '../server/source/serveur.ts', { startServer } = await import(/* @vite-ignore */ path) as { startServer(o: object): Promise<Running> };
+  const server = await startServer({ port: 0, parAdresse: 50, ...(TRUE ? null : { rules: FAST }) }); servers.push(server);
+  return `ws://127.0.0.1:${server.port}`;
+}
 /** Mandataire : une ligne que l'on peut couper. */
-async function wire(port: number): Promise<{ url: string; cut(): void; down(v: boolean): void }> {
+async function wire(target: string): Promise<{ url: string; cut(): void; down(v: boolean): void }> {
   const name = '../server/node_modules/ws/wrapper.mjs';
   const { WebSocket: WS, WebSocketServer } = await import(/* @vite-ignore */ name) as { WebSocket: new (u: string) => Sock; WebSocketServer: new (o: object) => Sock & { address(): { port: number } | null; close(): void } };
   const wss = new WebSocketServer({ port: 0, host: '127.0.0.1' }), all = new Set<Sock>(); let off = false;
   wss.on('connection', (c: Sock) => {
     if (off) { c.terminate(); return; }
-    const far = new WS(`ws://127.0.0.1:${port}`), early: [unknown, boolean][] = []; all.add(c); all.add(far);
+    const far = new WS(target), early: [unknown, boolean][] = []; all.add(c); all.add(far);
     c.on('message', (d: unknown, binary: boolean) => { if (far.readyState === 1) far.send(d, { binary }); else early.push([d, binary]); });
     far.on('open', () => { for (const [d, binary] of early) far.send(d, { binary }); }); far.on('message', (d: unknown, binary: boolean) => { if (c.readyState === 1) c.send(d, { binary }); });
     for (const [x, y] of [[c, far], [far, c]] as const) { x.on('error', () => undefined); x.on('close', () => y.terminate()); }
@@ -135,9 +143,7 @@ afterAll(() => { vi.unstubAllGlobals(); vi.restoreAllMocks(); });
 
 describe('de bout en bout', () => {
   it('en ligne : salon, duel, bilan, revanche, coupure et retour, abandon, puis une nuit', async () => {
-    const path = '../server/source/serveur.ts', { startServer } = await import(/* @vite-ignore */ path) as { startServer(o: object): Promise<Running> };
-    const server = await startServer({ port: 0, parAdresse: 50, ...(TRUE ? null : { rules: FAST }) }); servers.push(server);
-    const line = await wire(server.port), a = await new Side('Maud').open('brenna', `ws://127.0.0.1:${server.port}`), b = await new Side('Isaure').open('sifa', line.url), both = [a, b];
+    const url = await host(), line = await wire(url), a = await new Side('Maud').open('brenna', url), b = await new Side('Isaure').open('sifa', line.url), both = [a, b];
     a.only('village');
 
     // Le salon, par les vrais écrans et le vrai clavier.
@@ -186,9 +192,7 @@ describe('de bout en bout', () => {
   }, 240_000);
 
   it('un code tapé puis Entrée, une panne puis Réessayer, et un inconnu déjà là', async () => {
-    const path = '../server/source/serveur.ts', { startServer } = await import(/* @vite-ignore */ path) as { startServer(o: object): Promise<Running> };
-    const server = await startServer({ port: 0, parAdresse: 50, ...(TRUE ? null : { rules: FAST }) }); servers.push(server);
-    const line = await wire(server.port), a = await new Side('Maud').open('brenna', `ws://127.0.0.1:${server.port}`), b = await new Side('Isaure').open('sifa', line.url), both = [a, b];
+    const url = await host(), line = await wire(url), a = await new Side('Maud').open('brenna', url), b = await new Side('Isaure').open('sifa', line.url), both = [a, b];
     const pit = async (s: Side): Promise<void> => { s.as(() => s.game.openArena()); await vi.waitFor(() => expect(s.screen).toBe('arena')); }, retry = (s: Side): void => { s.as(() => { s.ui.querySelector('.gate')!.click(); }); };
     const type = (s: Side, code: string): void => { const f = s.ui.querySelectorAll('.pit-two input')[1] as El & { value: string }; f.value = code; let kept = true; s.as(() => { for (const fn of f.on.get('keydown')!) fn({ code: 'Enter', preventDefault: () => { kept = false; } }); }); expect(kept).toBe(false); };
     for (const s of both) await pit(s);

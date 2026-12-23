@@ -8,7 +8,7 @@ Le jeu a un combat validé, un village, une arène et une version Mac et Windows
 
 1. **Des vrais joueurs.** L'équilibre vient surtout de robots, pas de séances de jeu.
 2. **De la variété de lieux.** Les cinq nuits se passent toutes sur la même terrasse.
-3. **Une raison de jouer à plusieurs.** Le duel en ligne existe, mais il n'est hébergé nulle part.
+3. **Une raison de jouer à plusieurs.** Le duel en ligne est hébergé et réglé d'avance ; deux personnes éloignées ne l'ont pas encore essayé.
 
 **Recommandation : la version 1.1 d'abord (consolider et faire jouer), puis « La Descente » (1.2), un deuxième lieu sous la montagne.** Ne pas commencer par la coopération : c'est l'idée la plus attirante et la plus coûteuse.
 
@@ -20,9 +20,9 @@ Le jeu a un combat validé, un village, une arène et une version Mac et Windows
 | Nuits | 5 nuits, serments, élites, veille sans fin | Un deuxième lieu, un deuxième chef |
 | Ennemis | 5 Sourds et Vorgar | Des ennemis qui obligent à jouer autrement |
 | Village | 4 personnages, quêtes, coffres, équipement | Un village qui change avec les victoires |
-| Arène | 6 champions, entraînement, duel par code | Serveur hébergé, classement, tournoi |
+| Arène | 6 champions, entraînement, duel par code, serveur hébergé | Classement, tournoi |
 | Accès | Couleurs contrastées, sang, secousses, balancement, manette, touches au choix | Anglais |
-| Technique | 658 tests, bancs de mesure, applications, essai automatique | Signature, mises à jour |
+| Technique | 659 tests, bancs de mesure, applications, essai automatique | Signature, mises à jour |
 
 ## Ce qui ne change pas
 
@@ -42,7 +42,7 @@ Taille : **P** petite, **M** moyenne, **G** grande, comparées entre elles.
 |---|---|---|
 | Séances avec 5 à 8 joueurs, nuits 1 à 3 puis arène | P | **À faire**, fiche prête : `docs/SEANCES.md` |
 | Lancer et corriger la version Windows | P | **Fait** sur un vrai PC (i5-13600KF, GTX 1060, Windows 11) : tests, construction et ouverture jusqu'au village ; reste une partie jouée par une personne |
-| Héberger le serveur de duels en `wss://`, adresse déjà réglée | P | **Prêt à déployer** (`render.yaml`, adresse intégrée au jeu) ; il manque un compte d'hébergement |
+| Héberger le serveur de duels en `wss://`, adresse déjà réglée | P | **Fait** : offre gratuite de Render, à Francfort, adresse intégrée au jeu, duels complets rejoués dessus. Il s'endort après 15 minutes sans joueur |
 | Manette, avec la direction du coup au stick droit | M | **Fait**, reste à régler avec une vraie manette |
 | Touches au choix | P | **Fait** |
 | Carnet de fin de nuit : ce qui a tué, parades réussies, conseil | P | **Fait** |
@@ -144,6 +144,6 @@ Chacune est de taille P et peut se glisser entre deux chantiers.
 
 1. Jouer une nuit entière sur le PC Windows, son et manette compris, et noter ce qui cloche.
 2. Faire jouer cinq personnes 20 minutes, sans les aider, et noter où elles bloquent.
-3. Déployer le serveur de duels et donner son adresse aux applications.
+3. Faire jouer un duel à deux personnes, chacune chez soi, et mesurer la liaison.
 4. Régler la manette avec un vrai boîtier en main.
 5. Prendre la décision sur « La Descente » avec ces retours en main.

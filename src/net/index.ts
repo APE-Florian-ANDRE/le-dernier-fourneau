@@ -2,8 +2,9 @@
 import { DUEL, type DuelLink, type NetState, type ToClient, type ToServer } from '../core/duel';
 import { MAX_RATE, parse, readToClient, readToServer } from './verify';
 
-/** Délai d'une ouverture, essais de retour, ping (millisecondes). */
-const OPEN = 8000, RETRY = [300, 700, 1500, 2500], PING = 1000;
+/** Délai d'une ouverture, puis du tout premier accueil par un serveur d'Internet : un hébergement gratuit s'endort et met près d'une minute à
+ * se réveiller. Essais de retour, ping (millisecondes). */
+const OPEN = 8000, WAKE = 75_000, RETRY = [300, 700, 1500, 2500], PING = 1000;
 /** Fermetures décidées par le serveur : inutile d'insister. */
 const REFUSED: ReadonlySet<number> = new Set([1002, 1003, 1007, 1008, 1009, 1013, 4001]);
 /** À rejouer après une coupure, tant que le serveur n'y a pas répondu. */
@@ -35,7 +36,7 @@ class Link implements DuelLink {
   private readonly ears = new Set<(m: ToClient) => void>(); private readonly watchers = new Set<(s: NetState) => void>();
   private timer: ReturnType<typeof setInterval> | null = null; private retry: ReturnType<typeof setTimeout> | null = null;
 
-  constructor(private readonly url: string | null) {
+  constructor(private readonly url: string | null, private readonly patience: number) {
     // Après le retour de createLink : l'appelant a eu le temps de s'abonner.
     this.retry = setTimeout(() => { if (this.url) { this.timer = setInterval(() => this.tick(), PING / 2); this.open(); } else this.end(); }, 0);
   }
@@ -135,7 +136,7 @@ class Link implements DuelLink {
     if (late) this.heard = Math.max(this.heard, now - 1000);
     if (!this.known) {
       if (this.state === 'coupe' && now - this.cutAt > DUEL.grace * 1000) this.end();
-      else if (this.ws && this.hello && now - this.openedAt > (this.state === 'coupe' ? OPEN / 2 : OPEN)) this.cut(this.ws);
+      else if (this.ws && this.hello && now - this.openedAt > (this.state === 'coupe' ? OPEN / 2 : this.patience)) this.cut(this.ws);
       return;
     }
     if (now - this.heard > DUEL.silence * 1000 && this.ws) { this.cut(this.ws); return; }
@@ -166,4 +167,5 @@ class Link implements DuelLink {
   private safe(f: () => void): void { try { f(); } catch (e) { console.error(e); } }
 }
 
-export const createLink = (url: string): DuelLink => new Link(safeUrl(url));
+/** `patience` : attente du premier accueil. */
+export const createLink = (url: string, patience = /^wss:/i.test(url.trim()) ? WAKE : OPEN): DuelLink => new Link(safeUrl(url), patience);
