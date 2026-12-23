@@ -12,6 +12,7 @@ import { Face, Rival } from '../src/duel/rival';
 import { facing, fit, isShove, newPose, reel, RULES } from '../src/duel/rules';
 import { ArenaDesk, CHAMPIONS, claim, duelSheet, rivalViews, sparring } from '../src/game/arena';
 import { HERO_BASE } from '../src/game/balance';
+import { tempered } from '../src/game/cup';
 import type { Game } from '../src/game/game';
 import { defaultProfile } from '../src/game/profile';
 import { createPlayer } from '../src/player';
@@ -327,6 +328,23 @@ describe('le mode, de l’entrée au bilan', () => {
   });
   const start = async (rival: string | null): Promise<void> => { await game.startDuel(rival); };
 
+  it('la Coupe : quatre combats, trempes portées au suivant, payée, finie en partant', async () => {
+    const { profile } = game.progress, { arena } = act(), next = async (): Promise<DuelReport> => { win(); win(); until(() => game.phase === 'report'); return h.data as DuelReport; };
+    game.openArena(); await vi.waitFor(() => expect(h.screen).toBe('arena')); arena.enterCup(); expect(game.busy).toBe(false); expect(arena.cup()).toMatchObject({ open: false, need: 3 }); profile.arena.beaten = ['perrine', 'nielle', 'come']; expect(arena.cup().open).toBe(true);
+    const gold = profile.gold, names: string[] = []; arena.enterCup(); await flush();
+    for (let i = 0; i < 4; i++) {
+      expect(h.data).toMatchObject({ mode: 'tournoi', bout: { n: i + 1, of: 4 } }); expect(arena.state().mode).toBe('tournoi');
+      const { held } = duel().desk.cup!, sheet = tempered(duelSheet('brenna'), held); expect(held).toHaveLength(i); expect(game.ctx.stats()).toEqual(sheet); expect(game.ctx.player().hp).toBe(sheet.maxHp);
+      const r = await next(); names.push(r.rival); expect(r).toMatchObject({ mode: 'tournoi', won: true, rematch: false, cup: { bout: i + 1, over: i < 3 ? null : 'gagnee' } }); if (i === 3) break;
+      arena.rematch(); arena.temper('inconnue'); expect(game.phase).toBe('report'); arena.temper(r.cup!.offer[1]!.id); arena.temper(r.cup!.offer[0]!.id); await flush();
+    }
+    expect(new Set(names).size).toBe(4); expect(profile).toMatchObject({ gold: gold + 160, arena: { cups: 1, won: 4, beaten: ['perrine', 'nielle', 'come'] } });
+    arena.leave(); await flush(); expect(game.phase).toBe('village'); expect(duel().desk.cup).toBeNull(); expect(game.ctx.stats().maxHp).toBe(HERO_BASE.brenna.maxHp);
+    // Une défaite l'arrête ; un départ entre deux combats aussi, sans rendre les gains.
+    arena.enterCup(); await flush(); lose(); lose(); until(() => game.phase === 'report'); expect(h.data).toMatchObject({ won: false, rematch: false, cup: { over: 'perdue', offer: [] } }); arena.leave(); await flush();
+    arena.enterCup(); await flush(); const r = await next(); arena.leave(); await flush(); arena.temper(r.cup!.offer[0]!.id); expect(game.busy).toBe(false); expect(profile.gold).toBe(gold + 180);
+    await start('perrine'); expect(game.ctx.stats()).toEqual(duelSheet('brenna')); arena.leave(); await flush();
+  });
   it('le point « arene » ouvre le salon', async () => { game.ctx.bus.emit('interact:use', { id: 'arene' }); await vi.waitFor(() => expect(h.screen).toBe('arena')); expect(act().arena.rivals()).toHaveLength(6); });
   it('présente, tient en place, lance, paie une fois et propose la revanche', async () => {
     const gold = game.progress.profile.gold, seen: string[] = []; for (const k of ['duel:start', 'duel:round', 'duel:go', 'duel:end'] as const) game.ctx.bus.on(k, (e) => seen.push(k === 'duel:end' ? `fin ${(e as { final: boolean }).final}` : k.slice(5)));

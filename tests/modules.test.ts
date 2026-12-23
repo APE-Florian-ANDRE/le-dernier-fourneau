@@ -71,7 +71,7 @@ describe('sauvegarde de l’arène', () => {
     const old = cleanSave({ version: 1, gold: 12, settings: { volume: 0.4 } }).profile;
     expect(old).toMatchObject({ gold: 12, arena: { beaten: [], won: 0, lost: 0 }, settings: { volume: 0.4, server: '', name: '' } });
     const p = cleanSave({ arena: { beaten: ['a', 'a', 3, '<b>'], won: -4, lost: 2.7 }, settings: { server: 'javascript:alert(1)', name: `  Ma\u0000ud\nde la forge aux mille braises ` } }).profile;
-    expect(p.arena).toEqual({ beaten: ['a'], won: 0, lost: 2 }); expect(p.settings.server).toBe(''); expect(p.settings.name).toBe('Ma ud de la forg');
+    expect(p.arena).toEqual({ beaten: ['a'], won: 0, lost: 2, cups: 0 }); expect(p.settings.server).toBe(''); expect(p.settings.name).toBe('Ma ud de la forg');
     expect(cleanSave({ settings: { server: ' wss://duel.exemple.fr:8080/salle ' } }).profile.settings.server).toBe('wss://duel.exemple.fr:8080/salle');
   });
 });

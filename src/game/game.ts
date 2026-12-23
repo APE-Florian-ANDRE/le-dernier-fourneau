@@ -128,6 +128,7 @@ export class Game implements GameHost {
         rivals: () => this.modes.duel?.actions.rivals() ?? [], state: () => this.modes.duel?.actions.state() ?? { net: 'ferme', code: null, ping: 0, mode: null }, last: () => this.modes.duel?.actions.last() ?? null,
         fight: (r) => this.modes.duel?.actions.fight(r), online: (c) => this.modes.duel?.actions.online(c),
         cancel: () => this.modes.duel?.actions.cancel(), rematch: () => this.modes.duel?.actions.rematch(), leave: () => this.modes.duel?.actions.leave(),
+        cup: () => this.modes.duel?.actions.cup() ?? { open: false, need: 0, won: 0, prize: '' }, enterCup: () => this.modes.duel?.actions.enterCup(), temper: (id) => this.modes.duel?.actions.temper(id),
       },
     };
   }

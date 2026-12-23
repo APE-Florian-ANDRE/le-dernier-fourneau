@@ -66,6 +66,16 @@ function lounge(env: ScreenEnv, d: ArenaData): ScreenView {
     h('span', { class: 'rival-n' }, r.open ? key(String(i + 1)) : icon('lock')), icon(r.hero),
     h('span', { class: 'rival-t' }, h('strong', null, r.name), h('span', null, r.title)),
     h('span', { class: 'rival-s' }, r.beaten ? icon('check') : null, r.beaten ? 'Défi gagné' : r.open ? r.reward : 'Rang scellé')));
+  const cup = arena.cup(), left = cup.need - rivals.filter((r) => r.beaten).length;
+  const enter = (): void => {
+    if (waiting()) { tell('Annulez d’abord la recherche en ligne.'); return; }
+    if (!cup.open) { tell(`La Coupe demande ${cup.need} champions battus : encore ${left}.`); return; }
+    arena.enterCup();
+  };
+  const cupRow = h('button', { class: 'rival cup', type: 'button', 'aria-disabled': cup.open ? undefined : 'true', onclick: enter },
+    h('span', { class: 'rival-n' }, cup.open ? key('B') : icon('lock')), icon('heat'),
+    h('span', { class: 'rival-t' }, h('strong', null, 'Coupe des Braises'), h('span', null, cup.won ? `Quatre combats, gagnée ${cup.won} fois` : 'Quatre combats à la suite')),
+    h('span', { class: 'rival-s' }, cup.open ? cup.prize : `Après ${cup.need} champions`));
   const next = rows[rivals.findIndex((r) => r.open && !r.beaten)] ?? rows[0];
 
   /* ---------- héros ---------- */
@@ -152,7 +162,7 @@ function lounge(env: ScreenEnv, d: ArenaData): ScreenView {
     h('img', { class: 'pit-back', src: scenery('arene'), alt: '' }),
     h('header', null, h('h1', null, 'La Fosse aux étincelles'), h('p', null, 'Un contre un, à forces égales : ni équipement, ni améliorations, ni cartes.')),
     h('div', { class: 'pit-cols' },
-      h('div', { class: 'pit-col' }, h('h2', null, 'Les champions'), rows.length ? h('div', { class: 'rivals' }, ...rows) : h('p', { class: 'pit-empty' }, 'Aucun champion n’est descendu aujourd’hui.'),
+      h('div', { class: 'pit-col' }, h('h2', null, 'Les champions'), rows.length ? h('div', { class: 'rivals' }, ...rows, cupRow) : h('p', { class: 'pit-empty' }, 'Aucun champion n’est descendu aujourd’hui.'),
         h('p', { class: 'pit-tally' }, won + lost ? `Duels gagnés : ${won}. Perdus : ${lost}.` : 'Chaque champion paie une seule fois, à sa première défaite.')),
       h('div', { class: 'pit-col' }, h('h2', null, 'Votre duelliste'),
         h('div', { class: 'pit-hero' }, portrait, h('div', null, h('div', { class: 'seg', role: 'group', 'aria-label': 'Héros' }, ...heroes), who, train)),
@@ -175,6 +185,7 @@ function lounge(env: ScreenEnv, d: ArenaData): ScreenView {
       const r = rivals[digit(code)];
       if (r) { fight(r); return true; }
       if (code === 'KeyT') { fight(null); return true; }
+      if (code === 'KeyB') { enter(); return true; }
       if (code === 'KeyH') { take(HEROES[(HEROES.findIndex((x) => x.id === p.hero) + 1) % HEROES.length]!.id); return true; }
       if (code === 'KeyC') { ask('nouveau'); return true; }
       if (code === 'KeyV') { ask(null); return true; }

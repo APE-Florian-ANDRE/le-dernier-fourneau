@@ -46,7 +46,13 @@ export interface DuelLink {
 }
 
 /** Ce que les écrans affichent et demandent. */
-export type DuelMode = 'entrainement' | 'defi' | 'ligne';
+export type DuelMode = 'entrainement' | 'defi' | 'ligne' | 'tournoi';
+/** Trempe de la Coupe : ce qu'elle donne et ce qu'elle prend. */
+export interface TemperView { id: string; name: string; good: string; bad: string }
+/** La Coupe après un combat. `offer` : trempes au choix avant le suivant. `next` : qui attend. `over` : fin du parcours. */
+export interface CupView { bout: number; of: number; held: string[]; offer: TemperView[]; next: string | null; over: 'gagnee' | 'perdue' | null }
+/** La Coupe vue du salon. */
+export interface CupDoor { open: boolean; need: number; won: number; prize: string }
 export interface RivalView { id: string; name: string; title: string; hero: HeroId; rank: number; /** Phrase d'entrée. */ line: string; beaten: boolean; open: boolean; reward: string }
-export interface VersusData { mode: DuelMode; me: { hero: HeroId; name: string }; rival: { hero: HeroId; name: string; title: string; line: string } }
-export interface DuelReport { mode: DuelMode; won: boolean | null; score: [number, number]; why: 'score' | 'abandon' | 'absence' | 'coupure'; rival: string; time: number; parries: number; hits: number; reward?: string; rematch: boolean }
+export interface VersusData { mode: DuelMode; me: { hero: HeroId; name: string }; rival: { hero: HeroId; name: string; title: string; line: string }; /** Coupe : rang du combat. */ bout?: { n: number; of: number } }
+export interface DuelReport { mode: DuelMode; won: boolean | null; score: [number, number]; why: 'score' | 'abandon' | 'absence' | 'coupure'; rival: string; time: number; parries: number; hits: number; reward?: string; rematch: boolean; cup?: CupView }

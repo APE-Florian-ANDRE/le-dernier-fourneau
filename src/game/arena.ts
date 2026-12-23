@@ -1,10 +1,11 @@
 /** L'arène côté progression : champions, gains, et ce que l'interface demande à la Fosse. */
-import type { DuelLink, DuelMode, DuelReport, NetFault, RivalView, ToClient } from '../core/duel';
+import type { CupView, DuelLink, DuelMode, DuelReport, NetFault, RivalView, ToClient } from '../core/duel';
 import { PROTOCOL } from '../core/duel';
 import type { GameActions, HeroId, HeroStats, Profile } from '../core/types';
 import type { Style } from '../duel/brain';
 import { fit } from '../duel/rules';
 import { HERO_BASE } from './balance';
+import { advance, CUP, newCup, temper, temperView, type Cup } from './cup';
 import { DUPLICATE_SHARDS, GEAR, type Gear } from './economy';
 
 export interface Champion { id: string; name: string; title: string; hero: HeroId; line: string; gold: number; shards: number; /** Remet aussi une pièce précieuse. */ relic?: true; style: Style }
@@ -53,9 +54,20 @@ export function claim(p: Profile, id: string): string | null {
   return text;
 }
 
+/** Solde un combat de Coupe : paie, avance, et dit où l'on en est. Une égalité se rejoue. L'appelant sauvegarde. */
+export function settleCup(p: Profile, c: Cup, won: boolean | null, rng: () => number): { view: CupView; reward?: string } {
+  const all = won === true && advance(c, rng), view: CupView = {
+    bout: c.bout + 1, of: c.field.length, held: c.held.map((t) => temperView(t, p.hero).name), offer: c.offer.map((t) => temperView(t, p.hero)),
+    next: championById(c.field[c.bout + 1] ?? '')?.name ?? null, over: all ? 'gagnee' : won === false ? 'perdue' : null,
+  };
+  if (!won) return { view };
+  p.gold += CUP.bout + (all ? CUP.gold : 0); if (all) { p.shards += CUP.shards; p.arena.cups++; }
+  return { view, reward: all ? `${CUP.bout + CUP.gold} or, ${shardText(CUP.shards)}` : `${CUP.bout} or` };
+}
+
 /* ---------- le guichet ---------- */
 /** Ce qui oppose deux duellistes. */
-export interface DuelOrder { mode: DuelMode; rival: string | null; online?: { side: 0 | 1; hero: HeroId; name: string } }
+export interface DuelOrder { mode: DuelMode; rival: string | null; cup?: Cup; online?: { side: 0 | 1; hero: HeroId; name: string } }
 export interface DeskHooks {
   profile(): Profile; me(): { hero: HeroId; name: string; server: string };
   rng(): number;
@@ -70,6 +82,7 @@ const HEROES: readonly HeroId[] = ['brenna', 'oric', 'sifa'];
 export class ArenaDesk {
   report: DuelReport | null = null; mode: DuelMode | null = null; link: DuelLink | null = null;
   /** Dernière demande en ligne ; survit à `drop`, pour réessayer. */ asked: string | null = null;
+  /** Coupe en cours, tenue par le mode : quitter la Fosse y met fin. */ cup: Cup | null = null;
   private code: string | null = null; private turn = 0; private met = false; private opening = false;
   /** Messages arrivés pendant que la Fosse se charge. */ private early: ToClient[] = []; private ear: ((m: ToClient) => void) | null = null;
   constructor(private readonly h: DeskHooks) {}
@@ -90,8 +103,15 @@ export class ArenaDesk {
     // Jusqu'à l'entrée dans la Fosse, on peut encore renoncer.
     cancel: () => { if (!this.ear) this.drop(); },
     rematch: () => this.h.rematch(), leave: () => this.h.leave(),
+    cup: () => { const { beaten, cups } = this.h.profile().arena; return { open: beaten.length >= CUP.need, need: CUP.need, won: cups, prize: `${CUP.bouts * CUP.bout + CUP.gold} or, ${shardText(CUP.shards)}` }; },
+    enterCup: () => {
+      if (this.h.busy() || this.h.profile().arena.beaten.length < CUP.need) return;
+      this.drop(); this.bout(newCup(CHAMPIONS.map((c) => c.id), () => this.h.rng()));
+    },
+    temper: (id) => { const { cup } = this; if (!this.h.busy() && cup && temper(cup, id)) this.bout(cup); },
   };
 
+  private bout(cup: Cup): void { this.h.start({ mode: 'tournoi', rival: cup.field[cup.bout]!, cup }); }
   private async call(code: string | null): Promise<void> {
     this.drop(); this.asked = code; this.opening = true;
     const turn = this.turn; await this.h.lounge(); if (turn !== this.turn) return;

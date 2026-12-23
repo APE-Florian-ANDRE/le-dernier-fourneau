@@ -26,7 +26,7 @@
 .lf .pit-col { min-height: 0; padding: 1rem 1.3rem; border: .1rem solid var(--iron-3); background: rgb(20 17 15 / .9); overflow: auto; scrollbar-color: var(--iron-4) transparent; }
 .lf .pit-col h2 { margin-bottom: .6rem; font-family: var(--stamp); font-size: 1.4rem; font-weight: 600; }
 .lf .pit-hero + h2 { margin-top: 1.1rem; padding-top: .9rem; border-top: 1px solid var(--iron-3); }
-.lf .rival { display: grid; grid-template-columns: 2.2rem 2rem 1fr minmax(6rem, auto); align-items: center; gap: .8rem; width: 100%; padding: .62rem .4rem; border-top: 1px solid var(--iron-3); }
+.lf .rival { display: grid; grid-template-columns: 2.2rem 2rem 1fr minmax(6rem, auto); align-items: center; gap: .8rem; width: 100%; padding: .36rem .4rem; border-top: 1px solid var(--iron-3); }
 .lf .rival > .ic { width: 1.9rem; height: 1.9rem; color: var(--melt-1); }
 .lf .rival:hover, .lf .rival:focus { background: #3a1a0c; }
 .lf .rival:focus-visible { outline-offset: -.2rem; }
