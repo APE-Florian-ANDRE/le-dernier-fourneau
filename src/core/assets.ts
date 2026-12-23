@@ -16,6 +16,8 @@ function tune(id: ModelId, m: THREE.Material): void {
   if (id.startsWith('w_')) m.color.setScalar(1.7);
   else if (id.startsWith('f_')) m.color.setScalar(1.6);
 }
+/** Ce que disent Chrome, Firefox et Safari quand un téléchargement n'aboutit pas. */
+const OFFLINE = /failed to fetch|networkerror|load failed/i;
 interface Entry { scene: THREE.Object3D; clips: THREE.AnimationClip[]; placeholder: boolean }
 
 function placeholder(id: ModelId): Entry {
@@ -28,6 +30,9 @@ function placeholder(id: ModelId): Entry {
   }
   return { scene: g, clips: [], placeholder: true };
 }
+
+/** Chaque clone animé a sa propre texture d'os, que la bibliothèque ne connaît pas. */
+export const dropSkeletons = (root: THREE.Object3D): void => root.traverse((o) => { if ((o as THREE.SkinnedMesh).isSkinnedMesh) (o as THREE.SkinnedMesh).skeleton.dispose(); });
 
 export class AssetLibrary implements Assets {
   private cache = new Map<ModelId, Entry>();
@@ -47,12 +52,29 @@ export class AssetLibrary implements Assets {
           });
           this.cache.set(id, { scene: g.scene, clips: g.animations, placeholder: false });
         } catch (e) {
+          // Réseau coupé : on le dit, et l'appelant propose de réessayer. Un fichier absent ou illisible, lui, ne bloque rien.
+          if (e instanceof TypeError && OFFLINE.test(e.message)) throw e;
           console.warn(`[assets] ${id}.glb indisponible, volume de remplacement`, e);
           this.cache.set(id, placeholder(id));
         }
       }
       onProgress?.(++done / ids.length);
     }));
+  }
+  /** Rend géométries, matières et images à la carte graphique, puis oublie le modèle : rien de vivant ne doit encore s'en servir. */
+  release(ids: Iterable<ModelId>): void {
+    for (const id of ids) {
+      this.cache.get(id)?.scene.traverse((o) => {
+        const mesh = o as THREE.Mesh;
+        if (!mesh.isMesh) return;
+        mesh.geometry.dispose();
+        for (const m of Array.isArray(mesh.material) ? mesh.material : [mesh.material]) {
+          for (const t of Object.values(m)) if (t instanceof THREE.Texture) t.dispose();
+          m.dispose();
+        }
+      });
+      this.cache.delete(id);
+    }
   }
   spawn(id: ModelId): ModelInstance {
     let e = this.cache.get(id);

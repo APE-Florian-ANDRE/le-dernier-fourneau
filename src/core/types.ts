@@ -1,16 +1,17 @@
 /** CONTRATS PARTAGÉS. Propriété de l'intégrateur : les agents ne modifient pas ce fichier.
  * Unités : mètres, secondes, radians. Y vers le haut. Yaw 0 regarde -Z ; avant = (-sin yaw, 0, -cos yaw). */
 import type * as THREE from 'three';
+import type { DuelReport, DuelMode, NetState, RivalView } from './duel';
 import type { EventBus } from './events';
 
 export type Dir = 'up' | 'down' | 'left' | 'right';
 export type HeroId = 'brenna' | 'oric' | 'sifa';
 export type FoeKind = 'rodeur' | 'piocheur' | 'arbaletrier' | 'fouisseur' | 'enclume' | 'sonneur';
 export type GateId = 'col' | 'galerie' | 'corniche';
-export type LevelId = 'forge' | 'village';
+export type LevelId = 'forge' | 'village' | 'arene';
 export type WeaponId = 'arme_heros' | 'javelots' | 'braseros' | 'cor_de_brume' | 'chaines' | 'carreaux';
 export type GiftId = 'souffle' | 'cuir_bouilli' | 'coeur' | 'pas_leger' | 'poing' | 'allonge';
-export type UniqueId = 'lame_mere_fonte' | 'coulee_vive' | 'pluie_de_pointes';
+export type UniqueId = 'lame_mere_fonte' | 'coulee_vive' | 'pluie_de_pointes' | 'cor_des_profondeurs' | 'ronde_de_fer' | 'tir_de_barrage';
 export type NpcId = 'maud' | 'anselin' | 'lise' | 'tobin';
 export type VillageEventId = 'marchand_ambulant' | 'blesse_du_col' | 'fete_du_feu';
 export type Surface = 'stone' | 'snow' | 'wood' | 'metal' | 'dirt';
@@ -20,17 +21,27 @@ export type Surface = 'stone' | 'snow' | 'wood' | 'metal' | 'dirt';
 export type ModelId =
   | 'fps_arms' | 'w_epee' | 'w_bouclier' | 'w_marteau' | 'w_arc' | 'w_fleche' | 'w_dague' | 'w_javelot'
   | 'f_rodeur' | 'f_piocheur' | 'f_arbaletrier' | 'f_fouisseur' | 'f_enclume' | 'f_sonneur'
+  /** Héros vus de l'extérieur, pour l'arène : mêmes armes w_*, tenues par les os 'weapon_r' et 'shield_l'. */
+  | 'd_brenna' | 'd_oric' | 'd_sifa'
+  | 'p_gradin' | 'p_banniere' | 'p_gong'
   | 'n_maud' | 'n_anselin' | 'n_lise' | 'n_tobin'
   /** Attributs d'élite, attachés à l'os « chest » (repère de l'os, mètres). */
   | 'e_plaque' | 'e_fers' | 'e_hotte' | 'e_fanion'
   | 'p_mannequin' | 'p_enclume' | 'p_coffre' | 'p_brasero' | 'p_soufflet' | 'p_tonneau' | 'p_charrette';
 /** Clips fps_arms (os d'attache : 'weapon_r', 'shield_l'). */
 export type ArmsClip = 'Idle' | 'Run' | 'Swing_Left' | 'Swing_Right' | 'Swing_Up' | 'Swing_Down' | 'Thrust' | 'Block' | 'Parry' | 'Stagger' | 'Bow_Draw' | 'Bow_Release' | 'Skill';
+/** Clips des duellistes d_*. Mêmes noms que les Sourds pour la marche. Shove, Dodge : gestes courts. */
+export type DuelistClip = 'Idle' | 'Walk' | 'Back' | 'Side_L' | 'Side_R' | 'Run' | 'Swing_Left' | 'Swing_Right' | 'Swing_Up' | 'Swing_Down' | 'Thrust' | 'Guard_Left' | 'Guard_Right' | 'Guard_Up' | 'Guard_Down' | 'Parry' | 'Shove' | 'Stagger' | 'Dodge' | 'Bow_Draw' | 'Bow_Release' | 'Skill' | 'Salute' | 'Victory' | 'Defeat' | 'Death';
 /** Clips des Sourds. Attack_A = coup normal, Attack_B = coup spécial (slam, bond, tir, circulaire). */
-export type FoeClip = 'Idle' | 'Walk' | 'Back' | 'Side_L' | 'Side_R' | 'Run' | 'Attack_A' | 'Attack_B' | 'Hit' | 'Stagger' | 'Death';
+export type FoeClip = 'Idle' | 'Walk' | 'Back' | 'Side_L' | 'Side_R' | 'Run' | 'Attack_A' | 'Attack_B' | 'Hit' | 'Stagger' | 'Death'
+  /** Facultatifs : le jeu se rabat sur les précédents. Entrance : arrivée du chef ou d'un élite. Executed : achevé. */
+  | 'Death_B' | 'Death_C' | 'Entrance' | 'Executed';
 /** Gestes à mains nues, au village. `forge` : marteau prêt, jusqu'au geste suivant. */
 export type HeroGesture = 'reach' | 'warm' | 'drink' | 'forge' | 'strike' | 'rest';
-export type NpcClip = 'Idle' | 'Talk';
+/** Gestes arme en main, sans effet sur les règles ; tout ordre du joueur les coupe aussitôt. */
+export type HeroEmote = 'unsheathe' | 'inspect' | 'salute' | 'victory' | 'defeat';
+/** Work : métier. Greet : salue au retour. Give : remet une récompense. Cheer : public de l'arène. */
+export type NpcClip = 'Idle' | 'Talk' | 'Work' | 'Greet' | 'Give' | 'Cheer';
 
 export interface ModelInstance {
   root: THREE.Object3D;
@@ -54,6 +65,8 @@ export interface Settings {
   sway: boolean;
   shake: 0 | 0.5 | 1; blood: 'full' | 'reduced' | 'off'; quality: 'low' | 'medium' | 'high';
   damageNumbers: boolean; safeColors: boolean; swapMouse: boolean;
+  /** Arène en ligne : adresse du serveur (ws:// ou wss://, vide : hors ligne) et nom affiché. */
+  server: string; name: string;
 }
 
 export interface Ctx {
@@ -120,7 +133,7 @@ export interface Level {
   dispose(): void;
 }
 /** Choses du village avec lesquelles on interagit ; les suffixes numérotent les maisons, bancs et billes du plan. */
-export type VillageSpot = 'portail' | 'puits' | 'foyer' | 'tableau' | 'enclume' | 'mannequin' | `banc:${number}` | `porte:${number}` | `bille:${number}`;
+export type VillageSpot = 'portail' | 'puits' | 'foyer' | 'tableau' | 'enclume' | 'mannequin' | 'arene' | `banc:${number}` | `porte:${number}` | `bille:${number}`;
 /** `prop` : objet à cacher une fois ramassé. */
 export interface Interactable { id: NpcId | VillageSpot; label: string; position: THREE.Vector3; radius: number; prop?: THREE.Object3D; /** Place assise : où se poser et vers où regarder. */ seat?: { at: THREE.Vector3; yaw: number } }
 
@@ -217,6 +230,7 @@ export interface Profile { version: 1; gold: number; hero: HeroId; nightsWon: nu
   equipped: Partial<Record<GearSlot, string>>; gearLevels: Record<string, number>; shards: number;
   oaths: Oaths; /** Meilleure ferveur tenue par nuit. */ heatBest: Record<number, number>;
   /** Meilleure vague de la veille sans fin. */ bestVigil: number;
+  /** Arène : champions battus, duels gagnés et perdus. */ arena: { beaten: string[]; won: number; lost: number };
   /** Suites de quêtes : rang atteint, avancement et état, par personnage. */
   quests: Partial<Record<NpcId, { step: number; count: number; accepted: boolean }>> }
 export interface ShopItem { id: string; name: string; text: string; price: number; level: number; max: number }
@@ -229,12 +243,21 @@ export interface NightReport { won: boolean; night: number; time: number; kills:
   /** Quêtes qui ont avancé pendant la nuit. */ quests?: { title: string; count: number; goal: number; ready: boolean }[];
   /** Plus long élan, mises à mort. */ bestCombo?: number; executions?: number }
 
-export type Screen = 'title' | 'hero' | 'nights' | 'play' | 'pause' | 'cards' | 'report' | 'settings' | 'dialog' | 'shop' | 'chest' | 'anvil' | 'gear' | 'journal';
+export type Screen = 'title' | 'hero' | 'nights' | 'play' | 'pause' | 'cards' | 'report' | 'settings' | 'dialog' | 'shop' | 'chest' | 'anvil' | 'gear' | 'journal'
+  /** launch : premier écran, avant le titre. arena : choix nuit ou arène, puis salon. versus : présentation. duel : bilan. offline : connexion perdue. */
+  | 'launch' | 'credits' | 'arena' | 'versus' | 'duel' | 'offline';
 /** Tout ce que l'interface peut demander au jeu. */
 export interface GameActions {
   newGame(): void; chooseHero(h: HeroId): void; startNight(n: number): void; toVillage(): void; toTitle(): void;
   resume(): void; pause(): void; pick(c: Card): void; reroll(): void; banish(c: Card): void; closePanel(): void;
   applySettings(s: Partial<Settings>): void;
+  /** Quitte l'application de bureau ; absent dans un navigateur. */ quit?(): void;
+  arena: {
+    rivals(): RivalView[]; state(): { net: NetState; code: string | null; ping: number; mode: DuelMode | null };
+    /** Duel hors ligne : un champion du tableau, ou null pour s'entraîner. */ fight(rival: string | null): void;
+    /** `code` : rejoindre un salon. 'nouveau' : en ouvrir un. null : premier venu. */ online(code: string | 'nouveau' | null): void;
+    cancel(): void; rematch(): void; leave(): void; last(): DuelReport | null;
+  };
 }
 export interface Ui {
   show(s: Screen, data?: unknown): void; readonly screen: Screen;
