@@ -65,6 +65,8 @@ export class Pickups {
       own(new THREE.RingGeometry(0.34, 0.4, 28).rotateX(-Math.PI / 2)),
       new THREE.MeshBasicMaterial({ color: new THREE.Color(0.7, 1.5, 0.7), transparent: true, opacity: 0.7, depthWrite: false }), PICKUP.foodMax);
     for (const k of [this.embers, this.food, this.glow, this.halo]) { k.count = 0; k.frustumCulled = false; k.instanceMatrix.setUsage(THREE.DynamicDrawUsage); this.group.add(k); }
+    // Dans la scène dès le chargement : ajouté plus tard, il compilerait sa lueur à la première image de la nuit.
+    ctx.scene.add(this.group);
     this.off = ctx.bus.on('foe:death', (ev) => this.drop(XP_BY_KIND[ev.foe.kind] * (ev.foe.elite ? ELITE_XP : 1), ev.foe.position, ev.foe.height));
     const a = ctx.bus.on('boss:phase', (ev) => this.feed(ev.foe.position, ev.foe.height)), b = ctx.bus.on('boss:open', (ev) => { if (ev.why === 'bell') this.feed(ev.foe.position, ev.foe.height); });
     this.offBoss = () => { a(); b(); };

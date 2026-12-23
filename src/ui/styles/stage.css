@@ -18,6 +18,12 @@
 .lf .ld-line { margin-top: .3rem; font-size: 1.3rem; font-style: italic; color: var(--melt-0); }
 .lf .ld-tip { min-height: 3.6rem; max-width: 46rem; margin: 1.1rem 0 1rem; font-size: 1.25rem; line-height: 1.4; text-wrap: pretty; }
 
+/* Répétition (ui/rehearse.ts) : au-dessus du chargement, sinon le navigateur ne dessine pas ce qui est couvert. */
+.lf .rehearse { position: absolute; inset: 0; z-index: 6; overflow: hidden; pointer-events: none; opacity: .01; }
+.lf .rehearse > * { position: absolute; inset: 0; }
+.lf .rehearse .hud { visibility: visible; }
+.lf .rehearse .hud :is(div, span, svg), .lf .rehearse .plate::after { opacity: .6; }
+
 /* Lancement. Durée totale : POUR (screens/launch.ts). */
 .lf .launch { display: grid; place-items: center; background: #0c0907; cursor: default; }
 .lf .la-back { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: .34; animation: la-heat 2.2s ease-out .1s both; }

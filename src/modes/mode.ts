@@ -15,6 +15,8 @@ export type Mood = Parameters<Audio['setMood']>[0];
 export interface GameUi extends Ui {
   /** En pleine vague, la touche G ferait venir le groupe suivant. À appeler au changement seulement. */
   callNext?(on: boolean): void;
+  /** Prépare l'affichage de combat derrière l'écran de chargement. Sans effet après la première fois. */
+  rehearse?(): Promise<void>;
 }
 export type UiFactory = (root: HTMLElement, ctx: Ctx, progress: Progress, actions: GameActions) => GameUi;
 
