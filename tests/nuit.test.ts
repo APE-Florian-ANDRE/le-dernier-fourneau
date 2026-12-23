@@ -146,6 +146,15 @@ describe('affichage en jeu', () => {
     bus.emit('wave:end', { index: 1 }); go(1 / 60); bus.emit('wave:warn', warn); go(2); expect(on()).toBe(false);
     bus.emit('wave:end', { index: 1 }); bus.emit('night:dawn', {}); go(2); expect(on()).toBe(false);
   });
+  it('G en pleine vague : une seconde de calme, puis la ligne ; elle ne touche pas à celle du répit', async () => {
+    const { ctx, hud, q, go } = await stage(), { bus } = ctx, line = (): string | null => { const c = q('.wave-call'); return c.classes.includes('on') ? `${c.classes.includes('in-wave') ? 'vague' : 'répit'} : ${c.textContent}` : null; };
+    const suite = 'vague : G : faire venir la suite'; hud.setPlace('forge'); bus.emit('night:start', { name: 'N', intro: 'I' }); bus.emit('wave:start', { index: 0, total: 2, title: 'T', line: 'L' });
+    hud.callNext(true); go(0.9); expect(line()).toBeNull(); go(0.2); expect(line()).toBe(suite); hud.callNext(false); expect(line()).toBeNull(); go(3); expect(line()).toBeNull();
+    // Le calme se recompte à chaque fois : pas de clignotement.
+    for (let i = 0; i < 5; i++) { hud.callNext(true); go(0.8); expect(line()).toBeNull(); hud.callNext(false); go(0.1); }
+    for (const end of [() => bus.emit('player:death', { by: null }), () => bus.emit('night:dawn', {}), () => bus.emit('boss:start', { foe: new FakeFoe(bus, 0, 0), name: 'V' })]) { hud.callNext(true); go(1.1); expect(line()).toBe(suite); end(); expect(line()).toBeNull(); go(2); expect(line()).toBeNull(); hud.callNext(false); }
+    bus.emit('wave:end', { index: 0 }); hud.callNext(false); go(0.4); expect(line()).toBe(`répit : G : appeler la vague, +${PACE.callGold} or`);
+  });
   it('village : à rendre d’abord, puis les demandes, deux lignes, sans relire les quêtes à chaque image', async () => {
     const w = await stage([quest('maud', 'offerte'), quest('anselin', 'offerte'), quest('lise', 'prete'), quest('tobin', 'active')]), { hud, el, go, ctx } = w;
     const lines = (): string[] => el.querySelectorAll('.errand').filter((k) => k.classes.includes('on')).map((k) => k.textContent);

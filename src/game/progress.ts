@@ -65,6 +65,8 @@ export class ProgressImpl implements GameProgress {
   private readonly banned = new Set<CardKey>();
   private hand: Card[] = [];
   private blessed = false;
+  /** La cotte portée vient du village, et non des préparatifs gardés après une mort. */
+  private lent = false;
   /** La dernière nuit a compté : entrer puis abandonner ne fait pas tourner le village. */
   private counted = true;
   private boons: BoonId[] = [];
@@ -115,7 +117,7 @@ export class ProgressImpl implements GameProgress {
     this.run.rerolls = REROLLS + sumBonus(this.profile.upgrades).reroll;
     this.run.banishes = BANISHES;
     this.banned.clear(); this.hand = []; this.xpFrac = 0; this.goldFrac = 0;
-    this.blessed = this.village.blessed; this.village.blessed = false;
+    this.blessed = this.lent = this.village.blessed; this.village.blessed = false;
     this.boons = this.village.boons; this.village.boons = [];
     // Retenter sans repasser au village : mêmes préparatifs, jamais ajoutés à de nouveaux.
     if (this.lost && !this.boons.length && !this.blessed) { this.boons = this.lost.boons; this.blessed = this.lost.blessed; }
@@ -162,8 +164,10 @@ export class ProgressImpl implements GameProgress {
       if (opened.length) { report.opened = opened; this.opened.push(...opened); }
       this.lost = died && !vigil && (this.boons.length > 0 || this.blessed) ? { boons: this.boons, blessed: this.blessed } : null;
       if (this.lost) report.prepared = true;
-      this.village.discount = false;
+      this.counted = won || r.kills >= REAL_NIGHT_KILLS;
       const v = this.village;
+      // Repartir vivant d'une nuit qui n'a pas eu lieu ne coûte rien : ni la cotte, ni le rabais. Une mort garde ses propres règles.
+      if (this.counted || kept || died) v.discount = false; else if (this.lent) v.blessed = true;
       if (v.contract) {
         const c = CONTRACTS[v.contract], done = won && c.done(l, r);
         report.contract = { text: `${c.title} : ${c.text}`, done, gold: c.gold };
@@ -173,10 +177,9 @@ export class ProgressImpl implements GameProgress {
       }
       const moved = this.book.end({ won, died, night, heat, kills: r.kills, hp01: Math.max(0, l.low) });
       if (moved.length) report.quests = moved;
-      this.counted = won || r.kills >= REAL_NIGHT_KILLS;
       if (this.counted) { v.used = []; v.turn++; v.news = report.contract?.done ? 'avis' : kept ? 'tenue' : 'perdue'; } else v.used = v.used.filter((u) => u === 'cadeau');
     }
-    this.inRun = false; this.blessed = false; this.boons = []; this.hand = [];
+    this.inRun = false; this.blessed = this.lent = false; this.boons = []; this.hand = [];
     this.rules = { ...NEUTRAL }; this.calm();
     this.arsenal.clear();
     this.recompute();

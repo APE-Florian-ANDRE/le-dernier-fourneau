@@ -10,7 +10,7 @@ import { VillageTalk } from '../src/game/village';
 import { anselinLine, liseLine, MARBLES_DONE, maudLine, NEWS_LINES, type Teller } from '../src/game/villagers';
 import { flexAt, isString, NOCK } from '../src/player/bowflex';
 import { ViewModel } from '../src/player/viewmodel';
-import { BARRELS, BENCHES, benchTurn, BOARD, doorstep, HEARTH, HOUSES, local, MANNEQUIN, MARBLES_AT, SMITHY, solids, WELL } from '../src/world/village/plan';
+import { BARRELS, BENCHES, benchTurn, BOARD, doorstep, HEARTH, HOUSES, local, MANNEQUIN, MARBLES_AT, NPC_AT, SMITHY, solids, spawn, WELL } from '../src/world/village/plan';
 import { mulberry32 } from '../src/core/math';
 import type { Interactable, Screen, Ui } from '../src/core/types';
 import { fakeWorld, flatLevel } from './aide';
@@ -150,6 +150,24 @@ describe('plan', () => {
     for (const [x, z] of BENCHES) { const [sx, sz] = local({ x, z, ry: benchTurn(x, z) }, 0, 0.64); at.set(sx, 0, sz); s.push(at, 0.36); expect(Math.hypot(at.x - sx, at.z - sz)).toBeLessThan(0.03); }
     // Aucune bille dans un mur ou un tonneau.
     for (const [i, [x, z]] of MARBLES_AT.entries()) { at.set(x, 0, z); s.push(at, 0.08); expect(Math.hypot(at.x - x, at.z - z), `bille ${i}`).toBeLessThan(1e-3); for (const [bx, bz] of BARRELS) expect(Math.hypot(bx - x, bz - z)).toBeGreaterThan(0.45); }
+  });
+  it('le mannequin se détache depuis l’arrivée, tourné vers elle', () => {
+    /** Cap vu de l'arrivée et demi-largeur apparente. */
+    const cap = ([x, z]: readonly [number, number], half: number) => ({ a: Math.atan2(x - spawn.x, spawn.z - z), h: half / Math.hypot(x - spawn.x, z - spawn.z) });
+    const me = cap([MANNEQUIN.x, MANNEQUIN.z], 0.33), mast: [number, number] = [6.6, 6.4];
+    for (const [name, o] of [['mât', cap(mast, 0.075)], ['poteau', cap(local(SMITHY, SMITHY.w / 2, SMITHY.d / 2), 0.15)], ['Maud', cap(NPC_AT.maud, 0.36)]] as const) expect(Math.abs(me.a - o.a), name).toBeGreaterThan(me.h + o.h);
+    expect(Math.sin(MANNEQUIN.ry - Math.atan2(spawn.x - MANNEQUIN.x, spawn.z - MANNEQUIN.z))).toBeCloseTo(0, 5); expect(Math.cos(MANNEQUIN.ry)).toBeGreaterThan(0);
+  });
+  it('le passage vers Maud et l’enclume reste libre, chacune garde son appui', () => {
+    const s = solids(); s.seal(); const anvil = local(SMITHY, 0.9, 1.7), spots: Record<string, [readonly [number, number], number]> = { maud: [NPC_AT.maud, 2.6], enclume: [anvil, 1.5], mannequin: [[MANNEQUIN.x, MANNEQUIN.z], MANNEQUIN.reach] };
+    /** Même choix que `Interactor` : le plus proche, à portée. */
+    const near = (p: THREE.Vector3) => Object.entries(spots).map(([id, [[x, z], r]]) => ({ id, d: Math.hypot(x - p.x, z - p.z), r })).filter((o) => o.d <= o.r).sort((a, b) => a.d - b.d)[0]?.id;
+    for (const [from, id] of [[spawn, 'enclume'], [spawn, 'maud'], [spawn, 'mannequin'], [new THREE.Vector3(6, 0, -1.5), 'enclume'], [new THREE.Vector3(6, 0, -1.5), 'maud'], [new THREE.Vector3(6, 0, -1.5), 'mannequin']] as const) {
+      const at = from.clone().setY(0), [x, z] = spots[id]![0], far = Math.hypot(x - at.x, z - at.z), step = 0.07; let n = 0;
+      while (near(at) !== id && n < 2000) { const d = Math.hypot(x - at.x, z - at.z); at.x += ((x - at.x) / d) * step; at.z += ((z - at.z) / d) * step; s.push(at, 0.36); n++; }
+      // Tout droit vers la cible, un détour d'un pas ou deux au plus.
+      expect(n * step, `${id} depuis ${from.x},${from.z}`).toBeLessThan(far + 1.5);
+    }
   });
 });
 

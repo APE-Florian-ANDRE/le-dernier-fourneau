@@ -1,5 +1,7 @@
 /** Écrans : registre et serments, équipement, journal, bilan, et retour à l'écran d'origine. DOM réduit au strict nécessaire. */
-import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+// @ts-expect-error — les types de Node ne sont pas installés ; vitest, lui, tourne bien dans Node.
+import { statSync } from 'node:fs';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ChestLoot, Ctx, Foe, GameActions, Progress, QuestView, Screen, Ui } from '../src/core/types';
 import type { GameProgress } from '../src/game/progress';
 import { fakeWorld, MemoryStore } from './aide';
@@ -8,8 +10,12 @@ import { El, fakeDocument, type Fn } from './fauxdom';
 vi.mock('../src/ui/hud', () => ({ Hud: class { el = document.createElement('div'); guide = { cardsNote: () => null }; setPlace(): void { /* rien */ } update(): void { /* rien */ } } }));
 
 const keys: Fn[] = [], press = (code: string): void => { for (const f of keys) f({ code, preventDefault: () => undefined }); };
+/** Réglage « mouvement réduit » du système, et observateurs posés par les écrans. */
+const motion = { matches: true }, watchers = new Set<Fn>();
 beforeAll(() => {
-  vi.stubGlobal('window', { matchMedia: () => ({ matches: true }), addEventListener: (_: string, f: Fn) => keys.push(f) });
+  vi.stubGlobal('MutationObserver', class { constructor(private f: Fn) {} observe(): void { watchers.add(this.f); } disconnect(): void { watchers.delete(this.f); } });
+  Object.defineProperties(El.prototype, { parentNode: { get(this: El) { return this.parent; }, configurable: true }, isConnected: { get(this: El) { let e: El = this; while (e.parent) e = e.parent; return e === root; }, configurable: true } });
+  vi.stubGlobal('window', { matchMedia: () => motion, addEventListener: (_: string, f: Fn) => keys.push(f) });
   vi.stubGlobal('document', fakeDocument());
   for (const k of ['Element', 'HTMLElement', 'HTMLInputElement']) vi.stubGlobal(k, k === 'HTMLInputElement' ? class {} : El);
   vi.stubGlobal('CSS', { escape: (s: string) => s });
@@ -50,12 +56,31 @@ describe('registre des nuits', () => {
     row.focus(); press('ArrowLeft'); expect(rank()).toBe(0);
     for (let i = 0; i < 4; i++) press('ArrowRight');
     expect(rank()).toBe(2); expect(row.getAttribute('aria-valuenow')).toBe('2'); expect(El.active).toBe(row);
-    expect(text('.oa-total')).toContain('Ferveur 4'); expect(text('.oa-total')).toContain('or +28 %'); expect(text('.oa-total')).toContain('jusqu’à 6 éclats à l’aube, selon la nuit');
+    expect(text('.oa-total')).toContain('Ferveur 4'); expect(text('.oa-total')).toContain('or +28 %'); expect(text('.oa-total')).toContain('jusqu’à 17 éclats à l’aube, dont 12 de record');
     press('Escape'); expect(closed).not.toHaveBeenCalled();
-    expect(text('.oa-strip')).toContain('Ferveur 4'); expect(text('.oa-strip')).toContain('jusqu’à 6 éclats');
+    expect(text('.oa-strip')).toContain('Ferveur 4'); expect(text('.oa-strip')).toContain('jusqu’à 17 éclats à l’aube, dont 12 de record');
     // 2 + ceil(4 × 1 / 5) + 3 × 4, puis la même ferveur sur la nuit 3.
     expect(text('.night')).toContain('15 éclats à l’aube, dont 12 de record'); expect(root.querySelectorAll('.night')[2]!.textContent).toContain('17 éclats');
     press('KeyS'); press('Digit0'); expect(rank()).toBe(0);
+  });
+  it('l’encart et la page Serments disent le plus grand chiffre des lignes', async () => {
+    const seen = new Set<string>();
+    for (const won of [0, 1, 2, 4, 5]) for (const best of [{}, { 1: 3, 2: 9 }, { 1: 30, 2: 30, 3: 30, 4: 30, 5: 30 }] as Record<number, number>[]) {
+      // Une nuit ouverte : les serments sont scellés avant la première, on les ouvre pour l'essai.
+      await open(won, won ? {} : { unlocked: ((id: string) => id === 'serments') as Progress['unlocked'] }); Object.assign(progress.profile.heatBest, best);
+      ui.show('nights'); press('KeyS');
+      for (const [id, rank] of [['fonte', 1], ['fonte', 3], ['hate', 2]] as const) {
+        const row = root.querySelector(`[data-oath="${id}"]`)!; row.focus();
+        while (progress.oaths().find((o) => o.id === id)!.rank < rank) press('ArrowRight');
+        const total = text('.oa-total'), said = /jusqu’à (\d+ éclats? à l’aube(?:, dont \d+ de record)?)/.exec(total)![1]!;
+        expect(text('.oa-view').match(/de record/g)?.length ?? 0).toBeLessThanOrEqual(1);
+        press('Escape'); const pays = root.querySelectorAll('.oa-pay').map((e) => e.textContent), top = Math.max(...pays.map((t) => parseInt(t, 10)));
+        expect(pays).toHaveLength(Math.min(5, won + 1)); expect(parseInt(said, 10), `${won} ${JSON.stringify(best)}`).toBe(top);
+        expect(pays.some((t) => t === said || t.startsWith(`${said}, ferveur record`)), said).toBe(true); expect(text('.oa-strip')).toContain(`jusqu’à ${said}. `);
+        seen.add(said); press('KeyS');
+      }
+    }
+    expect(seen).toContain('30 éclats à l’aube, dont 21 de record'); expect(seen).toContain('9 éclats à l’aube');
   });
 });
 
@@ -69,6 +94,17 @@ describe('équipement', () => {
     expect(text('.eq-vs')).toContain('Remplace Gants de suie'); expect(root.querySelectorAll('.eq-moved')).toHaveLength(1);
     click('[data-key="forge:gants_suie"]'); expect(progress.gear().items.find((i) => i.id === 'gants_suie')!.level).toBe(2);
     progress.profile.shards = 0; click('[data-key="forge:gants_suie"]'); expect(text('.wares-status')).toContain('Il manque');
+  });
+  it('chaque ensemble dit son compte et son palier, son détail reste lié à la ligne', async () => {
+    await open(2); const p = progress.profile; p.gear.push('gants_suie', 'tablier_coulee'); p.equipped = { mains: 'gants_suie', torse: 'tablier_coulee' };
+    ui.show('gear'); const lines = root.querySelectorAll('.eq-set-l'); expect(lines).toHaveLength(3);
+    expect(lines.map((l) => l.textContent).filter((t) => t.includes('2 sur 3Palier 1 actif'))).toHaveLength(1); expect(lines.filter((l) => l.textContent.includes('Aucun palier'))).toHaveLength(2);
+    for (const l of lines) { const id = l.getAttribute('aria-describedby'); expect(root.querySelectorAll('.eq-set-d').find((d) => d.getAttribute('id') === id)!.querySelectorAll('p')).toHaveLength(2); l.click(); expect(El.active).toBe(l); }
+  });
+  it('les images sont relatives à la page, muettes, et sous le plafond de poids', async () => {
+    await open(2); const seen: El[] = []; for (const s of ['gear', 'chest'] as const) { ui.show(s); seen.push(...root.querySelectorAll('img')); }
+    expect(seen).toHaveLength(4);
+    for (const i of seen) { const src = i.getAttribute('src')!; expect(src).toMatch(/^images\/\w+\.webp$/); expect(i.getAttribute('alt')).toBe(''); const kb = statSync(`public/${src}`).size / 1024; expect(kb).toBeGreaterThan(1); expect(kb).toBeLessThan(250); }
   });
   it('annonce le palier d’ensemble gagné ou perdu', async () => {
     const { setShifts } = await import('../src/ui/data');
@@ -165,6 +201,37 @@ describe('coffre', () => {
     await chest(loot(), 'gants_suie'); await unlock(); click('.ch-fate button'); expect(progress.profile.equipped.mains).toBe('fil_argent');
     await chest(loot(), null); await unlock(); expect(text('.ch-fate')).toBe('Portée aussitôt');
     await chest(loot({ shards: 2 }), 'fil_argent'); await unlock(); expect(root.querySelector('.ch-fate')).toBeNull();
+  });
+  describe('jamais muet', () => {
+    const paid = (): number => 500 - progress.profile.gold, button = (label: string) => root.querySelectorAll('button').find((b) => b.textContent.startsWith(label))!;
+    let calls = 0;
+    const paying = async (still: boolean): Promise<void> => {
+      vi.useFakeTimers(); motion.matches = still; calls = 0; watchers.clear();
+      await open(1, { openChest: () => { calls++; progress.profile.gold -= 45; return loot({ shards: 1 }); }, chestPrice: () => 45 }); ui.show('chest');
+    };
+    afterEach(() => { vi.useRealTimers(); motion.matches = true; });
+    for (const still of [false, true]) for (const [how, act] of [['Échap', () => press('Escape')], ['Partir', () => button('Partir').click()]] as const) {
+      it(`ouvrir puis ${how} : la pièce, puis la sortie${still ? ' (mouvement réduit)' : ''}`, async () => {
+        await paying(still); root.querySelector('.ink')!.click(); expect(text('h2')).toBe(still ? 'Fil' : ''); vi.advanceTimersByTime(100);
+        act(); expect(text('h2')).toBe('Fil'); expect(closed).not.toHaveBeenCalled(); expect(ui.screen).toBe('chest');
+        expect(vi.getTimerCount()).toBe(0); expect(watchers.size).toBe(0); expect([calls, paid()]).toEqual([1, 45]);
+        act(); expect(closed).toHaveBeenCalledOnce(); expect([calls, paid()]).toEqual([1, 45]);
+      });
+    }
+    it('un second clic sur « Ouvrir » révèle sans payer ; le suivant ouvre un autre coffre', async () => {
+      await paying(false); const b = root.querySelector('.ink')!; b.click(); b.click(); expect(text('h2')).toBe('Fil'); expect([calls, paid()]).toEqual([1, 45]);
+      const first = root.querySelector('h2'); vi.advanceTimersByTime(2000); expect(root.querySelector('h2')).toBe(first);
+      b.click(); expect([calls, paid()]).toEqual([2, 90]); expect(text('h2')).toBe(''); vi.advanceTimersByTime(620); expect(text('h2')).toBe('Fil');
+    });
+    it('un appui juste après la révélation ne ferme ni ne paie ; passé ce délai, tout est normal', async () => {
+      await paying(false); const b = root.querySelector('.ink')!; b.click(); vi.advanceTimersByTime(640); b.click(); expect([calls, text('h2')]).toEqual([1, 'Fil']);
+      vi.advanceTimersByTime(400); press('Escape'); expect(closed).toHaveBeenCalledOnce();
+    });
+    it('écran retiré pendant l’attente : plus aucune minuterie, et rien ne se révèle', async () => {
+      await paying(false); root.querySelector('.ink')!.click(); const gone = root.querySelector('.chest-page')!; expect([vi.getTimerCount(), watchers.size]).toEqual([1, 1]);
+      ui.show('play'); for (const f of [...watchers]) f([]); expect([vi.getTimerCount(), watchers.size]).toEqual([0, 0]);
+      vi.advanceTimersByTime(2000); expect(gone.querySelector('h2')).toBeNull(); expect(calls).toBe(1);
+    });
   });
   it('compte les pièces trouvées, puis dit que la collection est complète', async () => {
     const pool = ['gants_suie', 'fil_argent'];

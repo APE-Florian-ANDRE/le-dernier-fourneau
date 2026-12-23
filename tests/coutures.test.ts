@@ -100,10 +100,11 @@ describe('événements', () => {
     for (const k of names) { expect(new RegExp(`emit\\(\\s*'${k}'`).test(rest), `${k} : jamais émis`).toBe(true); expect(new RegExp(`\\.on\\(\\s*'${k}'`).test(rest), `${k} : jamais écouté`).toBe(true); }
   });
   it('les gains annoncés au registre sont ceux que verse la progression', async () => {
-    const { heatPays, recordPays } = await import('../src/ui/data');
+    const { dawnPay, heatPays, topDawn } = await import('../src/ui/data');
     for (const o of [{}, { fonte: 2 }, { hate: 2, meute: 1, elites: 3 }] as Oaths[]) {
       const m = computeMods(o), p = heatPays(m.heat, 5); expect([p.gold, p.xp]).toEqual([Math.round((m.gold - 1) * 100), Math.round((m.xp - 1) * 100)]);
-      for (const night of [1, 2, 3, 4, 5]) for (const best of [0, 4, 30]) expect(heatPays(m.heat, night).shards + recordPays(m.heat, best)).toBe(nightShards(m.heat, best, night));
+      for (const night of [1, 2, 3, 4, 5]) for (const best of [0, 4, 30]) expect(dawnPay(m.heat, night, best).total).toBe(nightShards(m.heat, best, night));
+      for (const won of [0, 2, 5]) for (const best of [{}, { 1: 9, 3: 2 }] as Record<number, number>[]) expect(topDawn(m.heat, won, best).total).toBe(Math.max(...[1, 2, 3, 4, 5].filter((n) => n <= won + 1).map((n) => nightShards(m.heat, best[n] ?? 0, n))));
     }
   });
 });

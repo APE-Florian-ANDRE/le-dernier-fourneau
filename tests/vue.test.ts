@@ -8,7 +8,7 @@ import { heroCues } from '../src/audio/cues/hero';
 import { HERO_BASE } from '../src/game/balance';
 import { createPlayer } from '../src/player';
 import { NOCK } from '../src/player/bowflex';
-import { FIST, SHIELD_AWAY, SHIELD_GUARDS, SHIELD_IDLE, type Pose } from '../src/player/poses';
+import { FIST, SHIELD_AWAY, SHIELD_FOREARM, SHIELD_GUARDS, SHIELD_IDLE, type Pose } from '../src/player/poses';
 import { SwingMachine } from '../src/player/swing';
 import { BOW, WEAPONS } from '../src/player/tuning';
 import { ViewModel, type ViewState } from '../src/player/viewmodel';
@@ -156,6 +156,21 @@ describe('bras gauche', () => {
       for (let i = 0; i < 90; i++) last = step(other);
       for (const to of ['up', other] as const) for (let i = 0; i < 60; i++) { const q = step(to); expect(THREE.MathUtils.radToDeg(q.angleTo(last)), `${other}, vers ${to}, image ${i}`).toBeLessThan(25); last = q; }
     }
+  });
+  it('Brenna : poing sur la poignée, avant-bras dans la sangle, bras hors du point de visée, même en changeant de garde', async () => {
+    const { ctx } = fakeWorld(); await realModels(ctx, ['fps_arms', 'w_epee', 'w_bouclier']);
+    const view = new ViewModel(ctx), m = new SwingMachine(); view.setHero('brenna');
+    const { off } = view as unknown as { off: { root: THREE.Object3D } }, bones = ['shield_l', 'forearm_l', 'upperarm_l'].map((n) => ctx.camera.getObjectByName(n)!);
+    const [grip, elbow, shoulder] = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()], seg = new THREE.Line3(), p = new THREE.Vector3(), slack = { grip: 0, strap: 0, aim: 9 };
+    for (const from of ['idle', ...DIRS] as Rest[]) for (const to of ['idle', ...DIRS] as Rest[]) for (const [d, n] of [[from, 60], [to, 40]] as const) for (let i = 0; i < n; i++) {
+      view.update(FRAME, still(m, guarding(d))); ctx.camera.updateMatrixWorld(true);
+      [grip, elbow, shoulder].forEach((v, k) => bones[k]!.getWorldPosition(v));
+      // La caméra du monde de test est à l'origine, sans rotation : l'axe de visée est -Z.
+      for (const [a, b] of [[grip, elbow], [elbow, shoulder]] as const) for (let k = 0; k <= 10; k++) { seg.set(a, b).at(k / 10, p); if (p.z < -0.05) slack.aim = Math.min(slack.aim, Math.hypot(p.x, p.y)); }
+      slack.grip = Math.max(slack.grip, off.root.worldToLocal(grip).length());
+      const e = off.root.worldToLocal(elbow), along = e.dot(SHIELD_FOREARM); slack.strap = Math.max(slack.strap, e.addScaledVector(SHIELD_FOREARM, -along).length()); expect(along).toBeGreaterThan(0.25);
+    }
+    expect(slack.grip).toBeLessThan(0.005); expect(slack.strap).toBeLessThan(0.05); expect(slack.aim).toBeGreaterThan(0.1);
   });
   it('Sifa garde le même bras, quel que soit le côté', async () => {
     // La main droite entraîne un peu l'ensemble : on compare la direction de l'os, pas sa torsion.

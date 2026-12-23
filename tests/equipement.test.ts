@@ -23,6 +23,9 @@ describe('données', () => {
     for (const id of ORIGINAL) expect(GEAR.some((g) => g.id === id)).toBe(true); expect(new Set(GEAR.map((g) => g.id)).size).toBe(GEAR.length);
     for (const s of SET_IDS) { const l = GEAR.filter((g) => g.set === s); expect(l).toHaveLength(3); expect(new Set(l.map((g) => g.slot)).size).toBe(3); }
     expect(GEAR.find((g) => g.id === 'eclat_mere_fonte')?.text).toBe('Dégâts +7 %, PV maximum +8.');
+    // Une pièce ne sait pas qui la porte : son texte doit rester vrai à l'arc.
+    const reach = GEAR.filter((g) => g.bonus.reach); expect(reach.map((g) => g.id)).toContain('poignee_os'); for (const g of reach) expect(g.text).toContain('(à l’arc : traits plus rapides)');
+    expect(GEAR.find((g) => g.id === 'poignee_os')?.text).toBe('Allonge +5 % (à l’arc : traits plus rapides).');
     expect(GEAR.find((g) => g.id === 'fil_argent')?.text).toBe('Fenêtre de parade allongée de 0,03 s.');
   });
 });

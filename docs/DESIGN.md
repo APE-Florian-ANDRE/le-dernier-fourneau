@@ -44,8 +44,10 @@ Terrasse fortifiée : au nord la halle des forges (intérieur jouable, coulées 
 5. Le Sonneur : 6 vagues, puis Vorgar.
 Répit de 9 s sans soin. Flèche ambre 4 s avant la vague. Aube après la dernière. 12-28 ennemis vivants au plus. Une nuit dure 4 à 8 min.
 - **Appeler la vague** (touche G, `Director.hasten`) : au répit, avant l'annonce, saute l'attente ; les 4 s d'annonce restent entières, chef compris. +2 or (`PACE.callGold`) entre deux vagues, rien à la mise en place. Mêmes vagues, mêmes tirages.
-- **Nuit tenue, nuit gagnée** : dès `night:dawn`, ou dès la chute de Vorgar hors veille si le héros est debout, toute sortie (pause, titre, autre nuit, page fermée) passe par le bilan gagné, payé une seule fois. Plus rien ne blesse : `Foes.hush` ôte les carreaux, éteint les ardents et annule les renforts ; le héros est intouchable de l'aube à sa remise à neuf. Page fermée en pleine veille : les vagues tenues sont payées.
+- **Faire venir la suite** (même touche, en pleine vague) : s'il reste un groupe à venir et au plus deux Sourds debout, renforts en route compris, il arrive une seconde plus tard (`PACE.callLead`, `callAlive`). Les écarts entre groupes suivants, la composition et les tirages ne changent pas ; aucun or. Refusé contre le chef, y compris Vorgar de passage en veille. La ligne ne paraît qu'après 1 s de calme et si l'appel gagne au moins 2,5 s (`callWorth`) ; la touche, elle, répond dès qu'il y a quelque chose à avancer.
+- **Nuit tenue, nuit gagnée** : dès `night:dawn`, ou dès la chute de Vorgar hors veille si le héros est debout, toute sortie (pause, titre, autre nuit, page fermée) passe par le bilan gagné, payé une seule fois. Plus rien ne blesse : `Foes.hush` ôte les carreaux, éteint les ardents et annule les renforts ; le héros est intouchable de l'aube à sa remise à neuf. Page fermée en pleine veille : les vagues tenues sont payées. Page fermée après la mort, avant le bilan : la nuit perdue est soldée, une seule fois.
 - **Retenter aussitôt** : après une mort hors veille, les préparatifs (puits, foyer, enclume, cotte du blessé) resservent si l'on repart du bilan. Tout retour au village les oublie. Jamais sauvegardé.
+- **Partir aussitôt** : quitter vivant une nuit qui ne compte pas (ni tenue, ni 10 Sourds abattus, ni veille payée) rend la cotte du blessé et garde le rabais du marchand ; puits, foyer et enclume resservent. Une cotte resservie après une mort n'est pas rendue en plus.
 - **Enchaîner** : le bilan d'une nuit tenue ou d'une veille ouvre aussi le registre ; le refermer ramène au même bilan.
 
 ## Montée en puissance dans la nuit
@@ -66,7 +68,7 @@ Sauvegarde locale `fourneau.v1`.
 | Foyer | se réchauffer | PV +6, la nuit suivante |
 | Enclume de Maud | trois frappes à placer | dégâts +2, +3 ou +5 %, la nuit suivante |
 | Tableau | prendre un avis parmi trois | promesse payée 20 à 40 or si la nuit est tenue ; gardée après une défaite |
-| Mannequin d'armure | s'équiper | écran d'équipement : porter, retirer, améliorer |
+| Mannequin d'armure, devant la forge, tourné vers l'arrivée | s'équiper | écran d'équipement : porter, retirer, améliorer |
 | Maud, Père Anselin, Lise, Tobin | prendre ou rendre une quête | voir « Quêtes » |
 | Bancs (3) | s'asseoir | une pensée ; bref fondu, jamais de rotation forcée |
 | Portes (7) | frapper | répliques selon l'avancée ; une maison donne 8 or par retour |
@@ -84,6 +86,10 @@ Les préparatifs servent une fois par retour et se lisent dans le registre des n
 
 ## Rendu
 Réaliste poussé, PBR, textures cuites dans Blender ou générées par code : aucun modèle ni texture téléchargés. ACES, bloom, GTAO, ombres, brume, neige, braises. Cible 60 images/s sur Mac M4. Sang : gerbe directionnelle, gouttes, taches au sol persistantes (plafonnées), éclaboussures sur l'arme ; réglage « Sang : plein, réduit, aucun ».
+- **Corps en feu** : l'émission uniforme reste sous 0,05 ; la braise vient d'un motif fixe dans le repère du modèle (`body.ts`), avec un seul programme pour tous les corps, préparé au chargement, et des flammes en particules.
+- **Renommée et miche** : modèles Blender `p_scorie` et `p_miche`. Leurs identifiants, absents de `src/core`, sont convertis dans `pickups.ts`.
+- **Écrans** : coffre et mannequin sont des images rendues par `tools/blender/images_ecrans.py` vers `public/images/`.
+- **Bouclier** : l'avant-bras suit la sangle (`SHIELD_FOREARM`, à garder d'accord avec `w_bouclier.py`).
 
 ## Défi, quêtes, équipement, élan (contrat commun)
 Types dans `src/core/types.ts`, événements dans `src/core/events.ts`, règles de nuit lues par `modsOf(ctx)` (`src/core/mods.ts`). Sans serment, les cinq nuits gardent exactement leurs vagues, leurs PV et leurs dégâts.
@@ -100,18 +106,18 @@ Choisis au registre, ouverts après la nuit 1, sauvegardés. Chaque rang ajoute 
 | disette | Serment de disette | provisions deux fois plus rares, puis aucune hors chef | 2 | 1 |
 | fragile | Serment de chair | PV du héros -12 % | 2 | 1 |
 | relache | Serment sans relâche | répits raccourcis de 28 % (jamais sous les 4 s d'annonce) | 2 | 1 |
-Récompenses : or +7 % et renommée +2 % par point ; à la victoire, 2 éclats + ceil(ferveur × nuit / 5), pour que la cinquième nuit paie plus que la première (`nightShards`, repris à l'écran par `heatPays`) ; nouveau record de ferveur sur une nuit : +3 éclats par point gagné sur l'ancien record. Une nuit perdue ne rend pas d'éclats, sauf la veille. La renommée est majorée au fil de la nuit, l'or seulement au bilan, si la nuit est tenue ou si la veille a duré 3 vagues.
+Récompenses : or +7 % et renommée +2 % par point ; à la victoire, 2 éclats + ceil(ferveur × nuit / 5), pour que la cinquième nuit paie plus que la première (`nightShards`, repris à l'écran par `heatPays`) ; nouveau record de ferveur sur une nuit : +3 éclats par point gagné sur l'ancien record. Une nuit perdue ne rend pas d'éclats, sauf la veille. Le registre et la page des serments annoncent le plus gros gain parmi les nuits ouvertes, record compris (`topDawn`). La renommée est majorée au fil de la nuit, l'or seulement au bilan, si la nuit est tenue ou si la veille a duré 3 vagues.
 `NightMods.healing` et `NightMods.stamina` sont lus par le jeu mais aucun serment ne les règle encore : réservés, toujours à 1. `healing` n'est appliqué que par `Hero.heal`.
 
 ### Élites
-Quatre traits (`cuirasse`, `enrage`, `ardent`, `meneur`), lisibles de loin par la silhouette ou la lueur, jamais par la seule couleur. PV ×1,8, or ×3. Jamais le chef. La plaque du cuirassé cède à une parade, à une bourrade (sauf porte-enclume) ou à un coup lourd ; elle ne protège pas le dos. Un élite ardent annonce son éclatement par un cercle au sol.
+Quatre traits (`cuirasse`, `enrage`, `ardent`, `meneur`), lisibles de loin par la silhouette ou la lueur, jamais par la seule couleur. PV ×1,8, or ×3. Jamais le chef. La plaque du cuirassé cède à une parade, à une bourrade (sauf porte-enclume), à un coup lourd, à une riposte ou à un trait au visage, et le coup qui la brise en profite ; jamais à l'arsenal. Elle ne protège pas le dos. Un élite ardent annonce son éclatement par un cercle au sol (3 m, 1,3 s) : sa hotte s'emballe, puis une couronne de flammes va jusqu'au bord du rayon et laisse une tache de suie. La suie a ses places réservées parmi les taches et reste avec « Sang : aucun ».
 
 ### Veille sans fin (nuit 6, `VIGIL_SPEC`, ouverte après la nuit 5)
 Vagues tirées par `next(wave)`, dureté croissante (`vigilHardness` : +2,5 % par vague, puis un terme quadratique passé la dixième, pour qu'une veille finisse toujours), un élite garanti toutes les 3 vagues, Vorgar toutes les 10. Se termine par la mort ou par l'abandon : or et éclats selon les vagues tenues (1 éclat par vague à partir de la 3e). N'entre ni dans `nightsWon` ni dans `best` ; son record est `bestVigil`. Vorgar y passe au milieu d'une vague : musique du chef, mais la veille continue.
 
 ### Équipement
 Six emplacements : arme, torse, mains, ceinture, pieds, talisman. Une pièce portée par emplacement ; seules les pièces portées agissent. Les 13 pièces d'origine gardent leur `id` et leur effet ; on en ajoute pour que chaque emplacement ait au moins 3 choix aux usages différents. Niveaux 1 à 5 (effet +25 % par niveau), payés en or et en éclats. Un doublon de coffre rend des éclats (1, 2, 4) en plus de l'or. Trois ensembles de 3 pièces, paliers à 2 et 3 pièces, le palier 3 changeant la façon de jouer : `fondeur` (feu et dégâts), `guetteur` (parade, esquive, vitesse), `sourd` (robustesse, élan). Vieille sauvegarde : la meilleure pièce possédée de chaque emplacement est portée d'office.
-Une pièce de coffre est portée d'office si son emplacement est libre ; sinon l'écran le dit et propose « Porter » (touche P). L'écran compte les pièces trouvées parmi celles des coffres.
+Une pièce de coffre est portée d'office si son emplacement est libre ; sinon l'écran le dit et propose « Porter » (touche P). L'écran compte les pièces trouvées parmi celles des coffres. Pendant l'ouverture, le premier appui (Échap, Partir, Ouvrir) montre la pièce, le suivant agit : une ouverture ne se paie qu'une fois et ne reste jamais muette.
 Lieu : un mannequin d'armure près de la forge de Maud (`mannequin`), écran `gear` ; accessible aussi depuis le registre et la boutique.
 
 ### Quêtes (`src/game/quests.ts`)
@@ -119,10 +125,12 @@ Une suite de 4 ou 5 quêtes par personnage : Maud, Père Anselin, Lise, Tobin. U
 
 ### Élan, mises à mort, esquive parfaite, bourrade (`src/player`)
 - **Élan** : chaque coup du héros qui touche ajoute 1 (2 pour une arme lourde, `COMBO.heavy`), une parade ou une esquive parfaite 2. Paliers à 6, 14 et 26 : dégâts +4, +8, +12 %, récupération d'endurance +5, +10, +15 %. Il tient 4 s sans coup ; être blessé fait perdre un palier. L'usure est suspendue de `wave:end` au premier gain qui suit, au plus 6 s après l'arrivée des Sourds (`COMBO.grace`). `player:combo` porte `lost` à chaque baisse, blessure ou expiration.
-- **Mise à mort** : un Sourd chancelant sous 35 % de ses PV est `finishable` ; le coup suivant l'achève, rend 4 PV et 15 d'endurance, avec le plus long arrêt sur image déjà permis. Aucune prise de contrôle de la caméra. Le Sourd est repéré au départ du geste : l'arme l'achève même si le chancellement finit avant l'impact (marteau d'Oric). Les flèches, elles, exigent encore le chancellement à l'impact.
-- **Riposte** : après une parade ou une esquive parfaite, le prochain coup vaut ×1,5. À l'arc, un seul trait en profite, sur sa première cible ; la Volée ne la lit ni ne la consomme.
-- **Esquive parfaite** : esquive entamée moins de 0,16 s avant l'impact évité. Ralenti `slowmo` bref (0,45 pendant 0,22 s), riposte ouverte, endurance de l'esquive rendue.
-- **Bourrade** : clic gauche en garde levée. Repousse et fait chanceler 0,5 s les légers de face, 14 d'endurance, 1,2 s de délai. Aucun effet sur porte-enclume et chef, sauf un petit recul.
+- **Mise à mort** : un Sourd chancelant sous 35 % de ses PV est `finishable` ; le coup suivant l'achève, rend 4 PV et 15 d'endurance, avec le plus long arrêt sur image déjà permis. Aucune prise de contrôle de la caméra. Le Sourd est repéré au départ du geste : l'arme l'achève même si le chancellement finit avant l'impact (marteau d'Oric). À l'arc, les Sourds à achever sont retenus quand la corde se bande (8 au plus par trait) : le trait achève s'ils sont encore sous 35 %. La Volée ne retient rien.
+- **Riposte** : après une parade ou une esquive parfaite, le prochain coup vaut ×1,5. À l'arc, un seul trait en profite, sur sa première cible ; la Volée ne la lit ni ne la consomme. Le clic riposte même garde tenue ; la garde remonte ensuite sans parade offerte. Un clic donné à temps garde sa riposte si le délai (1,3 s) expire pendant le geste ; annuler le geste ne la prolonge pas.
+- **Esquive parfaite** : esquive entamée moins de 0,16 s avant l'impact évité. Ralenti `slowmo` bref (0,45 pendant 0,22 s), riposte ouverte, endurance de l'esquive rendue. Un bond de Fouisseur ou une charge de Vorgar qui frôle le héros en pleine esquive (`PACK.leapGraze`, `chargeGraze`), ou passe là où il se trouvait, la reconnaît aussi, une fois par bond ; le même bond peut encore toucher une fois l'invulnérabilité finie.
+- **Bourrade** : clic gauche en garde levée. Repousse et fait chanceler 0,5 s les légers de face, 14 d'endurance, 1,2 s de délai. Aucun effet sur porte-enclume et chef, sauf un petit recul. Pendant 0,7 s, l'appel du pied rattrape de plus loin celui qu'elle a fait chanceler (`CHASE`), toujours plus lentement qu'une esquive.
+- **Allonge à l'arc** : tout bonus d'allonge accélère les traits dans la même proportion, sans changer leurs dégâts ; les textes de Sifa le disent.
+- **Cloche de Vorgar** : touché ou bloqué, le coup de cloche coupe le souffle 1,1 s (`BOSS.daze`) : ni coup, ni garde, ni esquive. L'esquive l'évite, le Cri de ralliement passe outre. Il compte comme un essoufflement pour l'avis « Garder son souffle ».
 - **Touches tenues** : marche, course et garde tenues pendant une carte ou une pause reprennent d'elles-mêmes ; la garde reprise ne pare pas, et l'attaque demande un nouveau clic.
 - **Fluidité** : un appui pendant la fin d'un geste est retenu ; l'esquive annule l'armement et le retour, la garde annule le retour ; une cible déjà visée et à portée juste au-delà de l'allonge attire légèrement le pas du héros, jamais sa vue.
 - Confort : ni roulis, ni zoom, ni balancement, ni rotation forcée. Le poids des coups (arrêts, morsure, secousses) reste celui déjà validé.

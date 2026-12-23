@@ -42,9 +42,9 @@ describe('préparatifs et retours', () => {
 
 describe('retenter la nuit perdue', () => {
   /** Tout préparer, partir, puis finir la nuit : mort, victoire ou départ. */
-  const lose = (o: { won?: boolean; alive?: boolean; night?: number } = {}) => {
-    const s = setup(), { p, hero } = s, bare = { ...p.stats() }; p.prepare('puits'); p.prepare('foyer'); p.sharpen(3); (p.village as { blessed: boolean }).blessed = true;
-    p.startRun('brenna'); const ready = { ...p.stats() }; expect(ready.maxHp).toBe(bare.maxHp + 21);
+  const lose = (o: { won?: boolean; alive?: boolean; night?: number; kills?: number } = {}) => {
+    const s = setup(), { p, hero, kill } = s, bare = { ...p.stats() }; p.prepare('puits'); p.prepare('foyer'); p.sharpen(3); (p.village as { blessed: boolean }).blessed = true;
+    p.startRun('brenna'); const ready = { ...p.stats() }; expect(ready.maxHp).toBe(bare.maxHp + 21); kill(o.kills ?? 0);
     const end = (won = o.won ?? false, night = o.night ?? 1) => { hero.alive = o.alive ?? false; const r = p.endRun(won, night); hero.alive = true; return r; };
     return { ...s, bare, ready, end, first: end() };
   };
@@ -57,8 +57,12 @@ describe('retenter la nuit perdue', () => {
     const talk = (s: ReturnType<typeof lose>) => new VillageTalk(s.ctx, s.p, { show: () => undefined } as unknown as Ui, () => undefined, () => undefined);
     for (const back of [(s) => s.p.rollVillageEvent(), (s) => talk(s).tidy(), (s) => s.p.setHero('brenna'), (s) => s.p.resetProfile()] as ((s: ReturnType<typeof lose>) => void)[]) { const s = lose(); back(s); s.p.startRun('brenna'); expect(s.p.stats()).toEqual(s.bare); expect(s.end().prepared).toBeUndefined(); }
   });
-  it('victoire, veille et départ volontaire ne gardent rien', () => {
-    for (const o of [{ won: true }, { night: VIGIL }, { alive: true }]) { const s = lose(o); expect(s.first.prepared).toBeUndefined(); s.p.startRun('brenna'); expect(s.p.stats()).toEqual(s.bare); }
+  it('victoire, veille et départ volontaire après dix Sourds ne gardent rien', () => {
+    for (const o of [{ won: true }, { night: VIGIL }, { alive: true, kills: 10 }]) { const s = lose(o); expect(s.first.prepared).toBeUndefined(); s.p.startRun('brenna'); expect(s.p.stats()).toEqual(s.bare); }
+  });
+  it('départ volontaire avant dix Sourds : la cotte reste au village, les autres préparatifs se refont', () => {
+    const s = lose({ alive: true, kills: 9 }), { p, bare } = s; expect(s.first.prepared).toBeUndefined(); expect(p.village.blessed).toBe(true); expect(p.village.boons).toEqual([]);
+    expect(p.prepare('puits')).toBe(true); expect(p.prepare('foyer')).toBe(true); expect(p.sharpen(3)).toBe('fil3'); p.startRun('brenna'); expect(p.stats()).toEqual(s.ready); expect(p.stats().maxHp).toBe(bare.maxHp + 21);
   });
   it('un nouveau passage au puits ne s’ajoute pas aux anciens préparatifs', () => {
     for (const home of [true, false]) { const { p, bare } = lose(); if (home) p.rollVillageEvent(); expect(p.prepare('puits')).toBe(true); p.startRun('brenna'); expect(p.stats()).toMatchObject({ maxStamina: bare.maxStamina + 8, maxHp: bare.maxHp, damage: bare.damage }); }
