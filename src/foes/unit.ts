@@ -34,6 +34,8 @@ export class FoeUnit implements Foe {
   thinkIn = 0; rest = 0; engaged = 0; orbit = 1; orbitFor = 0; seesHero = false; alerted = false; next: AttackSpec | null = null;
   /* attaque en cours */
   attack: AttackSpec | null = null; attackDir: Dir = 'left'; combo = 0; struck = false;
+  /** Ce bond a déjà frôlé un héros en pleine esquive. Distinct de `struck` : il peut encore toucher. */
+  grazed = false;
   readonly aim = new THREE.Vector3(); readonly leapFrom = new THREE.Vector3();
   /* afflictions */
   burn = 0; private burnTick = 0; private poiseLeft: number; private steady = 0;
@@ -96,7 +98,7 @@ export class FoeUnit implements Foe {
     this.open = true;
     this.pack.ctx.bus.emit('boss:open', { foe: this, time, why });
   }
-  /** Parade ou bourrade : brise la cuirasse, et ébranle plus longtemps un enragé. */
+  /** Parade ou bourrade (et, dans takeHit, riposte, trait au visage ou coup lourd) : brise la cuirasse, et ébranle plus longtemps un enragé. */
   stagger(seconds: number): void {
     if (!this.alive || this.state === 'rout') return;
     this.crack(this.position);
@@ -134,7 +136,7 @@ export class FoeUnit implements Foe {
 
   takeHit(h: OutgoingHit): number {
     if (!this.alive) return 0;
-    if (this.plated && h.source === 'hero' && (h.stagger || h.kind === 'heavy' || h.kind === 'slam')) this.crack(h.point);
+    if (this.plated && h.source === 'hero' && (h.crit || h.stagger || h.kind === 'heavy' || h.kind === 'slam')) this.crack(h.point);
     const shut = this.plated && this.state !== 'stagger' && this.faced(h.push), led = this.pack.led(this);
     const dealt = Math.min(this.hp, Math.max(0, h.amount) * (this.open ? BOSS.openDamage : 1) * (shut ? ELITE.plate : 1));
     this.hp -= dealt;

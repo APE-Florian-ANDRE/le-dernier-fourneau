@@ -47,7 +47,17 @@ function tune(m: THREE.Material): THREE.Material {
   }
   return c;
 }
-
+/** Donne à ce corps ses propres braises : la copie de `tune` sert à tous les ardents. Même programme, rien à recompiler. */
+export function coalsOf(g: THREE.Object3D): THREE.MeshStandardMaterial[] {
+  const out: THREE.MeshStandardMaterial[] = [];
+  const own = (m: THREE.Material): THREE.Material => {
+    if (!(m instanceof THREE.MeshStandardMaterial) || !(m.emissiveMap || m.emissive.r > 0)) return m;
+    const c = m.clone(); c.userData.embers = c.emissiveIntensity; out.push(c);
+    return c;
+  };
+  g.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh) m.material = Array.isArray(m.material) ? m.material.map(own) : own(m.material); });
+  return out;
+}
 
 type Geo = THREE.BufferGeometry;
 let mats: { iron: THREE.Material; cloth: THREE.Material; hot: THREE.Material } | null = null;

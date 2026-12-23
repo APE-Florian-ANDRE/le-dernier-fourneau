@@ -31,4 +31,6 @@ export class BowMachine {
   cancel(): void { this.drawing = false; this.released = false; this.time = 0; }
 }
 export const arrowSpeed = (power: number): number => BOW.speedMin + (BOW.speedMax - BOW.speedMin) * power;
+/** Ce que l'allonge change à l'arc : la vitesse du trait, donc sa tension. Exactement 1 sans bonus. */
+export const arrowReach = (reach: number): number => reach > 0 ? reach / BOW.reach : 1;
 export const arrowDamage = (power: number): number => BOW.damageMin + (BOW.damageMax - BOW.damageMin) * power * power;

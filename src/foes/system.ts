@@ -130,9 +130,10 @@ export class Foes implements FoeSystem, Pack {
   private dazeStep(dt: number): void {
     if (this.dazed <= 0) return;
     const hero = this.ctx.player();
-    this.dazed -= dt;
+    // Tombé, il ne garde rien : relevé, il respire.
+    this.dazed = hero.alive ? this.dazed - dt : 0;
     const over = this.dazed <= 0;
-    // Reflect.set : sans effet, et sans exception, si le héros n'expose qu'un accesseur en lecture.
+    // Le héros lâche garde et gestes en attente quand `exhausted` passe à vrai, et l'annonce lui-même.
     Reflect.set(hero, 'stamina', over ? Math.max(30, this.breath * 0.6) : 0);
     Reflect.set(hero, 'exhausted', !over);
     const k = Math.exp(-5 * dt);

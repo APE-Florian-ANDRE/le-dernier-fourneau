@@ -121,6 +121,8 @@ export const PACK = {
   /** Immobile ou injoignable au-delà de ce délai : renvoyé à une porte. */
   stuckAfter: 6,
   corpseTime: 3.2, corpseMax: 14,
+  /** Bond du Fouisseur, charge du chef : distance de contact, et distance à laquelle une esquive au dernier instant est reconnue. */
+  leapHit: 0.95, leapGraze: 1.8, chargeGraze: 2.4,
 };
 
 export const BOSS = {
