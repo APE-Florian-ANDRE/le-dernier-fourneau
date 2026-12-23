@@ -1,6 +1,6 @@
 /** Formes de `data` acceptées par show(screen, data), et contexte commun aux écrans. */
 import type { DuelReport, NetFault, VersusData } from '../core/duel';
-import type { Card, ChestLoot, Ctx, GameActions, GearSlot, GearState, GearView, HeroId, HeroStats, LevelId, NightReport, NpcId, OathView, Progress, QuestView, Screen } from '../core/types';
+import type { Card, ChestLoot, Ctx, FoeKind, GameActions, GearSlot, GearState, GearView, HeroId, HeroStats, LevelId, NightReport, NpcId, OathView, Progress, QuestView, Screen } from '../core/types';
 
 export interface CardsData { cards: Card[] }
 export interface NightsData { nights?: { index: number; name: string; intro?: string }[]; /** Préparatifs en cours, une ligne chacun. */ ready?: string[] }
@@ -18,6 +18,8 @@ export interface ArenaData { choice?: boolean; nights?: unknown; fault?: NetFaul
 /** Connexion perdue. `retry` : relance la demande `code` (« nouveau », code d'un salon, ou null pour la recherche) ; `left` : secondes laissées pour revenir, si le jeu tente encore. */
 export interface OfflineData { why?: NetFault | 'serveur' | 'coupure' | 'absence'; left?: number; code?: string | null; retry?: () => void }
 export type { DuelReport, VersusData };
+/** Sourd montré à l'ouverture. */
+export interface FoeBookData { kind?: FoeKind }
 /** Emplacement montré à l'ouverture. */
 export interface GearData { slot?: GearSlot }
 
@@ -26,7 +28,7 @@ export interface ScreenEnv {
   /** Ouvre les réglages par-dessus l'écran courant, ou en revient. */
   openSettings(): void;
   /** Équipement et journal s'ouvrent aussi par-dessus l'écran courant. */
-  openGear(slot?: GearSlot): void; openJournal(): void; openCredits(): void;
+  openGear(slot?: GearSlot): void; openJournal(): void; openCredits(): void; openFoes(kind?: FoeKind): void;
   /** Registre ouvert par-dessus le bilan ou le choix du portail ; `back` y ramène. */
   openNights(data?: unknown): void;
   /** Choix du héros par-dessus l'écran courant, sans voyage ; `back` en revient. */
@@ -41,6 +43,8 @@ export interface ScreenEnv {
   from(): Screen;
   /** Nuit en cours : veille sans fin, ou nuit déjà tenue. */
   night(): { on: boolean; vigil: boolean; held: boolean };
+  /** Exercice en cours : le Sourd, et la nuit perdue d'où l'on vient. */
+  drill(): { kind: FoeKind; night?: number } | null;
   /** Lieu courant ; null s'il n'y en a pas encore. */
   place(): LevelId | null;
   /** Mot du guide à la toute première main de cartes ; ne se lit qu'une fois. */
@@ -92,6 +96,8 @@ export const picture = (p: Picture): string => `images/${p}.webp`;
 /** Rendues par tools/blender/ecrans/rendus.py. */
 export type Scenery = 'nuit' | 'village' | 'arene' | HeroId;
 export const scenery = (p: Scenery): string => `images/ecrans/${p}.webp`;
+/** Portraits du carnet, rendus par le même outil. */
+export const portrait = (k: FoeKind): string => `images/ecrans/sourd_${k}.webp`;
 /** Chargées et décodées dès le lancement, puis gardées : ces écrans s'ouvrent sans clignoter. */
 const kept: HTMLImageElement[] = [];
 if (typeof Image !== 'undefined') for (const p of ['coffre_ferme', 'coffre_entrouvert', 'coffre_ouvert', 'mannequin'] as const) {

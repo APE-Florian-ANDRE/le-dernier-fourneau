@@ -81,6 +81,7 @@ export class OpacityCell {
 export class FlagCell {
   private last: boolean | null = null;
   constructor(private el: HTMLElement, private cls: string) {}
+  get on(): boolean { return this.last === true; }
   set(on: boolean): void {
     if (on === this.last) return;
     this.last = on;

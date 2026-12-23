@@ -40,6 +40,7 @@ import { burst, h, reducedMotion, repaint } from './dom';
 import { cycle, moveFocus, typing } from './focus';
 import { Hud } from './hud';
 import { Loading, warmScenery } from './loading';
+import { KINDS } from './hud/texts';
 import { DAILY, nightName, VIGIL } from './names';
 import { loadScreens, SCREENS } from './registry';
 import { dummy, kits, rehearse } from './rehearse';
@@ -58,8 +59,8 @@ import './styles/overlay.css';
 export type { ArenaData, CardsData, ChestData, DialogData, GearData, NightsData, OfflineData, ReportData, ShopData } from './data';
 
 /** Écrans posés par-dessus un autre, et ceux auxquels on peut revenir (un dialogue ou le jeu ne se rejouent pas). */
-const OVER: ReadonlySet<Screen> = new Set<Screen>(['settings', 'gear', 'journal', 'credits']);
-const ORIGIN: ReadonlySet<Screen> = new Set<Screen>(['title', 'hero', 'nights', 'pause', 'report', 'shop', 'chest', 'settings', 'gear', 'journal', 'arena', 'duel']);
+const OVER: ReadonlySet<Screen> = new Set<Screen>(['settings', 'gear', 'journal', 'carnet', 'credits']);
+const ORIGIN: ReadonlySet<Screen> = new Set<Screen>(['title', 'hero', 'nights', 'pause', 'report', 'shop', 'chest', 'settings', 'gear', 'journal', 'carnet', 'arena', 'duel']);
 /** Écrans posés sur le jeu, qui reste visible : la transition commune ne passe pas devant. */
 const THIN: ReadonlySet<Screen> = new Set<Screen>(['play', 'cards', 'dialog', 'anvil', 'launch']);
 /** Un simple rechargement de la page ne rejoue pas le lancement. */
@@ -72,7 +73,7 @@ const HAND: readonly Card[] = (['weapon', 'gift', 'unique'] as const).map((kind)
 export function createUi(root: HTMLElement, ctx: Ctx, progress: Progress, asked: GameActions): GameUi {
   let screen: Screen = 'title', from: Screen = 'title', view: ScreenView | null = null, lastData: unknown;
   /** La veille ne se quitte pas comme une nuit écrite, ni une nuit déjà tenue comme une nuit en cours. */
-  let vigil = false, held = false;
+  let vigil = false, held = false, drill: ReturnType<ScreenEnv['drill']> = null;
   let trail: { screen: Screen; data: unknown; over: Screen }[] = [];
   /** Lancement : pas encore montré, à l'écran, ou passé. `loaded` : plus rien à attendre du jeu. */
   let launch: 'avant' | 'pendant' | 'fini' = 'avant', loaded = true, part = 0;
@@ -88,6 +89,7 @@ export function createUi(root: HTMLElement, ctx: Ctx, progress: Progress, asked:
     ...asked,
     startNight: (n) => { const d = n === DAILY ? progress.daily() : null; aim('forge', d ? `Défi du jour : ${nightName(d.night)}` : `${n === VIGIL.n ? '' : `Nuit ${n} : `}${nightName(n)}`); asked.startNight(n); },
     chooseHero: (id) => { aim('village'); asked.chooseHero(id); }, toVillage: () => { aim('village'); asked.toVillage(); }, toTitle: () => { aim('village'); asked.toTitle(); },
+    practice: (kind, night) => { aim('forge', `Exercice : ${KINDS[kind]}`); asked.practice(kind, night); },
     // La page se ferme avec la fenêtre : on sauvegarde d'abord.
     quit: asked.quit ?? (window.bureau ? () => { progress.save(); window.bureau?.quitter(); } : undefined),
     arena: asked.arena && {
@@ -108,10 +110,11 @@ export function createUi(root: HTMLElement, ctx: Ctx, progress: Progress, asked:
   const levelId = (): LevelId | null => { try { return ctx.level()?.id ?? null; } catch { return null; } };
   const env: ScreenEnv = {
     ctx, progress, say, actions, from: () => from, cardsNote: () => hud.guide.cardsNote(),
-    night: () => ({ on: levelId() === 'forge', vigil, held: held && ctx.player().alive }),
+    night: () => ({ on: levelId() === 'forge' && !drill, vigil, held: held && ctx.player().alive }),
     openSettings: () => ui.show('settings'),
     openGear: (slot) => ui.show('gear', slot && { slot }),
-    openJournal: () => ui.show('journal'), openCredits: () => ui.show('credits'),
+    openJournal: () => ui.show('journal'), openCredits: () => ui.show('credits'), openFoes: (kind) => ui.show('carnet', kind && { kind }),
+    drill: () => (levelId() === 'forge' ? drill : null),
     // Le jeu, lui, ouvre le registre par show() : sans origine, le refermer rend la main au village.
     openNights: (data) => { trail = [{ screen, data: lastData, over: 'nights' }]; render('nights', data); },
     openHero: () => { trail.push({ screen, data: lastData, over: 'hero' }); render('hero', undefined); },
@@ -246,7 +249,8 @@ export function createUi(root: HTMLElement, ctx: Ctx, progress: Progress, asked:
   });
   ctx.bus.on('settings:changed', paintSettings); ctx.bus.on('controls:changed', () => repaint(root));
   ctx.bus.on('interact:use', (e) => { used = e.id; });
-  ctx.bus.on('night:start', (e) => { vigil = e.name === VIGIL.name; held = false; });
+  ctx.bus.on('practice:start', (e) => { drill = { kind: e.kind, night: e.night }; });
+  ctx.bus.on('night:start', (e) => { drill = null; vigil = e.name === VIGIL.name; held = false; });
   // Relu à l'ouverture de la pause : à l'aube, le héros peut être à terre et se relever (« Encore debout »).
   ctx.bus.on('night:dawn', () => { held = true; });
   // Vorgar à terre, la nuit est gagnée avant même l'aube.

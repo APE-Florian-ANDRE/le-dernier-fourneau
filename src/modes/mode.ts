@@ -7,7 +7,8 @@ import type { GameProgress } from '../game/progress';
 import type { Timers } from '../game/timers';
 import type { TimeWarp } from '../game/timewarp';
 
-export type ModeId = 'village' | 'night' | 'duel';
+/** `essai` : l'exercice contre un Sourd. */
+export type ModeId = 'village' | 'night' | 'duel' | 'essai';
 export type Phase = 'loading' | 'title' | 'report' | ModeId;
 export type Mood = Parameters<Audio['setMood']>[0];
 

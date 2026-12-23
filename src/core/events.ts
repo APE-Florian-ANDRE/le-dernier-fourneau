@@ -62,6 +62,10 @@ export interface GameEvents {
   'night:won': Record<string, never>;
   'level:up': { level: number };
   'unique:forged': { name: string };
+  /* exercice */
+  'practice:start': { kind: FoeKind; night?: number };
+  /** Une réponse à un coup, bonne ou mauvaise ; `won` : l'objectif vient d'être atteint. */
+  'practice:score': { kind: FoeKind; answer: import('./types').Answer; streak: number; won: boolean };
   /* village et interface */
   'interact:near': { id: string; label: string } | null;
   'interact:use': { id: string };

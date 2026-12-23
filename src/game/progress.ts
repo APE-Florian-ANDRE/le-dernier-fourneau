@@ -5,6 +5,7 @@ import type { Arsenal } from './arsenal';
 import { BANISHES, ELITE_GOLD, GOLD_BY_KIND, HERO_BASE, NIGHT_COUNT, REROLLS, nightBonus, xpToNext } from './balance';
 import { computeMods, isOath, nightShards, oathRank, oathViews, VIGIL, VIGIL_PAYS, vigilGold, vigilShards } from './challenge';
 import { DAILY, dailyEnd, dailyView } from './daily';
+import { pen } from './foebook';
 import { QuestBook } from './quests';
 import { applyCard, drawCards, readyUniques, RECIPES, type CardKey } from './cards';
 import { bonusText, chestCost, DUPLICATE_GOLD, DUPLICATE_SHARDS, EVENT_COST, EVENT_DISCOUNT, EVENT_IDS, EVENTS, gearById, gearLevel, gearScale, gearViews, levelCost, REFORGE_COST, reforgeable, rollGear, setCount, setViews, shopItems, sumBonus, SURGE, type Gear } from './economy';
@@ -24,6 +25,8 @@ export interface NightOutcome extends NightReport { opened?: Opening[]; prepared
 /** Le contrat Progress, plus ce dont la boucle de jeu a besoin. */
 export interface GameProgress extends Progress {
   startRun(hero: HeroId, daily?: DailyPlan): void;
+  /** Oublie cartes et butin de la dernière nuit : le héros tel qu'il part. Sans effet pendant une nuit. */
+  bare(): void;
   readonly village: Readonly<VillageMemory>;
   readonly inRun: boolean;
   addXp(n: number): void;
@@ -109,6 +112,7 @@ export class ProgressImpl implements GameProgress {
       ctx.bus.on('wave:start', (e) => { if (this.inRun && e.total <= 0) this.vigilId ||= Date.now(); }),
       ctx.bus.on('wave:end', () => this.noteVigil()),
       ctx.bus.on('foe:death', (e) => this.onKill(e.foe)),
+      ctx.bus.on('foe:spawn', (e) => { if (this.inRun) pen(this.profile, e.foe.kind); }),
       ctx.bus.on('player:skill', () => this.ignite()),
       ctx.bus.on('player:perfect', () => this.quicken()),
       ctx.bus.on('player:hurt', (e) => { if (e.result === 'parried') this.quicken(); }),
@@ -122,8 +126,7 @@ export class ProgressImpl implements GameProgress {
     this.trial = daily ?? null; this.draws = 0;
     this.hero = hero; this.profile.hero = hero;
     this.arsenal?.clear();
-    Object.assign(this.run, emptyRun());
-    this.run.weapons.push({ id: 'arme_heros', level: 1, cooldown01: 0 });
+    this.strip();
     this.run.rerolls = REROLLS + sumBonus(this.profile.upgrades).reroll;
     this.run.banishes = BANISHES;
     this.banned.clear(); this.hand = []; this.xpFrac = 0; this.goldFrac = 0;
@@ -142,6 +145,9 @@ export class ProgressImpl implements GameProgress {
     this.save();
   }
 
+  private strip(): void { Object.assign(this.run, emptyRun()); this.run.weapons.push({ id: 'arme_heros', level: 1, cooldown01: 0 }); }
+  bare(): void { if (this.inRun) return; this.arsenal?.clear(); this.strip(); this.recompute(); }
+
   endRun(won: boolean, night: number): NightOutcome {
     const r = this.run, p = this.profile, l = this.watch.log, heat = this.rules.heat, vigil = night === VIGIL;
     if (vigil) won = false;
@@ -157,6 +163,7 @@ export class ProgressImpl implements GameProgress {
     const record = trial ? trial.record : this.inRun && (vigil ? l.waves > p.bestVigil : won && (before === undefined || r.time < before));
     const report: NightOutcome = { won, night, time: r.time, kills: r.kills, level: r.level, gold: r.gold, record };
     if (!won) report.hint = defeatHint(l, r, night);
+    if (!won && l.killer) report.killer = l.killer;
     if (this.inRun) {
       const died = !won && !this.ctx.player().alive, shut = OPENINGS.filter((w) => !this.unlocked(w));
       const notes = nightNotes(l); if (notes) report.notes = notes;
@@ -251,7 +258,7 @@ export class ProgressImpl implements GameProgress {
 
   private onKill(foe: Foe): void {
     if (!this.inRun) return;
-    this.run.kills++;
+    this.run.kills++; pen(this.profile, foe.kind).slain++;
     this.addGold(GOLD_BY_KIND[foe.kind] * (foe.elite ? ELITE_GOLD : 1));
   }
 
@@ -365,7 +372,7 @@ export class ProgressImpl implements GameProgress {
   }
 
   comeHome(): void {
-    this.lost = null;
+    this.lost = null; this.bare();
     const o = this.owed; this.owed = null;
     // Après l'arrivée : changer de lieu vide les annonces.
     if (o) queueMicrotask(() => this.ctx.bus.emit('village:note', { title: 'Veille interrompue', line: `Les vagues tenues ont été payées : ${o.gold} or et ${o.shards} éclat${o.shards > 1 ? 's' : ''}.`, time: 5 }));

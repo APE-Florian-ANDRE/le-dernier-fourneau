@@ -3,6 +3,7 @@ import { isObj } from '../data';
 import { clock, h, num } from '../dom';
 import type { NightNotes } from '../../core/types';
 import { KINDS } from '../hud/texts';
+import { canDrill, pageOf } from '../../game/foebook';
 import { icon } from '../icons';
 import { DAILY, nightName } from '../names';
 
@@ -38,6 +39,9 @@ export function reportScreen(env: ScreenEnv, data: unknown): ScreenView {
   const home = h('button', { class: `ink${r.won ? ' strong' : ''}`, type: 'button', onclick: () => env.actions.toVillage() }, 'Rentrer à Val-Tison');
   // Enchaîner sans détour par le village : serments, équipement et toutes les nuits ouvertes sont au registre.
   const book = r.won || vigil ? h('button', { class: 'ink', type: 'button', 'data-open': 'nights', onclick: () => env.openNights() }, 'Ouvrir le registre') : null;
+  // Perdre dit quoi travailler : l'exercice s'ouvre sur celui qui a fait tomber le héros.
+  const foe = !r.won && r.killer && canDrill(env.progress.profile, r.killer) ? r.killer : null;
+  const train = foe && h('button', { class: 'ink', type: 'button', onclick: () => env.actions.practice(foe, r.daily ? DAILY : r.night) }, `S’exercer : ${pageOf(foe).name}`);
   const news = (r.opened ?? []).flatMap((o) => (OPENED[o] ? [OPENED[o]] : []));
   const last = r.won && r.night === 5;
   const lines = [
@@ -62,7 +66,7 @@ export function reportScreen(env: ScreenEnv, data: unknown): ScreenView {
       r.hint ? h('p', { class: 'hint' }, r.hint) : null,
       h('div', { class: 'stamp', 'aria-hidden': 'true' }, vigil ? 'Veillée' : r.won ? 'Tenue' : 'Perdue'),
       news.length ? h('div', { class: 're-open' }, icon('heat'), h('div', null, ...news.map(([what, why]) => h('p', null, h('strong', null, what), why)))) : null,
-      h('footer', { class: 'page-f' }, ...(r.won ? [home, book] : [again, book, home])),
+      h('footer', { class: 'page-f' }, ...(r.won ? [home, book] : [again, train, book, home])),
       r.prepared && !r.won ? h('p', { class: 're-kept' }, 'Vos préparatifs tiennent encore si vous repartez aussitôt.') : null));
   return { el, focus: r.won ? home : again };
 }

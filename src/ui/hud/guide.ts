@@ -81,6 +81,8 @@ export class Guide {
     return 'Vos victoires font monter la renommée. À chaque niveau, une carte : arme automatique ou don. Une arme au niveau 5 et le bon don donnent une pièce unique.';
   }
 
+  /** À l’exercice, rien à dire : le carnet a déjà tout dit. */
+  rest(): void { this.reset(false); this.duel = false; this.quiet = true; }
   private start(): void {
     this.reset(!this.progress.profile.seenGuide); this.duel = this.quiet = false;
     this.tips.start(this.running);

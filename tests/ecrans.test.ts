@@ -432,3 +432,19 @@ describe('politique de sécurité', () => {
     for (const [f, t] of Object.entries(src)) expect(t, f).not.toMatch(/<[a-z][^>`]*\sstyle="|createElement\('style'\)|setAttribute\('style'|\beval\(|new Function/);
   });
 });
+
+describe('Carnet des Sourds', () => {
+  it('s’ouvre du journal, scelle les inconnus, et lance l’exercice sur un Sourd vu', async () => {
+    const practice = vi.fn(); await open(2, {}, { practice }); progress.profile.foes = { piocheur: { slain: 12, learned: true } };
+    ui.show('journal'); press('KeyC'); expect(ui.screen).toBe('carnet'); expect(root.querySelectorAll('.fb-row')).toHaveLength(6);
+    ctx.level = () => ({ id: 'village' }) as never; ui.show('play'); ui.show('carnet');
+    press('Digit4'); expect(text('.fb-text')).toContain('nuit 3'); press('KeyE'); expect(practice).not.toHaveBeenCalled();
+    press('Digit2'); expect(text('.fb-text')).toContain('Reculez d’un pas'); expect(root.querySelectorAll('.fb-row')[1]!.textContent).toContain('Appris');
+    press('KeyE'); expect(practice).toHaveBeenCalledWith('piocheur', undefined);
+  });
+  it('une nuit perdue propose l’exercice contre celui qui a fait tomber le héros, jamais contre Vorgar', async () => {
+    const practice = vi.fn(); await open(4, {}, { practice }); progress.profile.foes = { fouisseur: { slain: 1, learned: false }, sonneur: { slain: 0, learned: false } };
+    const lose = (killer: 'fouisseur' | 'sonneur', won = false): El | undefined => { ui.show('play'); ui.show('report', { night: 3, won, gold: 0, kills: 2, time: 60, wave: 2, killer } as never); return root.querySelectorAll('button').find((b) => b.textContent.startsWith('S’exercer')); };
+    expect(lose('sonneur')).toBeUndefined(); expect(lose('fouisseur', true)).toBeUndefined(); lose('fouisseur')!.click(); expect(practice).toHaveBeenCalledWith('fouisseur', 3);
+  });
+});

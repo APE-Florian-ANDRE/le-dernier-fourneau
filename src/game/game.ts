@@ -4,7 +4,7 @@ import { AssetLibrary } from '../core/assets';
 import { EventBus } from '../core/events';
 import { mulberry32 } from '../core/math';
 import { canon, controls, learn } from '../core/controls';
-import type { Audio, Card, Ctx, Fx, GameActions, HeroId, PlayerSystem, Settings } from '../core/types';
+import type { Audio, Card, Ctx, FoeKind, Fx, GameActions, HeroId, PlayerSystem, Settings } from '../core/types';
 import { createAudio } from '../audio';
 import type { Director } from '../foes';
 import { NIGHTS, VIGIL_SPEC } from '../foes/nights';
@@ -14,6 +14,8 @@ import { createPlayer } from '../player';
 import type { DuelMode } from '../modes/duel';
 import { NOBODY, type GameHost, type GameMode, type GameUi, type ModeId, type Mood, type Phase, type UiFactory } from '../modes/mode';
 import type { NightMode } from '../modes/night';
+import type { PracticeMode } from '../modes/practice';
+import { canDrill } from './foebook';
 import { VillageMode } from '../modes/village';
 import { createRenderer } from '../world';
 import { FLOW } from './balance';
@@ -26,7 +28,7 @@ import { createGameProgress, type GameProgress } from './progress';
 import { Timers } from './timers';
 import { stepsFor, TimeWarp } from './timewarp';
 
-interface Modes { village: VillageMode; night?: NightMode; duel?: DuelMode }
+interface Modes { village: VillageMode; night?: NightMode; duel?: DuelMode; essai?: PracticeMode }
 
 export class Game implements GameHost {
   phase: Phase = 'loading';
@@ -115,6 +117,7 @@ export class Game implements GameHost {
       newGame: () => { if (!this.busy) this.ui.show('hero'); },
       chooseHero: (h: HeroId) => { if (this.busy) return; this.progress.setHero(h); void this.toVillage(); },
       startNight: (n) => { void this.startNight(n); },
+      practice: (kind, night) => { void this.practice(kind, night); },
       toVillage: () => { void this.toVillage(); },
       toTitle: () => { void this.toTitle(); },
       resume: () => this.resume(),
@@ -153,7 +156,7 @@ export class Game implements GameHost {
   /** En pleine nuit, le journal et l'équipement ne s'ouvrent que depuis la pause : les fermer y ramène. */
   closePanel(): void {
     const s = this.ui.screen;
-    if (this.phase === 'night' && (s === 'journal' || s === 'gear')) this.ui.show('pause'); else this.resume();
+    if ((this.phase === 'night' || this.phase === 'essai') && (s === 'journal' || s === 'gear' || s === 'carnet')) this.ui.show('pause'); else this.resume();
   }
   private pause(): void {
     if (this.busy || this.ui.screen !== 'play' || !this.playing) return;
@@ -167,6 +170,7 @@ export class Game implements GameHost {
     const m = this.modes;
     if (id === 'night') return (m.night ??= new (await import('../modes/night')).NightMode(this));
     if (id === 'duel') return (m.duel ??= new (await import('../modes/duel')).DuelMode(this));
+    if (id === 'essai') { const night = await this.need('night') as NightMode; return (m.essai ??= new (await import('../modes/practice')).PracticeMode(this, night)); }
     return m.village;
   }
   /** Quitte le mode en cours et charge le lieu du suivant, sans y entrer ; null si un autre voyage est déjà en route. */
@@ -238,6 +242,13 @@ export class Game implements GameHost {
     await this.go('night', spec);
   }
 
+  /** Un Sourd à la fois, sans enjeu. Jamais depuis une nuit en cours : elle serait perdue. */
+  async practice(kind: FoeKind, night?: number): Promise<void> {
+    if (this.busy || this.phase === 'night' || this.phase === 'title' || !canDrill(this.progress.profile, kind)) return;
+    this.lock.request();
+    await this.go('essai', { kind, night });
+  }
+
   /** L'écran de l'arène a besoin de son module : champions, salon, liaison. */
   openArena(): void {
     this.need('duel').then(() => { if (this.playing) { this.lock.release(); this.ui.show('arena'); } }, (e: unknown) => {
@@ -274,7 +285,7 @@ export class Game implements GameHost {
       // Avec la souris capturée, Échap est avalée par le navigateur et la perte de capture met en pause.
       if (e.defaultPrevented || e.repeat) return;
       const s = this.ui.screen;
-      if (e.code === 'Escape') { if (s === 'journal' || s === 'gear') this.closePanel(); else this.pause(); }
+      if (e.code === 'Escape') { if (s === 'journal' || s === 'gear' || s === 'carnet') this.closePanel(); else this.pause(); }
       else if (!this.busy && !e.ctrlKey && !e.metaKey && !e.altKey) this.mode?.key?.(canon(this.ctx.settings.keys, e.code));
     });
     addEventListener('pointerdown', () => this.audio.unlock());

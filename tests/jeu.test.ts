@@ -280,3 +280,28 @@ describe('machine à états', () => {
     await jeu.startNight(5); jeu.god(false); jeu.bot(false); jeu.tick(9); expect(jeu.killAll()).toBeGreaterThan(0); expect(jeu.etat.victimes).toBeGreaterThan(0);
   });
 });
+
+describe('exercice contre un Sourd', () => {
+  const blow = (n: number): void => hurt(n), hero = () => game.ctx.player(), foes = () => game.ctx.foes().list.filter((f) => f.alive);
+  const enter = async (kind: 'rodeur' | 'arbaletrier' = 'rodeur', night?: number): Promise<void> => { await game.practice(kind, night); expect(game.phase).toBe('essai'); };
+  it('un seul Sourd, remplacé à sa mort, sans or, ni braise, ni page comptée', async () => {
+    await game.toVillage(); const gold = game.progress.profile.gold; await enter(); expect(foes()).toHaveLength(0);
+    for (let i = 0; i < 3; i++) { run(3); expect(foes()).toHaveLength(1); killAll(); }
+    run(3); expect(game.progress.profile.gold).toBe(gold); expect(game.progress.run).toMatchObject({ gold: 0, kills: 0, xp: 0 }); expect(game.progress.profile.foes.rodeur?.slain ?? 0).toBe(0);
+  });
+  it('on n’y meurt pas, même d’un coup énorme, et la vie revient au calme', async () => {
+    await game.toVillage(); await enter(); run(1);
+    for (let i = 0; i < 6; i++) { blow(60); run(0.7); expect(hero().alive).toBe(true); }
+    blow(1e5); run(0.2); expect(hero().alive).toBe(true); expect([game.phase, h.screen]).toEqual(['essai', 'play']);
+  });
+  it('un Sourd jamais vu ne se répète pas, et l’exercice ne coupe pas une nuit', async () => {
+    await game.toVillage(); await game.practice('arbaletrier'); expect(game.phase).toBe('village');
+    await game.startNight(1); await game.practice('rodeur'); expect(game.phase).toBe('night');
+  });
+  it('nuit, exercice, nuit, village : même terrasse, population rendue vide à chaque fois', async () => {
+    await game.startNight(1); run(1); await game.toVillage(); await enter('rodeur', 1); run(3); expect(foes()).toHaveLength(1);
+    await game.startNight(1); expect(game.phase).toBe('night'); expect(foes()).toHaveLength(0);
+    run(1); await game.toVillage(); expect(game.phase).toBe('village'); await enter(); run(3); expect(foes()).toHaveLength(1);
+    act().pause(); expect(h.screen).toBe('pause'); act().resume(); await game.toVillage(); expect(game.phase).toBe('village');
+  });
+});

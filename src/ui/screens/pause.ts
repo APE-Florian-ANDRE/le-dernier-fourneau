@@ -8,11 +8,12 @@ const REAL_NIGHT_KILLS = 10;
 
 export function pauseScreen(env: ScreenEnv): ScreenView {
   // Nuit déjà tenue : la quitter mène au bilan gagné.
-  const { on: inNight, vigil, held } = env.night(), inDuel = env.place() === 'arene', mode = inDuel ? env.actions.arena.state().mode : null, online = mode === 'ligne', run = env.progress.run;
+  const { on: inNight, vigil, held } = env.night(), drill = env.drill(), inDuel = env.place() === 'arene', mode = inDuel ? env.actions.arena.state().mode : null, online = mode === 'ligne', run = env.progress.run;
   const resume = gate('Reprendre', 'Touche {pause}', () => env.actions.resume());
   const journal = gate('Journal', 'Quêtes de Val-Tison{, touche J|}', () => env.openJournal()), settings = gate('Réglages', 'Image, son et commandes', () => env.openSettings());
-  journal.dataset['open'] = 'journal'; settings.dataset['open'] = 'settings';
-  const menu = h('nav', { class: 'spine', 'aria-label': 'Menu de pause' }, resume, !inDuel && journal, settings);
+  const foes = gate('Carnet des Sourds', 'Relire ses coups, ou en choisir un autre', () => env.openFoes());
+  foes.dataset['open'] = 'carnet'; journal.dataset['open'] = 'journal'; settings.dataset['open'] = 'settings';
+  const menu = h('nav', { class: 'spine', 'aria-label': 'Menu de pause' }, resume, drill ? foes : !inDuel && journal, settings);
   const wasted = inNight && run.kills < REAL_NIGHT_KILLS && env.progress.quests().some((q) => q.state === 'active') ? ' Moins de dix Sourds abattus : vos quêtes n’avanceront pas.' : '';
   // Quitter une nuit la perd : on demande confirmation sur place.
   const ask = (label: string, what: string, fn: () => void) => {
@@ -29,6 +30,7 @@ export function pauseScreen(env: ScreenEnv): ScreenView {
   else if (inNight && held && !vigil) menu.append(gate('Voir le bilan', 'La nuit est tenue', () => env.actions.toVillage()));
   else if (inNight && vigil) menu.append(ask('Achever la veille', 'Les vagues tenues sont payées dès la troisième', () => env.actions.toVillage()));
   else if (inNight) menu.append(ask('Rentrer à Val-Tison', 'Abandonner cette nuit', () => env.actions.toVillage()));
+  else if (drill) menu.append(...(drill.night ? [gate('Retenter la nuit', 'L’exercice s’arrête', () => env.actions.startNight(drill.night!))] : []), gate('Rentrer à Val-Tison', 'L’exercice s’arrête', () => env.actions.toVillage()));
   else menu.append(ask('Revenir au titre', 'La partie est sauvegardée', () => env.actions.toTitle()));
   const pledge = inNight ? env.progress.pledge?.() : null;
   const gear = inNight && h('div', { class: 'pause-kit' }, h('h2', null, `Niveau ${run.level}`),
@@ -40,7 +42,7 @@ export function pauseScreen(env: ScreenEnv): ScreenView {
     h('p', { class: 'pause-tip' }, key('↑'), key('↓'), 'pour choisir, ', key('Entrée'), 'pour valider, ', key('Échap'), 'pour reprendre'));
   return { el, focus: resume, onKey(code) {
     if (code === 'Escape') { env.actions.resume(); return true; }
-    if (code === 'KeyJ' && !inDuel) { env.openJournal(); return true; }
+    if (code === 'KeyJ' && !inDuel && !drill) { env.openJournal(); return true; }
     return false;
   } };
 }

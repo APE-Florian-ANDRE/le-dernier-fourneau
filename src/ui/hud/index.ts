@@ -1,6 +1,7 @@
 /** HUD en jeu. Ne reçoit jamais la souris (pointer-events: none dans hud.css). */
 import { modsOf } from '../../core/mods';
 import type { Ctx, EliteId, LevelId, NpcId, Progress } from '../../core/types';
+import { DRILL_GOAL } from '../../game/foebook';
 import { act, FlagCell, h, TextCell } from '../dom';
 import { ComboGauge } from './combo';
 import { DuelBar } from './duel';
@@ -13,7 +14,7 @@ import { Projector } from './project';
 import { Errands, QuestTrack } from './quests';
 import { Reticle } from './reticle';
 import { Chevrons, ThreatBook } from './threats';
-import { ELITES, eliteName, NPCS, promptNote, waveLabel } from './texts';
+import { ANSWERS, ELITES, eliteName, KINDS, NPCS, promptNote, waveLabel } from './texts';
 import { Vitals } from './vitals';
 import { CallHint, WaveArrows } from './waves';
 
@@ -26,6 +27,7 @@ export class Hud {
   private pj: Projector; private book: ThreatBook; private chevrons: Chevrons; private numbers: DamageNumbers;
   private vitals: Vitals; private kit: Kit; private reticle: Reticle; private news: Announcer; private boss: BossBar; private arrows: WaveArrows;
   private combo: ComboGauge; private marks: FoeMarks; private quests: QuestTrack; private errands: Errands; private call: CallHint; private duel: DuelBar; private arena: FlagCell;
+  /** Exercice en cours, et ce que valait la dernière réponse. */ private drill: FlagCell; private answer = '';
   private night: FlagCell; private wave: TextCell; private foes: TextCell; private poll = 0;
   /** Index de la première vague de la nuit : le compte s'affiche juste que le directeur parte de 0 ou de 1. */
   private firstWave = -1;
@@ -57,18 +59,27 @@ export class Hud {
       this.vitals.edge, this.marks.el, this.numbers.el, this.arrows.el, this.chevrons.el, this.reticle.el,
       this.vitals.el, this.combo.el, this.kit.el, this.vitals.fame, this.vitals.purse,
       h('div', { class: 'wave' }, w, f), this.call.el, this.quests.el, this.errands.el, this.boss.el, this.duel.el, this.news.el, this.guide.el, this.prompt);
-    this.night = new FlagCell(this.el, 'is-night'); this.arena = new FlagCell(this.el, 'is-duel');
+    this.night = new FlagCell(this.el, 'is-night'); this.arena = new FlagCell(this.el, 'is-duel'); this.drill = new FlagCell(this.el, 'is-drill');
     this.listen();
   }
 
   private listen(): void {
     const b = this.ctx.bus;
     b.on('night:start', (e) => {
+      this.drill.set(false);
       this.reset(); this.quests.rest(); this.call.offer(false); this.firstWave = -1; this.vigil = false; this.traits.clear(); this.eliteQuiet = 0;
       this.news.push(3, e.name, e.intro, 4);
       const heat = modsOf(this.ctx).heat;
       // La ferveur tient la place du compte des vagues jusqu’à la première.
       if (heat > 0) { this.wave.set(`Ferveur ${heat}`); this.news.push(1, `Ferveur ${heat}`, 'Vos serments tiennent jusqu’à la fin de la nuit.', 2.4); }
+    });
+    b.on('practice:start', (e) => {
+      this.reset(); this.guide.rest(); this.drill.set(true); this.answer = '';
+      this.wave.set(`Série : 0 sur ${DRILL_GOAL}`); this.news.push(3, `Exercice : ${KINDS[e.kind]}`, `${DRILL_GOAL} bonnes réponses de suite, sans être touché. Vous ne pouvez pas mourir ici.`, 4.5);
+    });
+    b.on('practice:score', (e) => {
+      this.wave.set(e.streak > DRILL_GOAL ? `Série : ${e.streak}` : `Série : ${e.streak} sur ${DRILL_GOAL}`); this.answer = ANSWERS[e.answer]; this.poll = 0;
+      if (e.won) this.news.push(3, `${KINDS[e.kind]} : appris`, 'C’est noté dans votre carnet. Continuez, ou mettez en pause pour en choisir un autre.', 4.5);
     });
     b.on('wave:start', (e) => {
       if (this.firstWave < 0) this.firstWave = e.index;
@@ -123,7 +134,7 @@ export class Hud {
     this.place = id;
     this.night.set(id === 'forge'); this.arena.set(id === 'arene');
     if (id !== 'arene') this.duel.clear();
-    if (id !== 'forge') { this.near = null; this.reset(); this.errands.refresh(); } else this.promptOn.set(false);
+    if (id !== 'forge') { this.drill.set(false); this.near = null; this.reset(); this.errands.refresh(); } else this.promptOn.set(false);
   }
 
   /** La touche G ferait venir le groupe suivant de la vague. */
@@ -144,7 +155,7 @@ export class Hud {
     if (this.poll <= 0) {
       this.poll = 0.25;
       const n = this.ctx.foes().aliveCount();
-      this.foes.set(n > 1 ? `${n} Sourds debout` : n === 1 ? '1 Sourd debout' : '');
+      this.foes.set(this.drill.on ? this.answer : n > 1 ? `${n} Sourds debout` : n === 1 ? '1 Sourd debout' : '');
     }
   }
 }
