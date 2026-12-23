@@ -38,7 +38,7 @@ def crossbow():
     t = np.linspace(-1, 1, 23)
     p = np.stack([.012 + 0 * t, t * .33, .455 - .115 * t ** 2 - .02 * np.abs(t) ** 6], 1)
     prod = geo.sweep('arc', p, .0205 * (1 - .52 * np.abs(t) ** 1.5), 8, (1.05, .52), up=(1, 0, 0), power=3)
-    tips = [geo.lathe('poupee', [(.011, -.012), (.012, 0), (.011, .012)], 8) for _ in (0, 1)]
+    tips = [geo.lathe('poupee', [(.011, .008), (.012, 0), (.011, .012)], 8) for _ in (0, 1)]
     for o, s in zip(tips, (0, -1)):
         geo.xf(o, geo.M4(geo.R('Y', 90), p[s]))
     band = [geo.box('bride', (.004, 0, z), (.030, .026, .010), .003, 1) for z in (.452, .405, .02, -.19)]
@@ -57,13 +57,20 @@ def crossbow():
     return [st, bt], [rail, prod, *tips, *band, stir, wheel, trig, *crank], string, bolt
 
 
-def build():
+def skel():
     S = rig.human(H=1.90, shoulder=.98, hunch=.30, girth=.90, stance=1.1, leg=1.04)
     J = S.j
     Rw = S.b['weapon_r'].M @ geo.M4(geo.R('X', -90)) @ geo.M4(geo.R('Z', UP))
     nut = (Rw @ A([.03, 0, .062, 1]))[:3]
     S.add('corde', 'weapon_r', nut, nut + A([0, -.05, 0]))
     S.add('trait', 'weapon_r', nut + A([0, -.05, 0]), nut + A([0, -.15, 0]))
+    return S
+
+
+def build():
+    S = skel()
+    J = S.j
+    Rw = S.b['weapon_r'].M @ geo.M4(geo.R('X', -90)) @ geo.M4(geo.R('Z', UP))
     k = Kit('f_arbaletrier', 1024, S, 17000)
     fonte = mats.iron('fonte', (.14, .135, .13), rust=.35, wear=1.1, soot=.4, edge=.004, rough=.45)
     plaque = mats.iron('plaque', (.12, .112, .105), rust=.6, wear=1.2, soot=.4, edge=.003)
@@ -123,7 +130,7 @@ def build():
     k.add(body.studs(m, gear.head_rays(S, [(-.034 + .025 * math.cos(a), None, .020 + .025 * math.sin(a)) for a in np.linspace(0, 6.28, 6, endpoint=False)]), .0036, 5), plaque, 'head')
     w = lambda P: P + np.stack([0 * P[..., 0], 0 * P[..., 0], .010 * body.NZ(P.astype(np.float32), 9, 2)], -1)
     hat = geo.lathe('couvercle', [(.075, .070), (.150, .066), (.208, .046), (.216, .044), (.217, .052), (.208, .058), (.150, .080), (.096, .092), (.084, .100), (.080, .130), (.066, .140), (.020, .143), (.018, .160), (.034, .166), (.034, .176), (.012, .182), (.0005, .183)], 32, wob=w)
-    k.add(gear.head_piece(S, geo.xf(hat, geo.M4(geo.R('X', 7), (0, .004, -.012)))), fonte, 'head', den=1.1, keep=True)
+    k.add(gear.head_piece(S, geo.xf(hat, geo.M4(geo.R('X', 7), (0, .004, .008)))), fonte, 'head', den=1.1, keep=True)
     hb = body.bvh(k.obs[-1])
     c = gear.hc(S)[0]
     rv = [body.onto(hb, c + A([math.sin(a) * .185, -math.cos(a) * .185, .5]), (0, 0, -1)) for a in np.linspace(0, 6.28, 12, endpoint=False)]
@@ -148,7 +155,7 @@ def build():
         k.add(geo.xf(o, Rw), bois, 'weapon_r')
     for o in me:
         k.add(geo.xf(o, Rw), plaque, 'weapon_r')
-    c3 = nut
+    c3 = (Rw @ A([.03, 0, .062, 1]))[:3]
     k.add(geo.xf(st, Rw), corde, lambda P: {'corde': _mid(P, c3, Rw), 'weapon_r': 1 - _mid(P, c3, Rw)}, it=0)
     k.add(geo.xf(bo, Rw), plume, 'trait')
     finish(k, lambda arm: write_all(arm, S, clips(S)))
@@ -208,4 +215,26 @@ def clips(S):
     out['Hit'] = m.hit(.5)
     out['Stagger'] = m.stagger(1.5)
     out['Death'] = m.death_back(1.6)
+    out['Death_B'] = m.death_side(1.7, .025)
+    out['Death_C'] = m.death_front(1.7, .050)
+    # Achevé : il recule, tombe assis, l'arbalète sur les genoux, et son chapeau s'incline.
+    z = -(J['hips'][2] / H) + .072 + m.cr
+    lap = (A([-.20, -.36, c[2] - .30]), (.70, -.66, .10), (.30, .30, .90))
+    lh = (A([.36, -.06, c[2] - .44]), (.10, -.60, -.75), (-.1, -.75, .6))
+    out['Executed'] = m.keyed(1.9, {
+        'hip': [(0, (0, 0, 0)), (.10, (0, .05, -.01)), (.26, (.01, .13, -.10)), (.40, (.01, .20, z * .72)), (.48, (.01, .235, z)), (.53, (.01, .24, z + .016)), (.59, (.01, .24, z), True), (1, (.01, .24, z), True)],
+        'hipr': [(0, (0, 0, 0)), (.10, (-8, 0, 6)), (.28, (14, 0, 0)), (.48, (-12, 0, 0)), (.60, (-14, 0, 0), True), (1, (-14, 0, 0), True)],
+        'spine': [(0, (0, 0, 0)), (.09, (-14, 0, 8)), (.28, (14, 0, 0)), (.48, (6, 0, 0)), (.54, (16, 0, 0)), (.64, (4, 0, 0)), (.82, (26, 3, 0), True), (1, (26, 3, 0), True)],
+        'chest': [(0, (0, 0, 0)), (.08, (-18, 0, 12)), (.28, (14, 0, 0)), (.48, (4, 0, 0)), (.54, (16, 0, 0)), (.64, (2, 0, 0)), (.82, (26, 4, -3)), (.88, (24, 4, -3), True), (1, (24, 4, -3), True)],
+        'head': [(0, (0, 0, 0)), (.06, (12, 0, 0)), (.15, (-24, 0, 10)), (.34, (12, 0, 0)), (.49, (22, 0, 0)), (.64, (-22, 4, 0)), (.83, (30, 8, 4)), (.89, (24, 9, 4)), (.95, (27, 9, 4), True), (1, (27, 9, 4), True)],
+        'w': [(0, W), (.10, m.dw(W, (-.04, .02, .08), (-16, 0, 12))), (.34, m.dw(W, (-.04, -.02, -.06), (6, 0, 0))), (.52, lap), (.82, m.dw(lap, (.02, -.03, -.02)), True), (1, m.dw(lap, (.02, -.03, -.02)), True)],
+        's': [(0, L), (.12, m.dw(L, (.06, 0, .08))), (.32, m.dw(L, (.10, .10, -.10))), (.50, lh), (.82, m.dw(lh, (-.02, -.10, .06)), True), (1, m.dw(lh, (-.02, -.10, .06)), True)],
+        'lh': [(0, (1,)), (.10, (.8,)), (.24, (0,)), (1, (0,))],
+        'el_l': [(0, (.55, .45, -.75)), (1, (.55, .45, -.75))],
+        'foot_r': [(0, (0, 0, 0)), (.08, (0, .05, .04)), (.17, (0, .11, 0), True), (.36, (0, .11, 0), True), (.50, (-.01, -.05, .06)), (.60, (-.03, -.12, 0), True), (1, (-.03, -.12, 0), True)],
+        'foot_l': [(0, (0, 0, 0)), (.18, (0, 0, 0), True), (.25, (0, .06, .04)), (.33, (0, .12, 0), True), (.40, (.01, .08, .02)), (.52, (.03, -.10, .04)), (.62, (.04, -.19, 0), True), (1, (.04, -.19, 0), True)],
+        'kn': [(0, (0,)), (.24, (0,)), (.40, (2,)), (1, (3,))],
+        'fr_r': [(0, (0, 0, 0)), (.40, (0, 0, 0)), (.60, (0, 0, -8)), (1, (0, 0, -8))],
+        'fr_l': [(0, (0, 0, 0)), (.40, (0, 0, 0)), (.62, (-34, 0, 14)), (1, (-34, 0, 14))]})
+    out['Entrance'] = m.rally(3.8, .66, 2, (A([-.16, -.30, c[2] + .16]), (.35, -.55, .76), (.45, -.40, .60)), None, 17, duty=.38, lift=.145, run=True, bob=.017, sway=.006, twist=9, lean=15, arm=.014, W=Wr, pitch=(-8, 46), drop=.04, roll=2.0, nod=1.5)
     return out

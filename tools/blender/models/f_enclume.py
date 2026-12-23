@@ -7,7 +7,7 @@ from lib.bake import Kit, finish
 from lib.clips import Moves, write_all
 from lib.sdf import Solid, decimate, push, coords
 from lib.rig import unit, basis
-from lib.solve import swing, rx
+from lib.solve import swing, rx, Track
 
 A = np.array
 N = 9            # os de chaîne
@@ -48,14 +48,22 @@ def block():
     return decimate(ob, 1300)
 
 
-def build():
+def links(S):
+    return [S.j['grip_r'] + A([0, -.10 - LC * (i / N), 0]) for i in range(N + 1)]
+
+
+def skel():
     S = rig.human(H=2.68, shoulder=1.40, hunch=.60, girth=1.44, stance=1.75, arm=1.10, headk=.86, neck=.55, leg=.96)
-    J = S.j
-    gp = J['grip_r']
-    pts = [gp + A([0, -.10 - LC * (i / N), 0]) for i in range(N + 1)]
+    pts = links(S)
     for i in range(N):
         S.add(f'ch{i + 1}', None, pts[i], pts[i + 1], .03)
     S.add('bloc', None, pts[-1], pts[-1] + A([0, -.3, 0]), .1)
+    return S
+
+
+def build():
+    S = skel()
+    J, gp, pts = S.j, S.j['grip_r'], links(S)
     k = Kit('f_enclume', 1024, S, 18000)
     fonte = mats.iron('fonte', (.105, .10, .097), rust=.45, wear=1.2, soot=.5, edge=.006)
     masse = mats.iron('masse', (.115, .108, .104), rust=.55, wear=1.6, soot=.3, edge=.012, blood=.25)
@@ -207,20 +215,34 @@ def clips(S):
     # Marche : le bloc traîne au sol, tiré à chaque pas.
     Ww = (A([-.60, .02, c[2] - .55]), (-.15, .45, -.88), (-.10, -.88, -.45))
 
-    def drag(v, T, base, amp, z=0.0, **kw):
-        d, f, lp = m.gait(v, T, W=Ww, **kw)
+    def drag(g0, T, base, amp, z=0.0, bd=(0, .30, -1), ax=1):
+        """Le bloc suit au bout de la chaîne ; ax : axe du déplacement (0 de côté, 1 d'avant en arrière)."""
+        d, f, lp = g0
         real = m.base
 
         def g(t):
             a = t / T * 2 * math.pi
-            m.base = lambda: {**real(), 'bloc': base + A([.03 * math.sin(a), amp * math.sin(a - .6) + amp * .3 * math.sin(2 * a), z + z * .6 * math.sin(2 * a)]), 'bd': unit(A([.05 * math.sin(a), .30 + .10 * math.sin(a - .6), -1])), 'br': A([4 * math.sin(a)])}
+            pull = amp * math.sin(a - .6) + amp * .3 * math.sin(2 * a)
+            off = A([.03 * math.sin(a), pull, 0]) if ax else A([pull, .03 * math.sin(a), 0])
+            tilt = A(bd, float) * (1 + .33 * math.sin(a - .6) * A([1, 1, 0])) + A([.05 * math.sin(a), 0, 0])
+            m.base = lambda: {**real(), 'bloc': base + off + A([0, 0, z + z * .6 * math.sin(2 * a)]), 'bd': unit(tilt), 'br': A([4 * math.sin(a)])}
             try:
                 return f(t)
             finally:
                 m.base = real
         return d, g, lp
-    out['Walk'] = drag(1.3, 1.36, A([-.74, .62, top - .01]), .07, duty=.64, lift=.075, bob=.012, sway=.028, twist=9, lean=13, arm=.030, width=1.0, roll=4.5, pitch=(-12, 30))
-    out['Run'] = drag(2.2, .98, A([-.76, .78, top + .02]), .09, .02, duty=.52, lift=.10, bob=.017, sway=.024, twist=12, lean=21, arm=.042, width=.9, roll=5, pitch=(-12, 40))
+    gait = lambda v, T, **kw: m.gait(v, T, W=Ww, **kw)
+    run = dict(duty=.52, lift=.10, bob=.017, sway=.024, twist=12, lean=21, arm=.042, width=.9, roll=5, pitch=(-12, 40))
+    out['Walk'] = drag(gait(1.3, 1.36, duty=.64, lift=.075, bob=.012, sway=.028, twist=9, lean=13, arm=.030, width=1.0, roll=4.5, pitch=(-12, 30)), 1.36, A([-.74, .62, top - .01]), .07)
+    out['Run'] = drag(gait(2.2, .98, **run), .98, A([-.76, .78, top + .02]), .09, .02)
+    # À reculons et de côté : le bloc traîne toujours à l'opposé du déplacement.
+    out['Back'] = drag(m.gait(1.0, 1.24, .66, .065, pitch=(-6, 24), sway=.020, twist=4, bob=.010, roll=3, nod=1.4, lean=9, arm=.012, way='b'), 1.24, A([-.66, -.98, top - .01]), .06, bd=(0, -.26, -1))
+    side = dict(duty=.66, lift=.065, pitch=(0, 12), sway=.010, twist=0, bob=.010, roll=2.5, nod=1.2, lean=9, arm=.010, width=1.12)
+    Wl = (A([-.62, -.24, c[2] - .50]), (-.20, -.75, -.60), (-.10, -.65, .72))
+    Wr = (A([-.34, -.50, c[2] - .48]), (.25, -.75, -.60), (-.05, -.65, .75))
+    out['Side_L'] = drag(m.gait(.85, .92, W=Wl, way='l', **side), .92, A([-1.12, -.52, top - .01]), .045, bd=(-.24, 0, -1), ax=0)
+    out['Side_R'] = drag(m.gait(.85, .92, W=Wr, way='r', **side), .92, A([.12, -1.12, top - .01]), .045, bd=(.24, 0, -1), ax=0)
+    out['Entrance'] = drag(m.rally(2.2, .98, 2, (A([-.66, -.14, c[2] - .18]), (-.35, -.55, -.75), (-.2, -.7, .7)), (A([.66, -.30, c[2] + .10]), (.10, -.45, .88), (.35, -.88, -.3)), 15, W=Ww, **run), .98, A([-.76, .78, top + .02]), .09, .02)
     sh = J['sh_r']
     R0 = lambda a, r, z, x0=-.25, y0=-.15: A([x0 + math.sin(math.radians(a)) * r, y0 - math.cos(math.radians(a)) * r, z])  # 0 = devant, + = gauche du Sourd
     # Écrasement : traction, moulinet arrière, passage par-dessus l'épaule, impact à mi-clip à ~2 m devant.
@@ -256,4 +278,29 @@ def clips(S):
     out['Hit'] = m.hit(.55)
     out['Stagger'] = m.stagger(1.8)
     out['Death'] = m.death_front(2.4)
+    out['Death_B'] = m.death_side(2.0, .040)
+    pulled = Track([(0, g0), (.62, g0, True), (1.25, (-1.26, -.34, top), True), (2.2, (-1.26, -.34, top), True)])
+    d, f, lp = m.death_back(2.2, .050)
+    real = m.base
+
+    def back(t):
+        m.base = lambda: {**real(), 'bloc': pulled(t)}
+        try:
+            return f(t)
+        finally:
+            m.base = real
+    out['Death_C'] = d, back, lp
+    # Achevé : à genoux d'un bloc, puis le front au sol, les bras ouverts.
+    J_ = m.knees(.02, .16, .36)
+    z = J_['hip'][-1][1][2]
+    gw = (A([-.60, -.62, c[2] + .10]), (-.30, .10, .95), (-.1, -.95, .1))
+    gs = (A([.60, -.62, c[2] + .14]), (.30, .10, .95), (.1, -.95, .1))
+    out['Executed'] = m.keyed(2.3, {**J_,
+        'hip': J_['hip'][:-1] + [(.54, (.01, .02, z - .01)), (.70, (.01, .05, z - .035)), (.74, (.01, .05, z - .028)), (.80, (.01, .05, z - .035), True), (1, (.01, .05, z - .035), True)],
+        'hipr': [(0, (0, 0, 0)), (.08, (-8, 0, 6)), (.36, (4, 0, 0)), (.50, (-2, 0, 0)), (.70, (30, 0, 0)), (.80, (28, 0, 0), True), (1, (28, 0, 0), True)],
+        'spine': [(0, (0, 0, 0)), (.08, (-14, 0, 6)), (.36, (12, 0, 0)), (.50, (-8, -3, 0)), (.70, (26, 0, 0)), (.80, (24, 0, 0), True), (1, (24, 0, 0), True)],
+        'chest': [(0, (0, 0, 0)), (.07, (-18, 0, 10)), (.36, (14, 0, 0)), (.50, (-12, -4, 0)), (.70, (28, 0, 0)), (.80, (25, 0, 0), True), (1, (25, 0, 0), True)],
+        'head': [(0, (0, 0, 0)), (.06, (12, 0, 0)), (.16, (-26, 0, 8)), (.38, (18, 0, 0)), (.52, (-24, 6, 0)), (.70, (6, 4, 0)), (.76, (16, 4, 4)), (.84, (10, 4, 6), True), (1, (10, 4, 6), True)],
+        'w': [(0, W), (.10, m.dw(W, (-.05, .02, .08), (-18, 0, 16))), (.36, m.dw(W, (-.03, -.02, -.02))), (.52, m.dw(W, (-.05, .03, .02))), (.70, gw), (.82, gw, True), (1, gw, True)],
+        's': [(0, L), (.10, m.dw(L, (.06, 0, .10), (-18, 0, -18))), (.36, m.dw(L, (.02, -.03, -.03))), (.52, m.dw(L, (.05, .04, .04))), (.70, gs), (.82, gs, True), (1, gs, True)]})
     return out

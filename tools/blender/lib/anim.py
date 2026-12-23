@@ -1,5 +1,8 @@
 """Clips : canaux d'intention (bassin, buste, arme, mains, pieds) -> os -> courbes à 30 images/s."""
+import json
 import math
+import os
+import struct
 import numpy as np
 import bpy
 from .rig import basis, unit
@@ -126,7 +129,7 @@ class Human:
             s.arm(D, n, sx, T @ np.linalg.inv(wb.M), g('el_' + n, None))
             D['weapon_' + n] = D['hand_' + n]
         for n, sx in (('l', 1), ('r', -1)):
-            s.leg(D, n, sx, g('foot_' + n), g('fr_' + n))
+            s.leg(D, n, sx, g('foot_' + n), g('fr_' + n), float(np.atleast_1d(g('kn', (0,)))[0]))
         for n, f in getattr(s, 'extra', {}).items():
             D[n] = f(D, c)
         if 'spin' in c:  # tour complet du corps entier, racine immobile
@@ -185,8 +188,8 @@ class Human:
         M[:3, 3] = E - Hr @ w
         D['hand_' + n] = M
 
-    def leg(s, D, n, sx, off, rot):
-        """off : déplacement du pied au sol ; rot : (tangage +talon levé, roulis, lacet) en degrés."""
+    def leg(s, D, n, sx, off, rot, up=0.0):
+        """off : déplacement du pied au sol ; rot : (tangage +talon levé, roulis, lacet) en degrés ; up : genoux vers le haut (corps assis)."""
         k, J = s.k, s.k.j
         a, b, c, ball = J['hip_' + n], J['kn_' + n], J['an_' + n], J['ball_' + n]
         p = float(rot[0])
@@ -202,6 +205,8 @@ class Human:
         tgt = ap(F, c)
         fwd = rx((0, 0, rot[2] * 0.6)) @ np.array([sx * .10, -1.0, 0.15])
         fwd = (D['hips'][:3, :3] @ fwd) * 0.5 + fwd * 0.5
+        if up:
+            fwd = fwd + np.array([0, 0, up])
         T, S, E = limb(D['hips'], a, b, c, tgt, fwd, 0.995)
         D['thigh_' + n], D['shin_' + n] = T, S
         F[:3, 3] = E - Rf @ c
@@ -213,3 +218,81 @@ class Human:
         M[:3, :3] = flat
         M[:3, 3] = q - flat @ ball
         D['toe_' + n] = M
+
+
+# --- clips seuls : regreffés dans un GLB déjà cuit, sans toucher au maillage ni aux textures ---
+def _glb(path):
+    d = open(path, 'rb').read()
+    n = struct.unpack('<I', d[12:16])[0]
+    return json.loads(d[20:20 + n]), d[28 + n:]
+
+
+def graft(base, clips, out):
+    """Remplace les animations de `base` par celles de `clips` (mêmes os, mêmes repos)."""
+    (a, ab), (b, bb) = _glb(base), _glb(clips)
+    at = {n.get('name'): i for i, n in enumerate(a['nodes'])}
+    for n in b['nodes']:
+        o = a['nodes'][at[n['name']]]
+        for k, z in (('translation', (0, 0, 0)), ('rotation', (0, 0, 0, 1))):
+            u, v = np.array(n.get(k, z)), np.array(o.get(k, z))
+            assert min(abs(u - v).max(), abs(u + v).max() if k == 'rotation' else 9) < 1e-4, ('repos différent', n['name'], k)
+    blob, views, accs = bytearray(), [], []
+
+    def view(j, buf, i):
+        v = dict(j['bufferViews'][i])
+        s = v.get('byteOffset', 0)
+        blob.extend(b'\0' * (-len(blob) % 4))
+        v['byteOffset'], v['buffer'] = len(blob), 0
+        blob.extend(buf[s:s + v['byteLength']])
+        views.append(v)
+        return len(views) - 1
+
+    def take(j, buf, memo, i):
+        if i not in memo:
+            c = dict(j['accessors'][i])
+            c['bufferView'] = view(j, buf, c['bufferView'])
+            accs.append(c)
+            memo[i] = len(accs) - 1
+        return memo[i]
+    ma, mb = {}, {}
+    for m in a['meshes']:
+        for p in m['primitives']:
+            p['attributes'] = {k: take(a, ab, ma, i) for k, i in p['attributes'].items()}
+            if 'indices' in p:
+                p['indices'] = take(a, ab, ma, p['indices'])
+    for s in a.get('skins', []):
+        s['inverseBindMatrices'] = take(a, ab, ma, s['inverseBindMatrices'])
+    for i in a.get('images', []):
+        i['bufferView'] = view(a, ab, i['bufferView'])
+    for an in b['animations']:
+        for s in an['samplers']:
+            s['input'], s['output'] = take(b, bb, mb, s['input']), take(b, bb, mb, s['output'])
+        for c in an['channels']:
+            c['target']['node'] = at[b['nodes'][c['target']['node']]['name']]
+    blob.extend(b'\0' * (-len(blob) % 4))
+    a.update(animations=b['animations'], accessors=accs, bufferViews=views, buffers=[{'byteLength': len(blob)}])
+    t = json.dumps(a, separators=(',', ':'), ensure_ascii=False).encode()
+    t += b' ' * (-len(t) % 4)
+    with open(out, 'wb') as f:
+        f.write(struct.pack('<4sII', b'glTF', 2, 28 + len(t) + len(blob)) + struct.pack('<I4s', len(t), b'JSON') + t + struct.pack('<I4s', len(blob), b'BIN\0') + blob)
+
+
+def refresh(mod, only=None):
+    """Recalcule les clips d'un modèle déjà construit. only : noms à garder, pour un essai rapide."""
+    from . import bake
+    name = mod.__name__.split('.')[-1]
+    got = mod.skel()
+    got = got if isinstance(got, tuple) else (got,)
+    arm = got[0].armature(name)
+    for n, (d, f, l) in mod.clips(*got).items():
+        if not only or n in only:
+            write_clip(arm, got[0], n, d, f, l)
+    path, keep = os.path.join(bake.OUT, name + '.glb'), bake.OUT
+    os.makedirs(bake.TMP, exist_ok=True)
+    bake.OUT = bake.TMP
+    try:
+        bake.export(name, [arm, arm], 82)
+    finally:
+        bake.OUT = keep
+    graft(path, os.path.join(bake.TMP, name + '.glb'), path)
+    bake.log(name, 'clips regreffés', f'{os.path.getsize(path) / 1e6:.2f} Mo')

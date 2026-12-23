@@ -24,6 +24,9 @@ export interface AttackSpec {
   unblockable?: boolean;
 }
 
+/** Coup léger de face, dans le dos, vers sa gauche, vers sa droite, lourd de face ; `spin` : quart de tour de la chute à droite. */
+export interface Falls { front: FoeClip; back: FoeClip; left: FoeClip; right: FoeClip; heavy: FoeClip; spin: number }
+
 export interface FoeSpec {
   model: ModelId; name: string;
   hp: number; radius: number; height: number; mass: number;
@@ -40,6 +43,8 @@ export interface FoeSpec {
   fearK: number;
   /** Vitesses au sol pour lesquelles Walk, Run, Back et Side_L / Side_R ont été animés. */
   clipWalk: number; clipRun: number; clipBack: number; clipSide: number;
+  /** Chute selon le coup fatal. */
+  falls: Falls;
   attacks: Record<string, AttackSpec>;
 }
 
@@ -48,15 +53,17 @@ const melee = (a: Partial<AttackSpec> & Pick<AttackSpec, 'name' | 'windup' | 're
   shape: 'melee', clip: 'Attack_A', kind: 'light', min: 0, arc: COS60, dirs: [2, 1, 4, 2], lunge: 2.2, impactAt: 0.5, ...a,
 });
 
+const MAN: Falls = { front: 'Death', back: 'Death_C', left: 'Death_B', right: 'Death', heavy: 'Death_C', spin: 0.9 };
+
 export const SPECS: Record<FoeKind, FoeSpec> = {
   rodeur: {
     model: 'f_rodeur', name: 'Rôdeur', hp: 30, radius: 0.36, height: 1.75, mass: 0.8,
-    walk: 1.9, run: 4.5, turn: 9, ring: 3.3, rest: [1.3, 2.6], poise: 1, staggerK: 1.15, fearK: 1.2, clipWalk: 1.5, clipRun: 4.2, clipBack: 1.3, clipSide: 1.2,
+    walk: 1.9, run: 4.5, turn: 9, ring: 3.3, rest: [1.3, 2.6], poise: 1, staggerK: 1.15, fearK: 1.2, clipWalk: 1.5, clipRun: 4.2, clipBack: 1.3, clipSide: 1.2, falls: MAN,
     attacks: { lame: melee({ name: 'lame', windup: 0.55, recover: 0.6, range: 1.9, reach: 2.25, damage: 8, dirs: [1, 1, 5, 3], lunge: 3 }) },
   },
   piocheur: {
     model: 'f_piocheur', name: 'Piocheur', hp: 48, radius: 0.4, height: 1.85, mass: 1,
-    walk: 1.5, run: 3.3, turn: 6, ring: 3.6, rest: [1.5, 3], poise: 11, staggerK: 1, fearK: 1, clipWalk: 1.4, clipRun: 3.6, clipBack: 1.1, clipSide: 0.95,
+    walk: 1.5, run: 3.3, turn: 6, ring: 3.6, rest: [1.5, 3], poise: 11, staggerK: 1, fearK: 1, clipWalk: 1.4, clipRun: 3.6, clipBack: 1.1, clipSide: 0.95, falls: MAN,
     attacks: {
       pic: melee({ name: 'pic', windup: 0.7, recover: 0.75, range: 2.05, reach: 2.4, damage: 13, kind: 'heavy', dirs: [4, 1, 3, 2] }),
       // Second coup, seulement si le héros est resté à portée.
@@ -65,7 +72,7 @@ export const SPECS: Record<FoeKind, FoeSpec> = {
   },
   arbaletrier: {
     model: 'f_arbaletrier', name: 'Arbalétrier', hp: 34, radius: 0.36, height: 1.8, mass: 0.85,
-    walk: 1.6, run: 3.4, turn: 6, ring: 13, rest: [2.4, 4], poise: 1, staggerK: 1.1, fearK: 1.2, clipWalk: 1.5, clipRun: 3.8, clipBack: 1.2, clipSide: 0.9,
+    walk: 1.6, run: 3.4, turn: 6, ring: 13, rest: [2.4, 4], poise: 1, staggerK: 1.1, fearK: 1.2, clipWalk: 1.5, clipRun: 3.8, clipBack: 1.2, clipSide: 0.9, falls: MAN,
     attacks: {
       trait: melee({ name: 'trait', shape: 'bolt', clip: 'Attack_B', kind: 'arrow', windup: 0.9, recover: 0.8, min: 5, range: 18, reach: 30, damage: 12, dirs: [1, 0, 0, 0], lunge: 0 }),
       crosse: melee({ name: 'crosse', windup: 0.6, recover: 0.8, range: 1.7, reach: 1.95, damage: 6, dirs: [0, 1, 3, 3], lunge: 1.5 }),
@@ -73,7 +80,8 @@ export const SPECS: Record<FoeKind, FoeSpec> = {
   },
   fouisseur: {
     model: 'f_fouisseur', name: 'Fouisseur', hp: 40, radius: 0.5, height: 0.95, mass: 0.95,
-    walk: 2.6, run: 5.6, turn: 8, ring: 5.2, rest: [2, 3.4], poise: 9, staggerK: 1.2, fearK: 1.4, clipWalk: 1.8, clipRun: 5, clipBack: 1.8, clipSide: 1.8,
+    walk: 2.6, run: 5.6, turn: 8, ring: 5.2, rest: [2, 3.4], poise: 9, staggerK: 1.2, fearK: 1.4, clipWalk: 1.8, clipRun: 5, clipBack: 1.5, clipSide: 1.4,
+    falls: { front: 'Death', back: 'Death_C', left: 'Death_B', right: 'Death', heavy: 'Death_C', spin: 0 },
     attacks: {
       bond: melee({ name: 'bond', shape: 'leap', clip: 'Attack_B', kind: 'leap', windup: 0.8, recover: 1.05, min: 1.9, range: 4.3, reach: 4, damage: 14, dirs: [1, 0, 0, 0], lunge: 0 }),
       morsure: melee({ name: 'morsure', windup: 0.55, recover: 0.7, range: 1.8, reach: 2, damage: 8, dirs: [0, 1, 0, 0], lunge: 2 }),
@@ -81,7 +89,8 @@ export const SPECS: Record<FoeKind, FoeSpec> = {
   },
   enclume: {
     model: 'f_enclume', name: 'Porte-enclume', hp: 150, radius: 0.66, height: 2.4, mass: 3,
-    walk: 1.4, run: 2.1, turn: 2.6, ring: 4.6, rest: [1.2, 2.2], poise: 34, staggerK: 0.7, fearK: 0.4, clipWalk: 1.3, clipRun: 2.2, clipBack: 1.3, clipSide: 1.3,
+    walk: 1.4, run: 2.1, turn: 2.6, ring: 4.6, rest: [1.2, 2.2], poise: 34, staggerK: 0.7, fearK: 0.4, clipWalk: 1.3, clipRun: 2.2, clipBack: 1, clipSide: 0.85,
+    falls: { front: 'Death', back: 'Death', left: 'Death_B', right: 'Death_C', heavy: 'Death_C', spin: 0.9 },
     attacks: {
       bloc: melee({ name: 'bloc', shape: 'slam', clip: 'Attack_B', kind: 'slam', windup: 1.1, recover: 1.5, range: 4, reach: 3.2, damage: 30, dirs: [1, 0, 0, 0], lunge: 0, unblockable: true }),
       chaine: melee({ name: 'chaine', windup: 0.95, recover: 1.15, range: 2.9, reach: 3.3, damage: 20, kind: 'heavy', dirs: [0, 0, 3, 2], lunge: 1 }),
@@ -90,6 +99,8 @@ export const SPECS: Record<FoeKind, FoeSpec> = {
   sonneur: {
     model: 'f_sonneur', name: 'Vorgar, le Sonneur', hp: 2800, radius: 1.05, height: 2.9, mass: 7,
     walk: 1.7, run: 3, turn: 3.6, ring: 3, rest: [0.7, 1.3], poise: Infinity, staggerK: 1, fearK: 0, clipWalk: 1.4, clipRun: 2.8, clipBack: 1.2, clipSide: 1.05,
+    // Une seule mort, réglée sur BOSS.fallAt.
+    falls: { front: 'Death', back: 'Death', left: 'Death', right: 'Death', heavy: 'Death', spin: 0 },
     attacks: {
       battant: melee({ name: 'battant', windup: 0.9, recover: 0.8, range: 3, reach: 3.5, damage: 20, kind: 'heavy', dirs: [3, 1, 3, 3], lunge: 2.4 }),
       cercle: melee({ name: 'cercle', shape: 'ring', clip: 'Attack_B', kind: 'spin', windup: 1.1, recover: 1.1, range: 3.8, reach: 4, damage: 28, dirs: [0, 0, 1, 0], lunge: 0, unblockable: true }),
