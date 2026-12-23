@@ -1,5 +1,6 @@
 /** Effets visuels : tout est piloté par le bus. Quatre appels de dessin (sang, matière, taches, annonces). */
 import { Vector3 } from 'three';
+import type { GameEvents } from '../core/events';
 import type { Ctx, Foe, Fx } from '../core/types';
 import { clamp } from '../core/math';
 import { Blood } from './blood';
@@ -18,11 +19,22 @@ export function createFx(ctx: Ctx): Fx & { dispose(): void } {
   /** Chef échauffé : il sème des braises jusqu'à sa mort. */
   let chief: Foe | null = null, chiefPhase = 0, emberIn = 0;
   const over = new Vector3();
+  /** Dernier ardent tombé, et cercles d'ardents en cours : leur éclatement remplace l'éclair blanc commun aux annonces. */
+  let fallen: Foe | null = null;
+  const armed: GameEvents['telegraph'][] = [];
+  const disarm = (id: number): void => { fires.douse(id); for (let i = armed.length - 1; i >= 0; i--) if (armed[i]!.ownerId === id) armed.splice(i, 1); };
+  /** Le cercle s'efface à l'instant de l'éclatement. */
+  const spent = (at: Vector3): void => {
+    let best: GameEvents['telegraph'] | null = null;
+    for (const e of armed) if (!best || e.at.distanceToSquared(at) < best.at.distanceToSquared(at)) best = e;
+    if (!best) return;
+    tele.drop(best.ownerId); disarm(best.ownerId);
+  };
 
   const off = [
     bus.on('foe:hit', (e) => {
       const burning = e.kind === 'area' && e.push.x === 0 && e.push.z === 0;
-      if (burning) { fires.burn(e.point, e.foe.radius, e.foe.height); return; }
+      if (burning) { fires.burn(e.point, e.foe.radius, e.foe.height); fires.torch(e.foe); return; }
       blood.hit(e);
       // Sang coupé : une bouffée neutre garde l'impact lisible.
       if (kit.gore === 0) impacts.puff(e.point, 'dirt', e.source === 'hero' ? 4 : 2, 0.8);
@@ -32,7 +44,7 @@ export function createFx(ctx: Ctx): Fx & { dispose(): void } {
       if (e.foe.kind === 'enclume' || e.foe.kind === 'sonneur') impacts.sparks(e.point, -kit.forward.x, 0.4, -kit.forward.z, 9, 3.6);
       if (ctx.stats().flaming) fires.burn(e.point, 0.25, 0.4);
     }),
-    bus.on('foe:death', (e) => blood.death(e)),
+    bus.on('foe:death', (e) => { blood.death(e); if (e.foe.elite === 'ardent') fallen = e.foe; }),
     bus.on('boss:phase', (e) => {
       chief = e.foe; chiefPhase = e.phase;
       over.copy(e.foe.position); over.y += e.foe.height * 0.7;
@@ -63,15 +75,18 @@ export function createFx(ctx: Ctx): Fx & { dispose(): void } {
       if (e.foe.kind !== 'fouisseur') impacts.sparks(e.point, kit.forward.x * 0.5, 0.4, kit.forward.z * 0.5, 12, 4);
     }),
     bus.on('player:combo', (e) => { if (!e.lost && e.tier > 0) weapon.kindle(e.tier); }),
-    bus.on('elite:burst', (e) => fires.burst(e.at, e.radius)),
+    bus.on('elite:burst', (e) => { spent(e.at); fires.burst(e.at, e.radius); }),
     bus.on('player:swing', () => weapon.swung()),
     bus.on('player:step', (e) => impacts.step(e)),
     bus.on('player:dodge', () => impacts.dodge()),
     bus.on('player:skill', (e) => impacts.skill(e)),
     bus.on('world:clang', (e) => impacts.clang(e)),
     bus.on('foe:spawn', (e) => impacts.puff(e.foe.position, kit.surface(e.foe.position.x, e.foe.position.z), 5, 1)),
-    bus.on('telegraph', (e) => tele.open(e)),
-    bus.on('telegraph:cancel', (e) => tele.cancel(e.ownerId)),
+    bus.on('telegraph', (e) => {
+      tele.open(e);
+      if (fallen && e.ownerId === fallen.id && e.shape === 'circle') { armed.push(e); fires.fuse(fallen, e.time); fallen = null; }
+    }),
+    bus.on('telegraph:cancel', (e) => { tele.cancel(e.ownerId); disarm(e.ownerId); }),
     bus.on('projectile', (e) => fires.track(e)),
     bus.on('arsenal:fire', (e) => {
       if (e.id === 'braseros') fires.open(e.at, e.radius, e.duration);
@@ -96,7 +111,7 @@ export function createFx(ctx: Ctx): Fx & { dispose(): void } {
       tele.update(); impacts.update(dt); fires.update(dt); blood.update(dt); weapon.update(dt); edges.update(dt);
       kit.end();
     },
-    clear() { chief = null; kit.clear(); tele.clear(); impacts.clear(); fires.clear(); blood.clear(); weapon.clear(); edges.clear(); },
+    clear() { chief = fallen = null; armed.length = 0; kit.clear(); tele.clear(); impacts.clear(); fires.clear(); blood.clear(); weapon.clear(); edges.clear(); },
     dispose() {
       for (const f of off) f();
       kit.dispose(); tele.dispose(); weapon.dispose(); edges.dispose();

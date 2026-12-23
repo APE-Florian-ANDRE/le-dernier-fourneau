@@ -1,13 +1,15 @@
-/** Taches de sang : plans instanciés, éclairés et humides, qui s'étalent, sèchent et foncent. Un appel de dessin. */
+/** Taches de sang et de suie : plans instanciés, éclairés et humides, qui s'étalent, sèchent et foncent. Un appel de dessin. */
 import * as THREE from 'three';
 
 const CAP = 480;
 /** Les plus anciennes s'effacent avant d'être remplacées : aucune tache ne disparaît d'un coup. */
 const AHEAD = 10, FADE = 2.5;
+/** Places réservées à la suie, prises sur la limite : ni l'une ni l'autre ne chasse jamais l'autre. */
+export const SOOT = 10;
 
 const VERT_HEAD = /* glsl */`
 attribute vec4 aInfo; // tuile, naissance, durée d'étalement, début d'effacement
-attribute vec4 aLook; // humidité, séchage (s), opacité, graine
+attribute vec4 aLook; // humidité, séchage (s), opacité, nature (0 : sang, 1 : suie)
 varying vec2 vSt; varying vec4 vInfoS; varying vec4 vLookS; varying vec3 vTanS; varying vec3 vBitS;
 #include <common>`;
 const VERT_BODY = /* glsl */`
@@ -40,20 +42,37 @@ stFresh *= mix(1.45, 1.0, vLookS.x); // absorbé par la neige : plus clair, plus
 diffuseColor.rgb = mix(stFresh, stOld, stLocal) * (0.86 + 0.28 * stTex.b);
 float stFade = vInfoS.w > 0.0 ? 1.0 - clamp((uClock - vInfoS.w) / ${FADE.toFixed(1)}, 0.0, 1.0) : 1.0;
 diffuseColor.a = stMask * vLookS.z * stFade * mix(0.8, 0.97, stThick);
-if (diffuseColor.a < 0.01) discard;
-float stWet = vLookS.x * (1.0 - stLocal);`;
+float stWet = vLookS.x * (1.0 - stLocal);
+vec3 stEmber = vec3(0.0);
+if (vLookS.w > 0.5) {
+  // Suie : cœur dense, bord soufflé en rayons, grain tiré du même atlas. Quelques tisons s'y éteignent.
+  vec2 stP = vSt - 0.5; float stR = length(stP) * 2.0, stA = atan(stP.y, stP.x);
+  vec2 stS = vec2(vInfoS.y * 0.37, vInfoS.y * 0.71);
+  #define SOOT_N(q) texture2D(uStain, (vec2(1.0, 0.0) + fract(q) * 0.9 + 0.05) * vec2(0.25, 0.5), -2.0).b
+  float stN = SOOT_N(stP * 0.16 + stS) * 0.6 + SOOT_N(stP * 0.5 + stS) * 0.4;
+  float stRay = SOOT_N(vec2(0.5 + 0.09 * cos(stA), 0.5 + 0.09 * sin(stA)) + stS) * 0.6 + SOOT_N(vec2(0.5 + 0.28 * cos(stA), 0.5 + 0.28 * sin(stA)) + stS) * 0.4;
+  float stE = stR + (stN - 0.5) * 0.45 + (stRay - 0.5) * 0.6 * smoothstep(0.25, 0.8, stR);
+  float stK = (1.0 - smoothstep(0.45, 1.0, stE)) * (1.0 - smoothstep(0.86, 1.0, stR));
+  float stFine = SOOT_N(stP * 1.4 + stS);
+  diffuseColor.rgb = mix(vec3(0.03, 0.024, 0.02), vec3(0.008, 0.007, 0.007), stK) * (0.7 + 0.6 * stFine);
+  diffuseColor.a = clamp(stK * 1.7, 0.0, 0.95) * (0.8 + 0.2 * stFine) * vLookS.z * stFade * smoothstep(0.0, 0.18, stAge);
+  stEmber = vec3(2.6, 0.5, 0.05) * smoothstep(0.78, 0.92, SOOT_N(stP * 1.9 + stS.yx)) * stK * exp(-stAge * 1.1);
+  stWet = 0.0;
+}
+if (diffuseColor.a < 0.01) discard;`;
 const FRAG_ROUGH = /* glsl */`
-float roughnessFactor = mix(0.82, 0.13, stWet) + (stTex.b - 0.5) * 0.12 * (1.0 - stWet);`;
+float roughnessFactor = vLookS.w > 0.5 ? 0.96 : mix(0.82, 0.13, stWet) + (stTex.b - 0.5) * 0.12 * (1.0 - stWet);`;
 const FRAG_NORMAL = /* glsl */`
-vec2 stN = (stTex.rg * 2.0 - 1.0) * mix(0.35, 1.0, stWet);
-normal = normalize(normal + normalize(vTanS) * stN.x + normalize(vBitS) * stN.y);`;
+vec2 stB = vLookS.w > 0.5 ? vec2(0.0) : (stTex.rg * 2.0 - 1.0) * mix(0.35, 1.0, stWet);
+normal = normalize(normal + normalize(vTanS) * stB.x + normalize(vBitS) * stB.y);`;
 
 export class Decals {
   readonly mesh: THREE.InstancedMesh;
   private readonly info: THREE.InstancedBufferAttribute;
   private readonly look: THREE.InstancedBufferAttribute;
   private readonly clock = { value: 0 };
-  private head = 0; private used = 0; private limit = CAP; private dirty = false;
+  /** Le sang tourne de SOOT à la limite, la suie dans les premières places. */
+  private head = SOOT; private used = SOOT; private sootHead = 0; private sooty = false; private limit = CAP; private dirty = false;
 
   constructor(texture: THREE.Texture) {
     const geo = new THREE.PlaneGeometry(1, 1);
@@ -68,9 +87,11 @@ export class Decals {
       s.uniforms.uStain = { value: texture }; s.uniforms.uClock = this.clock;
       s.vertexShader = s.vertexShader.replace('#include <common>', VERT_HEAD).replace('#include <begin_vertex>', VERT_BODY);
       s.fragmentShader = s.fragmentShader.replace('#include <common>', FRAG_HEAD).replace('#include <color_fragment>', FRAG_COLOR)
-        .replace('#include <roughnessmap_fragment>', FRAG_ROUGH).replace('#include <normal_fragment_maps>', FRAG_NORMAL);
+        .replace('#include <roughnessmap_fragment>', FRAG_ROUGH).replace('#include <normal_fragment_maps>', FRAG_NORMAL).replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += stEmber;');
     };
     this.mesh = new THREE.InstancedMesh(geo, mat, CAP);
+    // Une place jamais écrite ne dessine rien.
+    this.mesh.instanceMatrix.array.fill(0);
     this.mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     this.mesh.name = 'fx_taches'; this.mesh.count = 0; this.mesh.visible = false;
     this.mesh.frustumCulled = false; this.mesh.receiveShadow = true; this.mesh.castShadow = false; this.mesh.renderOrder = 1;
@@ -87,7 +108,26 @@ export class Decals {
       d = tx * nx + ty * ny + tz * nz; tx -= nx * d; ty -= ny * d; tz -= nz * d; l = Math.hypot(tx, ty, tz) || 1;
     }
     tx /= l; ty /= l; tz /= l;
-    const i = this.head, m = this.mesh.instanceMatrix.array as Float32Array, o = i * 16;
+    const i = this.head;
+    this.put(i, tile, x, y, z, nx, ny, nz, tx, ty, tz, w, h, wet, grow, delay, dry, alpha, 0);
+    this.head = i + 1 < this.limit ? i + 1 : SOOT; this.used = Math.min(this.limit, Math.max(this.used, i + 1));
+    if (this.used >= this.limit) this.fadeOut(SOOT + (i - SOOT + AHEAD) % (this.limit - SOOT));
+  }
+  /** Suie d'un éclatement, à plat sur le sol : `size` est son diamètre. */
+  soot(x: number, y: number, z: number, n: THREE.Vector3, size: number, angle: number, alpha = 1): void {
+    const c = Math.cos(angle), s = Math.sin(angle), ty = -(c * n.x + s * n.z) / Math.max(0.2, n.y), l = Math.hypot(c, ty, s);
+    this.put(this.sootHead, 0, x, y, z, n.x, n.y, n.z, c / l, ty / l, s / l, size, size, 0, 0.2, 0, 60, alpha, 1);
+    this.sootHead = (this.sootHead + 1) % SOOT; this.sooty = true;
+    // Seules les plus vieilles s'effacent, avant que leur place resserve.
+    this.fadeOut(this.sootHead);
+  }
+  private fadeOut(i: number): void {
+    const a = this.info.array, f = i * 4 + 3;
+    if (a[f] === 0) a[f] = Math.max(0.001, this.clock.value);
+  }
+  private put(i: number, tile: number, x: number, y: number, z: number, nx: number, ny: number, nz: number, tx: number, ty: number, tz: number,
+    w: number, h: number, wet: number, grow: number, delay: number, dry: number, alpha: number, kind: number): void {
+    const m = this.mesh.instanceMatrix.array as Float32Array, o = i * 16;
     m[o] = tx * w; m[o + 1] = ty * w; m[o + 2] = tz * w; m[o + 3] = 0;
     m[o + 4] = (ny * tz - nz * ty) * h; m[o + 5] = (nz * tx - nx * tz) * h; m[o + 6] = (nx * ty - ny * tx) * h; m[o + 7] = 0;
     m[o + 8] = nx; m[o + 9] = ny; m[o + 10] = nz; m[o + 11] = 0;
@@ -96,26 +136,26 @@ export class Decals {
     m[o + 12] = x + nx * lift; m[o + 13] = y + ny * lift; m[o + 14] = z + nz * lift; m[o + 15] = 1;
     const a = this.info.array, b = this.look.array, k = i * 4;
     a[k] = tile; a[k + 1] = this.clock.value + delay; a[k + 2] = grow; a[k + 3] = 0;
-    b[k] = wet; b[k + 1] = dry; b[k + 2] = alpha; b[k + 3] = 0;
-    this.head = (i + 1) % this.limit; this.used = Math.min(this.limit, Math.max(this.used, i + 1));
-    if (this.used >= this.limit) {
-      const f = ((i + AHEAD) % this.limit) * 4 + 3;
-      if (a[f] === 0) a[f] = Math.max(0.001, this.clock.value);
-    }
+    b[k] = wet; b[k + 1] = dry; b[k + 2] = alpha; b[k + 3] = kind;
     this.dirty = true;
   }
   setLimit(n: number): void {
     const l = Math.min(n, CAP);
     if (l === this.limit) return;
-    this.limit = l; this.used = Math.min(this.used, l); this.head %= l;
+    this.limit = l; this.used = Math.min(this.used, l); if (this.head >= l) this.head = SOOT;
   }
   update(clock: number): void { this.clock.value = clock; }
   flush(): void {
-    this.mesh.count = this.used; this.mesh.visible = this.used > 0;
+    this.mesh.count = this.used; this.mesh.visible = this.used > SOOT || this.sooty;
     if (!this.dirty) return;
     this.dirty = false;
     this.mesh.instanceMatrix.needsUpdate = true; this.info.needsUpdate = true; this.look.needsUpdate = true;
   }
-  clear(): void { this.head = this.used = 0; this.mesh.visible = false; }
+  /** Ôte le sang ; la suie n'en est pas. */
+  clearBlood(): void { this.head = this.used = SOOT; }
+  clear(): void {
+    this.clearBlood(); this.sootHead = 0; this.sooty = false; this.mesh.visible = false;
+    this.mesh.instanceMatrix.array.fill(0, 0, SOOT * 16); this.dirty = true;
+  }
   dispose(): void { this.mesh.removeFromParent(); this.mesh.geometry.dispose(); (this.mesh.material as THREE.Material).dispose(); this.mesh.dispose(); }
 }

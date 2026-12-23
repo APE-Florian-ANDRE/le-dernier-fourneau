@@ -54,6 +54,25 @@ export const heatOf = (l: readonly OathView[]): number => l.reduce((n, o) => n +
 export const heatPays = (heat: number, night = 5): { gold: number; xp: number; shards: number } => ({ gold: 7 * heat, xp: 2 * heat, shards: 2 + Math.ceil((heat * night) / 5) });
 /** Éclats de plus si cette ferveur bat le record de la nuit. */
 export const recordPays = (heat: number, best: number | undefined): number => 3 * Math.max(0, heat - (best ?? 0));
+export interface DawnPay { /** Éclats en tout, record compris. */ total: number; record: number }
+export const dawnPay = (heat: number, night: number, best: number | undefined): DawnPay => { const record = recordPays(heat, best); return { total: heatPays(heat, night).shards + record, record }; };
+/** Le plus gros gain d'aube parmi les nuits écrites déjà ouvertes : le même chiffre que la meilleure ligne du registre. La veille, payée à la vague, n'y entre pas. */
+export function topDawn(heat: number, nightsWon: number, best: Readonly<Record<number, number>>): DawnPay {
+  let top = dawnPay(heat, 1, best[1]);
+  for (let n = 2; n <= Math.min(5, nightsWon + 1); n++) { const d = dawnPay(heat, n, best[n]); if (d.total >= top.total) top = d; }
+  return top;
+}
+
+/* ---------- images ---------- */
+export type Picture = 'coffre_ferme' | 'coffre_entrouvert' | 'coffre_ouvert' | 'mannequin';
+/** Rendues par tools/blender/images_ecrans.py. Chemin relatif à la page, comme les modèles. */
+export const picture = (p: Picture): string => `images/${p}.webp`;
+/** Chargées et décodées dès le lancement, puis gardées : ces écrans s'ouvrent sans clignoter. */
+const kept: HTMLImageElement[] = [];
+if (typeof Image !== 'undefined') for (const p of ['coffre_ferme', 'coffre_entrouvert', 'coffre_ouvert', 'mannequin'] as const) {
+  const i = new Image(); i.src = picture(p); kept.push(i);
+  i.decode().catch(() => undefined); // Une image absente laisse l'écran utilisable.
+}
 
 /* ---------- équipement ---------- */
 export const wornIn = (g: GearState, slot: GearSlot): GearView | undefined => g.items.find((i) => i.slot === slot && i.equipped);

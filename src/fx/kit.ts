@@ -49,7 +49,8 @@ export class FxKit {
     this.gore = BLOOD_AMOUNT[s.blood];
     this.blood.setLimit(this.budget.blood); this.matter.setLimit(this.budget.matter); this.decals.setLimit(this.budget.decals);
     this.flashLight.visible = this.fireLight.visible = this.budget.lights;
-    if (this.gore === 0) { this.blood.clear(); this.decals.clear(); }
+    // Sang coupé : les taches de suie, elles, restent.
+    if (this.gore === 0) { this.blood.clear(); this.decals.clearBlood(); }
   }
 
   /** Hasard purement visuel : ne consomme jamais ctx.rng. */

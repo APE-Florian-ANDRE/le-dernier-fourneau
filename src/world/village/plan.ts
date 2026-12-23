@@ -14,8 +14,8 @@ export const HOUSES: readonly House[] = [
   house(14.5, 17.5, 8, 6.4, 3.2, 1, true, 0.18), house(20.5, 5, 7.4, 6, 3, 2, true), house(-10.6, -19.4, 6.6, 5.4, 2.9, 1, true, 0.1), house(10.8, -20.4, 7, 5.6, 3.3, 0, true, -0.12),
 ];
 export const SMITHY = { x: 14.2, z: -7.2, ry: toward(14.2, -7.2), w: 7, d: 5 };
-/** Mannequin d'armure : au coin avant de la forge, sous l'enseigne, tourné vers la place et l'arrivée. */
-export const MANNEQUIN = { x: 13.46, z: -2.29, ry: SMITHY.ry + 0.2, reach: 1.6 };
+/** Mannequin d'armure : devant la forge, tourné vers l'arrivée (0 ; 16,5). De là, il se détache entre Maud et le mât des fanions (6,6 ; 6,4), qui le cacherait s'il restait dans l'axe du poteau. */
+export const MANNEQUIN = { x: 11.9, z: -3.1, ry: Math.atan2(-11.9, 16.5 + 3.1), reach: 1.6 };
 export const WAGON = { x: -11.4, z: 0.6, ry: 1.15 }, CHEST = { x: -9.3, z: -1, ry: 1.3 }, BOARD = { x: -4.6, z: -14.6, ry: 0.5 }, WELL = { x: 7.6, z: 9.8 };
 /** Repère local vers monde (rotation Y de three). */
 export function local(o: { x: number; z: number; ry: number }, lx: number, lz: number): [number, number] {
