@@ -63,7 +63,7 @@ export class NightMode implements GameMode<NightSpec> {
 
   enter(spec: NightSpec): void {
     const { host } = this, { progress } = host;
-    progress.startRun(progress.profile.hero);
+    progress.startRun(progress.profile.hero, spec.daily);
     this.rescue = spec.index === 1 && progress.profile.nightsWon === 0; this.won = false;
     host.place(true);
     host.phase = 'night'; this.night = spec;

@@ -182,6 +182,13 @@ describe('enchaîner depuis le bilan', () => {
     await open(5); ui.show('report', { ...won, won: false, night: 6, vigil: 7 }); expect(root.querySelector('[data-open="nights"]')).not.toBeNull();
     ui.show('report', { ...won, won: false }); expect(root.querySelector('[data-open="nights"]')).toBeNull();
   });
+  it('le défi du jour : absent avant la nuit 3, puis au registre et au bilan', async () => {
+    await open(2); ui.show('nights'); expect(root.querySelector('.oa-daily')).toBeNull(); press('KeyJ'); expect(started).toEqual([]);
+    await open(3); ui.show('nights'); expect(text('.oa-daily')).toContain('60 or et 3 éclats'); press('KeyJ'); expect(started).toEqual([7]);
+    const r = { won: true, night: 2, time: 90, kills: 5, level: 3, gold: 100, record: true, daily: { tries: 2, waves: 6, gold: 60, shards: 3 } };
+    ui.show('report', r); expect(text('.page-h')).toContain('Défi du jour, '); expect(text('.entries')).toContain('+60 or'); expect(text('.entries')).toContain('meilleur temps du jour');
+    ui.show('report', { ...r, won: false, record: false, daily: { tries: 3, waves: 1, gold: 0, shards: 0 } }); expect(text('.entries')).toContain('1 vague tenue'); (root.querySelector('.page-f .strong') as unknown as { click(): void }).click(); expect(started).toEqual([7, 7]);
+  });
   it('annonce ce qui s’ouvre et les préparatifs gardés ; rien sans ces champs', async () => {
     await open(5); ui.show('report', { ...won, opened: ['serments', 'veille'] });
     expect(text('.re-open')).toContain('Nouveau au registre : les serments. Des nuits plus dures'); expect(text('.re-open')).toContain('la veille sans fin.');

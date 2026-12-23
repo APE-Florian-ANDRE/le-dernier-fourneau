@@ -1,6 +1,7 @@
 /** Direction de nuit : vagues, répits, chef, aube. */
 import type * as THREE from 'three';
 import type { Ctx, Foe, FoeKind, GateId, NightDirector, NightSpec, WaveSpec } from '../core/types';
+import { stream } from '../core/math';
 import { modsOf } from '../core/mods';
 import { BOSS, SPECS } from './specs';
 import type { Foes } from './system';
@@ -195,7 +196,8 @@ export class Director implements NightDirector {
       if (!pts?.length) continue;
       this.gateFree[g] = this.t + PACE.gateGap;
       this.turn += i + 1;
-      return pts[Math.floor(this.ctx.rng() * pts.length)];
+      const { seed } = modsOf(this.ctx), roll = seed ? stream(seed, 3, this.wave, this.head)() : this.ctx.rng();
+      return pts[Math.floor(roll * pts.length)];
     }
     return null;
   }

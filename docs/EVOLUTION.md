@@ -22,7 +22,7 @@ Le jeu a un combat validé, un village, une arène et une version Mac et Windows
 | Village | 4 personnages, quêtes, coffres, équipement | Un village qui change avec les victoires |
 | Arène | 6 champions, Coupe à quatre combats, entraînement, duel par code, serveur hébergé | Classement |
 | Accès | Couleurs contrastées, sang, secousses, balancement, manette, touches au choix | Anglais |
-| Technique | 665 tests, bancs de mesure, applications, essai automatique | Signature, mises à jour |
+| Technique | 672 tests, bancs de mesure, applications, essai automatique | Signature, mises à jour |
 
 ## Ce qui ne change pas
 
@@ -78,7 +78,7 @@ Après Vorgar, la cloche sonne encore, plus bas. On descend dans les galeries de
 | Chantier | Taille | Remarque |
 |---|---|---|
 | Tournoi hors ligne : 4 combats, un bonus au choix entre deux | P | **Fait** : la Coupe des Braises, ouverte après trois champions. Huit trempes qui donnent et qui prennent, sans toucher au rythme des coups. Équilibre à confirmer avec des joueurs |
-| Défi du jour : même nuit, mêmes tirages pour tous | P | Les tirages sont déjà reproductibles |
+| Défi du jour : même nuit, mêmes tirages pour tous | P | Fait : `src/game/daily.ts`, ouvert après la nuit 3 |
 | Recherche d'adversaire sans code | M | Utile seulement avec assez de joueurs |
 | Revoir un duel | M | Les poses sont déjà transmises |
 | Classement en ligne | G | Demande un serveur qui arbitre : aujourd'hui un client modifié peut tricher |
@@ -137,7 +137,7 @@ Chacune est de taille P et peut se glisser entre deux chantiers.
 |---|---|
 | Ajouter sans fin et ne jamais montrer le jeu | Pas de 1.2 avant les séances de jeu |
 | Régler pour des robots | Un réglage d'équilibre se confirme avec trois joueurs |
-| Arène en ligne vide | Tournoi hors ligne (fait) et défi du jour avant la recherche d'adversaire |
+| Arène en ligne vide | Tournoi hors ligne (fait) et défi du jour (fait) avant la recherche d'adversaire |
 | Coût des modèles 3D | Partir des squelettes et des gestes existants |
 
 ## Les cinq prochaines actions

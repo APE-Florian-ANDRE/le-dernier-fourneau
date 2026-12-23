@@ -96,7 +96,14 @@ export interface NightMods {
   /** Probabilité d'élite, 0 à 1. */ eliteChance: number;
   respite: number; food: number; healing: number; heroHp: number; stamina: number;
   gold: number; xp: number;
+  /** Défi du jour : graine des tirages (cartes, élites, entrées). Absente, tout se tire au hasard. */ seed?: number;
 }
+/** Défi du jour, tiré de la date. */
+export interface DailyPlan { day: number; night: number; oaths: Oaths; seed: number }
+/** Essais du jour `day` : meilleur temps (0 : pas encore tenu), vagues tenues. `paid` : dernier jour payé ; `held` : défis tenus en tout. */
+export interface DailyRecord { day: number; tries: number; time: number; waves: number; paid: number; held: number }
+export interface DailyView { night: number; oaths: OathView[]; heat: number; /** Heures avant le suivant. */ hours: number; gold: number; shards: number; tries: number; time: number; waves: number; paid: boolean }
+export interface NightOutcomeDaily { tries: number; waves: number; /** Gain du défi, à la première réussite du jour. */ gold: number; shards: number }
 /** Traits des élites : cuirassé (encaisse), enragé (rapide), ardent (éclate à la mort), meneur (renforce ses voisins). */
 export type EliteId = 'cuirasse' | 'enrage' | 'ardent' | 'meneur';
 
@@ -208,7 +215,8 @@ export interface FoeSystem {
 }
 export interface WaveSpec { title: string; line: string; gates: GateId[]; groups: { kind: FoeKind; count: number; delay: number }[] }
 export interface NightSpec { index: number; name: string; intro: string; hardness: number; waves: WaveSpec[]; boss?: FoeKind;
-  /** Veille sans fin : vague suivante à volonté, `waves` ne sert plus. */ next?: (wave: number) => WaveSpec }
+  /** Veille sans fin : vague suivante à volonté, `waves` ne sert plus. */ next?: (wave: number) => WaveSpec;
+  /** Défi du jour : ses règles remplacent les serments du joueur. */ daily?: DailyPlan }
 export interface NightDirector {
   start(n: NightSpec): void; stop(): void; update(dt: number, time: number): void;
   readonly state: 'idle' | 'respite' | 'wave' | 'boss' | 'dawn' | 'done'; readonly wave: number;
@@ -233,7 +241,8 @@ export interface Progress {
   pledge?(): string | null;
   /* défi */
   oaths(): OathView[]; /** Rang d'un serment, borné ; sauvegardé. Refusé pendant une nuit. */ setOath(id: OathId, rank: number): void;
-  mods(): NightMods; /** Les serments s'ouvrent après la nuit 1 ; la veille sans fin après la nuit 5. */ unlocked(what: 'serments' | 'veille'): boolean;
+  mods(): NightMods; /** Les serments s'ouvrent après la nuit 1 ; le défi du jour après la nuit 3, la veille sans fin après la nuit 5. */ unlocked(what: 'serments' | 'defi' | 'veille'): boolean;
+  /** Défi du jour, ou null tant qu'il est fermé. */ daily(): DailyView | null;
   /* équipement */
   gear(): GearState; /** Porte la pièce dans son emplacement, ou la retire si elle y est déjà. */ equip(id: string): boolean; improveGear(id: string): boolean;
   /* quêtes */
@@ -243,7 +252,7 @@ export interface Profile { version: 1; gold: number; hero: HeroId; nightsWon: nu
   /** Pièce portée par emplacement, niveau des pièces (1 par défaut), éclats de fonte. */
   equipped: Partial<Record<GearSlot, string>>; gearLevels: Record<string, number>; shards: number;
   oaths: Oaths; /** Meilleure ferveur tenue par nuit. */ heatBest: Record<number, number>;
-  /** Meilleure vague de la veille sans fin. */ bestVigil: number;
+  /** Meilleure vague de la veille sans fin. */ bestVigil: number; daily: DailyRecord;
   /** Arène : champions battus, duels gagnés et perdus. */ arena: { beaten: string[]; won: number; lost: number; /** Coupes gagnées. */ cups: number };
   /** Suites de quêtes : rang atteint, avancement et état, par personnage. */
   quests: Partial<Record<NpcId, { step: number; count: number; accepted: boolean }>> }
@@ -253,7 +262,7 @@ export interface VillageEvent { id: VillageEventId; speaker: string; text: strin
 export interface NightReport { won: boolean; night: number; time: number; kills: number; level: number; gold: number; record: boolean; hint?: string;
   /** Avis du tableau accepté avant la nuit. */ contract?: { text: string; done: boolean; gold: number };
   /** Ferveur de la nuit et première fois qu'elle est tenue. */ heat?: number; heatRecord?: boolean;
-  /** Éclats gagnés. */ shards?: number; /** Veille sans fin : vagues tenues. */ vigil?: number;
+  /** Éclats gagnés. */ shards?: number; /** Veille sans fin : vagues tenues. */ vigil?: number; daily?: NightOutcomeDaily;
   /** Quêtes qui ont avancé pendant la nuit. */ quests?: { title: string; count: number; goal: number; ready: boolean }[];
   /** Plus long élan, mises à mort. */ bestCombo?: number; executions?: number;
   /** Carnet : ce qui a blessé et ce qui a été arrêté. */ notes?: NightNotes }

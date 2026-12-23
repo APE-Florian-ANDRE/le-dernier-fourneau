@@ -8,6 +8,7 @@ import type { Audio, Card, Ctx, Fx, GameActions, HeroId, PlayerSystem, Settings 
 import { createAudio } from '../audio';
 import type { Director } from '../foes';
 import { NIGHTS, VIGIL_SPEC } from '../foes/nights';
+import { DAILY, dailyPlan, dailySpec, today } from './daily';
 import { createFx } from '../fx';
 import { createPlayer } from '../player';
 import type { DuelMode } from '../modes/duel';
@@ -230,8 +231,8 @@ export class Game implements GameHost {
 
   async startNight(n: number, force = false): Promise<void> {
     if (this.modes.night?.due) return;
-    const vigil = n === VIGIL_SPEC.index, spec = vigil ? VIGIL_SPEC : NIGHTS.find((k) => k.index === n);
-    const open = vigil ? this.progress.unlocked('veille') : n <= this.progress.profile.nightsWon + 1;
+    const vigil = n === VIGIL_SPEC.index, daily = n === DAILY.code, spec = vigil ? VIGIL_SPEC : daily ? dailySpec(NIGHTS, dailyPlan(today())) : NIGHTS.find((k) => k.index === n);
+    const open = vigil ? this.progress.unlocked('veille') : daily ? this.progress.unlocked('defi') : n <= this.progress.profile.nightsWon + 1;
     if (this.busy || !spec || (!force && !open)) return;
     this.lock.request();
     await this.go('night', spec);
