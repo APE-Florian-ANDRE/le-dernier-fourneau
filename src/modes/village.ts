@@ -3,16 +3,25 @@ import type * as THREE from 'three';
 import { VillageTalk } from '../game/village';
 import type { GameHost, GameMode } from './mode';
 
+/** Secondes de jeu avant l'accueil, et patience quand le salon de l'arène se charge. */
+const GREET = 0.8, LOUNGE = 6;
+
 /** `back` : on rentre d'une nuit. */
 export class VillageMode implements GameMode<boolean> {
   readonly id = 'village'; readonly place = 'village';
   readonly live: ReadonlySet<string> = new Set(['play', 'dialog', 'shop', 'chest', 'nights', 'anvil', 'gear', 'journal', 'arena']);
   private readonly talk: VillageTalk;
+  /** Secondes de jeu avant l'accueil ; négatif : déjà fait. */ private due = -1;
 
   constructor(private readonly host: GameHost) {
     const { ctx, progress, ui, lock } = host;
     this.talk = new VillageTalk(ctx, progress, ui, () => lock.release(), (at, yaw) => this.sitDown(at, yaw), () => host.openArena());
-    ctx.bus.on('interact:use', (e) => { if (host.phase === 'village' && ui.screen === 'play') this.talk.use(e.id); });
+    ctx.bus.on('interact:use', (e) => {
+      if (host.phase !== 'village' || ui.screen !== 'play') return;
+      // Le salon de l'arène met parfois du temps à venir : l'accueil ne passe pas devant.
+      if (e.id === 'arene' && this.due > 0) this.due = LOUNGE;
+      this.talk.use(e.id);
+    });
   }
 
   enter(back: boolean): void {
@@ -21,11 +30,16 @@ export class VillageMode implements GameMode<boolean> {
     this.talk.tidy();
     host.place(false);
     host.phase = 'village';
+    this.due = GREET;
     host.ui.show('play');
-    host.timers.after(0.8, () => { if (host.phase === 'village' && host.ui.screen === 'play') this.talk.arrive(); });
   }
   leave(): void { /* rien à ranger */ }
-  step(): void { /* le décor vit seul */ }
+  /** L'accueil attend que le joueur ait la main : rien ne se perd derrière un écran. */
+  step(dt: number): void {
+    if (this.due < 0) return;
+    if (this.host.ui.screen !== 'play') { this.due = Math.min(this.due, GREET); return; }
+    if ((this.due -= dt) < 0) this.talk.arrive();
+  }
   mood(): 'village' { return 'village'; }
 
   /** Touche J : ouvre le journal, ou le referme. */

@@ -1,8 +1,8 @@
-/** Présentation des deux duellistes, avant la première manche. Le jeu passe seul à la suite. */
+/** Présentation des deux duellistes, avant la première manche. Le jeu passe seul à la suite ; hors ligne, Entrée, Espace ou un clic l'y envoient (src/modes/duel.ts). */
 import type { VersusData } from '../../core/duel';
 import type { ScreenEnv, ScreenView } from '../data';
 import { isObj, scenery } from '../data';
-import { h } from '../dom';
+import { h, key } from '../dom';
 import { heroOf } from '../names';
 
 const KIND: Record<VersusData['mode'], string> = { entrainement: 'Entraînement', defi: 'Défi de la Fosse', ligne: 'Duel en ligne' };
@@ -13,10 +13,10 @@ export function versusScreen(env: ScreenEnv, data: unknown): ScreenView {
     h('img', { src: scenery(hero), alt: '' }), h('div', { class: 'vs-text' }, h('strong', null, name), h('span', null, title), line ? h('p', null, line) : null));
   const me = heroOf(d.me.hero), him = heroOf(d.rival.hero), foe = d.rival.name || him.name;
   const el = h('section', { class: 'scr versus', role: 'img', 'aria-label': `${KIND[d.mode]} : ${d.me.name || me.name} contre ${foe}` },
-    h('img', { class: 'pit-back', src: scenery('arene'), alt: '' }), h('p', { class: 'vs-kind' }, KIND[d.mode]),
+    h('img', { class: 'pit-back', src: scenery('arene'), alt: '' }), h('p', { class: 'vs-kind' }, KIND[d.mode], d.mode === 'ligne' ? null : ' · ', d.mode === 'ligne' ? null : key('Entrée'), d.mode === 'ligne' ? null : ' pour commencer'),
     side('left', d.me.hero, d.me.name || me.name, d.me.name && d.me.name !== me.name ? me.name : me.role, ''),
     h('div', { class: 'vs-mid', 'aria-hidden': 'true' }, h('i', null), h('span', null, 'contre'), h('i', null)),
     side('right', d.rival.hero, foe, d.rival.title || him.role, d.rival.line));
-  env.say(`${KIND[d.mode]}. ${foe}, ${d.rival.title || him.role}. ${d.rival.line}`);
+  env.say(`${KIND[d.mode]}. ${foe}, ${d.rival.title || him.role}. ${d.rival.line}${d.mode === 'ligne' ? '' : ' Entrée pour commencer.'}`);
   return { el };
 }

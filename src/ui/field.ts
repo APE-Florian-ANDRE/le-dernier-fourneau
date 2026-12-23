@@ -12,7 +12,9 @@ export function field(label: string, note: string, o: { value: string; max: numb
   const input = h('input', { type: 'text', id, value: o.value, maxlength: o.max, placeholder: o.hint, spellcheck: 'false', autocomplete: 'off', autocapitalize: o.code ? 'characters' : 'off', class: o.code ? 'code' : undefined, 'aria-describedby': `${id}n` });
   const commit = (): boolean => { const bad = o.save(input.value); tell.textContent = bad ?? note; tell.classList.toggle('bad', !!bad); input.setAttribute('aria-invalid', String(!!bad)); return !bad; };
   input.addEventListener('change', () => { commit(); });
-  input.addEventListener('keydown', (e) => { const k = e as KeyboardEvent; if (k.code !== 'Enter' && k.code !== 'NumpadEnter') return; if (commit()) o.enter?.(); });
+  input.addEventListener('keydown', (e) => { const k = e as KeyboardEvent; if (k.code !== 'Enter' && k.code !== 'NumpadEnter') return;
+    // Valider redessine et déplace le focus : sans cela, la même touche presserait le bouton qui le reçoit.
+    k.preventDefault(); if (commit()) o.enter?.(); });
   return { el: h('div', { class: 'field' }, h('label', { for: id }, label), input, tell), input };
 }
 const put = (env: ScreenEnv, s: Partial<Settings>): void => env.actions.applySettings(s);

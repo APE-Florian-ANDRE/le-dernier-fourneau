@@ -3,7 +3,7 @@ import type { DuelLink, DuelMode, DuelReport, NetFault, RivalView, ToClient } fr
 import { PROTOCOL } from '../core/duel';
 import type { GameActions, HeroId, HeroStats, Profile } from '../core/types';
 import type { Style } from '../duel/brain';
-import { RULES } from '../duel/rules';
+import { fit } from '../duel/rules';
 import { HERO_BASE } from './balance';
 import { DUPLICATE_SHARDS, GEAR, type Gear } from './economy';
 
@@ -31,8 +31,8 @@ export type Opponent = Omit<Champion, 'gold' | 'shards' | 'relic'>;
 export const sparring = (hero: HeroId): Opponent => ({ id: `entrainement:${hero}`, name: PARTNERS[hero], title: 'Partenaire d’entraînement', hero, line: 'Rien à gagner, rien à perdre. On y va doucement.', style: SPARRING });
 export const championById = (id: string): Champion | null => CHAMPIONS.find((c) => c.id === id) ?? null;
 
-/** La fiche de duel : les valeurs de départ du héros, vie doublée. Ni équipement, ni améliorations, ni serments. */
-export const duelSheet = (hero: HeroId): HeroStats => ({ ...HERO_BASE[hero], maxHp: HERO_BASE[hero].maxHp * RULES.hp });
+/** La fiche de duel : les valeurs de départ du héros, aux règles de la Fosse. Ni équipement, ni améliorations, ni serments. */
+export const duelSheet = (hero: HeroId): HeroStats => fit(HERO_BASE[hero]);
 
 /** La pièce promise : la première précieuse des coffres qui manque encore. */
 const relic = (p: Profile): Gear | undefined => GEAR.find((g) => g.rarity === 'précieux' && !g.quest && !p.gear.includes(g.id));
@@ -61,7 +61,7 @@ export interface DeskHooks {
   rng(): number;
   /** Le module réseau, chargé à la première demande. */ net(): Promise<(url: string) => DuelLink>;
   start(o: DuelOrder): void; rematch(): void; leave(): void; busy(): boolean;
-  /** Le salon se tient au village : y revenir si l'on en est loin. */ lounge(): void;
+  /** Le salon se tient au village : y revenir si l'on en est loin. Tenu une fois le salon ouvert. */ lounge(): Promise<void>;
   /** La demande n'a pas abouti. */ fault(why: NetFault | 'serveur'): void;
 }
 const HEROES: readonly HeroId[] = ['brenna', 'oric', 'sifa'];
@@ -69,6 +69,7 @@ const HEROES: readonly HeroId[] = ['brenna', 'oric', 'sifa'];
 /** Champions, salon et liaison, tels que l'interface les voit. Garde le lien en ligne de la première demande à l'adieu. */
 export class ArenaDesk {
   report: DuelReport | null = null; mode: DuelMode | null = null; link: DuelLink | null = null;
+  /** Dernière demande en ligne ; survit à `drop`, pour réessayer. */ asked: string | null = null;
   private code: string | null = null; private turn = 0; private met = false; private opening = false;
   /** Messages arrivés pendant que la Fosse se charge. */ private early: ToClient[] = []; private ear: ((m: ToClient) => void) | null = null;
   constructor(private readonly h: DeskHooks) {}
@@ -86,14 +87,15 @@ export class ArenaDesk {
       else this.h.start({ mode: p.arena.beaten.includes(id!) ? 'entrainement' : 'defi', rival: id });
     },
     online: (code) => { void this.call(code); },
-    cancel: () => { if (!this.met) this.drop(); },
+    // Jusqu'à l'entrée dans la Fosse, on peut encore renoncer.
+    cancel: () => { if (!this.ear) this.drop(); },
     rematch: () => this.h.rematch(), leave: () => this.h.leave(),
   };
 
   private async call(code: string | null): Promise<void> {
-    this.drop(); this.h.lounge();
-    const turn = ++this.turn, me = this.h.me(); this.opening = true;
-    let link: DuelLink;
+    this.drop(); this.asked = code; this.opening = true;
+    const turn = this.turn; await this.h.lounge(); if (turn !== this.turn) return;
+    const me = this.h.me(); let link: DuelLink;
     try { const open = await this.h.net(); if (turn !== this.turn) return; link = open(me.server); } catch (e) { if (turn === this.turn) { console.warn('[arène] réseau indisponible', e); this.drop(); this.h.fault('serveur'); } return; }
     this.opening = false; this.link = link;
     link.on((m) => { if (this.link === link) this.read(m); });
