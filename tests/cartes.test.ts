@@ -60,6 +60,17 @@ describe('tirage', () => {
   it('nomme l’arme selon le héros', () => { expect(new Set((['brenna', 'oric', 'sifa'] as const).map((h) => makeCard(makeRun(), 'arme_heros', h).name)).size).toBe(3); });
 });
 
+describe('textes selon le héros', () => {
+  const texts = (hero: 'brenna' | 'oric' | 'sifa') => [makeCard(makeRun(), 'allonge', hero).text, ...[0, 1, 2, 3, 4].map((l) => makeCard(makeRun({ weapons: [w('arme_heros', l)] }), 'arme_heros', hero).text)];
+  it('à l’arc, l’allonge presse le trait ; Brenna et Oric gardent leurs phrases', () => {
+    const b = texts('brenna'), s = texts('sifa'); expect(texts('oric')).toEqual(b);
+    expect(b[0]).toBe('Allonge de l’arme +8 %, portée de l’arsenal +7 %.'); expect(b[3]).toBe('Dégâts +15 %, allonge accrue.');
+    expect(s[0]).toBe('Traits 8 % plus rapides et plus tendus, portée de l’arsenal +7 %.'); expect(s[3]).toBe('Dégâts +15 %, traits plus rapides.');
+    expect(s.filter((_, i) => i !== 0 && i !== 3)).toEqual(b.filter((_, i) => i !== 0 && i !== 3)); for (const t of s) expect(t).not.toMatch(/allonge/i);
+  });
+  it('les autres armes de Sifa gardent leur niveau 3', () => { expect(makeCard(makeRun({ weapons: [w('javelots', 2)] }), 'javelots', 'sifa').text).toBe('Deux javelots par lancer.'); });
+});
+
 describe('uniques', () => {
   for (const r of RECIPES) it(`${r.name} : proposée dès que la recette est prête, une seule fois`, () => {
     const early = makeRun({ weapons: [w(r.weapon, 4)], gifts: [g(r.gift, 1)] });

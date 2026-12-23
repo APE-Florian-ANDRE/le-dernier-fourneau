@@ -113,13 +113,13 @@ describe('sonner la vague', () => {
     d.start(night);
     while (d.state !== 'done' && t < 900) {
       t += DT; d.update(DT, t); w.foes.update(DT, t); for (const f of [...w.foes.list]) blow(f, { amount: 1e5 });
-      if (d.state !== 'respite') { if (asked.length < 400) asked.push(d.hasten()); } else if (call && d.hasten()) { calls++; asked.push(d.hasten()); }
+      if (d.state === 'wave') { if (!d.callable) asked.push(d.hasten()); } else if (d.state !== 'respite') asked.push(d.hasten()); else if (call && d.hasten()) { calls++; asked.push(d.hasten()); }
     }
     return { spawns, waits, asked, calls, t, rng: w.n.rng, state: d.state, again: d.hasten() };
   };
-  it('refusé en vague, pendant l’annonce et après l’aube ; l’annonce garde ses 4 s, chef compris', () => {
+  it('refusé quand la vague n’a rien à avancer, pendant l’annonce et après l’aube ; l’annonce garde ses 4 s, chef compris', () => {
     const r = fight(true), n = NIGHTS[4]!.waves.length + 1;
-    expect(r.calls).toBe(n); expect(r.asked.some(Boolean)).toBe(false); expect([r.state, r.again]).toEqual(['done', false]);
+    expect(r.asked.length).toBeGreaterThan(400); expect(r.calls).toBe(n); expect(r.asked.some(Boolean)).toBe(false); expect([r.state, r.again]).toEqual(['done', false]);
     expect(r.waits).toHaveLength(n); for (const s of r.waits) { expect(s).toBeGreaterThanOrEqual(PACE.warn - 1e-6); expect(s).toBeLessThan(PACE.warn + 3 * DT); }
   });
   it('appeler ne change que l’attente : mêmes Sourds, mêmes portes, mêmes tirages', () => {
@@ -130,6 +130,51 @@ describe('sonner la vague', () => {
     const w = stage({ respite: 0.4 }), d = createDirector(w.ctx); d.start(NIGHTS[0]!); expect(d.hasten()).toBe(true); let t = 0;
     while (d.wave < 1 && t < 200) { t += DT; d.update(DT, t); w.foes.update(DT, t); for (const f of [...w.foes.list]) blow(f, { amount: 999 }); }
     expect(d.state).toBe('respite'); expect(d.hasten()).toBe(false);
+  });
+});
+
+describe('faire venir la suite', () => {
+  type Troop = { kind: FoeKind; alive: boolean; at: string; hard: number; elite?: boolean };
+  /** Directeur seul devant des Sourds inertes : l'aléa ne sert qu'à lui. `left` : Sourds laissés debout ; `press` : on appelle dès que possible. */
+  const march = (night: number, left: number, press: boolean, seed = 5) => {
+    const { ctx } = fakeWorld(seed), rng = mulberry32(seed), units: Troop[] = [], log: string[] = [], when: number[] = [], jumps: number[] = []; let t = 0, draws = 0, twice = 0;
+    ctx.rng = () => { draws++; return rng(); };
+    const spawn = (kind: FoeKind, p: THREE.Vector3, hard: number, elite?: boolean): Troop => { const u = { kind, alive: true, at: `${p.x} ${p.z}`, hard, elite }; units.push(u); log.push(`${d.wave} ${kind} ${u.at} ${hard} ${!!elite}`); when.push(t); return u; };
+    const foes = { list: units, spawn, aliveCount: () => units.filter((u) => u.alive).length, clear: () => { units.length = 0; }, rout: () => undefined };
+    ctx.foes = () => foes as unknown as ReturnType<typeof ctx.foes>;
+    const d = createDirector(ctx), spec = night === 6 ? VIGIL_SPEC : NIGHTS[night - 1]!, last = night === 6 ? 12 : 99; d.start(spec);
+    while (d.state !== 'done' && d.state !== 'boss' && d.wave < last && t < 2000) {
+      t += DT; d.update(DT, t);
+      const pending = (d as unknown as { queue: unknown[]; head: number }), more = pending.head < pending.queue.length;
+      // La fin de vague se nettoie d'un coup, sinon elle ne finirait jamais.
+      let up = foes.aliveCount(); for (const u of units) if (u.alive && up > (more ? left : 0)) { u.alive = false; up--; }
+      if (press && d.state === 'wave' && d.callable) { const gain = d.ahead; expect(d.hasten()).toBe(true); jumps.push(gain); if (d.hasten()) twice++; expect(d.callable).toBeNull(); }
+    }
+    return { log, when, jumps, twice, draws, t };
+  };
+  it.each([1, 2, 3, 4, 5, 6])('nuit %i : mêmes Sourds, mêmes portes, même ordre, mêmes tirages ; seuls les instants changent', (night) => {
+    const a = march(night, 2, false), b = march(night, 2, true);
+    expect(b.log).toEqual(a.log); expect(b.draws).toBe(a.draws); expect(b.jumps.length).toBeGreaterThan(4); expect(b.twice).toBe(0);
+    expect(b.t).toBeLessThan(a.t); expect(a.t - b.t).toBeCloseTo(b.jumps.reduce((n, x) => n + x, 0), 0);
+  });
+  it('le groupe appelé arrive une seconde plus tard ; l’écart avec le suivant ne bouge pas', () => {
+    const { ctx } = fakeWorld(), alive = { n: 0 }, at: number[] = []; let t = 0;
+    ctx.foes = () => ({ list: [], aliveCount: () => alive.n, clear: () => undefined, rout: () => undefined, spawn: () => { at.push(t); alive.n = 1; return { alive: true }; } }) as unknown as ReturnType<typeof ctx.foes>;
+    const d = createDirector(ctx); d.start({ ...NIGHTS[0]!, waves: [{ title: '', line: '', gates: ['col'], groups: [{ kind: 'rodeur', count: 1, delay: 0 }, { kind: 'rodeur', count: 1, delay: 12 }, { kind: 'rodeur', count: 1, delay: 20 }] }] });
+    const go = (s: number): void => { for (let i = Math.round(s / DT); i > 0; i--) { t += DT; d.update(DT, t); } };
+    while (!at.length) go(DT); go(2); expect(d.callable).toBe('suite'); expect(d.ahead).toBeCloseTo(9, 1);
+    alive.n = 3; expect([d.callable, d.ahead, d.hasten()]).toEqual([null, 0, false]); alive.n = 2;
+    const from = t; expect([d.hasten(), d.hasten()]).toEqual([true, false]); go(0.9); expect(at).toHaveLength(1); go(0.2); expect(at).toHaveLength(2); expect(at[1]! - from).toBeCloseTo(PACE.callLead, 1);
+    go(9); expect(at).toHaveLength(3); expect(at[2]! - at[1]!).toBeCloseTo(8, 1);
+    // File vide : plus rien à faire venir, même avec un seul Sourd debout.
+    expect([d.callable, d.hasten()]).toEqual([null, false]); alive.n = 0; go(DT); expect(d.state).toBe('dawn'); expect([d.callable, d.hasten()]).toEqual([null, false]);
+  });
+  it('les renforts en route comptent, et Vorgar de passage interdit l’appel', () => {
+    const w = stage(), d = createDirector(w.ctx); let t = 0; const go = (s: number): void => { for (let i = Math.round(s / DT); i > 0; i--) { t += DT; d.update(DT, t); } };
+    d.start({ ...VIGIL_SPEC, next: () => ({ title: '', line: '', gates: ['col'], groups: [{ kind: 'sonneur', count: 1, delay: 0 }, { kind: 'rodeur', count: 2, delay: 40 }] }) });
+    while (d.state !== 'wave') go(DT); go(0.5); expect(w.foes.aliveCount()).toBe(1); expect(d.callable).toBeNull();
+    const chief = w.foes.list[0]!, other = w.foes.spawn('rodeur', V(0, 12)); blow(chief, { amount: 1e6 }); expect(chief.alive).toBe(false); expect(d.callable).toBe('suite');
+    (w.foes as unknown as { queue: unknown[] }).queue.push({ kind: 'rodeur', in: 9, hardness: 1 }, { kind: 'rodeur', in: 9, hardness: 1 }); expect(w.foes.aliveCount()).toBe(3); expect(other.alive).toBe(true); expect(d.hasten()).toBe(false);
   });
 });
 

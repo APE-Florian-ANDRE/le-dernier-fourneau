@@ -38,6 +38,9 @@ const GIFT_TEXT: Record<GiftId, string> = {
   allonge: 'Allonge de l’arme +8 %, portée de l’arsenal +7 %.',
 };
 
+/** À l'arc, l'allonge ne porte pas plus loin la main : elle presse le trait. */
+const BOW_LEVEL_3 = 'Dégâts +15 %, traits plus rapides.', BOW_ALLONGE = 'Traits 8 % plus rapides et plus tendus, portée de l’arsenal +7 %.';
+
 const isWeapon = (id: CardKey): id is WeaponId => (WEAPON_IDS as readonly string[]).includes(id);
 const isGift = (id: CardKey): id is GiftId => (GIFT_IDS as readonly string[]).includes(id);
 export const weaponLevel = (run: RunState, id: WeaponId): number => run.weapons.find((w) => w.id === id)?.level ?? 0;
@@ -51,14 +54,14 @@ export function readyUniques(run: RunState): Recipe[] {
 
 export function makeCard(run: RunState, id: WeaponId | GiftId, hero: HeroId): Card {
   if (isWeapon(id)) {
-    const level = weaponLevel(run, id) + 1;
+    const level = weaponLevel(run, id) + 1, bow = hero === 'sifa' && id === 'arme_heros' && level === 3;
     return {
       kind: 'weapon', id, level, name: id === 'arme_heros' ? HERO_WEAPON_NAME[hero] : WEAPON_NAME[id],
-      text: WEAPON_TEXT[id][Math.min(level, MAX_LEVEL) - 1] ?? '', lastSlot: level === 1 && run.weapons.length === MAX_WEAPONS - 1,
+      text: bow ? BOW_LEVEL_3 : WEAPON_TEXT[id][Math.min(level, MAX_LEVEL) - 1] ?? '', lastSlot: level === 1 && run.weapons.length === MAX_WEAPONS - 1,
     };
   }
   const level = giftLevel(run, id) + 1;
-  return { kind: 'gift', id, level, name: GIFT_NAME[id], text: GIFT_TEXT[id], lastSlot: level === 1 && run.gifts.length === MAX_GIFTS - 1 };
+  return { kind: 'gift', id, level, name: GIFT_NAME[id], text: hero === 'sifa' && id === 'allonge' ? BOW_ALLONGE : GIFT_TEXT[id], lastSlot: level === 1 && run.gifts.length === MAX_GIFTS - 1 };
 }
 const uniqueCard = (r: Recipe): Card => ({ kind: 'unique', id: r.id, name: r.name, text: r.text, level: 1, lastSlot: false });
 

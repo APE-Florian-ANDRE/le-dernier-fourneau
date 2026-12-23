@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Card } from '../src/core/types';
 import { HERO_BASE, xpToNext } from '../src/game/balance';
+import { VIGIL, VIGIL_PAYS } from '../src/game/challenge';
 import { CHEST_GEAR, EVENT_COST, UPGRADES } from '../src/game/economy';
 import { BROKEN_KEY, cleanSave, defaultProfile, loadSave, SAVE_KEY, writeSave } from '../src/game/profile';
 import { ProgressImpl } from '../src/game/progress';
@@ -11,7 +12,8 @@ afterEach(() => { vi.restoreAllMocks(); });
 const setup = (seed = 1) => {
   const world = fakeWorld(seed); const store = new MemoryStore(); const p = new ProgressImpl(world.ctx, store);
   world.setStats(() => p.stats());
-  return { ...world, store, p };
+  const slay = (n: number): void => { for (let i = 0; i < n; i++) { const f = new FakeFoe(world.ctx.bus, 0, 0, 1); world.ctx.bus.emit('foe:death', { foe: f, point: f.position }); } };
+  return { ...world, store, p, slay };
 };
 const card = (id: Card['id'], kind: Card['kind']): Card => ({ id, kind, name: '', text: '', level: 1, lastSlot: false });
 
@@ -76,15 +78,36 @@ describe('village', () => {
     const gold = p.profile.gold; const loot = p.openChest(); expect(loot?.text).toMatch(/déjà/); expect(p.profile.gold).toBeLessThan(gold);
   });
   it('marchand : rabais jusqu’à la nuit suivante', () => {
-    const { p } = setup(); const full = p.shop()[0]?.price ?? 0; p.village.event = 'marchand_ambulant'; expect(p.villageEvent()?.choices).toHaveLength(2);
+    const { p, slay } = setup(); const full = p.shop()[0]?.price ?? 0; p.village.event = 'marchand_ambulant'; expect(p.villageEvent()?.choices).toHaveLength(2);
     p.resolveEvent(0); expect(p.shop()[0]?.price).toBeLessThan(full); expect(p.villageEvent()).toBeNull();
-    p.startRun('brenna'); p.endRun(false, 1); expect(p.shop()[0]?.price).toBe(full);
+    p.startRun('brenna'); slay(10); p.endRun(false, 1); expect(p.shop()[0]?.price).toBe(full);
   });
   it('blessé : reste ouvert sans or, puis bénit une seule nuit', () => {
-    const { p } = setup(); p.village.event = 'blesse_du_col'; p.resolveEvent(0); expect(p.villageEvent()).not.toBeNull();
+    const { p, slay } = setup(); p.village.event = 'blesse_du_col'; p.resolveEvent(0); expect(p.villageEvent()).not.toBeNull();
     p.profile.gold = EVENT_COST; p.resolveEvent(0); expect(p.profile.gold).toBe(0);
-    p.startRun('brenna'); expect(p.stats().maxHp).toBe(HERO_BASE.brenna.maxHp + 15); p.endRun(false, 1);
+    p.startRun('brenna'); expect(p.stats().maxHp).toBe(HERO_BASE.brenna.maxHp + 15); slay(10); p.endRun(false, 1);
     p.startRun('brenna'); expect(p.stats().maxHp).toBe(HERO_BASE.brenna.maxHp);
+  });
+  describe('nuit quittée aussitôt', () => {
+    const ready = () => { const s = setup(); s.p.village.blessed = true; s.p.village.discount = true; s.p.save(); return { ...s, kept: () => { const { village: v } = loadSave(s.store); return [v.blessed, v.discount]; } }; };
+    const cloak = HERO_BASE.brenna.maxHp + 15;
+    it('cotte et rabais intacts, sauvegarde comprise ; plusieurs allers-retours n’apportent rien', () => {
+      const { p, kept, slay } = ready(), before = structuredClone(p.village), { gold, shards } = p.profile;
+      for (let i = 0; i < 3; i++) { p.startRun('brenna'); expect(p.stats().maxHp).toBe(cloak); expect(p.endRun(false, 1).prepared).toBeUndefined(); expect(kept()).toEqual([true, true]); expect(p.village).toEqual(before); }
+      expect(p.profile).toMatchObject({ gold, shards });
+      p.startRun('brenna'); slay(9); p.endRun(false, 1); expect(kept()).toEqual([true, true]);
+    });
+    it('dix Sourds abattus, victoire ou veille payée : tout est consommé', () => {
+      for (const [won, night, kills, waves] of [[false, 1, 10, 0], [true, 1, 0, 0], [false, VIGIL, 0, VIGIL_PAYS]] as const) {
+        const { p, kept, slay, ctx } = ready(); p.startRun('brenna'); slay(kills); for (let i = 0; i < waves; i++) ctx.bus.emit('wave:end', { index: i });
+        p.endRun(won, night); expect(kept()).toEqual([false, false]); p.startRun('brenna'); expect(p.stats().maxHp).toBe(HERO_BASE.brenna.maxHp);
+      }
+    });
+    it('une mort garde ses règles : cotte resservie si l’on retente, jamais rendue en plus', () => {
+      const { p, kept, hero } = ready(); p.startRun('brenna'); hero.alive = false; expect(p.endRun(false, 1).prepared).toBe(true); hero.alive = true; expect(kept()).toEqual([false, false]);
+      p.startRun('brenna'); expect(p.stats().maxHp).toBe(cloak); expect(p.endRun(false, 1).prepared).toBeUndefined(); expect(kept()).toEqual([false, false]);
+      p.startRun('brenna'); expect(p.stats().maxHp).toBe(HERO_BASE.brenna.maxHp);
+    });
   });
   it('fête du feu : un coffre offert', () => {
     const { p } = setup(); p.village.event = 'fete_du_feu'; p.resolveEvent(0); expect(p.chestPrice()).toBe(0); expect(p.openChest()).not.toBeNull(); expect(p.chestPrice()).toBeGreaterThan(0);

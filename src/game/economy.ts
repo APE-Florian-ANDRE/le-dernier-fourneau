@@ -33,7 +33,7 @@ export const gearScale = (level: number): number => 1 + 0.25 * (level - 1);
 const fr = (n: number, digits = 2): string => String(Number(n.toFixed(digits))).replace('.', ',');
 const pct = (n: number): string => `${fr(n * 100)} %`;
 const PHRASE: Readonly<Record<keyof Bonus, (n: number) => string>> = {
-  damage: (n) => `dégâts +${pct(n)}`, haste: (n) => `coups ${pct(n)} plus vifs`, reach: (n) => `allonge +${pct(n)}`,
+  damage: (n) => `dégâts +${pct(n)}`, haste: (n) => `coups ${pct(n)} plus vifs`, reach: (n) => `allonge +${pct(n)} (à l’arc : traits plus rapides)`,
   armor: (n) => `dégâts subis réduits de ${fr(n * 100)} point${n * 100 < 2 ? '' : 's'} de pourcentage`,
   hp: (n) => `PV maximum +${fr(n)}`, stamina: (n) => `endurance +${fr(n)}`, regen: (n) => `récupération +${pct(n)}`,
   speed: (n) => `déplacement +${pct(n)}`, run: (n) => `course ${pct(n)} moins fatigante`,

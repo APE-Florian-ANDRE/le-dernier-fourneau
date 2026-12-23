@@ -9,14 +9,15 @@ import { vigilGold, vigilShards } from '../src/game/challenge';
 import { NEUTRAL } from '../src/core/mods';
 import { Pickups } from '../src/game/pickups';
 import { TimeWarp } from '../src/game/timewarp';
-import { FakeFoe, fakeWorld, flatLevel } from './aide';
+import { loadSave } from '../src/game/profile';
+import { FakeFoe, fakeWorld, flatLevel, MemoryStore } from './aide';
 
 const h = vi.hoisted(() => ({
   actions: null as unknown, screen: 'title', data: undefined as unknown, moods: [] as string[], levels: [] as string[], disposed: [] as string[],
-  lock: { ready: true, ignored: false, lost: () => undefined as void, request: vi.fn(), release: vi.fn(), insist: vi.fn() }, prompt: vi.fn(), announce: vi.fn(),
+  lock: { ready: true, ignored: false, lost: () => undefined as void, request: vi.fn(), release: vi.fn(), insist: vi.fn() }, prompt: vi.fn(), announce: vi.fn(), next: vi.fn(),
 }));
 vi.mock('../src/world', () => ({
-  createRenderer: () => ({ renderer: { domElement: new EventTarget(), compileAsync: async () => undefined, renderLists: { dispose: () => undefined } }, render: () => undefined, resize: () => undefined, applySettings: () => undefined }),
+  createRenderer: () => ({ renderer: { domElement: new EventTarget(), compileAsync: async () => undefined, getRenderTarget: () => null, setRenderTarget: () => undefined, renderLists: { dispose: () => undefined } }, render: () => undefined, resize: () => undefined, applySettings: () => undefined }),
   createLevel: async (id: 'forge' | 'village') => { h.levels.push(id); return { ...flatLevel(), id, dispose: () => h.disposed.push(id) }; },
 }));
 vi.mock('../src/fx', () => ({ createFx: () => ({ update: () => undefined, clear: () => undefined }) }));
@@ -24,7 +25,7 @@ vi.mock('../src/audio', () => ({ createAudio: () => ({ unlock: () => undefined, 
 vi.mock('../src/ui', () => ({
   createUi: (_r: unknown, _c: unknown, _p: unknown, actions: GameActions): Ui => {
     h.actions = actions;
-    return { show: (s: Screen, d?: unknown) => { h.screen = s; h.data = d; }, get screen() { return h.screen as Screen; }, setLoading: () => undefined, update: () => undefined };
+    return { show: (s: Screen, d?: unknown) => { h.screen = s; h.data = d; }, get screen() { return h.screen as Screen; }, setLoading: () => undefined, update: () => undefined, callNext: h.next } as Ui;
   },
 }));
 vi.mock('../src/game/overlay', () => ({ Overlay: class { fade(): void {} prompt = h.prompt; announce = h.announce; hush(): void {} update(): void {} }, showFailure: (m: string, e: unknown) => { throw new Error(m, { cause: e }); } }));
@@ -46,7 +47,7 @@ beforeEach(async () => {
   // Une fenêtre neuve à chaque essai : les jeux précédents n'entendent plus le clavier.
   const t = new EventTarget();
   vi.stubGlobal('window', t); vi.stubGlobal('addEventListener', t.addEventListener.bind(t)); vi.stubGlobal('document', new EventTarget());
-  h.lock.ready = true; h.levels.length = h.disposed.length = h.moods.length = 0; h.announce.mockClear();
+  h.lock.ready = true; h.levels.length = h.disposed.length = h.moods.length = 0; h.announce.mockClear(); h.next.mockClear();
   const { AssetLibrary } = await import('../src/core/assets'); vi.spyOn(AssetLibrary.prototype, 'preload').mockResolvedValue(undefined);
   const { Game: G } = await import('../src/game/game');
   game = new G(new EventTarget() as unknown as HTMLElement, {} as HTMLElement); game.seed(7);
@@ -142,6 +143,47 @@ describe('sonner la vague', () => {
     run(3.9); expect(game.director.state).toBe('respite'); run(0.2); expect(game.director.state).toBe('wave'); g(); expect(warn).toHaveBeenCalledOnce();
     for (let i = 0; i < 4000 && game.director.state === 'wave'; i++) { if (i % 20 === 0) killAll(); game.advance(1 / 60, false); if (h.screen === 'cards') act().pick((h.data as { cards: Parameters<Game['pick']>[0][] }).cards[0]!); }
     const { gold } = game.progress.run; g(); g(); expect(warn).toHaveBeenCalledTimes(2); expect(game.progress.run.gold).toBe(gold + PACE.callGold);
+  });
+});
+
+describe('faire venir la suite', () => {
+  it('touche G en vague clairsemée : aucun or, la ligne suit, prévenue au changement seulement', async () => {
+    game.progress.profile.nightsWon = 1; await game.startNight(2); game.ctx.player().receiveHit = () => 'ignored'; game.progress.addXp = () => undefined;
+    const dir = game.director, foes = game.ctx.foes(), g = (): void => { dispatchKey('KeyG'); }, tick = (): void => { game.advance(1 / 60, false); };
+    const upTo = (n: number): void => { let up = foes.aliveCount(); for (const f of [...foes.list]) if (f.alive && up > n) { f.takeHit({ amount: 1e6, dir: 'up', kind: 'heavy', source: 'hero', point: new THREE.Vector3(), push: new THREE.Vector3(1, 0, 0) }); up--; } };
+    // Les sept premiers sont là ; le groupe suivant n'arrive qu'à vingt secondes.
+    for (let i = 0; i < 3000 && !(dir.state === 'wave' && foes.aliveCount() === 7); i++) tick();
+    expect(foes.aliveCount()).toBe(7); expect(dir.callable).toBeNull(); expect(dir.ahead).toBe(0); g(); expect(dir.callable).toBeNull(); expect(h.next).not.toHaveBeenCalled();
+    upTo(2); for (let i = 0; i < 90; i++) tick(); expect(h.screen).toBe('play'); expect(dir.callable).toBe('suite'); expect(h.next.mock.calls).toEqual([[true]]);
+    act().pause(); game.advance(1 / 60, false); g(); expect(dir.callable).toBe('suite'); expect(h.next).toHaveBeenLastCalledWith(false); act().resume(); game.advance(1 / 60, false); expect(h.next).toHaveBeenLastCalledWith(true);
+    h.lock.ready = false; g(); expect(dir.callable).toBe('suite'); h.lock.ready = true;
+    const { gold } = game.progress.run, { wave } = dir, n = h.next.mock.calls.length; g(); g(); expect(game.progress.run.gold).toBe(gold); expect(dir.callable).toBeNull(); game.advance(1 / 60, false); expect(h.next.mock.calls.slice(n)).toEqual([[false]]);
+    for (let i = 0; i < 66; i++) tick(); expect(foes.aliveCount()).toBeGreaterThan(2); expect([dir.state, dir.wave]).toEqual(['wave', wave]); expect(game.progress.run.gold).toBe(gold);
+  });
+  it('héros à terre : la ligne s’éteint et G ne répond plus', async () => {
+    game.progress.profile.nightsWon = 1; await game.startNight(2); const dir = game.director; vi.spyOn(dir, 'ahead', 'get').mockReturnValue(9); vi.spyOn(dir, 'callable', 'get').mockReturnValue('suite');
+    const hasten = vi.spyOn(dir, 'hasten').mockReturnValue(true); run(0.1); expect(h.next).toHaveBeenLastCalledWith(true); hurt(999); run(0.1); expect(h.next).toHaveBeenLastCalledWith(false);
+    dispatchKey('KeyG'); expect(hasten).not.toHaveBeenCalled(); vi.restoreAllMocks();
+  });
+});
+
+describe('page fermée après la mort', () => {
+  const leave = (): void => { window.dispatchEvent(new Event('pagehide')); };
+  const fresh = async (): Promise<MemoryStore> => {
+    const store = new MemoryStore(); vi.stubGlobal('localStorage', store); const { Game: G } = await import('../src/game/game');
+    game = new G(new EventTarget() as unknown as HTMLElement, {} as HTMLElement); game.seed(7); await game.boot(); vi.stubGlobal('localStorage', undefined); return store;
+  };
+  const slay = (n: number): void => { for (let i = 0; i < n; i++) game.ctx.foes().spawn('rodeur', new THREE.Vector3(0, 0, 15)); killAll(); };
+  it('24 Sourds, une quête, la mort, la page fermée à 1,5 s : or et quête versés, une seule fois', async () => {
+    const store = await fresh(); game.progress.profile.nightsWon = 1; expect(game.progress.acceptQuest('anselin_1')).toBe(true); await game.startNight(1); run(0.2);
+    slay(24); hurt(999); const { gold } = game.progress.run; expect(gold).toBeGreaterThanOrEqual(24); run(1.5); expect(game.phase).toBe('night'); expect(loadSave(store).profile.gold).toBe(0);
+    leave(); const paid = loadSave(store); expect(paid.profile.gold).toBe(gold); expect(paid.profile.quests.anselin).toMatchObject({ count: 20 }); expect(h.data).toMatchObject({ won: false, night: 1, kills: 24 });
+    // La page revient du cache : ni la minuterie, ni une seconde fermeture, ni le retour au village ne paient encore.
+    run(5); leave(); act().toVillage(); await vi.waitFor(() => expect(game.phase).toBe('village')); run(3); leave(); expect(loadSave(store).profile.gold).toBe(gold); expect(loadSave(store).profile.quests).toEqual(paid.profile.quests);
+  });
+  it('héros vivant, ou à terre mais près de se relever : simple sauvegarde', async () => {
+    const store = await fresh(); await game.startNight(1); run(0.2); slay(12); leave(); expect(game.phase).toBe('night'); expect(loadSave(store).profile.gold).toBe(0);
+    hurt(999); run(0.3); expect(game.ctx.player().alive).toBe(false); leave(); expect(game.phase).toBe('night'); expect(loadSave(store).profile.gold).toBe(0); run(2); expect(game.ctx.player().alive).toBe(true);
   });
 });
 

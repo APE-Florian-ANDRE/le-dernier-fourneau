@@ -3,12 +3,12 @@ import * as THREE from 'three';
 import { AssetLibrary } from '../core/assets';
 import { EventBus } from '../core/events';
 import { mulberry32 } from '../core/math';
-import type { Audio, Card, Ctx, FoeSystem, Fx, GameActions, HeroId, LevelId, NightSpec, PlayerSystem, Settings, Ui } from '../core/types';
+import type { Audio, Card, Ctx, FoeSystem, Fx, GameActions, HeroId, LevelId, NightSpec, PlayerSystem, Settings } from '../core/types';
 import { createAudio } from '../audio';
 import { createDirector, createFoes, type Director, NIGHTS, PACE, VIGIL_SPEC } from '../foes';
 import { createFx } from '../fx';
 import { createPlayer } from '../player';
-import { createUi } from '../ui';
+import { createUi, type GameUi } from '../ui';
 import { createRenderer } from '../world';
 import { FLOW } from './balance';
 import { Overlay, showFailure } from './overlay';
@@ -30,7 +30,7 @@ export class Game {
   phase: Phase = 'loading';
   readonly ctx: Ctx;
   readonly progress: GameProgress;
-  readonly ui: Ui;
+  readonly ui: GameUi;
   readonly lock: PointerLock;
   readonly places: Places;
   /** Appelé après chaque pas de simulation (robot de développement). */
@@ -65,6 +65,8 @@ export class Game {
   private held = false;
   private won = false;
   private mood: Mood | null = null;
+  /** L'interface propose de faire venir la suite de la vague. */
+  private calling = false;
   private saveIn = 0;
   private lockWait = 0;
 
@@ -292,8 +294,11 @@ export class Game {
     addEventListener('resize', () => this.gfx.resize());
     addEventListener('blur', () => this.pause());
     document.addEventListener('visibilitychange', () => { if (document.hidden) this.pause(); });
-    // La page se ferme : une nuit tenue ou une veille entamée est payée, et le bilan sauvegarde.
-    addEventListener('pagehide', () => { if (!this.settleUp()) this.progress.save(); });
+    // La page se ferme : une nuit tenue, une veille entamée ou une nuit déjà perdue est soldée, et le bilan sauvegarde.
+    addEventListener('pagehide', () => {
+      if (this.settleUp()) return;
+      if (this.phase === 'night' && this.settled && !this.held && !this.rising && !this.player.alive) this.finish(false); else this.progress.save();
+    });
     addEventListener('keydown', (e) => {
       this.audio.unlock();
       // Avec la souris capturée, Échap est avalée par le navigateur et la perte de capture met en pause.
@@ -307,10 +312,18 @@ export class Game {
     this.gfx.renderer.domElement.addEventListener('webglcontextlost', (e: Event) => { e.preventDefault(); this.pause(); });
   }
 
-  /** Touche G, au répit : la vague suivante s'annonce tout de suite. Rien à gagner pendant la mise en place. */
+  /** Touche G. Au répit, la vague suivante s'annonce tout de suite, et cela paie, sauf pendant la mise en place. En pleine vague,
+   * le groupe suivant arrive plus tôt, sans or. */
   private callWave(): void {
     if (this.busy || this.phase !== 'night' || this.ui.screen !== 'play' || !this.lock.ready || !this.player.alive) return;
-    if (this.director.hasten() && this.director.wave > 0) this.progress.addGold(PACE.callGold);
+    const what = this.director.callable;
+    if (this.director.hasten() && what === 'vague' && this.director.wave > 0) this.progress.addGold(PACE.callGold);
+  }
+  /** Prévient l'interface quand la suite de la vague devient appelable ou cesse de l'être ; rien le reste du temps.
+   * Un gain trop court n'est pas proposé : la ligne ne ferait que passer. */
+  private offerNext(): void {
+    const on = this.phase === 'night' && this.ui.screen === 'play' && this.player.alive && (this.calling ? this.director.ahead > 0 : this.director.ahead >= PACE.callWorth);
+    if (on !== this.calling) { this.calling = on; this.ui.callNext?.(on); }
   }
 
   /** Touche J, au village seulement : ouvre le journal, ou le referme. */
@@ -392,6 +405,7 @@ export class Game {
   /** Une image. `forced` : outils de développement, sans attendre la capture de la souris. */
   advance(real: number, forced: boolean): void {
     if (real > 0 && this.phase !== 'loading') this.simulate(real, forced);
+    this.offerNext();
     this.setMood(this.wantedMood());
     this.audio.update(real);
     this.ui.update(real);
