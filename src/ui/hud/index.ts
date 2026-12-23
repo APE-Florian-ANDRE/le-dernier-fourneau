@@ -137,7 +137,7 @@ export class Hud {
     this.pj.begin();
     this.book.update(dt);
     this.kit.update(); this.reticle.update(dt); this.chevrons.update(); this.numbers.update(dt); this.combo.update();
-    if (duel) { this.duel.update(dt); return; }
+    if (duel) { this.duel.update(dt); this.guide.teach(dt); return; }
     this.arrows.update(dt); this.boss.update(dt); this.guide.update(dt);
     this.marks.update(dt); this.quests.update(dt); this.call.update(dt); this.eliteQuiet -= dt;
     this.poll -= dt;

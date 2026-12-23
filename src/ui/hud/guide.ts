@@ -1,9 +1,9 @@
-/** Guide de la première nuit : bulles non bloquantes, une à la fois, validées par le geste lui-même. */
+/** Guide de la première nuit, et du premier duel contre l’ordinateur : bulles non bloquantes, une à la fois, validées par le geste lui-même. */
 import type { Ctx, Progress } from '../../core/types';
 import { FlagCell, h } from '../dom';
 import { type TipId, Tips } from './tips';
 
-interface Step { text: (sifa: boolean, swap: boolean) => string; done: () => boolean }
+interface Step { text: (sifa: boolean, swap: boolean, duel: boolean) => string; done: () => boolean }
 /** Une étape ignorée laisse la place à la suivante après ce délai ; une étape réussie reste brièvement cochée. */
 const PATIENCE = 26, PRAISE = 0.9, MIN_SHOWN = 1.4, RESPITE_SHOWN = 7;
 
@@ -21,6 +21,10 @@ export class Guide {
   private guards = 0; private stopped = false; private dodged = false;
   private cardsSeen = false; private respite = 0; private respiteSeen = false;
 
+  /** Leçon du duel, combat engagé (elle attend entre deux manches), et duel déjà mené à son terme depuis le lancement. */
+  private duel = false; private fight = false; private fought = false;
+  /** Les conseils parlent des Sourds : muets dans l’arène. */ private quiet = false;
+
   private tips: Tips; private tip: TipId | null = null;
 
   private steps: Step[] = [
@@ -30,14 +34,14 @@ export class Guide {
       done: () => this.arrows >= 2 || (this.swings >= 3 && this.dirs.size >= 2),
     },
     {
-      text: (s, w) => (s ? 'F pour un estoc de dague, quand ils sont au contact.' : `Maintenez le ${hit(w)} : les coups s’enchaînent tant que l’endurance suit.`),
+      text: (s, w, d) => (s ? `F pour un estoc de dague, ${d ? 'au contact' : 'quand ils sont au contact'}.` : `Maintenez le ${hit(w)} : les coups s’enchaînent tant que l’endurance suit.`),
       done: () => this.chained || this.thrust,
     },
     {
       text: (_s, w) => `Maintenez le ${hit(!w)} pour garder, du côté où le coup arrive. Levée juste avant l’impact, la garde devient une parade.`,
       done: () => this.stopped || this.guards >= 4,
     },
-    { text: () => 'Espace pour esquiver de côté. C’est la seule réponse aux zones rouges au sol.', done: () => this.dodged },
+    { text: (_s, _w, d) => `Espace pour esquiver de côté. ${d ? 'Un coup lourd s’évite mieux qu’il ne se garde.' : 'C’est la seule réponse aux zones rouges au sol.'}`, done: () => this.dodged },
   ];
 
   constructor(private ctx: Ctx, private progress: Progress) {
@@ -49,6 +53,10 @@ export class Guide {
     window.addEventListener('resize', () => this.measure());
     const b = ctx.bus;
     b.on('night:start', () => this.start());
+    b.on('duel:start', (e) => this.meet(e.mode !== 'ligne'));
+    b.on('duel:go', () => { this.fight = true; });
+    b.on('duel:round', () => { this.fight = false; });
+    b.on('duel:end', (e) => { this.fight = false; if (e.final) { this.fought = true; if (this.duel) this.stop(); } });
     b.on('player:swing', (e) => {
       if (!this.running) return;
       if (e.kind === 'arrow') { this.arrows++; return; }
@@ -72,13 +80,25 @@ export class Guide {
   }
 
   private start(): void {
-    this.running = !this.progress.profile.seenGuide;
+    this.reset(!this.progress.profile.seenGuide); this.duel = this.quiet = false;
+    this.tips.start(this.running);
+    if (this.running) this.write();
+  }
+  /** Premier duel hors ligne : les gestes, sans la marche. `seenGuide` reste à la première nuit. */
+  private meet(offline: boolean): void {
+    const { seenGuide, arena } = this.progress.profile;
+    this.reset(offline && !seenGuide && !this.fought && arena.won + arena.lost === 0);
+    this.duel = this.running; this.quiet = true; this.fight = false; this.step = 1;
+    if (this.running) this.write();
+  }
+  /** Fin de la leçon, sans rien retenir. */
+  private stop(): void { this.running = this.duel = false; this.show(false); }
+  private reset(run: boolean): void {
+    this.running = run; this.tip = null;
     this.step = this.age = this.praise = this.walked = this.swings = this.arrows = this.guards = this.respite = 0;
     this.dirs.clear();
     this.chained = this.thrust = this.stopped = this.dodged = this.cardsSeen = this.respiteSeen = this.hasPos = false;
     this.show(false); this.ok.set(false);
-    this.tips.start(this.running); this.tip = null;
-    if (this.running) this.write();
   }
   private finish(): void {
     if (!this.running) return;
@@ -88,7 +108,7 @@ export class Guide {
   }
   private write(): void {
     const s = this.steps[this.step];
-    if (s) this.put(s.text(this.ctx.stats().hero === 'sifa', this.ctx.settings.swapMouse));
+    if (s) this.put(s.text(this.ctx.stats().hero === 'sifa', this.ctx.settings.swapMouse, this.duel));
   }
   private put(text: string): void { this.body.textContent = text; this.measure(); }
   private show(on: boolean): void { this.shown = on; this.on.set(on); }
@@ -101,6 +121,7 @@ export class Guide {
   }
 
   update(dt: number): void {
+    if (this.quiet) return;
     const busy = this.running && this.lesson(dt);
     this.tips.update(dt, !busy);
     if (busy) { this.tip = null; return; }
@@ -108,6 +129,12 @@ export class Guide {
     if (t !== this.tip) { this.tip = t; if (t) this.put(this.tips.text(t, this.ctx.settings.swapMouse)); }
     this.show(!!t);
     if (t) this.ok.set(this.tips.ok);
+  }
+  /** Leçon du duel, à chaque image dans l’arène. */
+  teach(dt: number): void {
+    if (!this.duel) return;
+    // Quitter la Fosse ne s’annonce pas : le lieu le dit.
+    if (this.ctx.level().id !== 'arene') this.stop(); else if (this.fight) this.lesson(dt); else this.show(false);
   }
   /** Leçon de la première nuit ; faux quand elle n’a rien à montrer. */
   private lesson(dt: number): boolean {
@@ -122,7 +149,7 @@ export class Guide {
       return true;
     }
     const s = this.steps[this.step];
-    if (!s) { if (this.respiteSeen && this.cardsSeen) this.finish(); return false; }
+    if (!s) { if (this.duel) this.stop(); else if (this.respiteSeen && this.cardsSeen) this.finish(); return false; }
     this.age += dt;
     this.show(true);
     if (this.praise > 0) {

@@ -1,6 +1,6 @@
 # Serveur des duels
 
-Il met deux joueurs en relation, tient les manches, le score et le temps, puis relaie positions, coups et verdicts. Node 22 et le paquet `ws` suffisent : ni base de données, ni compte, ni journal. Rien n’est écrit sur le disque. L’adresse d’un joueur ne sert qu’à compter ses connexions, en mémoire, le temps qu’il est là.
+Il met deux joueurs en relation, tient les manches, le score et le temps, puis relaie positions, coups et verdicts. Node 22 et le paquet `ws` suffisent : ni base de données, ni compte, ni journal. Rien n’est écrit sur le disque. L’adresse d’un joueur ne sert qu’à compter ses connexions, en mémoire, le temps qu’il est là et une quinzaine de secondes après une coupure.
 
 ## Lancer chez soi
 
@@ -23,7 +23,7 @@ Pour jouer sur le réseau de la maison : `HOTE=0.0.0.0 npm start`, puis `ws://19
 | `MANDATAIRE` | absent | `1` derrière un proxy : l’adresse du joueur est la dernière de `X-Forwarded-For` |
 | `SALONS` | `500` | salons ouverts au plus |
 | `JOUEURS` | `1000` | connexions au plus |
-| `PAR_ADRESSE` | `8` | connexions par adresse |
+| `PAR_ADRESSE` | `8` | joueurs par adresse ; après une coupure, la place reste prise jusqu’au retour ou à l’oubli, une quinzaine de secondes |
 
 ## Héberger
 
@@ -62,7 +62,7 @@ Un seul processus tient tous les salons en mémoire. Un redémarrage coupe les d
 ## Règles tenues ici
 
 - Deux manches gagnantes, 90 secondes, 3 secondes de décompte. À la fin du temps, la plus grande part de PV l’emporte ; à parts égales, ou si les deux tombent à un quart de seconde près, la manche est nulle. Après cinq manches, le meilleur score tranche, ou personne.
-- Coupure ou silence de 4 secondes : le duel se fige, 15 secondes pour revenir, 45 au total par duel. Ensuite, l’autre l’emporte.
+- Coupure ou silence de 4 secondes : le duel se fige, 15 secondes pour revenir, 45 au total par duel. Ensuite, l’autre l’emporte. En plein combat, le silence se mesure sur les positions envoyées : un onglet caché, dont la ligne répond encore, est absent. Il revient dès qu’il envoie une position. Si les deux joueurs sont absents, personne ne gagne.
 - 60 secondes pour que les deux joueurs soient prêts, 120 pour demander une revanche.
 - Messages de 2 Ko au plus, 60 par seconde. Chacun est vérifié et réécrit avant d’être relayé. Au-delà de vingt fautes rapprochées, la connexion est fermée.
 - Version différente du jeu : la rencontre est refusée. `PROTOCOL`, dans `src/core/duel.ts`, change dès qu’un message change.

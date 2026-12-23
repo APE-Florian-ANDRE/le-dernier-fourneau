@@ -51,7 +51,8 @@
 .lf .night.locked { color: var(--ink-2); background: repeating-linear-gradient(-45deg, rgb(81 65 47 / .1) 0 .3rem, transparent .3rem .8rem); }
 .lf .night.locked .night-t strong, .lf .night.locked .night-s { font-weight: 400; }
 
-/* Bilan */
+/* Bilan. À droite de l'en-tête, la place du tampon. */
+.lf .report .page-h { padding-right: 10.5rem; }
 .lf .entries { border-top: .12rem solid var(--ink); }
 .lf .entry { display: flex; align-items: baseline; gap: .8rem; padding: .62rem .2rem; border-bottom: 1px solid var(--rule); font-size: 1.2rem; }
 .lf .entry dt { flex: 1; }

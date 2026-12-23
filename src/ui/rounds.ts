@@ -1,7 +1,7 @@
 /** Duel, par-dessus le HUD : compte à rebours, départ, fin de manche. Tout vient du bus ; rien ne touche à la caméra. */
 import { DUEL } from '../core/duel';
 import type { Ctx } from '../core/types';
-import { burst, h, OpacityCell } from './dom';
+import { burst, FlagCell, h, OpacityCell } from './dom';
 
 const GO = 0.9, FADE = 0.3;
 const END = { me: ['Manche gagnée', 'Victoire'], rival: ['Manche perdue', 'Défaite'], none: ['Manche nulle', 'Égalité'] } as const;
@@ -11,6 +11,7 @@ export class Rounds {
   private readonly mine = h('span', { class: 'rd-pips' }); private readonly theirs = h('span', { class: 'rd-pips' }); private readonly name = h('span', { class: 'rd-name' });
   readonly el = h('div', { class: 'rounds', 'aria-hidden': 'true' }, this.small, this.big, h('div', { class: 'rd-score' }, h('span', null, 'Vous'), this.mine, this.theirs, this.name));
   private readonly alpha = new OpacityCell(this.el);
+  /** Fin de manche : plus haut et plus petit, l'adversaire reste visible. */ private readonly end = new FlagCell(this.el, 'end');
   /** Secondes avant le départ ; négatif : aucun compte. */
   private count = -1; private digit = 0; private left = 0;
 
@@ -19,13 +20,13 @@ export class Rounds {
     const b = ctx.bus;
     b.on('duel:start', (e) => { this.name.textContent = e.rival; this.score([0, 0]); });
     b.on('duel:round', (e) => {
-      this.score(e.score); this.small.textContent = `Manche ${e.round}`; this.count = Math.max(0.01, e.in); this.digit = 0; this.left = 0;
+      this.score(e.score); this.end.set(false); this.small.textContent = `Manche ${e.round}`; this.count = Math.max(0.01, e.in); this.digit = 0; this.left = 0;
       this.say(`Manche ${e.round}. ${e.score[0]} à ${e.score[1]}`);
     });
     b.on('duel:go', () => { this.count = -1; this.post('En garde', GO); });
     b.on('duel:end', (e) => {
-      this.count = -1; this.score(e.score); this.small.textContent = e.final ? 'Le duel est fini' : `${e.score[0]} à ${e.score[1]}`;
-      const t = END[e.winner ?? 'none'][e.final ? 1 : 0]; this.post(t, e.final ? 2.6 : DUEL.pause - 0.6); this.say(t);
+      this.count = -1; this.score(e.score); this.end.set(true); this.small.textContent = e.final ? 'Le duel est fini' : '';
+      const t = END[e.winner ?? 'none'][e.final ? 1 : 0]; this.post(t, e.final ? 2.6 : DUEL.pause - 0.6); this.say(`${t}. ${e.score[0]} à ${e.score[1]}`);
     });
   }
   clear(): void { this.count = -1; this.left = 0; this.alpha.set(0); }

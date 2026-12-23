@@ -5,7 +5,8 @@ import { heroOf, VIGIL } from '../names';
 
 export function titleScreen(env: ScreenEnv): ScreenView {
   const p = env.progress.profile, { actions } = env;
-  const started = p.nightsWon > 0 || p.gold > 0 || p.gear.length > 0 || Object.keys(p.upgrades).length > 0;
+  const started = p.nightsWon > 0 || p.gold > 0 || p.gear.length > 0 || Object.keys(p.upgrades).length > 0
+    || p.arena.won + p.arena.lost > 0 || p.arena.beaten.length > 0 || Object.values(p.quests).some((q) => !!q && (q.accepted || q.step > 0));
   const next = p.nightsWon >= 5 ? (p.bestVigil ? `${VIGIL.name}, ${p.bestVigil} vagues au mieux` : 'les cinq nuits sont tenues') : `${p.nightsWon ? `${p.nightsWon + 1}e` : '1re'} nuit à tenir`;
   const village = gate('Reprendre à Val-Tison', `${heroOf(p.hero).name.split(' ')[0]}, ${next}`, () => actions.toVillage());
   const fresh = gate(started ? 'Choisir un autre héros' : 'Commencer', started ? 'Puis retour à Val-Tison' : 'Choisissez qui garde le feu', () => actions.newGame());

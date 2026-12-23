@@ -13,10 +13,10 @@ export interface ReportData extends NightReport {
   /** Pages du registre ouvertes par cette nuit. */ opened?: ('serments' | 'veille')[];
   /** Nuit perdue avec des préparatifs, conservés pour un nouvel essai immédiat. */ prepared?: boolean;
 }
-/** `choice` : demander d'abord « nuit ou arène » ; `nights` : ce que recevra alors le registre. `fault` : refus du serveur à dire au salon. */
-export interface ArenaData { choice?: boolean; nights?: unknown; fault?: NetFault }
-/** Connexion perdue. `retry` : reprendre (sinon le dernier salon est redemandé) ; `left` : secondes laissées pour revenir, si le jeu tente encore. */
-export interface OfflineData { why?: NetFault | 'serveur' | 'coupure' | 'absence'; left?: number; retry?: () => void }
+/** `choice` : demander d'abord « nuit ou arène » ; `nights` : ce que recevra alors le registre. `fault` : refus du serveur à dire au salon. `ask` : demande en ligne à relancer dès l'ouverture, une seule fois. */
+export interface ArenaData { choice?: boolean; nights?: unknown; fault?: NetFault; ask?: { code: string | null } }
+/** Connexion perdue. `retry` : relance la demande `code` (« nouveau », code d'un salon, ou null pour la recherche) ; `left` : secondes laissées pour revenir, si le jeu tente encore. */
+export interface OfflineData { why?: NetFault | 'serveur' | 'coupure' | 'absence'; left?: number; code?: string | null; retry?: () => void }
 export type { DuelReport, VersusData };
 /** Emplacement montré à l'ouverture. */
 export interface GearData { slot?: GearSlot }

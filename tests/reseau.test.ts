@@ -152,9 +152,30 @@ describe('coupures', () => {
     line.cut(); await a.see('absent'); a.send({ k: 'quitter' });
     expect(await b.see('fin')).toMatchObject({ winner: 1, why: 'abandon' });
   });
+  /** Un onglet caché : plus une pose, mais les pings partent toujours. */
+  const SHOW = { rules: { ...FAST, roundTime: 30, silence: 0.4, grace: 1 } };
+  const playing = (...who: Hero[]): (() => void) => { const t = setInterval(() => { for (const h of who) h.send({ k: 'pose', p: pose() }); }, 40); return () => clearInterval(t); };
   it('ligne muette : absence, puis victoire par absence', async () => {
     const s = await serve({ rules: { ...FAST, silence: 1.5, grace: 1 } }), line = await lag(at(s), 0, 0), [a, b] = await meet(at(s), line.url); await begin(a, b);
-    line.mute(true); expect((await a.see('absent')).left).toBe(1); expect(await a.see('fin')).toMatchObject({ winner: 0, why: 'absence' });
+    const stop = playing(a); line.mute(true); expect((await a.see('absent')).left).toBe(1); expect(await a.see('fin')).toMatchObject({ winner: 0, why: 'absence' }); stop();
+  });
+  it('pings sans poses en plein combat : absence, puis victoire à la fin du délai, et le perdant l’apprend', async () => {
+    const s = await serve(SHOW), [a, b] = await meet(at(s)); await begin(a, b); const stop = playing(a);
+    const from = performance.now(), chat = setInterval(() => b.send({ k: 'ping', t: performance.now() }), 100);
+    expect((await a.see('absent')).left).toBe(1); expect(a.all('retour')).toHaveLength(0);
+    expect(await a.see('fin')).toMatchObject({ winner: 0, why: 'absence' }); expect(await b.see('fin')).toMatchObject({ winner: 0, why: 'absence' });
+    stop(); clearInterval(chat); expect(performance.now() - from).toBeGreaterThan(900); expect(b.states).not.toContain('coupe');
+  });
+  it('une pose ramène l’absent et le duel reprend ; le compteur repart à chaque manche', async () => {
+    const s = await serve(SHOW), [a, b] = await meet(at(s)); await begin(a, b); let stop = playing(a);
+    await a.see('absent'); b.send({ k: 'ping', t: 1 }); b.send({ k: 'coup', h: hit(1) }); await wait(150); expect(a.all('retour')).toHaveLength(0); expect(a.all('coup')).toHaveLength(0);
+    stop(); stop = playing(a, b); await Promise.all([a.see('retour'), b.see('retour')]); a.send({ k: 'coup', h: hit(2) }); await b.see('coup');
+    b.send({ k: 'tombe', round: 1 }); await a.see('fin_manche'); stop();
+    // Entre deux manches, personne n'a de position à donner.
+    await Promise.all([a.see('manche', 2), b.see('manche', 2)]); expect(a.all('absent')).toHaveLength(1); stop = playing(a, b); await wait(700); stop(); expect(a.all('absent')).toHaveLength(1);
+  });
+  it('deux onglets cachés : personne ne gagne', async () => {
+    const s = await serve(SHOW), [a, b] = await meet(at(s)); await begin(a, b); expect(await a.see('fin')).toMatchObject({ winner: null, why: 'absence' }); expect(await b.see('fin')).toMatchObject({ winner: null });
   });
   it('serveur arrêté ou injoignable : aucun cri, un état clair', async () => {
     const s = await serve(), a = new Hero(at(s), 'A'); await a.see('bienvenue'); await s.close(); await until(() => a.link.state === 'coupe', 'coupe');
@@ -182,6 +203,26 @@ describe('serveur sur ses gardes', () => {
     const a = new Hero(url, 'A'), b = new Hero(url, 'B'); a.send({ k: 'creer' }); await a.see('salon'); b.send({ k: 'creer' }); expect((await b.see('faute')).why).toBe('serveur_plein');
     await raw(url); await raw(url); const last = new Hero(url, 'Z'); expect((await last.see('faute')).why).toBe('serveur_plein'); expect(last.link.state).toBe('ferme');
   });
+  it('une adresse qui crée puis coupe en boucle ne ferme pas le service', async () => {
+    const s = await serve({ parAdresse: 8, proxy: true, rules: { ...FAST, grace: 0.6 } }), name = '../server/node_modules/ws/wrapper.mjs';
+    const { WebSocket: WS } = await import(/* @vite-ignore */ name) as { WebSocket: new (u: string, o: object) => Sock };
+    /** Un joueur venu de cette adresse ; rend ce qu'il a reçu une fois sa demande traitée, ou sa ligne refusée. */
+    const from = (ip: string, back?: string): Promise<{ ws: Sock; got: ToClient[] }> => new Promise((done) => {
+      const ws = new WS(at(s), { headers: { 'x-forwarded-for': ip } }), got: ToClient[] = [], end = (): void => done({ ws, got });
+      ws.on('error', end); ws.on('close', end); ws.on('open', () => { ws.send(JSON.stringify({ k: 'bonjour', v: PROTOCOL, hero: 'oric', name: 'x', ...(back ? { back } : null) }), { binary: false }); if (!back) ws.send('{"k":"creer"}', { binary: false }); });
+      ws.on('message', (d) => { const m = JSON.parse(String(d)) as ToClient; got.push(m); if (m.k === 'salon' || m.k === 'faute' || (back && m.k === 'retour')) end(); });
+    });
+    const token = (g: ToClient[]): string => (g.find((m) => m.k === 'bienvenue') as { back: string }).back, rooms = async (): Promise<number> => ((await (await fetch(`http://127.0.0.1:${s.port}/sante`)).json()) as { salons: number }).salons;
+    // Huit places prises, puis coupées : elles restent dues à leurs joueurs.
+    const eight = await Promise.all(Array.from({ length: 8 }, () => from('9.9.9.9'))); for (const x of eight) x.ws.terminate(); await wait(60);
+    expect((await from('9.9.9.9')).got).toEqual([{ k: 'faute', why: 'serveur_plein' }]);
+    const again = await Promise.all(eight.map((x) => from('9.9.9.9', token(x.got)))); expect(again.every((x) => x.got.some((m) => m.k === 'retour'))).toBe(true);
+    expect((await from('9.9.9.9')).got.at(-1)).toEqual({ k: 'faute', why: 'serveur_plein' }); for (const x of again) x.ws.terminate();
+    let most = 0; for (let i = 0; i < 540; i++) { (await from('9.9.9.9')).ws.terminate(); if (i % 60 === 0) most = Math.max(most, await rooms()); }
+    expect(most).toBeLessThanOrEqual(8); const other = await from('7.7.7.7'); expect(other.got.at(-1)!.k).toBe('salon'); other.ws.terminate();
+    // Oubliés, ils rendent leur place.
+    await vi.waitFor(async () => { const x = await from('9.9.9.9'); x.ws.terminate(); expect(x.got.at(-1)!.k).toBe('salon'); }, { timeout: 4000, interval: 100 });
+  }, 20000);
   it('/sante répond, sans rien dire des joueurs', async () => {
     const s = await serve(); await meet(at(s)); const r = await fetch(`http://127.0.0.1:${s.port}/sante`);
     expect(await r.json()).toEqual({ ok: true, version: PROTOCOL, salons: 1, joueurs: 2 }); expect((await fetch(`http://127.0.0.1:${s.port}/`)).status).toBe(404);
