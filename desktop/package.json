@@ -1,0 +1,43 @@
+{
+  "name": "le-dernier-fourneau-bureau",
+  "productName": "Le Dernier Fourneau",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Enveloppe de bureau du jeu Le Dernier Fourneau",
+  "main": "main.cjs",
+  "scripts": {
+    "jeu": "npm --prefix .. run build -- --outDir desktop/app --emptyOutDir",
+    "essai": "electron .",
+    "mac": "npm run jeu && electron-builder --mac dir zip --arm64 --publish never",
+    "windows": "npm run jeu && electron-builder --win portable --x64 --publish never",
+    "serveur": "node ressources/serveur.mjs",
+    "icone": "/Applications/Blender.app/Contents/MacOS/Blender -b --python ressources/icone.py -- \"$PWD/ressources/icon.png\""
+  },
+  "build": {
+    "appId": "local.dernierfourneau.jeu",
+    "artifactName": "Le-Dernier-Fourneau-${os}-${arch}.${ext}",
+    "directories": {
+      "output": "sortie",
+      "buildResources": "ressources"
+    },
+    "files": [
+      "main.cjs",
+      "preload.cjs",
+      "lancement.html",
+      "app/**/*"
+    ],
+    "mac": {
+      "category": "public.app-category.action-games",
+      "identity": "-",
+      "hardenedRuntime": false,
+      "gatekeeperAssess": false
+    },
+    "win": {
+      "signAndEditExecutable": true
+    }
+  },
+  "devDependencies": {
+    "electron": "35.7.5",
+    "electron-builder": "26.18.0"
+  }
+}
