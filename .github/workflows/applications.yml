@@ -1,0 +1,70 @@
+name: Applications
+# À chaque étiquette v1.2.3 : construit, ouvre vraiment le jeu, puis prépare la publication en brouillon.
+# À la main (Run workflow) : construit et essaie, sans rien publier. Le Mac coûte dix fois plus de minutes que Linux.
+on:
+  push: { tags: ["v*"] }
+  workflow_dispatch:
+    inputs:
+      mac: { description: Essayer aussi le Mac, type: boolean, default: false }
+permissions: { contents: read }
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm, cache-dependency-path: "**/package-lock.json" }
+      - run: npm ci
+      - run: npm ci
+        working-directory: desktop
+      - run: npm run windows
+        working-directory: desktop
+      - name: Ouvrir le jeu jusqu'au village
+        shell: pwsh
+        run: |
+          $env:FOURNEAU_ESSAI = "$PWD\essai"
+          # Pas de carte graphique sur cette machine : le rendu se fait par le processeur.
+          $p = Start-Process "desktop\sortie\Le-Dernier-Fourneau-win-x64.exe" -ArgumentList "--enable-unsafe-swiftshader" -PassThru
+          for ($i = 0; $i -lt 300 -and -not (Test-Path essai\bilan.json); $i++) { Start-Sleep 1 }
+          if (-not (Test-Path essai\bilan.json)) { Get-Process | Where-Object Name -Like "*Fourneau*"; throw "Le jeu n'a rendu aucun bilan" }
+          Start-Sleep 1
+          Get-Content essai\bilan.json
+          if (-not (Get-Content essai\bilan.json -Raw | ConvertFrom-Json).ok) { throw "Le jeu a signalé des erreurs" }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: essai-windows, path: "essai/*.*", if-no-files-found: warn, retention-days: 14 }
+      - uses: actions/upload-artifact@v4
+        with: { name: application-windows, path: desktop/sortie/*.exe, retention-days: 5 }
+  mac:
+    if: github.event_name == 'push' || inputs.mac
+    runs-on: macos-15
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm, cache-dependency-path: "**/package-lock.json" }
+      - run: npm ci
+      - run: npm ci
+        working-directory: desktop
+      - run: npm run mac
+        working-directory: desktop
+      - name: Ouvrir le jeu jusqu'au village
+        run: |
+          FOURNEAU_ESSAI="$PWD/essai" "desktop/sortie/mac-arm64/Le Dernier Fourneau.app/Contents/MacOS/Le Dernier Fourneau" --enable-unsafe-swiftshader || { cat essai/bilan.json; exit 1; }
+          cat essai/bilan.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: essai-mac, path: "essai/*.*", if-no-files-found: warn, retention-days: 14 }
+      - uses: actions/upload-artifact@v4
+        with: { name: application-mac, path: desktop/sortie/*.zip, retention-days: 5 }
+  publier:
+    if: github.event_name == 'push'
+    needs: [windows, mac]
+    runs-on: ubuntu-latest
+    permissions: { contents: write }
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { pattern: application-*, merge-multiple: true, path: sortie }
+      - run: gh release create "$GITHUB_REF_NAME" sortie/* --repo "$GITHUB_REPOSITORY" --draft --title "Le Dernier Fourneau $GITHUB_REF_NAME" --generate-notes
+        env: { GH_TOKEN: "${{ github.token }}" }

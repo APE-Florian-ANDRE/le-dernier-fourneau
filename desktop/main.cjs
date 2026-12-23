@@ -2,6 +2,7 @@
 const { app, BrowserWindow, ipcMain, Menu, net, protocol, session, shell } = require('electron');
 const path = require('node:path');
 const { pathToFileURL } = require('node:url');
+const { preparer, essayer } = require('./essai.cjs');
 
 const RACINE = path.join(__dirname, 'app');
 const ORIGINE = 'jeu://fourneau';
@@ -9,6 +10,7 @@ const ORIGINE = 'jeu://fourneau';
 protocol.registerSchemesAsPrivileged([{ scheme: 'jeu', privileges: { standard: true, secure: true, supportFetchAPI: true, stream: true } }]);
 app.commandLine.appendSwitch('force_high_performance_gpu');
 
+preparer();
 let fenetre = null, lancement = null;
 const montrer = () => {
   if (!fenetre || fenetre.isDestroyed() || fenetre.isVisible()) return;
@@ -45,6 +47,7 @@ function ouvrir() {
   page.on('did-fail-load', montrer);
   fenetre.on('closed', () => { fenetre = null; });
   void fenetre.loadURL(`${ORIGINE}/`);
+  void essayer(page);
 }
 
 if (!app.requestSingleInstanceLock()) app.quit();

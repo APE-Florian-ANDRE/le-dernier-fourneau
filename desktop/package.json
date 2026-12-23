@@ -23,6 +23,7 @@
     "files": [
       "main.cjs",
       "preload.cjs",
+      "essai.cjs",
       "lancement.html",
       "app/**/*"
     ],
