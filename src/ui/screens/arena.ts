@@ -1,4 +1,5 @@
 /** L'arène : « nuit ou arène », puis le salon : champions, entraînement, duel en ligne. */
+import { serverOf } from '../../game/profile';
 import type { NetFault, RivalView } from '../../core/duel';
 import type { HeroId } from '../../core/types';
 import { safeUrl } from '../../net';
@@ -81,8 +82,8 @@ function lounge(env: ScreenEnv, d: ArenaData): ScreenView {
   /* ---------- en ligne ---------- */
   const line = h('div', { class: 'pit-net' });
   const ask = (code: string | 'nouveau' | null): void => {
-    if (!st.server) { editing = true; paintNet(); return; }
-    if (!safeUrl(st.server)) { tell('Par Internet, l’adresse du serveur doit commencer par wss://. ws:// ne vaut que chez vous.'); editing = true; paintNet(); return; }
+    if (!serverOf(st)) { editing = true; paintNet(); return; }
+    if (!safeUrl(serverOf(st))) { tell('Par Internet, l’adresse du serveur doit commencer par wss://. ws:// ne vaut que chez vous.'); editing = true; paintNet(); return; }
     tell(''); asked = { code }; idle = 0; waited = 0; arena.online(code); refresh(true);
   };
   const stop = (): void => { asked = null; arena.cancel(); tell(''); refresh(true); };
@@ -119,10 +120,10 @@ function lounge(env: ScreenEnv, d: ArenaData): ScreenView {
       env.say(`${t}. ${net === 'salon' && code ? `Code ${[...code].join(' ')}` : sub}`);
       return;
     }
-    if (!st.server || editing) {
+    if (!serverOf(st) || editing) {
       const s = serverField(env, () => { editing = false; tell(''); paintNet(); });
       line.replaceChildren(h('p', null, 'Les deux duellistes passent par le même serveur : entrez ici l’adresse partagée avec l’autre joueur. Champions et entraînement s’en passent.'), s.el,
-        st.server ? h('div', { class: 'pit-row' }, button('Garder cette adresse', null, () => { editing = false; paintNet(); })) : h('span', null));
+        serverOf(st) ? h('div', { class: 'pit-row' }, button('Garder cette adresse', null, () => { editing = false; paintNet(); })) : h('span', null));
       return;
     }
     line.replaceChildren(h('div', { class: 'pit-row' }, button('Créer un salon', 'C', () => ask('nouveau')), button('Chercher un adversaire', 'V', () => ask(null))),
@@ -177,7 +178,7 @@ function lounge(env: ScreenEnv, d: ArenaData): ScreenView {
       if (code === 'KeyH') { take(HEROES[(HEROES.findIndex((x) => x.id === p.hero) + 1) % HEROES.length]!.id); return true; }
       if (code === 'KeyC') { ask('nouveau'); return true; }
       if (code === 'KeyV') { ask(null); return true; }
-      if (code === 'KeyR' && st.server) { join.input.focus(); return true; }
+      if (code === 'KeyR' && serverOf(st)) { join.input.focus(); return true; }
       return false;
     },
   };

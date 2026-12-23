@@ -45,6 +45,9 @@ export const cleanName = (v: unknown): string => (typeof v !== 'string' ? '' : A
   .replace(/[^\p{L}\p{M}\p{N} '’._-]/gu, ' ').replace(/(\p{M})\p{M}+/gu, '$1').replace(/\s+/g, ' ').trim()).slice(0, 16).join('').trim());
 /** Adresse ws:// ou wss:// ; vide si elle ne se lit pas, et l'arène reste hors ligne. */
 export const cleanServer = (v: unknown): string => { const s = typeof v === 'string' ? v.trim() : ''; return s.length <= 200 && /^wss?:\/\/[^\s/]+(\/\S*)?$/i.test(s) ? s : ''; };
+/** Serveur du jeu, donné à la construction (VITE_SERVEUR). Vide : chacun entre le sien. Jamais écrit dans la sauvegarde : il peut changer. */
+export const HOUSE = cleanServer(import.meta.env?.VITE_SERVEUR);
+export const serverOf = (s: { server: string }, house = HOUSE): string => s.server || house;
 
 export function cleanSettings(v: unknown): Settings {
   const d = defaultSettings();
