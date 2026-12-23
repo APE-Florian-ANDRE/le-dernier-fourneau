@@ -166,6 +166,8 @@ export interface PlayerSystem {
   /** Geste du moment, tel que l'adversaire du duel doit le voir. Objet réutilisé. */
   readonly posture?: { anim: import('./duel').DuelAnim; dir: Dir; guard: boolean; draw: number };
   receiveHit(hit: IncomingHit): HitResult;
+  /** Duel : vrai étourdissement, ni coup, ni garde, ni compétence pendant ce temps. Jamais appelé la nuit. */
+  daze?(seconds: number): void;
   heal(n: number): void;
   /** false : menus, cartes, dialogue. */
   setControl(on: boolean): void;
