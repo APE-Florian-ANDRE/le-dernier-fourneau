@@ -1,0 +1,14 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><title>Le Dernier Fourneau</title>
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
+<style>
+html,body{height:100%;margin:0;background:#14110f;color:#e8d9bd;font-family:"Iowan Old Style","Palatino Linotype",Palatino,Georgia,serif;overflow:hidden;user-select:none}
+main{height:100%;display:grid;place-content:center;justify-items:center;gap:14px}
+h1{margin:0;font-size:38px;font-weight:600;letter-spacing:.01em}
+p{margin:0;font-style:italic;color:#b8a688}
+.gueuse{width:260px;height:6px;margin-top:16px;background:#2b2420;overflow:hidden}
+.gueuse i{display:block;width:38%;height:100%;background:linear-gradient(90deg,#8d2f12,#ffb056);animation:coule 1.5s ease-in-out infinite}
+@keyframes coule{from{transform:translateX(-110%)}to{transform:translateX(280%)}}
+@media (prefers-reduced-motion:reduce){.gueuse i{animation:none;width:100%}}
+</style></head>
+<body><main><h1>Le Dernier Fourneau</h1><p>On ranime le feu</p><div class="gueuse" role="progressbar" aria-label="Lancement"><i></i></div></main></body></html>
