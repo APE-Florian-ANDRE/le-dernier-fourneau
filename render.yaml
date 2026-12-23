@@ -6,8 +6,13 @@ services:
     dockerfilePath: ./server/Dockerfile
     dockerContext: .
     plan: free
+    # Définitif une fois créé. Sans cette ligne, le serveur partirait dans l'Oregon.
+    region: frankfurt
     numInstances: 1
     healthCheckPath: /sante
+    # Un redémarrage coupe les duels : seuls les fichiers du serveur en déclenchent un.
+    buildFilter:
+      paths: ["server/**", src/core/duel.ts, src/net/verify.ts]
     envVars:
       - { key: MANDATAIRE, value: "1" }
       # Derrière plusieurs relais, beaucoup de joueurs paraissent venir de la même adresse.
