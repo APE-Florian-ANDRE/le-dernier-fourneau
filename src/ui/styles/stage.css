@@ -18,11 +18,25 @@
 .lf .ld-line { margin-top: .3rem; font-size: 1.3rem; font-style: italic; color: var(--melt-0); }
 .lf .ld-tip { min-height: 3.6rem; max-width: 46rem; margin: 1.1rem 0 1rem; font-size: 1.25rem; line-height: 1.4; text-wrap: pretty; }
 
-/* Répétition (ui/rehearse.ts) : au-dessus du chargement, sinon le navigateur ne dessine pas ce qui est couvert. */
-.lf .rehearse { position: absolute; inset: 0; z-index: 6; overflow: hidden; pointer-events: none; opacity: .01; }
+/* Répétition (ui/rehearse.ts) : au-dessus du chargement, sinon le navigateur ne dessine pas ce qui est couvert.
+   Chaque élément porte sa propre transparence, comme en jeu : un voile commun passerait par une image intermédiaire et ne préparerait rien.
+   !important : le HUD cache ses repères par des styles posés sur l'élément. */
+.lf .rehearse { position: absolute; inset: 0; z-index: 6; overflow: hidden; pointer-events: none; }
 .lf .rehearse > * { position: absolute; inset: 0; }
 .lf .rehearse .hud { visibility: visible; }
-.lf .rehearse .hud :is(div, span, svg), .lf .rehearse .plate::after { opacity: .6; }
+.lf .rehearse .hud :is(div, span, svg), .lf .rehearse .plate::after { opacity: .6 !important; }
+.lf .rehearse .hud > :is(.numbers, .marks, .warns, .chevrons, .reticle) { opacity: 1 !important; }
+.lf .rehearse .hud > :not(.numbers, .marks, .warns, .chevrons, .reticle), .lf .rehearse .hud > :is(.numbers, .marks, .warns, .chevrons, .reticle) > *, .lf .rehearse > .whole, .lf .rehearse > .parts > * > * { opacity: .004 !important; }
+.lf .rehearse > .parts > .cards { background: none; }
+/* Voiles de recharge posés droit sur l'image, comme en jeu : couleurs presque nulles plutôt qu'une transparence de groupe. */
+.lf .rehearse .direct > .kit, .lf .rehearse .direct > .kit :is(div, span, svg) { opacity: 1 !important; }
+.lf .rehearse .veil-i { transform: scaleY(.5) !important; }
+.lf .rehearse .bare .slot { background: none; border-color: transparent; }
+.lf .rehearse .bare :is(.slot-i, .pips, .skill-t), .lf .rehearse .direct .skill-k { visibility: hidden; }
+.lf .rehearse .bare .veil-i { background: rgb(6 5 4 / .004); }
+.lf .rehearse .direct > .dim .slot { opacity: .004 !important; animation: none; }
+/* Empilés au même endroit, trente-deux nombres finiraient par se voir. */
+.lf .rehearse :is(.numbers, .marks, .warns, .chevrons) > :nth-child(n + 4) { display: none; }
 
 /* Lancement. Durée totale : POUR (screens/launch.ts). */
 .lf .launch { display: grid; place-items: center; background: #0c0907; cursor: default; }

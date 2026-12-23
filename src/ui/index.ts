@@ -42,7 +42,7 @@ import { Hud } from './hud';
 import { Loading, warmScenery } from './loading';
 import { nightName, VIGIL } from './names';
 import { loadScreens, SCREENS } from './registry';
-import { dummy, rehearse } from './rehearse';
+import { dummy, kits, rehearse } from './rehearse';
 import { Rounds } from './rounds';
 import { brokenScreen } from './screens/broken';
 import type { LaunchData } from './screens/launch';
@@ -182,7 +182,8 @@ export function createUi(root: HTMLElement, ctx: Ctx, progress: Progress, asked:
         const make = SCREENS.cards, cards = 'load' in make ? make.ready : make;
         // Le mot du guide ne se lit qu'une fois : la répétition ne le consomme pas.
         const hand = cards?.({ ...env, cardsNote: () => 'Mot du guide' }, HAND).el;
-        await rehearse(root, [dummy(hud.el), ...(hand ? [hand] : [])]);
+        // Les cartes montent une à une, puis reposent sur leur voile : les deux façons d'être dessinées.
+        await rehearse(root, [dummy(hud.el), kits(hud.el), ...(hand ? [h('div', { class: 'whole' }, hand.cloneNode(true)), h('div', { class: 'parts' }, hand)] : [])]);
       } catch (e) { console.warn('[interface] répétition impossible', e); }
     },
     get screen() { return screen; },
