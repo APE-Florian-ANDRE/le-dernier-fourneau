@@ -11,7 +11,7 @@ export const ELITES: Record<EliteId, { trait: string; line: string }> = {
   ardent: { trait: 'ardent', line: 'Écartez-vous dès qu’il tombe.' },
   meneur: { trait: 'meneur', line: 'Il renforce ceux qui l’entourent. Lui d’abord.' },
 };
-const KINDS: Record<FoeKind, string> = { rodeur: 'Rôdeur', piocheur: 'Piocheur', arbaletrier: 'Arbalétrier', fouisseur: 'Fouisseur', enclume: 'Porte-enclume', sonneur: 'Sonneur' };
+export const KINDS: Record<FoeKind, string> = { rodeur: 'Rôdeur', piocheur: 'Piocheur', arbaletrier: 'Arbalétrier', fouisseur: 'Fouisseur', enclume: 'Porte-enclume', sonneur: 'Sonneur' };
 export const eliteName = (kind: FoeKind, e: EliteId): string => `${KINDS[kind]} ${ELITES[e].trait}`;
 
 export const NPCS: Record<NpcId, string> = { maud: 'Maud', anselin: 'Père Anselin', lise: 'Lise', tobin: 'Tobin' };

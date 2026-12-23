@@ -406,7 +406,7 @@ export class Hero implements PlayerSystem {
     for (let n = 0; n < list.length; n++) if (list[n].id === hit.sourceId) { list[n].stagger(GUARD.parryStagger); break; }
   }
   private hurtEvent(hit: IncomingHit, amount: number, result: HitResult): void {
-    this.ctx.bus.emit('player:hurt', { amount, from: hit.from, dir: hit.dir, result });
+    this.ctx.bus.emit('player:hurt', { amount, from: hit.from, dir: hit.dir, result, source: hit.sourceId });
   }
   private die(sourceId: number): void {
     this.hp = 0; this.alive = false;

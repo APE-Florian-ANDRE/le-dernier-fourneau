@@ -1,6 +1,8 @@
 import type { ReportData, ScreenEnv, ScreenView } from '../data';
 import { isObj } from '../data';
 import { clock, h, num } from '../dom';
+import type { NightNotes } from '../../core/types';
+import { KINDS } from '../hud/texts';
 import { icon } from '../icons';
 import { nightName } from '../names';
 
@@ -13,6 +15,18 @@ const OPENED: Record<NonNullable<ReportData['opened']>[number], [string, string?
 
 /** Un avis manqué reste au clou tant que la nuit n'est pas tenue : la récompense est encore à prendre. */
 const pledge = (won: boolean, c: { done: boolean; gold: number }): [string, string?] => (c.done ? ['Tenu', `+${num(c.gold)} or`] : won ? ['Manqué'] : ['Toujours au clou', `${num(c.gold)} or si la nuit est tenue`]);
+
+/** Carnet : à gauche ce qui a blessé, à droite ce que le héros a arrêté. */
+function notebook(n: NightNotes): HTMLElement {
+  const worst = Math.max(1, ...n.wounds.map((w) => w.lost)), top = n.wounds.slice(0, 3);
+  const did = (what: string, count: number, extra = '') => h('li', null, h('span', null, what), h('b', null, num(count) + extra));
+  return h('div', { class: 're-notes' },
+    h('div', null, h('h2', null, 'Ce qui vous a blessé'), top.length
+      ? h('ul', null, ...top.map((w) => h('li', null, h('span', null, w.kind ? KINDS[w.kind] : 'Autre'), h('i', { 'aria-hidden': 'true' }, h('i', { style: `width:${Math.round((w.lost / worst) * 100)}%` })), h('b', null, `${num(w.lost)} PV`))))
+      : h('p', null, 'Rien. Pas une blessure.')),
+    h('div', null, h('h2', null, 'Vos défenses'), h('ul', null,
+      did('Parades', n.parried), did('Blocages', n.blocked, n.wrongSide ? `, ${num(n.wrongSide)} du mauvais côté` : ''), did('Esquives', n.dodged, n.perfect ? `, ${num(n.perfect)} parfaite${n.perfect > 1 ? 's' : ''}` : ''))));
+}
 
 export function reportScreen(env: ScreenEnv, data: unknown): ScreenView {
   const r: ReportData = isObj(data) ? { ...EMPTY, ...(data as Partial<ReportData>) } : EMPTY;
@@ -40,7 +54,8 @@ export function reportScreen(env: ScreenEnv, data: unknown): ScreenView {
       h('header', { class: 'page-h' },
         h('h1', null, last ? 'La cloche s’est tue' : vigil ? 'La veille s’achève' : r.won ? 'Le feu a tenu' : 'Le feu a baissé'),
         h('p', null, vigil ? name : `Nuit ${r.night}, ${name}`)),
-      h('dl', { class: `entries${lines.length > 5 || r.quests?.length ? ' re-tight' : ''}` }, ...lines),
+      h('dl', { class: `entries${lines.length > 5 || r.quests?.length || r.notes ? ' re-tight' : ''}${r.quests?.length && r.notes ? ' re-full' : ''}` }, ...lines),
+      r.notes ? notebook(r.notes) : null,
       r.quests?.length ? h('div', { class: 're-quests' }, h('h2', null, 'Quêtes'), h('ul', null, ...r.quests.map((q) => h('li', { class: q.ready ? 're-ready' : '' }, q.ready ? icon('check') : null, h('span', null, q.title), h('b', null, q.ready ? 'à rendre' : `${num(q.count)} sur ${num(q.goal)}`))))) : null,
       r.hint ? h('p', { class: 'hint' }, r.hint) : null,
       h('div', { class: 'stamp', 'aria-hidden': 'true' }, vigil ? 'Veillée' : r.won ? 'Tenue' : 'Perdue'),
