@@ -22,7 +22,7 @@ Le jeu a un combat validé, un village, une arène et une version Mac et Windows
 | Village | 4 personnages, quêtes, coffres, équipement | Un village qui change avec les victoires |
 | Arène | 6 champions, entraînement, duel par code | Serveur hébergé, classement, tournoi |
 | Accès | Couleurs contrastées, sang, secousses, balancement, manette, touches au choix | Anglais |
-| Technique | 650 tests, bancs de mesure, applications | Essai automatique à chaque envoi, signature, mises à jour |
+| Technique | 654 tests, bancs de mesure, applications, essai automatique | Signature, mises à jour |
 
 ## Ce qui ne change pas
 
@@ -40,13 +40,13 @@ Taille : **P** petite, **M** moyenne, **G** grande, comparées entre elles.
 
 | Chantier | Taille | Pourquoi |
 |---|---|---|
-| Séances avec 5 à 8 joueurs, nuits 1 à 3 puis arène | P | Tout le reste en dépend |
-| Lancer et corriger la version Windows | P | Elle n'a jamais été ouverte |
-| Héberger le serveur de duels en `wss://`, adresse déjà réglée | P | Sans lui, le duel en ligne demande un bricolage |
+| Séances avec 5 à 8 joueurs, nuits 1 à 3 puis arène | P | **À faire**, fiche prête : `docs/SEANCES.md` |
+| Lancer et corriger la version Windows | P | **S'ouvre jusqu'au village** sur une machine Windows de GitHub, sans carte graphique ; reste un vrai PC |
+| Héberger le serveur de duels en `wss://`, adresse déjà réglée | P | **Prêt à déployer** (`render.yaml`, adresse intégrée au jeu) ; il manque un compte d'hébergement |
 | Manette, avec la direction du coup au stick droit | M | **Fait**, reste à régler avec une vraie manette |
 | Touches au choix | P | **Fait** |
-| Carnet de fin de nuit : ce qui a tué, parades réussies, conseil | P | Aide à progresser |
-| Essai automatique et publication des applications à chaque étiquette | P | Évite les livraisons à la main |
+| Carnet de fin de nuit : ce qui a tué, parades réussies, conseil | P | **Fait** |
+| Essai automatique et publication des applications à chaque étiquette | P | **Fait** ; la publication par étiquette n'a pas encore servi |
 
 **Terminé quand** : 5 personnes sur 8 finissent la nuit 1 sans aide, et deux joueurs éloignés font un duel sans rien configurer.
 
@@ -117,7 +117,7 @@ Chacune est de taille P et peut se glisser entre deux chantiers.
 | Sujet | Action | Quand |
 |---|---|---|
 | Fluidité | Fixer une machine modeste de référence et y tenir 60 images par seconde | 1.1 |
-| À-coups | Trouver l'image isolée de 0,2 s vue au début d'une nuit | 1.1 |
+| À-coups | **Fait** : première image de la nuit, de 175 à 27 ms. Reste la première apparition d'un Sourd, 38 ms | 1.1 |
 | Équilibre | Garder les bancs, mais trancher avec des joueurs | Toujours |
 | Taille du code | Environ 21 600 lignes : pas de nouveau lieu sans partager le code des nuits | 1.2 |
 | Signature | Certificats Apple et Windows, payants, avant toute diffusion large | Avant la page publique |
@@ -144,6 +144,6 @@ Chacune est de taille P et peut se glisser entre deux chantiers.
 
 1. Ouvrir la version Windows sur un vrai PC et noter ce qui cloche.
 2. Faire jouer cinq personnes 20 minutes, sans les aider, et noter où elles bloquent.
-3. Choisir un hébergeur pour le serveur de duels.
-4. Ajouter la manette et les touches au choix.
+3. Déployer le serveur de duels et donner son adresse aux applications.
+4. Régler la manette avec un vrai boîtier en main.
 5. Prendre la décision sur « La Descente » avec ces retours en main.
