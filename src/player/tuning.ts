@@ -95,5 +95,5 @@ export const BOW = {
 export const SKILL = {
   rallyTime: 6, rallyDamage: 1.3,
   anvilWindup: 0.42, anvilRadius: 5, anvilSpeed: 15, anvilDamage: 1.25, anvilPush: 7, anvilStagger: 1.8,
-  names: { brenna: 'Cri de ralliement', oric: "Coup d'enclume", sifa: 'Volée' } satisfies Record<HeroId, string>,
+  names: { brenna: 'Cri de ralliement', oric: 'Coup d’enclume', sifa: 'Volée' } satisfies Record<HeroId, string>,
 };
