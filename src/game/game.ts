@@ -294,8 +294,9 @@ export class Game implements GameHost {
 
     if (this.phase === 'title') { this.drift(real); this.ambient(real); return; }
     if (this.phase === 'report') { this.mode?.after?.(real, this.time); this.ambient(real); return; }
-    const live = !!this.mode?.live.has(screen) && (!playing || ready);
-    this.setControl(playing && ready && (this.player.alive || this.phase === 'village'));
+    // Un duel en ligne n'attend personne : il continue souris libre ou menu ouvert.
+    const live = !!this.mode?.live.has(screen) && (!playing || ready || this.mode.live.has('pause'));
+    this.setControl(playing && ready && (this.player.alive || this.phase === 'village') && !this.modes.duel?.still);
     if (!live) return;
     this.timers.update(real);
     if (this.busy) return;
@@ -339,6 +340,13 @@ export class Game implements GameHost {
   get director(): Director {
     if (!this.modes.night) throw new Error('Aucune nuit chargée');
     return this.modes.night.director;
+  }
+  get duel(): DuelMode | null { return this.modes.duel ?? null; }
+  /** Va droit au duel, sans passer par le salon ni regarder ce qui est ouvert. */
+  async startDuel(rival: string | null): Promise<void> {
+    if (this.busy) return;
+    await this.need('duel');
+    await this.go('duel', { mode: rival && !rival.startsWith('entrainement') ? 'defi' : 'entrainement', rival });
   }
   pick(c: Card): void { this.modes.night?.pick(c); }
   /** Graine fixe pour rejouer une partie (développement). */
