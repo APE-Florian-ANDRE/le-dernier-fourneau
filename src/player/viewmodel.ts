@@ -1,8 +1,9 @@
 /** Bras et armes à la première personne : clips du GLB s'ils existent, animation procédurale par-dessus. */
 import * as THREE from 'three';
 import { dropSkeletons } from '../core/assets';
-import type { ArmsClip, Ctx, Dir, HeroGesture, HeroId, ModelInstance } from '../core/types';
+import type { ArmsClip, Ctx, Dir, HeroEmote, HeroGesture, HeroId, ModelInstance } from '../core/types';
 import { clamp, damp } from '../core/math';
+import { EMOTES, EmoteState, FINISHES, sampleTrack } from './emotes';
 import { BladeTrail } from './trail';
 import { bowFlex, NOCK, REST } from './bowflex';
 import { FallbackArms } from './fallbackArms';
@@ -29,7 +30,7 @@ const CLIP: Record<Dir, ArmsClip> = { left: 'Swing_Left', right: 'Swing_Right', 
 const PUSH: Record<Dir, readonly [number, number]> = { left: [-1, 0], right: [1, 0], up: [0, 1], down: [0, -1] };
 const tip = new THREE.Vector3(), base = new THREE.Vector3(), hand = new THREE.Vector3(), v = new THREE.Vector3();
 const inv = new THREE.Matrix4(), rel = new THREE.Matrix4(), qa = new THREE.Quaternion(), qb = new THREE.Quaternion();
-const goalR = newPose(), goalL = newPose(), box = new THREE.Box3(), euler = new THREE.Euler();
+const goalR = newPose(), goalL = newPose(), home = newPose(), box = new THREE.Box3(), euler = new THREE.Euler();
 
 const foreDir = new THREE.Vector3(), elbow = new THREE.Vector3(), camQ = new THREE.Quaternion();
 const UPPER = { l: new THREE.Vector3(0.12, -0.3, -0.9), r: new THREE.Vector3(-0.12, -0.3, -0.9), haft: new THREE.Vector3(0.25, 0.35, -0.9) }, HAFT_FORE = new THREE.Vector3(0.5, 0.55, -0.68);
@@ -37,6 +38,8 @@ const UPPER = { l: new THREE.Vector3(0.12, -0.3, -0.9), r: new THREE.Vector3(-0.
 const GESTURE: Record<HeroGesture, number> = { reach: 0.6, warm: 3, drink: 1.7, forge: 0, strike: 0.4, rest: 0 };
 /** Montée d'un geste tenu, et fondu d'un geste au suivant. */
 const RAISE = 0.45, BLEND = 0.15;
+/** Temps laissé aux mains pour se libérer avant un geste demandé par le jeu, ou une mise à mort. */
+const PATIENCE = 1.2;
 
 export class ViewModel {
   private readonly rig = new THREE.Group();
@@ -85,6 +88,19 @@ export class ViewModel {
   private readonly shown = [newPose(), newPose()] as const;
   private readonly start = [newPose(), newPose()] as const;
   private blendAge = BLEND;
+  private readonly emotes = new EmoteState();
+  /** Prise de la main droite pendant un geste arme en main. */
+  private readonly prop = new THREE.Object3D();
+  private readonly grip = newPose();
+  /** Mains nues à l'écran ; au village, inspecter son arme la sort un instant. */
+  private bare = false;
+  private armed = false;
+  /** Oric : part de la main gauche hors du manche. */
+  private freed = 0;
+  private ring = 9;
+  private fallen = false;
+  /** Le geste vient de commencer : il part de la main telle que le clip la montre. */
+  private fresh = false;
 
   constructor(private readonly ctx: Ctx) {
     this.rig.name = 'hero_view';
@@ -113,7 +129,7 @@ export class ViewModel {
       // L'arc seul, avant d'y poser la flèche : sa géométrie est partagée avec celles qui volent.
       this.flex = bowFlex(this.off!.root); this.off!.root.add(this.nocked.root, this.nock); }
     this.tool = assets.spawn('w_marteau'); this.tool.root.scale.setScalar(0.62); this.tool.root.visible = false;
-    this.held.add(...this.fists, this.tool.root);
+    this.held.add(...this.fists, this.prop, this.tool.root);
     copyPose(this.right, IDLE[id]);
     copyPose(this.left, id === 'sifa' ? BOW_IDLE : SHIELD_IDLE);
     this.upperL.copy(SHIELD_UPPER.idle);
@@ -123,6 +139,7 @@ export class ViewModel {
     else { this.calibrate(arms); this.armL = ArmHold.find(arms, 'l'); this.armR = ArmHold.find(arms, 'r'); }
     for (const g of [this.rig, this.held]) g.traverse((o) => { o.castShadow = false; o.frustumCulled = false; });
     this.shift.reset(); this.turn.reset(); this.trail.clear(); this.skill = this.hold = this.takeR = this.tension = 0; this.lower = 1; this.twang = this.bash = this.gestureAge = 9; this.gesture = 'rest';
+    this.emotes.reset(); this.armed = false; this.freed = 0; this.ring = 9;
   }
   private socket(x: number, root: THREE.Object3D): THREE.Object3D {
     const b = new THREE.Object3D(); b.position.set(x, -0.3, -0.6); root.add(b); return b;
@@ -151,11 +168,12 @@ export class ViewModel {
 
   /* --- impulsions --- */
   swing(m: SwingMachine): void {
+    this.hush();
     this.arms?.play(m.kind === 'thrust' ? 'Thrust' : CLIP[m.dir], { loop: false, duration: m.duration, restart: true, fade: 0.06 });
     this.hold = m.duration;
   }
   /** Coup abandonné avant son terme : le clip rend aussitôt la main à la garde ou au repos. */
-  interrupt(): void { this.hold = 0; }
+  interrupt(): void { this.hold = 0; this.hush(); }
   /** Le métal mord : l'arme est retenue à contre-sens. */
   impact(dir: Dir, power: number): void {
     const [x, y] = PUSH[dir];
@@ -168,27 +186,32 @@ export class ViewModel {
     this.shift.kick(-x * 0.7 * power, -y * 0.5 * power - 0.4, 2.1 * power); this.turn.kick(2.5 * power, 0, -x * 3 * power);
   }
   /** Bourrade : ce qui garde part droit devant et revient. Seule la profondeur change, le point de visée reste libre. */
-  shove(): void { this.bash = 0; this.shift.kick(0, 0, this.hero === 'oric' ? -3.6 : -2); }
+  shove(): void { this.hush(); this.bash = 0; this.shift.kick(0, 0, this.hero === 'oric' ? -3.6 : -2); }
   private get thrustOut(): number { return this.bash < 0.12 ? 1 : Math.max(0, 1 - (this.bash - 0.12) / 0.16); }
   parried(): void {
+    this.hush();
     this.shift.kick(0.2, 0.7, -2.4); this.turn.kick(3, -2.5, 2);
     this.arms?.play('Parry', { loop: false, duration: 0.35, restart: true, fade: 0.04 }); this.hold = 0.35;
   }
   staggered(time: number): void {
+    this.hush();
     this.shift.kick(0.6, -1.9, 1.4); this.turn.kick(-4, 2, 5);
     this.arms?.play('Stagger', { loop: false, duration: time, restart: true, fade: 0.06 }); this.hold = time;
   }
   loosed(power: number): void {
+    this.hush();
     this.shift.kick(0, 0.4, 1.7 * power); this.turn.kick(2.2 * power, 0, 1.2);
-    this.hold = 0.26; this.twang = 0;
+    this.hold = 0.26; this.twang = this.ring = 0;
   }
   castSkill(time: number): void {
+    this.hush();
     this.skill = 0; this.skillFor = time;
     this.arms?.play('Skill', { loop: false, duration: time, restart: true, fade: 0.08 }); this.hold = time;
     // La Volée part sans corde bandée au préalable : la main se pose sur la corde tirée, pas à l'origine de l'arc.
     if (this.hero === 'sifa') this.nock.position.set(0, NOCK.y, NOCK.rest + NOCK.draw * BOW.volleyDraw);
   }
   act(what: HeroGesture): void {
+    this.hush();
     const t = this.gestureAge, long = GESTURE[what];
     // Relancé en cours de route, un geste tenu reprend à la même hauteur : les mains ne replongent pas.
     if ((what === 'warm' || what === 'drink') && what === this.gesture && t < long) { this.gestureAge = Math.max(0, Math.min(t, long - t, RAISE)); return; }
@@ -198,20 +221,74 @@ export class ViewModel {
     this.blendAge = 0;
     for (const side of [0, 1] as const) copyPose(this.start[side], this.shown[side]);
   }
+  /* --- gestes arme en main --- */
+  emote(what: HeroEmote): void { this.emotes.ask(what, EMOTES[this.hero][what], what === 'inspect' ? 0.5 : PATIENCE); }
+  /** Achevé : l'arme se dégage à sa façon, dans le retour du coup. `shot` : d'un trait. */
+  finish(shot: boolean): void {
+    const what = this.hero === 'brenna' ? 'epee' : this.hero === 'oric' ? 'marteau' : shot ? 'arc' : 'dague';
+    this.emotes.ask(what, FINISHES[what], shot ? 0 : PATIENCE);
+  }
+  /** Geste en cours, mise à mort comprise. */
+  get showing(): EmoteState['what'] { return this.emotes.what; }
+  /** Un ordre est donné : le geste s'arrête dans l'image. */
+  hush(): void {
+    this.emotes.cut();
+    // Au village, l'arme disparaît et les mains remontent d'en bas.
+    if (this.armed) { this.armed = false; this.lower = 1; }
+  }
+  /** Fait vivre le geste demandé ; rend vrai si les bras doivent quitter le cadre pour changer de mains. */
+  private gesturing(dt: number, s: ViewState): boolean {
+    const e = this.emotes, w = s.swing, kill = (e.what ?? e.pending ?? '') in FINISHES;
+    const hands = !s.guardUp && !s.drawing && !s.running && this.skillFor <= 0;
+    if (kill) { if (s.guardUp || s.drawing || w.phase === 'windup') this.hush(); }
+    else if (e.what && (!hands || w.busy)) this.hush();
+    if (!s.bare) this.armed = false;
+    else if (!this.armed && e.pending) {
+      if (e.pending !== 'inspect') e.cut(); else if (this.lower > 0.9) { this.armed = true; this.lower = 1; }
+    }
+    const start = kill ? w.phase !== 'active' : hands && !w.busy && (!s.bare || this.armed), was = e.pull;
+    if (e.update(dt, start)) {
+      // Bras hors du cadre : le geste part de sa première pose, sinon de là où ils sont.
+      const m = e.now!, hidden = this.lower > 0.5;
+      if (hidden && m.r && e.what === 'unsheathe') { copyPose(this.grip, m.r[0]![1]); e.k = 1; } else this.fresh = true;
+      if (hidden && m.l && e.what === 'unsheathe') copyPose(this.left, m.l[0]![1]);
+      if (e.what === 'unsheathe') this.lower = 0;
+    }
+    if (was > 0 && e.pull === 0) this.ring = 0;
+    this.freed = damp(this.freed, e.now?.free ? 1 : 0, e.now ? 9 : 30, dt);
+    const leaving = this.armed ? !e.now : s.bare && e.pending === 'inspect';
+    if (this.armed && leaving && this.lower > 0.9) { this.armed = false; this.lower = 1; return false; }
+    return leaving;
+  }
+  /** Amène la main droite où le geste la veut. */
+  private guide(dt: number, cam: THREE.Camera): void {
+    const e = this.emotes, track = e.now?.r;
+    if (e.k <= 0) return;
+    this.held.updateWorldMatrix(true, false); this.boneR!.updateWorldMatrix(true, false);
+    rel.multiplyMatrices(inv.copy(this.held.matrixWorld).invert(), this.boneR!.matrixWorld).decompose(home.p, home.q, tip);
+    if (this.fresh) { this.fresh = false; copyPose(this.grip, home); }
+    if (track) { sampleTrack(track, e.age, e.goal); this.follow(this.grip, e.goal, 18, dt); }
+    this.prop.position.copy(this.grip.p); this.prop.quaternion.copy(this.grip.q);
+    if (!this.armR) { this.boneR!.position.lerp(this.grip.p, e.k); this.boneR!.quaternion.slerp(this.grip.q, e.k); }
+  }
   refuse(): void { this.shift.kick(0.25, -0.5, 0.2); }
 
   update(dt: number, s: ViewState): void {
     const arms = this.arms, weapon = this.weapon;
     if (!arms || !weapon || !this.boneR || !this.boneL) return;
-    this.lower = damp(this.lower, s.lowered ? 1 : 0, 7, dt);
+    const leaving = this.gesturing(dt, s), beaten = this.emotes.what === 'defeat';
+    this.bare = s.bare && !this.armed;
+    this.lower = damp(this.lower, s.lowered || leaving ? 1 : 0, leaving ? 16 : beaten ? 2.4 : 7, dt);
+    // Relevé : la défaite est oubliée.
+    if (s.lowered) this.fallen = true; else if (this.fallen) { this.fallen = false; if (beaten) this.hush(); }
     this.rig.visible = this.held.visible = this.lower < 0.97;
     this.hold = Math.max(0, this.hold - dt);
     this.skillFor = Math.max(0, this.skillFor - dt); this.skill += dt;
-    this.gestureAge += dt; this.blendAge += dt; this.twang += dt; this.bash += dt;
+    this.gestureAge += dt; this.blendAge += dt; this.twang += dt; this.ring += dt; this.bash += dt;
     this.shift.update(dt); this.turn.update(dt);
     this.breath = (this.breath + dt) % 1000;
-    weapon.root.visible = !s.bare && (this.hero !== 'sifa' || s.swing.busy || s.guardUp);
-    if (this.off) this.off.root.visible = !s.bare;
+    weapon.root.visible = !this.bare && (this.hero !== 'sifa' || s.swing.busy || s.guardUp || this.emotes.what === 'dague');
+    if (this.off) this.off.root.visible = !this.bare;
 
     const rateR = this.targetRight(s), rateL = this.targetLeft(s);
     this.follow(this.right, goalR, rateR, dt); this.follow(this.left, goalL, rateL, dt);
@@ -234,15 +311,17 @@ export class ViewModel {
   }
   /** Ferme les mains sur ce qu'elles tiennent, une fois tout en place. */
   private grab(dt: number, s: ViewState): void {
-    const cam = this.ctx.camera, strung = this.hero === 'sifa' && (s.drawing || this.twang < 0.12);
-    this.takeR = s.bare ? 1 : damp(this.takeR, strung ? 1 : 0, strung ? 24 : 9, dt);
+    const cam = this.ctx.camera, e = this.emotes, strung = this.hero === 'sifa' && (s.drawing || this.twang < 0.12 || e.pull >= 0);
+    this.guide(dt, cam);
+    this.takeR = this.bare ? 1 : damp(this.takeR, strung ? 1 : 0, strung ? 24 : 9, dt);
     if (this.armR) {
-      if (s.bare) this.armR.take(this.fists[1], 0, this.from(this.fists[1], FIST_ELBOW[0], FIST_ELBOW[1], FIST_ELBOW[2]), UPPER.r, cam);
+      if (this.bare) this.armR.take(this.fists[1], 0, this.from(this.fists[1], FIST_ELBOW[0], FIST_ELBOW[1], FIST_ELBOW[2]), UPPER.r, cam);
       else if (this.hero === 'sifa') this.armR.take(this.nock, 0, this.from(this.nock, STRING_ELBOW[0], STRING_ELBOW[1], STRING_ELBOW[2]), UPPER.r, cam, this.takeR);
+      if (!this.bare && e.right && e.k > 0) this.armR.take(this.prop, 0, this.from(this.prop, FIST_ELBOW[0], FIST_ELBOW[1], FIST_ELBOW[2]), UPPER.r, cam, e.k, true);
     }
     if (!this.armL) return;
-    if (s.bare) { this.armL.take(this.fists[0], 0, this.from(this.fists[0], -FIST_ELBOW[0], FIST_ELBOW[1], FIST_ELBOW[2]), UPPER.l, cam); return; }
-    if (this.hero === 'oric') { this.armL.take(this.weapon!.root, HAFT_GRIP, HAFT_FORE, UPPER.haft, cam); return; }
+    if (this.bare) { this.armL.take(this.fists[0], 0, this.from(this.fists[0], -FIST_ELBOW[0], FIST_ELBOW[1], FIST_ELBOW[2]), UPPER.l, cam); return; }
+    if (this.hero === 'oric') { this.armL.take(this.weapon!.root, HAFT_GRIP, HAFT_FORE, UPPER.haft, cam, 1 - this.freed); return; }
     if (this.hero === 'brenna') {
       // Le bras suit le bouclier : c'est la sangle qui décide de l'avant-bras, jamais l'inverse.
       this.upperL.lerp(SHIELD_UPPER[s.guardUp ? s.guardDir : 'idle'], 1 - Math.exp(-20 * dt));
@@ -261,21 +340,22 @@ export class ViewModel {
   /** Tension de l'arc : la corde suit la main, puis claque et vibre. */
   private bend(dt: number, s: ViewState): void {
     if (!this.flex || !this.nocked) return;
-    this.tension = s.drawing ? s.draw : damp(this.tension, 0, 60, dt);
-    const ring = this.twang < 0.5 ? Math.cos(this.twang * 95) * Math.exp(-this.twang * 11) * 0.09 : 0;
+    const pull = this.emotes.pull;
+    this.tension = s.drawing ? s.draw : pull >= 0 ? pull : damp(this.tension, 0, 60, dt);
+    const ring = this.ring < 0.5 ? Math.cos(this.ring * 95) * Math.exp(-this.ring * 11) * 0.09 : 0;
     this.flex(s.drawing ? this.tension : this.tension - ring);
     const n = this.nock, o = this.nocked.root;
     // Au lâcher, la main reste en arrière : seule la corde repart.
-    if (s.drawing) n.position.set(0, NOCK.y, NOCK.rest + NOCK.draw * this.tension);
+    if (s.drawing || pull >= 0) n.position.set(0, NOCK.y, NOCK.rest + NOCK.draw * this.tension);
     o.visible = s.drawing;
     o.position.copy(n.position); o.quaternion.setFromUnitVectors(tip.set(0, 1, 0), v.subVectors(REST, n.position).normalize());
   }
   /** Mains nues : elles se balancent avec le pas, ou accomplissent un geste. */
   private placeFists(s: ViewState): void {
     const tool = this.tool?.root, g = this.gesture, long = GESTURE[g], t = this.gestureAge;
-    const hammer = s.bare && (g === 'forge' || g === 'strike');
+    const hammer = this.bare && (g === 'forge' || g === 'strike');
     if (tool) tool.visible = hammer;
-    if (!s.bare) return;
+    if (!this.bare) return;
     const k = long > 0 ? Math.max(0, Math.sin(Math.PI * Math.min(1, t / long))) : 1, a = s.stride * Math.PI, b = Math.min(1, this.blendAge / BLEND), blend = b * b * (3 - 2 * b), wide = 0.05 * s.pace * (s.running ? 1.7 : 1);
     for (const side of [0, 1] as const) {
       const right = side === 1, sign = right ? 1 : -1, f = this.fists[side], step = Math.cos(a) * sign;
@@ -328,6 +408,8 @@ export class ViewModel {
     return 11;
   }
   private targetLeft(s: ViewState): number {
+    const e = this.emotes;
+    if (e.now?.l) { sampleTrack(e.now.l, e.age, goalL); return 16; }
     if (this.hero === 'sifa') {
       // Entre deux tirs rapprochés, l'arc reste en visée au lieu de balayer le centre.
       copyPose(goalL, s.drawing ? BOW_AIM : s.swing.busy || s.guardUp ? BOW_AWAY : this.twang < 0.6 ? BOW_AIM : BOW_IDLE);
@@ -356,12 +438,12 @@ export class ViewModel {
   }
   private loopClip(s: ViewState): void {
     if (this.hold > 0 || s.swing.busy) return;
-    this.arms!.play(s.guardUp ? 'Block' : s.running && !s.bare ? 'Run' : 'Idle', { fade: s.guardUp ? 0.07 : 0.18 });
+    this.arms!.play(s.guardUp ? 'Block' : s.running && !this.bare ? 'Run' : 'Idle', { fade: s.guardUp ? 0.07 : 0.18 });
   }
   private placeFallback(s: ViewState): void {
     const f = this.fallback!;
-    f.place(0, s.bare ? this.fists[1].position : this.right.p);
-    if (s.bare) hand.copy(this.fists[0].position);
+    f.place(0, this.bare ? this.fists[1].position : this.right.p);
+    if (this.bare) hand.copy(this.fists[0].position);
     else if (this.hero === 'oric') hand.set(0, HAFT_GRIP, 0).applyQuaternion(this.right.q).add(this.right.p); else hand.copy(this.left.p);
     f.place(1, hand);
   }
