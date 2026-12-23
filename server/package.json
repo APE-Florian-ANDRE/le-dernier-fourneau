@@ -1,0 +1,10 @@
+{
+  "name": "le-dernier-fourneau-serveur",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "description": "Serveur de rencontre des duels en ligne",
+  "engines": { "node": ">=22.6" },
+  "scripts": { "start": "node --disable-warning=ExperimentalWarning --experimental-strip-types source/index.ts" },
+  "dependencies": { "ws": "^8.18.0" }
+}
