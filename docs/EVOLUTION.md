@@ -22,7 +22,7 @@ Le jeu a un combat validé, un village, une arène et une version Mac et Windows
 | Village | 4 personnages, quêtes, coffres, équipement | Un village qui change avec les victoires |
 | Arène | 6 champions, entraînement, duel par code | Serveur hébergé, classement, tournoi |
 | Accès | Couleurs contrastées, sang, secousses, balancement, manette, touches au choix | Anglais |
-| Technique | 656 tests, bancs de mesure, applications, essai automatique | Signature, mises à jour |
+| Technique | 658 tests, bancs de mesure, applications, essai automatique | Signature, mises à jour |
 
 ## Ce qui ne change pas
 
@@ -117,7 +117,7 @@ Chacune est de taille P et peut se glisser entre deux chantiers.
 | Sujet | Action | Quand |
 |---|---|---|
 | Fluidité | GTX 1060 en 1904 × 985 : 144 images par seconde, plafond de l'écran, nuits 1 et 5. Reste à fixer une machine plus modeste | 1.1 |
-| À-coups | **Fait** : première image de la nuit, de 175 à 27 ms. Sous Windows, la matière de l'arme coûtait 208 ms en pleine nuit : corrigé. Reste, surtout au tout premier lancement, l'interface affichée pour la première fois (70 à 250 ms) | 1.1 |
+| À-coups | **Fait** : première image de la nuit, de 175 à 27 ms. Sous Windows, la matière de l'arme coûtait 208 ms en pleine nuit : corrigé. L'interface affichée pour la première fois coûtait 70 à 250 ms : elle est désormais dessinée une fois pendant le chargement, effet à mesurer sur le PC Windows | 1.1 |
 | Équilibre | Garder les bancs, mais trancher avec des joueurs | Toujours |
 | Taille du code | Environ 21 600 lignes : pas de nouveau lieu sans partager le code des nuits | 1.2 |
 | Signature | Certificats Apple et Windows, payants, avant toute diffusion large | Avant la page publique |

@@ -185,6 +185,7 @@ export class Game implements GameHost {
         // Une image de plus pour que l'écran de chargement s'affiche avant le travail lourd.
         await new Promise((r) => { setTimeout(r, 60); });
         await this.places.load(mode, (k) => this.ui.setLoading(k));
+        if (id !== 'village') await this.ui.rehearse?.();
       }
       break;
     } catch (e) {

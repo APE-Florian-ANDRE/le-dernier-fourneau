@@ -31,7 +31,7 @@
  * L'interface émet 'ui:hover' et 'ui:click'. Elle n'émet ni 'gold:spent' ni 'chest:open' : c'est à la progression de le faire.
  * RunState.cooldown01 : 1 = vient de tirer, 0 = prêt. wave:start.index : l'affichage part du premier index reçu dans la nuit.
  */
-import type { Ctx, GameActions, LevelId, Progress, Screen } from '../core/types';
+import type { Card, Ctx, GameActions, LevelId, Progress, Screen } from '../core/types';
 import type { GameUi } from '../modes/mode';
 import { type ScreenEnv, type ScreenView, isObj } from './data';
 import { canFullscreen, fullscreen } from './desktop';
@@ -42,6 +42,7 @@ import { Hud } from './hud';
 import { Loading, warmScenery } from './loading';
 import { nightName, VIGIL } from './names';
 import { loadScreens, SCREENS } from './registry';
+import { dummy, rehearse } from './rehearse';
 import { Rounds } from './rounds';
 import { brokenScreen } from './screens/broken';
 import type { LaunchData } from './screens/launch';
@@ -65,6 +66,9 @@ const THIN: ReadonlySet<Screen> = new Set<Screen>(['play', 'cards', 'dialog', 'a
 const SEEN_KEY = 'fourneau.lance';
 const seen = (): boolean => { try { const s = window.sessionStorage, old = s.getItem(SEEN_KEY) !== null; s.setItem(SEEN_KEY, '1'); return old; } catch { return false; } };
 
+/** Une main de cartes pour la répétition : une de chaque sorte. */
+const HAND: readonly Card[] = (['weapon', 'gift', 'unique'] as const).map((kind) => ({ kind, id: 'souffle' as Card['id'], name: 'Carte', text: 'Texte', level: 2, lastSlot: true }));
+
 export function createUi(root: HTMLElement, ctx: Ctx, progress: Progress, asked: GameActions): GameUi {
   let screen: Screen = 'title', from: Screen = 'title', view: ScreenView | null = null, lastData: unknown;
   /** La veille ne se quitte pas comme une nuit écrite, ni une nuit déjà tenue comme une nuit en cours. */
@@ -76,6 +80,8 @@ export function createUi(root: HTMLElement, ctx: Ctx, progress: Progress, asked:
   let bound: { place: LevelId; line?: string } | null = null;
   /** Dernière chose du village utilisée ; et : dès le retour au village, ouvrir l'arène. */
   let used: string | null = null, toArena = false;
+  /** L'affichage de combat a déjà été dessiné une fois. */
+  let rehearsed = false;
 
   const aim = (place: LevelId, line?: string): void => { bound = { place, line }; };
   const actions: GameActions = {
@@ -168,6 +174,17 @@ export function createUi(root: HTMLElement, ctx: Ctx, progress: Progress, asked:
 
   const ui: GameUi = {
     callNext: (on) => hud.callNext(on),
+    async rehearse() {
+      if (rehearsed) return;
+      rehearsed = true;
+      try {
+        await loadScreens();
+        const make = SCREENS.cards, cards = 'load' in make ? make.ready : make;
+        // Le mot du guide ne se lit qu'une fois : la répétition ne le consomme pas.
+        const hand = cards?.({ ...env, cardsNote: () => 'Mot du guide' }, HAND).el;
+        await rehearse(root, [dummy(hud.el), ...(hand ? [hand] : [])]);
+      } catch (e) { console.warn('[interface] répétition impossible', e); }
+    },
     get screen() { return screen; },
     show(s, data) {
       if (launch !== 'fini') {
