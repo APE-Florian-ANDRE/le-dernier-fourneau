@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { AssetLibrary } from '../core/assets';
 import { EventBus } from '../core/events';
 import { mulberry32 } from '../core/math';
+import { canon, controls, learn } from '../core/controls';
 import type { Audio, Card, Ctx, Fx, GameActions, HeroId, PlayerSystem, Settings } from '../core/types';
 import { createAudio } from '../audio';
 import type { Director } from '../foes';
@@ -17,6 +18,7 @@ import { createRenderer } from '../world';
 import { FLOW } from './balance';
 import { Overlay, showFailure } from './overlay';
 import { Places } from './places';
+import { Pad } from './pad';
 import { PointerLock } from './pointer';
 import { defaultSettings } from './profile';
 import { createGameProgress, type GameProgress } from './progress';
@@ -30,7 +32,7 @@ export class Game implements GameHost {
   readonly ctx: Ctx;
   readonly progress: GameProgress;
   readonly ui: GameUi;
-  readonly lock: PointerLock;
+  readonly lock: PointerLock; private readonly pad: Pad;
   readonly places: Places;
   readonly overlay: Overlay;
   readonly warp = new TimeWarp();
@@ -81,6 +83,12 @@ export class Game implements GameHost {
     this.ui = createUi(uiRoot, ctx, this.progress, this.actions());
     this.modes = { village: new VillageMode(this) };
     this.listen();
+    this.pad = new Pad({ ctx, playing: () => this.ui.screen === 'play' && !this.busy, pause: () => this.pause(), switched: () => {
+      this.lock.pad = controls.device === 'manette';
+      // De la manette au clavier, en plein jeu : la souris se reprend sur ce même appui.
+      if (!this.lock.pad && this.ui.screen === 'play') this.lock.request();
+      ctx.bus.emit('controls:changed', {});
+    } });
   }
 
   async boot(): Promise<void> {
@@ -257,11 +265,14 @@ export class Game implements GameHost {
     addEventListener('pagehide', () => { if (!this.mode?.settle?.(true)) this.progress.save(); });
     addEventListener('keydown', (e) => {
       this.audio.unlock();
+      if (e.isTrusted) {
+        if (learn(e.code, e.key)) b.emit('controls:changed', {});
+      }
       // Avec la souris capturée, Échap est avalée par le navigateur et la perte de capture met en pause.
       if (e.defaultPrevented || e.repeat) return;
       const s = this.ui.screen;
       if (e.code === 'Escape') { if (s === 'journal' || s === 'gear') this.closePanel(); else this.pause(); }
-      else if (!this.busy && !e.ctrlKey && !e.metaKey && !e.altKey) this.mode?.key?.(e.code);
+      else if (!this.busy && !e.ctrlKey && !e.metaKey && !e.altKey) this.mode?.key?.(canon(this.ctx.settings.keys, e.code));
     });
     addEventListener('pointerdown', () => this.audio.unlock());
     this.gfx.renderer.domElement.addEventListener('webglcontextlost', (e: Event) => { e.preventDefault(); this.pause(); });
@@ -272,6 +283,7 @@ export class Game implements GameHost {
     requestAnimationFrame(this.frame);
     const real = Math.min(FLOW.maxFrame, Math.max(0, (now - this.last) / 1000));
     this.last = now;
+    this.pad.poll(real);
     this.advance(real, false);
     if (this.places.id) this.gfx.render(this.ctx.scene, this.ctx.camera, real);
   };

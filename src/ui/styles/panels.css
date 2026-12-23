@@ -136,6 +136,10 @@
 .lf .tog span { width: 2rem; }
 .lf .cmds > div { display: grid; grid-template-columns: 10.6rem 1fr; align-items: baseline; gap: .9rem; padding: .36rem 0; border-top: 1px solid var(--rule); }
 .lf .cmds dt { display: flex; flex-wrap: wrap; gap: .25rem; }
+.lf .bind { min-width: 5.2rem; padding: .16rem .4rem; text-align: right; }
+.lf .bind:hover, .lf .bind.on { background: var(--paper-hi); }
+.lf .bind.on kbd { color: var(--oxide); }
+.lf .bind-note { min-height: 1.5rem; margin: .4rem 0; font-style: italic; color: var(--ink-2); }
 
 /* Dialogue : bande au bas de l'écran, le villageois reste visible. */
 .lf .talk { display: grid; align-items: end; justify-items: center; padding: 2rem; background: linear-gradient(transparent 45%, rgb(13 10 8 / .6)); }

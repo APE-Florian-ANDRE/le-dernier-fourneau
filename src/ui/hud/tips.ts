@@ -1,4 +1,5 @@
 /** Conseils sur les gestes tardifs : chacun paraît une seule fois, quand l’occasion se présente. Sans DOM. */
+import { hint } from '../../core/controls';
 import type { Ctx } from '../../core/types';
 
 export type TipId = 'achever' | 'bourrade' | 'instant' | 'elan';
@@ -33,10 +34,10 @@ export class Tips {
     this.quiet = 4; this.blocks = this.dodges = this.tier = this.poll = 0;
     if (fresh && this.seen.size) { this.seen.clear(); this.save(); }
   }
-  text(id: TipId, swap: boolean): string {
+  text(id: TipId): string {
     switch (id) {
       case 'achever': return 'Un Sourd affaibli qui chancelle porte la marque « Achever ». Frappez-le : vous reprenez vie et souffle.';
-      case 'bourrade': return `Garde levée, un ${swap ? 'clic droit' : 'clic gauche'} donne une bourrade : les plus légers reculent et chancellent. Juste après une parade ou une esquive parfaite, ce clic riposte, même garde levée.`;
+      case 'bourrade': return `Garde levée, ${hint('frapper').replace('Clic', 'un clic')} donne une bourrade : les plus légers reculent et chancellent. Juste après une parade ou une esquive parfaite, le même geste riposte, même garde levée.`;
       case 'instant': return 'Esquivez au tout dernier instant : l’endurance revient et la riposte s’ouvre.';
       case 'elan': return 'Votre élan monte à chaque coup porté et renforce les suivants. Une blessure l’entame, quatre secondes sans frapper le brisent. Il attend pendant le répit.';
     }

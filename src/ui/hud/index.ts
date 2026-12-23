@@ -1,7 +1,7 @@
 /** HUD en jeu. Ne reçoit jamais la souris (pointer-events: none dans hud.css). */
 import { modsOf } from '../../core/mods';
 import type { Ctx, EliteId, LevelId, NpcId, Progress } from '../../core/types';
-import { FlagCell, h, key, TextCell } from '../dom';
+import { act, FlagCell, h, TextCell } from '../dom';
 import { ComboGauge } from './combo';
 import { DuelBar } from './duel';
 import { DamageNumbers } from './numbers';
@@ -51,7 +51,7 @@ export class Hud {
     this.errands = new Errands(ctx, progress); this.call = new CallHint(ctx); this.duel = new DuelBar(ctx, ping);
     const w = h('strong', null), f = h('span', null), pt = h('span', null);
     this.wave = new TextCell(w); this.foes = new TextCell(f); this.promptText = new TextCell(pt);
-    this.prompt = h('div', { class: 'prompt' }, key('E'), pt);
+    this.prompt = h('div', { class: 'prompt' }, act('action'), pt);
     this.promptOn = new FlagCell(this.prompt, 'on');
     this.el = h('div', { class: 'hud', 'aria-hidden': 'true' },
       this.vitals.edge, this.marks.el, this.numbers.el, this.arrows.el, this.chevrons.el, this.reticle.el,

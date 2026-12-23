@@ -1,9 +1,10 @@
 /** Guide de la première nuit, et du premier duel contre l’ordinateur : bulles non bloquantes, une à la fois, validées par le geste lui-même. */
+import { fill, hint } from '../../core/controls';
 import type { Ctx, Progress } from '../../core/types';
 import { FlagCell, h } from '../dom';
 import { type TipId, Tips } from './tips';
 
-interface Step { text: (sifa: boolean, swap: boolean, duel: boolean) => string; done: () => boolean }
+interface Step { text: (sifa: boolean, duel: boolean) => string; done: () => boolean }
 /** Une étape ignorée laisse la place à la suivante après ce délai ; une étape réussie reste brièvement cochée. */
 const PATIENCE = 26, PRAISE = 0.9, MIN_SHOWN = 1.4, RESPITE_SHOWN = 7;
 
@@ -28,20 +29,20 @@ export class Guide {
   private tips: Tips; private tip: TipId | null = null;
 
   private steps: Step[] = [
-    { text: () => 'Déplacez-vous avec Z Q S D (W A S D en QWERTY). Maj pour courir.', done: () => this.walked > 5 },
+    { text: () => fill('Déplacez-vous avec {{avant} {gauche} {arriere} {droite}|le stick gauche}. {courir} pour courir.'), done: () => this.walked > 5 },
     {
-      text: (s, w) => (s ? `Maintenez le ${hit(w)} pour bander l’arc, relâchez pour tirer.` : `${cap(hit(w))} pour frapper. Donnez un mouvement de souris : le coup part dans ce sens.`),
+      text: (s) => (s ? `Maintenez ${the(hand('frapper'))} pour bander l’arc, relâchez pour tirer.` : `${cap(hand('frapper'))} pour frapper. ${fill('{Donnez un mouvement de souris|Poussez le stick droit}')} : le coup part dans ce sens.`),
       done: () => this.arrows >= 2 || (this.swings >= 3 && this.dirs.size >= 2),
     },
     {
-      text: (s, w, d) => (s ? `F pour un estoc de dague, ${d ? 'au contact' : 'quand ils sont au contact'}.` : `Maintenez le ${hit(w)} : les coups s’enchaînent tant que l’endurance suit.`),
+      text: (s, d) => (s ? `${hint('estoc')} pour un estoc de dague, ${d ? 'au contact' : 'quand ils sont au contact'}.` : `Maintenez ${the(hand('frapper'))} : les coups s’enchaînent tant que l’endurance suit.`),
       done: () => this.chained || this.thrust,
     },
     {
-      text: (_s, w) => `Maintenez le ${hit(!w)} pour garder, du côté où le coup arrive. Levée juste avant l’impact, la garde devient une parade.`,
+      text: () => `Maintenez ${the(hand('garder'))} pour garder, du côté où le coup arrive. Levée juste avant l’impact, la garde devient une parade.`,
       done: () => this.stopped || this.guards >= 4,
     },
-    { text: (_s, _w, d) => `Espace pour esquiver de côté. ${d ? 'Un coup lourd s’évite mieux qu’il ne se garde.' : 'C’est la seule réponse aux zones rouges au sol.'}`, done: () => this.dodged },
+    { text: (_s, d) => `${hint('esquive')} pour esquiver de côté. ${d ? 'Un coup lourd s’évite mieux qu’il ne se garde.' : 'C’est la seule réponse aux zones rouges au sol.'}`, done: () => this.dodged },
   ];
 
   constructor(private ctx: Ctx, private progress: Progress) {
@@ -53,6 +54,7 @@ export class Guide {
     window.addEventListener('resize', () => this.measure());
     const b = ctx.bus;
     b.on('night:start', () => this.start());
+    b.on('controls:changed', () => { this.tip = null; if (this.running && this.praise <= 0) this.write(); });
     b.on('duel:start', (e) => this.meet(e.mode !== 'ligne'));
     b.on('duel:go', () => { this.fight = true; });
     b.on('duel:round', () => { this.fight = false; });
@@ -108,7 +110,7 @@ export class Guide {
   }
   private write(): void {
     const s = this.steps[this.step];
-    if (s) this.put(s.text(this.ctx.stats().hero === 'sifa', this.ctx.settings.swapMouse, this.duel));
+    if (s) this.put(s.text(this.ctx.stats().hero === 'sifa', this.duel));
   }
   private put(text: string): void { this.body.textContent = text; this.measure(); }
   private show(on: boolean): void { this.shown = on; this.on.set(on); }
@@ -126,7 +128,7 @@ export class Guide {
     this.tips.update(dt, !busy);
     if (busy) { this.tip = null; return; }
     const t = this.tips.current;
-    if (t !== this.tip) { this.tip = t; if (t) this.put(this.tips.text(t, this.ctx.settings.swapMouse)); }
+    if (t !== this.tip) { this.tip = t; if (t) this.put(this.tips.text(t)); }
     this.show(!!t);
     if (t) this.ok.set(this.tips.ok);
   }
@@ -160,5 +162,7 @@ export class Guide {
     return true;
   }
 }
-const hit = (swap: boolean): string => (swap ? 'clic droit' : 'clic gauche');
+/** « le clic gauche », mais « RT ». */
+const the = (name: string): string => (name.startsWith('clic') ? `le ${name}` : name);
+const hand = (id: 'frapper' | 'garder'): string => { const n = hint(id); return n.startsWith('Clic') ? n.toLowerCase() : n; };
 const cap = (s: string): string => s.charAt(0).toUpperCase() + s.slice(1);

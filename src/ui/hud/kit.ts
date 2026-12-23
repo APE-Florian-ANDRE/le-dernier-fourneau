@@ -1,6 +1,6 @@
 /** Arsenal (4 armes, 4 dons) avec recharges, et compétence du héros. */
 import type { Ctx, Progress } from '../../core/types';
-import { burst, FlagCell, h, key, ScaleCell, TextCell } from '../dom';
+import { act, burst, FlagCell, h, ScaleCell, TextCell } from '../dom';
 import { icon, type IconId } from '../icons';
 import { skillName } from '../names';
 
@@ -38,7 +38,7 @@ export class Kit {
 
   constructor(private ctx: Ctx, private progress: Progress) {
     const v = h('i', { class: 'veil-i' }), t = h('span', { class: 'skill-t' }), n = h('span', { class: 'skill-n' });
-    this.skillEl = h('div', { class: 'skill' }, h('div', { class: 'slot s' }, this.skillArt, v, t), h('div', { class: 'skill-k' }, key('E'), n));
+    this.skillEl = h('div', { class: 'skill' }, h('div', { class: 'slot s' }, this.skillArt, v, t), h('div', { class: 'skill-k' }, act('action'), n));
     this.el = h('div', { class: 'kit' },
       h('div', { class: 'kit-c' }, h('div', { class: 'kit-r gifts' }, ...this.gifts.map((s) => s.el)), h('div', { class: 'kit-r' }, ...this.weapons.map((s) => s.el))),
       this.skillEl);

@@ -48,6 +48,10 @@ body { margin: 0; overflow: hidden; background: radial-gradient(90% 70% at 78% 1
 .lf :focus { outline: none; }
 .lf :focus-visible { outline: .2rem solid var(--melt-0); outline-offset: .2rem; }
 .lf .page :focus-visible { outline-color: var(--oxide); }
+/* À la manette, le navigateur ne montre pas toujours le choix en cours ; et les touches du clavier s'effacent. */
+.lf.pad .host :focus { outline: .2rem solid var(--melt-0); outline-offset: .2rem; }
+.lf.pad .page :focus { outline-color: var(--oxide); }
+.lf.pad kbd:not([data-act]):not([data-touche]):not(.cmds kbd):not(.bind kbd) { display: none; }
 
 /* Boutons de fonte (sur fond sombre) */
 .lf .iron {

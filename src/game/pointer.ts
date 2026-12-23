@@ -5,6 +5,8 @@ const MAX_REFUSALS = 3;
 export class PointerLock {
   /** Jouer sans capture : outils de développement, ou navigateur qui la refuse toujours. */
   ignored = false;
+  /** La manette est en main : le regard ne dépend plus de la souris. */
+  pad = false;
   private wanted = false;
   private lostAt = -Infinity;
   private refusals = 0;
@@ -26,11 +28,12 @@ export class PointerLock {
   }
 
   get held(): boolean { return document.pointerLockElement === this.el; }
-  get ready(): boolean { return this.ignored || this.held; }
+  get ready(): boolean { return this.ignored || this.pad || this.held; }
 
   /** À appeler depuis un geste du joueur. */
   request(): void {
-    if (this.ignored) return;
+    // Sans clic ni touche, le navigateur refuserait ; ces refus finiraient par couper la capture pour de bon.
+    if (this.ignored || this.pad) return;
     this.wanted = true;
     if (this.held || this.pending) return;
     window.clearTimeout(this.timer);

@@ -1,14 +1,16 @@
+import { controls } from '../../core/controls';
 import type { Settings } from '../../core/types';
 import type { ScreenEnv, ScreenView } from '../data';
 import { digit } from '../data';
 import { canFullscreen, fullscreen } from '../desktop';
 import { h, key } from '../dom';
 import { nameField, serverField } from '../field';
+import { KeyTable, padList } from '../keys';
 import { commands } from '../names';
 import { saveBox } from '../savebox';
 
-type NumKey = 'volume' | 'music' | 'sensitivity' | 'fov';
-type BoolKey = 'damageNumbers' | 'safeColors' | 'swapMouse' | 'sway';
+type NumKey = 'volume' | 'music' | 'sensitivity' | 'fov' | 'padLook';
+type BoolKey = 'damageNumbers' | 'safeColors' | 'swapMouse' | 'sway' | 'padInvert' | 'rumble';
 
 export function settingsScreen(env: ScreenEnv): ScreenView {
   const s = env.ctx.settings;
@@ -46,13 +48,15 @@ export function settingsScreen(env: ScreenEnv): ScreenView {
   };
   const pct = (v: number) => `${Math.round(v * 100)} %`;
   const cmds = h('dl', { class: 'cmds' });
-  const fillCmds = (swap: boolean) => cmds.replaceChildren(...commands(swap).map((c) => h('div', null, h('dt', null, ...c.keys.map(key)), h('dd', null, c.what))));
-  fillCmds(s.swapMouse);
+  const fillCmds = () => cmds.replaceChildren(...commands().map((c) => h('div', null, h('dt', null, ...c.keys.map(key)), h('dd', null, c.what))));
+  fillCmds();
   const back = h('button', { class: 'ink strong', type: 'button', onclick: () => env.back() }, 'Retour', key('Échap'));
   const id = `opt${uid++}`, full = canFullscreen() && row('Plein écran', window.bureau ? 'Aussi par la touche F11' : null, h('button', { class: 'ink', type: 'button', 'aria-labelledby': id, onclick: fullscreen }, 'Basculer'), id);
-  const pages = [h('div', { class: 'opts' }), h('div', { class: 'opts', hidden: true })];
-  const tabs = ['Jeu et commandes', 'Arène et sauvegarde'].map((t, i) => h('button', { type: 'button', role: 'tab', 'aria-selected': String(!i), onclick: () => turn(i) }, key(String(i + 1)), t));
-  const turn = (n: number): void => { pages.forEach((p, i) => { p.hidden = i !== n; }); tabs.forEach((t, i) => t.setAttribute('aria-selected', String(i === n))); };
+  const table = new KeyTable(env), pad = h('div', null);
+  let device = `${controls.device}${controls.brand}`;
+  const pages = [h('div', { class: 'opts' }), h('div', { class: 'opts', hidden: true }), h('div', { class: 'opts', hidden: true })];
+  const tabs = ['Jeu et commandes', 'Arène et sauvegarde', 'Touches et manette'].map((t, i) => h('button', { type: 'button', role: 'tab', 'aria-selected': String(!i), onclick: () => turn(i) }, key(String(i + 1)), t));
+  const turn = (n: number): void => { table.stop(); if (n === 0) fillCmds(); pages.forEach((p, i) => { p.hidden = i !== n; }); tabs.forEach((t, i) => t.setAttribute('aria-selected', String(i === n))); };
   const el = h('section', { class: 'scr ledger', 'aria-label': 'Réglages' },
     h('div', { class: 'page wide' },
       h('header', { class: 'page-h split' }, h('h1', null, 'Réglages'), h('div', { class: 'tabs', role: 'tablist' }, ...tabs)),
@@ -79,7 +83,16 @@ export function settingsScreen(env: ScreenEnv): ScreenView {
   pages[1]!.append(
     h('div', null, h('h2', null, 'Arène en ligne'), nameField(env).el, serverField(env).el),
     h('div', null, h('h2', null, 'Sauvegarde'), saveBox(env)));
-  return { el, focus: back, onKey(code) {
+  const speed = (v: number): string => `× ${v.toFixed(2).replace('.', ',')}`, list = h('div', null, padList());
+  pad.append(h('h2', null, 'Manette'),
+    slider('Vitesse du regard', 'padLook', 0.3, 2.5, 0.05, speed),
+    toggle('Inverser haut et bas', 'Stick vers le haut, regard vers le bas', 'padInvert'),
+    toggle('Vibrations', 'Aux impacts et aux blessures', 'rumble'), list);
+  pages[2]!.append(table.el, pad);
+  return { el, focus: back, update() {
+    const now = `${controls.device}${controls.brand}`; if (now === device) return;
+    device = now; fillCmds(); list.replaceChildren(padList());
+  }, onKey(code) {
     if (code === 'Escape') { env.back(); return true; }
     const n = digit(code);
     if (n >= 0 && n < pages.length) { turn(n); return true; }
