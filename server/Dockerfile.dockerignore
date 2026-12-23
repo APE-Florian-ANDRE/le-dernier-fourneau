@@ -1,0 +1,6 @@
+*
+!server/package.json
+!server/package-lock.json
+!server/source
+!src/core/duel.ts
+!src/net/verify.ts
