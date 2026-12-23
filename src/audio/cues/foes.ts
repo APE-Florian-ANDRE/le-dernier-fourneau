@@ -1,5 +1,5 @@
 /** Sons des Sourds : voix sous le masque, armes, pas, contacts, mort. */
-import type { Foe, FoeKind } from '../../core/types';
+import type { Foe, FoeKind, HeroId } from '../../core/types';
 import type { SoundName } from '../bank';
 import { playerOrNull, type Kit } from './kit';
 
@@ -12,6 +12,8 @@ const BODY: Record<FoeKind, Body> = {
   enclume: { voice: 0.72, gain: 1.2, step: 'pas_lourd', stride: 1.25, stepGain: 0.8, whoosh: 'whoosh_marteau', whooshRate: 0.75 },
   sonneur: { voice: 0.58, gain: 1.45, step: 'pas_lourd', stride: 1.4, stepGain: 1.25, whoosh: 'whoosh_marteau', whooshRate: 0.7 },
 };
+/** Hauteur de voix des duellistes. */
+const THROAT: Record<HeroId, number> = { brenna: 1.22, oric: 0.84, sifa: 1.36 };
 interface Gait { x: number; z: number; run: number }
 
 export function foeCues(k: Kit): { update(dt: number): void; dispose(): void } {
@@ -20,7 +22,11 @@ export function foeCues(k: Kit): { update(dt: number): void; dispose(): void } {
   const mouth = { x: 0, y: 0, z: 0 };
   /** Point réutilisé : la lecture copie aussitôt les coordonnées. */
   const at = (f: Foe, h: number) => { mouth.x = f.position.x; mouth.y = f.position.y + f.height * h; mouth.z = f.position.z; return mouth; };
+  /** Arène : un humain, sans masque ni voix de Sourd. */
+  const human = (f: Foe): HeroId | undefined => (f as Foe & { duelist?: HeroId }).duelist;
   const cry = (f: Foe, n: SoundName, gain = 1, prio = 2, gap = 0.1) => {
+    const who = human(f);
+    if (who) { voices.play(n === 'sourd_mort' ? 'agonie' : 'douleur', { at: at(f, 0.9), rate: THROAT[who], prio: 3, gap: 0.12, spread: 0.05, send: 0.5 }); return; }
     const b = BODY[f.kind];
     // Hauteur propre à l'individu : chaque Sourd garde sa voix.
     const own = 1 + ((f.id * 37) % 17 - 8) / 90;
@@ -49,7 +55,7 @@ export function foeCues(k: Kit): { update(dt: number): void; dispose(): void } {
     // Le sifflement précède l'impact : c'est lui qui donne le tempo de la parade.
     const wide = kind === 'spin' || kind === 'slam';
     later.add(Math.max(0, time - (wide ? 0.3 : 0.17)), foe.id, () => {
-      if (foe.alive) voices.play(b.whoosh, { at: at(foe, 0.7), rate: b.whooshRate * (wide ? 0.8 : 1), gain: wide ? 2 : 1.5, prio: 3, max: 5, send: 0.3 });
+      if (foe.alive) voices.play(human(foe) === 'oric' ? 'whoosh_marteau' : b.whoosh, { at: at(foe, 0.7), rate: b.whooshRate * (wide ? 0.8 : 1), gain: wide ? 2 : 1.5, prio: 3, max: 5, send: 0.3 });
     });
   }));
   off.push(bus.on('telegraph:cancel', ({ ownerId }) => later.cancel(ownerId)));
@@ -69,6 +75,7 @@ export function foeCues(k: Kit): { update(dt: number): void; dispose(): void } {
     // Le bois du fer dans la main : une couche proche et sèche, sans position.
     if (heavy) voices.play('manche', { gain: 0.35, prio: 2, send: 0.1 });
     if (foe.kind === 'sonneur') voices.play('cloche_choc', { at: at(foe, 0.95), gain: voices.range(0.6, 1), prio: 3, gap: 0.15, send: 0.7 });
+    else if (human(foe)) { if (!e.killed) cry(foe, 'sourd_douleur'); }
     else if (foe.kind !== 'fouisseur' && (foe.kind === 'enclume' || e.dir === 'down' || voices.chance(0.3))) voices.play('fonte', { at: point, gain: foe.kind === 'enclume' ? 1.2 : 0.75, rate: foe.kind === 'enclume' ? 0.7 : 1, prio: 2 });
     if (e.crit) voices.play('acier', { at: point, gain: 0.55, rate: 1.15, prio: 3 });
     if (e.killed) { voices.play('fatal', { at: point, prio: 4, delay: 0.015, gain: 1.1, gap: 0.02 }); mix.duck(0.62, 0.12, 0.4); }

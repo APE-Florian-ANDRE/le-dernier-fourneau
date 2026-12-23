@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import type { Audio, Ctx } from '../core/types';
 import { Ambience } from './ambience';
 import { Bank } from './bank';
+import { duelCues } from './cues/duel';
 import { foeCues } from './cues/foes';
 import { heroCues } from './cues/hero';
 import { Later, playerOrNull } from './cues/kit';
@@ -32,7 +33,7 @@ export function createAudio(ctx: Ctx): Audio {
     };
     const music = new Conductor(mix, bank);
     music.setMood(mood);
-    return { ac, mix, voices, later, ambience: new Ambience(mix, bank, voices), music, cues: [heroCues(kit), foeCues(kit), worldCues(kit)] };
+    return { ac, mix, voices, later, ambience: new Ambience(mix, bank, voices), music, cues: [heroCues(kit), foeCues(kit), worldCues(kit), duelCues(kit)] };
   };
   const wake = () => {
     if (!rig || document.hidden) return;

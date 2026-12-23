@@ -11,6 +11,9 @@ import { ScreenEdges } from './screen';
 import { Telegraphs } from './telegraph';
 import { WeaponFx } from './weapon';
 
+/** Variante d'une pièce unique, posée par l'arsenal à côté du contrat. */
+const modeOf = (e: GameEvents['arsenal:fire'] & { mode?: string }): string | undefined => e.mode;
+
 export function createFx(ctx: Ctx): Fx & { dispose(): void } {
   const kit = new FxKit(ctx), blood = new Blood(kit), impacts = new Impacts(kit), fires = new Fires(kit);
   const weapon = new WeaponFx(kit, blood), edges = new ScreenEdges(kit);
@@ -30,6 +33,8 @@ export function createFx(ctx: Ctx): Fx & { dispose(): void } {
     if (!best) return;
     tele.drop(best.ownerId); disarm(best.ownerId);
   };
+
+  const rival = (): Foe | null => ctx.foes().list[0] ?? null;
 
   const off = [
     bus.on('foe:hit', (e) => {
@@ -90,8 +95,14 @@ export function createFx(ctx: Ctx): Fx & { dispose(): void } {
     bus.on('projectile', (e) => fires.track(e)),
     bus.on('arsenal:fire', (e) => {
       if (e.id === 'braseros') fires.open(e.at, e.radius, e.duration);
-      else if (e.id === 'chaines') fires.chains(e.radius, e.duration);
-      else if (e.id === 'cor_de_brume') impacts.horn(e.at, e.radius);
+      else if (e.id === 'chaines') { fires.chains(e.radius, e.duration); if (modeOf(e) === 'forge') impacts.ring(e.at, e.radius); }
+      else if (e.id === 'cor_de_brume') { if (modeOf(e) === 'aspire') impacts.inhale(e.at, e.radius, e.duration); else impacts.horn(e.at, e.radius); }
+    }),
+    // Arène : le fer salue le départ, les braises saluent qui l'emporte. Rien à hauteur d'yeux, rien sur la caméra.
+    bus.on('duel:go', () => { impacts.ring(ctx.player().position, 1.6); const f = rival(); if (f) impacts.ring(f.position, 1.6); }),
+    bus.on('duel:end', (e) => {
+      if (e.winner === 'me') { if (e.final) impacts.levelUp(); else impacts.ring(ctx.player().position, 2.2); return; }
+      const f = e.winner && rival(); if (f) { over.copy(f.position); over.y += 0.2; impacts.sparks(over, 0, 1, 0, e.final ? 44 : 20, 4.5); }
     }),
     bus.on('pickup', (e) => impacts.pickup(e)),
     bus.on('level:up', () => impacts.levelUp()),

@@ -2,11 +2,12 @@
 import { mulberry32 } from '../core/math';
 import { BELLS } from './sfx/bells';
 import { BODY } from './sfx/body';
+import { PIT } from './sfx/pit';
 import type { Recipe } from './sfx/recipe';
 import { STEEL } from './sfx/steel';
 import { TONES } from './sfx/tones';
 
-const ALL = { ...STEEL, ...BODY, ...BELLS, ...TONES };
+const ALL = { ...STEEL, ...BODY, ...BELLS, ...PIT, ...TONES };
 export type SoundName = keyof typeof ALL;
 const NAMES = Object.keys(ALL) as SoundName[];
 const recipe = (n: SoundName): Recipe => ALL[n];

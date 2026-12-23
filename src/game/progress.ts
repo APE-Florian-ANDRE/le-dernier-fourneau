@@ -5,9 +5,10 @@ import { BANISHES, ELITE_GOLD, GOLD_BY_KIND, HERO_BASE, NIGHT_COUNT, REROLLS, ni
 import { computeMods, isOath, nightShards, oathRank, oathViews, VIGIL, VIGIL_PAYS, vigilGold, vigilShards } from './challenge';
 import { QuestBook } from './quests';
 import { applyCard, drawCards, readyUniques, RECIPES, type CardKey } from './cards';
-import { chestCost, DUPLICATE_GOLD, DUPLICATE_SHARDS, EVENT_COST, EVENT_DISCOUNT, EVENT_IDS, EVENTS, gearById, gearLevel, gearViews, levelCost, rollGear, setCount, setViews, shopItems, sumBonus, SURGE, type Gear } from './economy';
+import { bonusText, chestCost, DUPLICATE_GOLD, DUPLICATE_SHARDS, EVENT_COST, EVENT_DISCOUNT, EVENT_IDS, EVENTS, gearById, gearLevel, gearScale, gearViews, levelCost, REFORGE_COST, reforgeable, rollGear, setCount, setViews, shopItems, sumBonus, SURGE, type Gear } from './economy';
 import { BOONS, CONTRACTS, DOOR_GIFT, doorLine, edgeBoon, giftDoor, MARBLES, posted, type BoonId, type ContractId } from './errands';
 import { browserStore, defaultProfile, defaultVillage, loadSave, writeSave, type Store, type VillageMemory } from './profile';
+import { claimReceipt, dropReceipt, keepReceipt } from './receipt';
 import { defeatHint, NightWatch } from './report';
 import { arsenalPower, computeStats, type StatsInput, type Surge } from './stats';
 
@@ -69,6 +70,8 @@ export class ProgressImpl implements GameProgress {
   private lent = false;
   /** La dernière nuit a compté : entrer puis abandonner ne fait pas tourner le village. */
   private counted = true;
+  /** Veille en cours, reconnue à sa première vague ; et veille interrompue, payée au chargement mais pas encore dite. */
+  private vigilId = 0; private owed: { gold: number; shards: number } | null = null;
   private boons: BoonId[] = [];
   /** Préparatifs de la nuit qu'on vient de perdre, pour la retenter aussitôt. Jamais sauvegardés. */
   private lost: { boons: BoonId[]; blessed: boolean } | null = null;
@@ -97,7 +100,10 @@ export class ProgressImpl implements GameProgress {
     this.hero = s.profile.hero;
     this.watch = new NightWatch(ctx.bus);
     this.book = new QuestBook(ctx.bus, this.profile, () => this.inRun);
+    this.owed = this.redeem();
     this.off.push(
+      ctx.bus.on('wave:start', (e) => { if (this.inRun && e.total <= 0) this.vigilId ||= Date.now(); }),
+      ctx.bus.on('wave:end', () => this.noteVigil()),
       ctx.bus.on('foe:death', (e) => this.onKill(e.foe)),
       ctx.bus.on('player:skill', () => this.ignite()),
       ctx.bus.on('player:perfect', () => this.quicken()),
@@ -143,7 +149,7 @@ export class ProgressImpl implements GameProgress {
     const before = p.best[night];
     const record = this.inRun && (vigil ? l.waves > p.bestVigil : won && (before === undefined || r.time < before));
     const report: NightOutcome = { won, night, time: r.time, kills: r.kills, level: r.level, gold: r.gold, record };
-    if (!won) report.hint = defeatHint(l, r);
+    if (!won) report.hint = defeatHint(l, r, night);
     if (this.inRun) {
       const died = !won && !this.ctx.player().alive, shut = OPENINGS.filter((w) => !this.unlocked(w));
       report.bestCombo = l.combo; report.executions = l.executions;
@@ -183,6 +189,7 @@ export class ProgressImpl implements GameProgress {
     this.arsenal?.clear();
     this.recompute();
     this.save();
+    if (this.vigilId) { dropReceipt(this.store); this.vigilId = 0; }
     return report;
   }
 
@@ -304,13 +311,15 @@ export class ProgressImpl implements GameProgress {
     return true;
   }
 
-  chestPrice(): number { return this.village.freeChests > 0 ? 0 : chestCost(this.profile.gear.length, this.discount()); }
+  chestPrice(): number { return this.village.freeChests > 0 ? 0 : reforgeable(this.profile).length ? Math.round((REFORGE_COST * (1 - this.discount())) / 5) * 5 : chestCost(this.profile.gear.length, this.discount()); }
 
   openChest(): ChestLoot | null {
     const price = this.chestPrice();
     if (this.profile.gold < price) return null;
     if (this.village.freeChests > 0) this.village.freeChests--;
     else { this.profile.gold -= price; this.ctx.bus.emit('gold:spent', { amount: price }); }
+    const old = reforgeable(this.profile);
+    if (old.length) return this.reforge(old[Math.floor(this.ctx.rng() * old.length)] as Gear);
     const g = rollGear(this.ctx.rng, this.profile.gear);
     const loot: ChestLoot = { id: g.id, name: g.name, text: g.text, rarity: g.rarity, slot: g.slot };
     const back = this.receive(g);
@@ -321,6 +330,14 @@ export class ProgressImpl implements GameProgress {
     this.recompute(); this.save();
     this.ctx.bus.emit('chest:open', { rarity: g.rarity });
     return loot;
+  }
+
+  /** Plus rien à trouver : le coffre rend une de vos pièces, un niveau plus haut. */
+  private reforge(g: Gear): ChestLoot {
+    const p = this.profile, level = p.gearLevels[g.id] = gearLevel(p.gearLevels, g.id) + 1;
+    this.recompute(); this.save();
+    this.ctx.bus.emit('chest:open', { rarity: g.rarity }); this.ctx.bus.emit('gear:improve', { id: g.id, level });
+    return { id: g.id, name: g.name, rarity: g.rarity, slot: g.slot, text: `Vous avez tout trouvé : le père Anselin a remis cette pièce au feu. Niveau ${level}. ${bonusText(g.bonus, gearScale(level))}` };
   }
 
   /** Range une pièce, portée tout de suite si son emplacement est libre ; rend ce que vaut un doublon. */
@@ -336,7 +353,28 @@ export class ProgressImpl implements GameProgress {
     return null;
   }
 
-  comeHome(): void { this.lost = null; }
+  comeHome(): void {
+    this.lost = null;
+    const o = this.owed; this.owed = null;
+    // Après l'arrivée : changer de lieu vide les annonces.
+    if (o) queueMicrotask(() => this.ctx.bus.emit('village:note', { title: 'Veille interrompue', line: `Les vagues tenues ont été payées : ${o.gold} or et ${o.shards} éclat${o.shards > 1 ? 's' : ''}.`, time: 5 }));
+  }
+  /** Après chaque vague tenue, ce que rapporterait un départ immédiat : ni plus, ni deux fois. */
+  private noteVigil(): void {
+    const { waves } = this.watch.log;
+    if (!this.inRun || !this.vigilId || waves < VIGIL_PAYS) return;
+    const gold = Math.floor(this.run.gold + this.goldFrac + vigilGold(waves) * this.goldMul + 1e-6);
+    keepReceipt(this.store, { id: this.vigilId, waves, gold: gold + Math.round(gold * (this.rules.gold - 1)) });
+  }
+  /** Jeu fermé de force pendant une veille : le reçu est encaissé une seule fois, au chargement suivant. */
+  private redeem(): { gold: number; shards: number } | null {
+    const r = claimReceipt(this.store), p = this.profile;
+    if (!r || r.waves < VIGIL_PAYS || !this.unlocked('veille')) return null;
+    const shards = vigilShards(r.waves);
+    p.gold += r.gold; p.shards += shards; p.bestVigil = Math.max(p.bestVigil, r.waves);
+    this.save();
+    return { gold: r.gold, shards };
+  }
   takeOpened(): Opening[] { return this.opened.splice(0); }
 
   rollVillageEvent(): void {
@@ -426,8 +464,10 @@ export class ProgressImpl implements GameProgress {
   setOath(id: OathId, rank: number): void {
     if (this.inRun || !this.unlocked('serments') || !isOath(id) || !Number.isFinite(rank)) return;
     const r = oathRank(id, rank), o = this.profile.oaths;
+    if (r === (o[id] ?? 0)) return;
     if (r > 0) o[id] = r; else delete o[id];
     this.save();
+    this.ctx.bus.emit('oath:set', { id, rank: r });
   }
   /** Lu à chaque image par les Sourds : toujours le même objet pendant une nuit. */
   mods(): NightMods { return this.rules; }
@@ -476,6 +516,7 @@ export class ProgressImpl implements GameProgress {
   resetProfile(): void {
     Object.assign(this.profile, defaultProfile(this.ctx.settings));
     Object.assign(this.village, defaultVillage());
+    dropReceipt(this.store); this.vigilId = 0; this.owed = null;
     this.inRun = false; this.counted = true; this.lost = null; this.opened = []; this.rules = { ...NEUTRAL }; this.calm();
     this.recompute(); this.save();
   }

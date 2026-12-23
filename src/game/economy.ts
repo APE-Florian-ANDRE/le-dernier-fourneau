@@ -137,6 +137,15 @@ export const DUPLICATE_GOLD: Record<ChestLoot['rarity'], number> = { commun: 25,
 
 export const chestCost = (owned: number, discount: number): number => Math.round(((55 + 8 * Math.min(owned, 10)) * (1 - discount)) / 5) * 5;
 
+/** Collection complète : le père Anselin remet au feu une pièce choisie au hasard, à prix fixe et sans éclats. */
+export const REFORGE_COST = 210;
+/** Pièces qui peuvent encore gagner un niveau, portées d'abord ; vide tant qu'il reste une pièce à trouver. */
+export function reforgeable(p: Pick<Profile, 'gear' | 'equipped' | 'gearLevels'>): Gear[] {
+  if (CHEST_GEAR.some((g) => !p.gear.includes(g.id))) return [];
+  const left = GEAR.filter((g) => p.gear.includes(g.id) && gearLevel(p.gearLevels, g.id) < GEAR_MAX), worn = left.filter((g) => p.equipped[g.slot] === g.id);
+  return worn.length ? worn : left;
+}
+
 export function rollGear(rng: () => number, owned: readonly string[]): Gear {
   // Une pièce déjà possédée reste possible mais trois fois moins probable.
   const weights = CHEST_GEAR.map((g) => (RARITY_WEIGHT[g.rarity] / CHEST_GEAR.filter((k) => k.rarity === g.rarity).length) * (owned.includes(g.id) ? 1 / 3 : 1));

@@ -1,15 +1,17 @@
 import type * as THREE from 'three';
+import { Object3D, Vector3 } from 'three';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { WeaponId } from '../src/core/types';
+import type { UniqueId, WeaponId } from '../src/core/types';
 import { Arsenal } from '../src/game/arsenal';
-import { WEAPON_IDS } from '../src/game/cards';
+import { RECIPES, WEAPON_IDS } from '../src/game/cards';
 import { Pickups } from '../src/game/pickups';
 import { FakeFoe, fakeWorld, makeRun } from './aide';
 
 afterEach(() => { vi.restoreAllMocks(); });
 
+const UNIQUE = Object.fromEntries(RECIPES.map((r) => [r.weapon, r.id])) as Record<WeaponId, UniqueId>;
 function bench(id: WeaponId, level: number, unique = false) {
-  const w = fakeWorld(3); const run = makeRun({ weapons: [{ id, level, cooldown01: 0, ...(unique ? { unique: id === 'braseros' ? 'coulee_vive' as const : 'pluie_de_pointes' as const } : {}) }] });
+  const w = fakeWorld(3); const run = makeRun({ weapons: [{ id, level, cooldown01: 0, ...(unique ? { unique: UNIQUE[id] } : {}) }] });
   const fired = vi.fn(); w.ctx.bus.on('arsenal:fire', fired);
   // Un groupe serré, à portée de toutes les armes.
   for (const [x, z] of [[1.6, 0], [-1.7, 0.4], [0.3, 2], [2.2, 2], [6, 5], [-5, 6]] as const) w.foes.push(new FakeFoe(w.ctx.bus, x, z));
@@ -31,7 +33,33 @@ describe('arsenal', () => {
       b.a.dispose(); expect(b.ctx.scene.children).toHaveLength(0);
     }
   });
-  for (const id of ['braseros', 'javelots'] as const) it(`${id} : l’unique frappe nettement plus fort`, () => { expect(bench(id, 5, true).total).toBeGreaterThan(bench(id, 5).total * 1.25); });
+  for (const id of WEAPON_IDS.filter((k) => k !== 'arme_heros')) it(`${id} : l’unique frappe nettement plus fort`, () => { expect(bench(id, 5, true).total).toBeGreaterThan(bench(id, 5).total * 1.25); });
+  it('Cor des profondeurs : l’onde attire, puis rejette dans la peur, sans jeter personne sur le héros', () => {
+    const w = fakeWorld(), near = new FakeFoe(w.ctx.bus, 1.2, 0), far = new FakeFoe(w.ctx.bus, 9, 0), also = new FakeFoe(w.ctx.bus, 0, 1.2); w.foes.push(near, far, also);
+    const a = new Arsenal(w.ctx, makeRun({ weapons: [{ id: 'cor_de_brume', level: 5, cooldown01: 0, unique: 'cor_des_profondeurs' }] }));
+    for (let i = 0; i < 180; i++) a.update(1 / 60, i / 60);
+    expect(far.hits.map((h) => Math.sign(h.push.x))).toEqual([-1, -1, -1]); expect(near.hits.slice(0, 3).every((h) => h.push.length() === 0)).toBe(true);
+    expect(near.hits.at(-1)!.push.x).toBeGreaterThan(5); expect(near.hits.at(-1)!.fear).toBeGreaterThan(3); expect(near.hits.some((h) => h.stagger)).toBe(false);
+  });
+  it('Ronde de fer : le carreau ennemi tombe à l’entrée de la ronde, l’arme simple le laisse passer', () => {
+    for (const unique of [undefined, 'ronde_de_fer'] as const) {
+      const w = fakeWorld(), clang = vi.fn(); w.ctx.bus.on('world:clang', clang); w.foes.push(new FakeFoe(w.ctx.bus, 1.6, 0));
+      const a = new Arsenal(w.ctx, makeRun({ weapons: [{ id: 'chaines', level: 5, cooldown01: 0, ...(unique ? { unique } : {}) }] }));
+      const bolt = new Object3D(), late = new Object3D(); bolt.position.set(1.5, 1.4, 0); late.position.set(9, 1.4, 0);
+      for (let i = 0; i < 90; i++) a.update(1 / 60, i / 60);
+      for (const object of [bolt, late]) w.ctx.bus.emit('projectile', { kind: 'bolt', object, alive: () => object.position.y > 0 });
+      a.update(1 / 60, 2); a.update(1 / 60, 2.02);
+      expect(bolt.position.y < 0).toBe(!!unique); expect(late.position.y).toBe(1.4); expect(clang).toHaveBeenCalledTimes(unique ? 1 : 0); a.dispose();
+    }
+  });
+  it('Tir de barrage : la salve va à qui le héros frappe, et ne s’acharne pas sur un corps déjà condamné', () => {
+    const w = fakeWorld(), big = new FakeFoe(w.ctx.bus, 4, 0, 1e5, 'enclume'), prey = new FakeFoe(w.ctx.bus, -9, 0), weak = new FakeFoe(w.ctx.bus, 9, 9, 30), friend = new FakeFoe(w.ctx.bus, 10, 9); w.foes.push(big, prey, weak, friend);
+    const a = new Arsenal(w.ctx, makeRun({ weapons: [{ id: 'carreaux', level: 5, cooldown01: 0, unique: 'tir_de_barrage' }] })); let time = 0;
+    const strike = (foe: FakeFoe): void => w.ctx.bus.emit('foe:hit', { foe, amount: 1, point: foe.position, push: new Vector3(), dir: 'up', kind: 'light', crit: false, killed: false, source: 'hero' });
+    const go = (s: number): void => { for (let i = 0; i < s * 60; i++) { time += 1 / 60; a.update(1 / 60, time); } };
+    strike(prey); go(2); expect(prey.hits).toHaveLength(5); expect(big.hits).toHaveLength(0);
+    strike(weak); go(2); expect(weak.alive).toBe(false); expect(friend.hits.length).toBeGreaterThan(2); a.dispose();
+  });
   it('javelots et carreaux annoncent leurs projectiles', () => {
     for (const id of ['javelots', 'carreaux'] as const) {
       const w = fakeWorld(); const shot = vi.fn(); w.ctx.bus.on('projectile', shot); w.foes.push(new FakeFoe(w.ctx.bus, 8, 0));

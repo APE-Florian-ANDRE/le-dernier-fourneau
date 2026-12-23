@@ -97,6 +97,24 @@ export class Impacts {
     }
   }
 
+  /** Cor des profondeurs : la brume rentre vers le héros et s'arrête à un mètre et demi de lui. */
+  inhale(at: THREE.Vector3, radius: number, time: number): void {
+    const k = this.kit;
+    for (let i = k.n(44), t = i; i > 0; i--) {
+      const a = i / t * 6.283 + k.r(-0.1, 0.1), c = Math.cos(a), s = Math.sin(a), r = radius * k.r(0.6, 1), v = -(r - 1.5) / Math.max(0.2, time) * k.r(0.8, 1.2);
+      k.matter.emit(M.fog, at.x + c * r, at.y + k.r(0.1, 0.5), at.z + s * r, c * v, k.r(0, 0.2), s * v, k.r(0.5, 0.9), k.r(0.6, 0.9), k.r(0, time * 0.5));
+      if (i % 2) k.matter.emit(M.flake, at.x + c * r, at.y + 0.1, at.z + s * r, c * v, k.r(0.3, 1), s * v, k.r(0.7, 1.3), k.r(0.5, 0.8));
+    }
+  }
+  /** Couronne d'étincelles au ras du sol. */
+  ring(at: THREE.Vector3, radius: number): void {
+    const k = this.kit;
+    for (let i = k.n(28), t = i; i > 0; i--) {
+      const a = i / t * 6.283, c = Math.cos(a), s = Math.sin(a), v = k.r(1, 2.4);
+      k.matter.emit(M.spark, at.x + c * radius * 0.6, at.y + 0.12, at.z + s * radius * 0.6, c * v, k.r(0.8, 2.2), s * v, k.r(0.7, 1.2), k.r(0.6, 1.2));
+    }
+  }
+
   skill(e: GameEvents['player:skill']): void {
     const k = this.kit, q = k.ctx.player().position, hero = k.ctx.stats().hero;
     if (hero === 'oric') { this.anvilIn = 0.42; return; }
