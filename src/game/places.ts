@@ -18,10 +18,26 @@ export const MODELS: Readonly<Record<LevelId, readonly ModelId[]>> = {
   arene: ['d_brenna', 'd_oric', 'd_sifa', 'p_gradin', 'p_banniere', 'p_gong', 'p_brasero', 'n_maud', 'n_anselin', 'n_lise', 'n_tobin'],
 };
 
+/** Ce que la première image doit déjà montrer. `dress` : le héros et son arme ; `draw` : une image complète, ombres et effets compris. */
+export interface FirstLook { dress(): void; draw(): void }
+
+/** Montre tout, même hors champ ou caché, et rend de quoi tout remettre. Les lampes gardent leur état : en changer le nombre
+ * demanderait d'autres programmes que ceux du jeu. */
+export function reveal(scene: THREE.Object3D): () => void {
+  const was: [THREE.Object3D, boolean, boolean][] = [];
+  const walk = (o: THREE.Object3D, shown: boolean): void => {
+    was.push([o, o.visible, o.frustumCulled]); shown &&= o.visible;
+    o.visible = (o as THREE.Light).isLight ? shown : true; o.frustumCulled = false;
+    for (const c of o.children) walk(c, shown);
+  };
+  walk(scene, true);
+  return () => { for (const [o, v, f] of was) { o.visible = v; o.frustumCulled = f; } };
+}
+
 export class Places {
   private level: Level | null = null;
   private mode: GameMode<never> | null = null;
-  constructor(private readonly ctx: Ctx, private readonly library: AssetLibrary, private readonly renderer: THREE.WebGLRenderer) {}
+  constructor(private readonly ctx: Ctx, private readonly library: AssetLibrary, private readonly renderer: THREE.WebGLRenderer, private readonly first: FirstLook) {}
 
   get id(): LevelId | null { return this.level?.id ?? null; }
   current(): Level {
@@ -50,17 +66,24 @@ export class Places {
 
   /** Compile les shaders pendant le chargement plutôt qu'à la première apparition d'un Sourd. */
   private async warm(level: Level, extras: THREE.Object3D | null): Promise<void> {
-    if (extras) { extras.position.copy(level.spawn.position); this.ctx.scene.add(extras); }
+    const { scene, camera } = this.ctx, loose = !camera.parent;
+    if (loose) scene.add(camera);
+    if (extras) { extras.position.copy(level.spawn.position); scene.add(extras); }
     try {
+      this.first.dress();
       // Le jeu dessine dans une image intermédiaire linéaire, pas à l'écran : un programme préparé pour l'écran ne resservirait jamais.
       const old = this.renderer.getRenderTarget(), linear = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType });
       this.renderer.setRenderTarget(linear);
       let ready: Promise<unknown>;
-      try { ready = this.renderer.compileAsync(this.ctx.scene, this.ctx.camera); } finally { this.renderer.setRenderTarget(old); linear.dispose(); }
+      try { ready = this.renderer.compileAsync(scene, camera); } finally { this.renderer.setRenderTarget(old); linear.dispose(); }
       // Un pilote qui ne répond pas ne doit pas bloquer le chargement.
       await Promise.race([ready, new Promise((r) => { setTimeout(r, 6000); })]);
+      // Compiler n'envoie ni textures, ni formes, ni ombres : sans cette image derrière l'écran de chargement, la première de la nuit gèle.
+      const restore = reveal(scene);
+      try { this.first.draw(); } finally { restore(); }
     } catch (e) { console.warn('[jeu] compilation anticipée impossible', e); }
     extras?.removeFromParent();
+    if (loose) camera.removeFromParent();
   }
 
   private unload(next: LevelId): void {
