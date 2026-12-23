@@ -10,10 +10,14 @@ export function offlineScreen(env: ScreenEnv, data: unknown): ScreenView {
   const d = (isObj(data) ? data : {}) as OfflineData, { arena } = env.actions, why = d.why ?? 'coupure';
   let left = d.left ?? 0, shown = -1, sent = false;
   const time = h('p', { class: 'of-time' });
-  const again = gate('Réessayer', arena.state().code ? 'Revenir au même salon' : 'Rappeler le serveur', () => {
+  // Après une coupure, l'ancien salon n'existe plus.
+  const code = d.code === undefined ? 'nouveau' : d.code, fresh = why === 'coupure' || why === 'absence';
+  const [label, sub] = fresh ? (code === null ? ['Chercher un autre adversaire', 'Le premier venu fera l’affaire'] : ['Ouvrir un nouveau salon', 'L’ancien s’est fermé avec la liaison'])
+    : ['Réessayer', code === null ? 'Reprendre la recherche' : code === 'nouveau' ? 'Rappeler le serveur' : `Rejoindre le salon ${code}`];
+  const again = gate(label!, sub!, () => {
     if (sent) return;
     sent = true; again.setAttribute('aria-disabled', 'true'); time.textContent = 'On rappelle le serveur.';
-    if (d.retry) d.retry(); else arena.online(arena.state().code);
+    if (d.retry) d.retry(); else arena.online(code);
   });
   const lounge = gate('Retour au salon', 'Champions et entraînement se passent de réseau', () => env.goArena(true));
   const el = h('section', { class: 'scr veil pause', role: 'alert', 'aria-label': 'Connexion perdue' },

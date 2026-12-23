@@ -24,6 +24,8 @@ export interface GameMode<O = void> {
   readonly place: LevelId;
   /** Écrans derrière lesquels le lieu continue de vivre. */
   readonly live: ReadonlySet<string>;
+  /** Quelqu'un d'autre partage ce temps : aucun ralenti ne s'y applique. L'arrêt sur image reste. */
+  readonly shared?: boolean;
   /** Adversaires que voient héros, HUD et sons ; personne par défaut. */
   readonly foes?: FoeSystem;
   /** Fiche du héros propre à ce mode ; sinon celle de la progression. */
@@ -59,8 +61,10 @@ export interface GameHost {
   setControl(on: boolean): void;
   resume(): void;
   closePanel(): void;
-  /** Change de mode, donc de lieu, puis y entre. */
-  go(id: ModeId, order?: unknown): Promise<void>;
+  /** Change de mode, donc de lieu, puis y entre. false : un autre voyage est en cours, rien n'a bougé. */
+  go(id: ModeId, order?: unknown): Promise<boolean>;
+  /** Tenu une fois le voyage en cours achevé. */
+  idle(): Promise<void>;
   openArena(): void;
 }
 

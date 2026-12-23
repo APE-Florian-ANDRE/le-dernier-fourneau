@@ -16,7 +16,7 @@ export const FAULTS: Record<NetFault, string> = {
 
 export function arenaScreen(env: ScreenEnv, data: unknown): ScreenView {
   const d = (isObj(data) ? data : {}) as ArenaData;
-  return d.choice ? choice(env, d) : lounge(env, d.fault);
+  return d.choice ? choice(env, d) : lounge(env, d);
 }
 
 /** Ce que demande le portail. */
@@ -46,12 +46,12 @@ const POLL = 0.2;
 const MUTE = 3;
 type Wait = 'connexion' | 'accueil' | 'salon' | 'recherche' | 'coupe' | 'duel';
 
-function lounge(env: ScreenEnv, fault?: NetFault): ScreenView {
+function lounge(env: ScreenEnv, d: ArenaData): ScreenView {
   const p = env.progress.profile, { arena } = env.actions, st = env.ctx.settings;
   let asked: { code: string | 'nouveau' | null } | null = null, net = arena.state().net, idle = 0, poll = 0, waited = 0, editing = false;
   const note = h('p', { class: 'pit-note', role: 'status' });
   const tell = (t: string): void => { note.textContent = t; note.hidden = !t; };
-  tell(fault ? FAULTS[fault] ?? '' : '');
+  tell(d.fault ? FAULTS[d.fault] ?? '' : '');
   const waiting = (): boolean => net !== 'ferme';
 
   /* ---------- champions ---------- */
@@ -73,7 +73,7 @@ function lounge(env: ScreenEnv, fault?: NetFault): ScreenView {
   const paintHero = (): void => {
     const x = heroOf(p.hero);
     HEROES.forEach((o, i) => heroes[i]!.setAttribute('aria-pressed', String(o.id === p.hero)));
-    portrait.setAttribute('src', scenery(x.id)); who.replaceChildren(h('strong', null, x.weapon), `${x.skill} : ${x.skillText}`);
+    portrait.setAttribute('src', scenery(x.id)); who.replaceChildren(h('strong', null, x.weapon), `${x.skill} : ${x.skillText[0]!.toLowerCase()}${x.skillText.slice(1)}`);
   };
   const take = (id: HeroId): void => { if (waiting()) { tell('Votre adversaire vous attend avec ce héros. Annulez la recherche pour en changer.'); return; } env.setHero(id); paintHero(); };
   const train = h('button', { class: 'iron', type: 'button', onclick: () => fight(null) }, 'S’entraîner', key('T'));
@@ -87,8 +87,8 @@ function lounge(env: ScreenEnv, fault?: NetFault): ScreenView {
   };
   const stop = (): void => { asked = null; arena.cancel(); tell(''); refresh(true); };
   const button = (label: string, k: string | null, fn: () => void): HTMLButtonElement => h('button', { class: 'iron', type: 'button', onclick: fn }, label, k && key(k));
-  const join = field('Code du salon', 'Cinq signes, donnés par l’autre.', {
-    value: '', max: 5, code: true, enter: () => ask(join.input.value),
+  const join = field('Code du salon', 'Cinq lettres ou chiffres.', {
+    value: '', max: 5, code: true, enter: () => joinNow(),
     save: (v) => { const c = v.trim().toUpperCase(); join.input.value = c; return !c || /^[A-Z0-9]{5}$/.test(c) ? null : 'Un code compte cinq lettres ou chiffres.'; },
   });
   const joinNow = (): void => { const c = join.input.value.trim().toUpperCase(); if (/^[A-Z0-9]{5}$/.test(c)) ask(c); else { join.input.focus(); tell('Entrez le code à cinq signes de l’autre joueur.'); } };
@@ -121,7 +121,7 @@ function lounge(env: ScreenEnv, fault?: NetFault): ScreenView {
     }
     if (!st.server || editing) {
       const s = serverField(env, () => { editing = false; tell(''); paintNet(); });
-      line.replaceChildren(h('p', null, 'Un duel en ligne passe par un petit serveur, livré dans le dossier « server » du jeu. Champions et entraînement s’en passent.'), s.el,
+      line.replaceChildren(h('p', null, 'Les deux duellistes passent par le même serveur : entrez ici l’adresse partagée avec l’autre joueur. Champions et entraînement s’en passent.'), s.el,
         st.server ? h('div', { class: 'pit-row' }, button('Garder cette adresse', null, () => { editing = false; paintNet(); })) : h('span', null));
       return;
     }
@@ -158,6 +158,7 @@ function lounge(env: ScreenEnv, fault?: NetFault): ScreenView {
         h('h2', null, 'En ligne'), line)),
     h('footer', null, out, note));
   paintHero(); refresh(true);
+  if (d.ask) { const { code } = d.ask; delete d.ask; ask(code); }
   return {
     el, focus: waiting() ? line.querySelector('button') : next ?? train,
     update(dt) {

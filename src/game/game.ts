@@ -189,12 +189,14 @@ export class Game implements GameHost {
     this.ui.setLoading(null);
     return mode;
   }
-  async go(id: ModeId, order?: unknown): Promise<void> {
+  async go(id: ModeId, order?: unknown): Promise<boolean> {
     const mode = await this.travel(id);
-    if (!mode) return;
+    if (!mode) return false;
     this.mode = mode;
     (mode as GameMode<unknown>).enter(order);
+    return true;
   }
+  async idle(): Promise<void> { while (this.busy) await new Promise((r) => { setTimeout(r, 30); }); }
 
   private enterTitle(): void {
     this.phase = 'title';
@@ -246,7 +248,7 @@ export class Game implements GameHost {
   private listen(): void {
     const b = this.ctx.bus;
     b.on('hitstop', (e) => this.warp.hitstop(e.ms));
-    b.on('slowmo', (e) => this.warp.slowmo(e.rate, e.time));
+    b.on('slowmo', (e) => { if (!this.mode?.shared) this.warp.slowmo(e.rate, e.time); });
 
     addEventListener('resize', () => this.gfx.resize());
     addEventListener('blur', () => this.pause());
