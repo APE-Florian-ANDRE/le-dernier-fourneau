@@ -37,7 +37,7 @@ if (uFxHeat > 0.0) {
   totalEmissiveRadiance += vec3(2.6, 0.62, 0.09) * uFxHeat * smoothstep(0.3, 0.9, fxE) * smoothstep(uFxSpan.x, uFxSpan.y, vFxP.y);
 }`;
 
-interface Coat { mesh: THREE.Mesh; original: THREE.Material | THREE.Material[]; made: THREE.Material[] }
+interface Coat { mesh: THREE.Mesh; original: THREE.Material | THREE.Material[] }
 const box = new THREE.Box3(), inv = new THREE.Matrix4();
 const tip = new THREE.Vector3(), last = new THREE.Vector3(), base = new THREE.Vector3(), vel = new THREE.Vector3(), p = new THREE.Vector3();
 
@@ -45,10 +45,14 @@ export class WeaponFx {
   private weapon: THREE.Object3D | null = null;
   private off: THREE.Object3D | null = null;
   private coats: Coat[] = [];
+  /** Matières déjà habillées. Les refaire à chaque prise en main obligerait la carte graphique à tout recompiler, en plein jeu. */
+  private readonly worn = new Map<string, THREE.Material>();
   private seek = 0; private low = 0.2; private high = 1; private swing = 0; private flames = 0; private cinders = 0; private known = false;
   private readonly u = { blood: { value: 0 }, offBlood: { value: 0 }, dry: { value: 0 }, heat: { value: 0 }, time: { value: 0 }, span: { value: new THREE.Vector2(0.15, 0.6) }, offSpan: { value: new THREE.Vector2(-0.4, 0.4) } };
   constructor(private readonly kit: FxKit, private readonly blood: Blood) {}
 
+  /** Habille l'arme sans attendre la première image, pour que le chargement la prépare. */
+  dress(): void { this.seek = 0; this.acquire(0); }
   private acquire(dt: number): void {
     if (this.weapon?.parent) return;
     if ((this.seek -= dt) > 0) return;
@@ -68,12 +72,15 @@ export class WeaponFx {
     root.traverse((o) => {
       const m = o as THREE.Mesh;
       if (!m.isMesh) return;
-      const rel = new THREE.Matrix4().multiplyMatrices(inv, m.matrixWorld), original = m.material, made: THREE.Material[] = [];
+      const rel = new THREE.Matrix4().multiplyMatrices(inv, m.matrixWorld), original = m.material;
       m.geometry.computeBoundingBox();
       if (m.geometry.boundingBox) top = Math.max(top, box.copy(m.geometry.boundingBox).applyMatrix4(rel).max.y);
       const wrap = (src: THREE.Material): THREE.Material => {
         if (!(src as THREE.MeshStandardMaterial).isMeshStandardMaterial) return src;
+        const key = `${src.uuid} ${main} ${rel.elements.map((x) => Math.round(x * 1e3)).join()}`, kept = this.worn.get(key);
+        if (kept) return kept;
         const c = src.clone();
+        this.worn.set(key, c);
         c.onBeforeCompile = (s) => {
           s.uniforms.uFxM = { value: rel }; s.uniforms.uFxBlood = main ? u.blood : u.offBlood; s.uniforms.uFxDry = u.dry;
           s.uniforms.uFxHeat = main ? u.heat : { value: 0 }; s.uniforms.uFxTime = u.time; s.uniforms.uFxSpan = main ? u.span : u.offSpan;
@@ -81,16 +88,15 @@ export class WeaponFx {
           s.fragmentShader = s.fragmentShader.replace('#include <common>', HEAD).replace('#include <color_fragment>', COLOR)
             .replace('#include <roughnessmap_fragment>', ROUGH).replace('#include <metalnessmap_fragment>', METAL).replace('#include <emissivemap_fragment>', GLOW);
         };
-        made.push(c);
         return c;
       };
       m.material = Array.isArray(original) ? original.map(wrap) : wrap(original);
-      this.coats.push({ mesh: m, original, made });
+      this.coats.push({ mesh: m, original });
     });
     return top;
   }
   private release(): void {
-    for (const c of this.coats) { c.mesh.material = c.original; for (const m of c.made) m.dispose(); }
+    for (const c of this.coats) c.mesh.material = c.original;
     this.coats.length = 0; this.weapon = this.off = null; this.known = false;
     this.u.blood.value = this.u.offBlood.value = 0;
   }
@@ -153,5 +159,5 @@ export class WeaponFx {
     return true;
   }
   clear(): void { this.u.blood.value = this.u.offBlood.value = this.u.dry.value = 0; this.swing = this.flames = this.cinders = 0; }
-  dispose(): void { this.release(); }
+  dispose(): void { this.release(); for (const m of this.worn.values()) m.dispose(); this.worn.clear(); }
 }

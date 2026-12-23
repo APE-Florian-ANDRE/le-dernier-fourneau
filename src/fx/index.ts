@@ -121,6 +121,7 @@ export function createFx(ctx: Ctx): Fx & { dispose(): void } {
       tele.update(); impacts.update(dt); fires.update(dt); blood.update(dt); weapon.update(dt); edges.update(dt);
       kit.end();
     },
+    dress() { weapon.dress(); },
     clear() { chief = fallen = null; armed.length = 0; kit.clear(); tele.clear(); impacts.clear(); fires.clear(); blood.clear(); weapon.clear(); edges.clear(); },
     dispose() {
       for (const f of off) f();

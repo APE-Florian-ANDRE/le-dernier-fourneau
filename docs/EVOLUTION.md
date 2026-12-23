@@ -22,7 +22,7 @@ Le jeu a un combat validé, un village, une arène et une version Mac et Windows
 | Village | 4 personnages, quêtes, coffres, équipement | Un village qui change avec les victoires |
 | Arène | 6 champions, entraînement, duel par code | Serveur hébergé, classement, tournoi |
 | Accès | Couleurs contrastées, sang, secousses, balancement, manette, touches au choix | Anglais |
-| Technique | 654 tests, bancs de mesure, applications, essai automatique | Signature, mises à jour |
+| Technique | 656 tests, bancs de mesure, applications, essai automatique | Signature, mises à jour |
 
 ## Ce qui ne change pas
 
@@ -41,7 +41,7 @@ Taille : **P** petite, **M** moyenne, **G** grande, comparées entre elles.
 | Chantier | Taille | Pourquoi |
 |---|---|---|
 | Séances avec 5 à 8 joueurs, nuits 1 à 3 puis arène | P | **À faire**, fiche prête : `docs/SEANCES.md` |
-| Lancer et corriger la version Windows | P | **S'ouvre jusqu'au village** sur une machine Windows de GitHub, sans carte graphique ; reste un vrai PC |
+| Lancer et corriger la version Windows | P | **Fait** sur un vrai PC (i5-13600KF, GTX 1060, Windows 11) : tests, construction et ouverture jusqu'au village ; reste une partie jouée par une personne |
 | Héberger le serveur de duels en `wss://`, adresse déjà réglée | P | **Prêt à déployer** (`render.yaml`, adresse intégrée au jeu) ; il manque un compte d'hébergement |
 | Manette, avec la direction du coup au stick droit | M | **Fait**, reste à régler avec une vraie manette |
 | Touches au choix | P | **Fait** |
@@ -116,8 +116,8 @@ Chacune est de taille P et peut se glisser entre deux chantiers.
 
 | Sujet | Action | Quand |
 |---|---|---|
-| Fluidité | Fixer une machine modeste de référence et y tenir 60 images par seconde | 1.1 |
-| À-coups | **Fait** : première image de la nuit, de 175 à 27 ms. Reste la première apparition d'un Sourd, 38 ms | 1.1 |
+| Fluidité | GTX 1060 en 1904 × 985 : 144 images par seconde, plafond de l'écran, nuits 1 et 5. Reste à fixer une machine plus modeste | 1.1 |
+| À-coups | **Fait** : première image de la nuit, de 175 à 27 ms. Sous Windows, la matière de l'arme coûtait 208 ms en pleine nuit : corrigé. Reste, surtout au tout premier lancement, l'interface affichée pour la première fois (70 à 250 ms) | 1.1 |
 | Équilibre | Garder les bancs, mais trancher avec des joueurs | Toujours |
 | Taille du code | Environ 21 600 lignes : pas de nouveau lieu sans partager le code des nuits | 1.2 |
 | Signature | Certificats Apple et Windows, payants, avant toute diffusion large | Avant la page publique |
@@ -142,7 +142,7 @@ Chacune est de taille P et peut se glisser entre deux chantiers.
 
 ## Les cinq prochaines actions
 
-1. Ouvrir la version Windows sur un vrai PC et noter ce qui cloche.
+1. Jouer une nuit entière sur le PC Windows, son et manette compris, et noter ce qui cloche.
 2. Faire jouer cinq personnes 20 minutes, sans les aider, et noter où elles bloquent.
 3. Déployer le serveur de duels et donner son adresse aux applications.
 4. Régler la manette avec un vrai boîtier en main.
