@@ -1,8 +1,17 @@
 """Oric vu de l'extérieur : forgeron massif, tablier de cuir brûlé, barbe courte, une seule épaulière, marteau à deux mains."""
+import json
 import math
+import os
+import struct
 import numpy as np
-from lib import geo, mats, mats2, gear, body, rig, face, poil
+import bpy
+from mathutils import Matrix
+from lib import bake, geo, mats, mats2, gear, body, rig, face, poil
 from lib.bake import Kit
+from lib.anim import _glb
+from lib.clips import write_all
+from lib.sdf import coords, decimate
+from lib.solve import ap, m2q, q2m
 
 from models import d_commun as dc
 
@@ -51,7 +60,7 @@ def build():
     zb = J['hips'][2] + .040 * H
     bi = gear.bib(S, sh, zb - .01, J['chest'][2] + .060 * H, .165, .118, .007, .007, 13, 12)
     k.add(bi, tabl, ['hips', 'spine', 'chest'], den=1.1)
-    pan = geo.join([body.skirt(S, zb + .02, .27 * H, .206, .262, arc, 17, 9, .007, .009, 5, .05, 5, sq=(1, .94), freq=8) for arc in ((-.27, .006), (-.004, .27))], 'pan')
+    pan = geo.join([body.skirt(S, zb + .02, .27 * H, .204, .238, arc, 17, 9, .007, .009, 5, .05, 5, sq=(1, .94), freq=8) for arc in ((-.27, .006), (-.004, .27))], 'pan')
     k.add(pan, tabl, dc.pan_bind(S, zb), it=2)
     k.add(body.skirt(S, zb + .01, .40 * H, .192, .232, (.26, .74), 22, 7, .006, .012, 6, .04, 9, sq=(1, .92), freq=7), lin, dc.pan_bind(S, zb), it=3)
     c = gear.belt(S, pan, zb + .012, .062, .008, inside=False)
@@ -81,12 +90,185 @@ def build():
         k.add(g, cuir, lambda P, n=n: {'thigh_' + n: .5, 'shin_' + n: .5}, it=0)
         k.add(body.wrap_strap(g, J['kn_' + n], (0, 0, 1), 0, 1, .022, .004, (0, 0, 0), 18, .003), cuir, lambda P, n=n: {'thigh_' + n: .5, 'shin_' + n: .5}, it=0)
     dc.membres(k, S, {**m, 'manche': lin}, peau, 1.12)
-    dc.finir(k, S, clips(S, F))
+    finir(k, S, clips(S, F), [('come', 'chest', portefaix(S, sh)), ('gaspard', 'clavicle_r', passe_garde(S)), ('hersande', 'head', masque(F))], 74)
+
+# ---- accessoires des champions : un nœud `acc_<id>` par champion, rigide sur un os, masqué par le jeu sauf pour le sien ----
+def finir(k, S, clips, acc, quality, taille=512, tri=1100):
+    """dc.finir, puis les accessoires, qui partagent un petit atlas. acc : [(id, os, [(maillage, matière)])]."""
+    ka = Kit(k.name + '_acc', taille)
+    for i, (_, _, pieces) in enumerate(acc):
+        gros = [ob for ob, _ in pieces if bake.tris(ob) > 50]
+        r = (tri - sum(bake.tris(ob) for ob, _ in pieces if ob not in gros)) / sum(map(bake.tris, gros))
+        for ob in gros if r < 1 else ():
+            decimate(ob, int(bake.tris(ob) * max(r, .3)))
+        for ob, mt in pieces:   # écartés le temps de la cuisson : aucun ne fait d'ombre à l'autre
+            ka.add(geo.xf(ob, geo.M4(p=(4 * i + 4, 0, 0))), mt)
+    corps = bake.finish(k, lambda arm: write_all(arm, S, clips), quality=quality)
+    arm, ob = corps.parent, ka.join()
+    bake.atlas(ob, taille)
+    fm = bake.final_material(ka.name, bake.bake(ob, ka.name, taille // 4 if bake.FAST else taille))
+    me = ob.data
+    me.materials.clear()
+    me.materials.append(fm)
+    me.polygons.foreach_set('material_index', np.zeros(len(me.polygons), np.int32))
+    me.uv_layers.remove(me.uv_layers['duv'])
+    me.attributes.remove(me.attributes['den'])
+    sel = [corps, arm]
+    for i, (n, os_, _) in enumerate(acc):
+        o = geo.dup(ob)
+        garde(o, np.abs(coords(o)[:, 0] - 4 * i - 4) < 2)
+        o.name = o.data.name = 'acc_' + n
+        b = arm.data.bones[os_]
+        R = np.array(b.matrix_local) @ geo.M4(p=(0, b.length, 0))
+        geo.xf(o, np.linalg.inv(R) @ geo.M4(p=(-4 * i - 4, 0, 0)))
+        o.parent, o.parent_type, o.parent_bone = arm, 'BONE', os_
+        o.matrix_parent_inverse, o.matrix_basis = Matrix(), Matrix()
+        bake.log(o.name, 'triangles', bake.tris(o))
+        sel.append(o)
+    bpy.data.objects.remove(ob)
+    bake.export(k.name, sel, quality)
+    tasse(os.path.join(bake.OUT, k.name + '.glb'))
+
+
+def tasse(chemin):
+    """Rotations des clips et poids de la peau en entiers 16 bits normalisés (glTF de base) : deux fois moins lourds, à 0,01 degré près."""
+    j, b = _glb(chemin)
+    rot = {a['samplers'][c['sampler']]['output'] for a in j['animations'] for c in a['channels'] if c['target']['path'] == 'rotation'}
+    poids = {p['attributes']['WEIGHTS_0'] for m in j['meshes'] for p in m['primitives'] if 'WEIGHTS_0' in p['attributes']}
+    vues = {j['accessors'][i]['bufferView']: i for i in rot | poids if j['accessors'][i]['componentType'] == 5126}
+    out = bytearray()
+    for n, v in enumerate(j['bufferViews']):
+        d = b[v.get('byteOffset', 0):v.get('byteOffset', 0) + v['byteLength']]
+        if n in vues:
+            a = j['accessors'][vues[n]]
+            assert len(d) == a['count'] * 16 and not a.get('byteOffset'), 'vue partagée'
+            d, peau = np.frombuffer(d, '<f4').reshape(-1, 4), vues[n] in poids
+            if peau:   # la somme reste exactement 1
+                q = np.round(d * 65535).astype(np.int64)
+                q[np.arange(len(q)), q.argmax(1)] += 65535 - q.sum(1)
+            else:
+                q = np.round(np.clip(d, -1, 1) * 32767)
+            d = q.astype('<u2' if peau else '<i2').tobytes()
+            a.update(componentType=5123 if peau else 5122, normalized=True)
+            a.pop('min', None), a.pop('max', None)
+        out.extend(b'\0' * (-len(out) % 4))
+        v['byteOffset'], v['byteLength'] = len(out), len(d)
+        out.extend(d)
+    out.extend(b'\0' * (-len(out) % 4))
+    j['buffers'] = [{'byteLength': len(out)}]
+    t = json.dumps(j, separators=(',', ':'), ensure_ascii=False).encode()
+    t += b' ' * (-len(t) % 4)
+    with open(chemin, 'wb') as f:
+        f.write(struct.pack('<4sII', b'glTF', 2, 28 + len(t) + len(out)) + struct.pack('<I4s', len(t), b'JSON') + t + struct.pack('<I4s', len(out), b'BIN\0') + out)
+    bake.log(os.path.basename(chemin), 'tassé', f'{os.path.getsize(chemin) / 1e6:.2f} Mo')
+
+
+def garde(ob, k):
+    """Ne garde que les sommets voulus."""
+    import bmesh
+    bm = bmesh.new()
+    bm.from_mesh(ob.data)
+    bmesh.ops.delete(bm, geom=[v for v, q in zip(bm.verts, k) if not q], context='VERTS')
+    bm.to_mesh(ob.data)
+    bm.free()
+
+
+def tour(z, rx, ry, a0=0, a1=360, n=32, y=.012, ferme=False):
+    """Arc horizontal autour de la tête, angle nul vers l'avant."""
+    a = np.radians(np.linspace(a0, a1, n, endpoint=not ferme))
+    return np.stack([np.sin(a) * rx, y - np.cos(a) * ry, np.broadcast_to(z, (n,)).astype(float)], 1)
+
+
+def portefaix(S, sh):
+    """Côme : crochets de portefaix, une couverture roulée qui dépasse des épaules et une caisse sanglée dessous."""
+    J = S.j
+    bois, drap = mats.wood('crochets', (.20, .115, .055), wear=.9, soot=.35), mats.cloth('couverture', (.215, .135, .062), weave=120, soot=.45, mud=.35)
+    corde, cuir = mats.cloth('corde', (.26, .19, .11), weave=60, soot=.3, mud=.3), mats.leather('courroies', (.060, .034, .020), wear=.9, soot=.4)
+    zn, t = J['neck'][2], body.bvh(sh)
+    dos = max(h[0][1] for h in (body.onto(t, (x, 1, zn - d), (0, -1, 0)) for x in (-.12, 0, .12) for d in (.12, .22, .32)) if h) + .022
+    P = []
+    for sx in (-1, 1):
+        P.append((geo.sweep('montant', geo.smooth_path([(sx * .150, dos + .01, zn - .46), (sx * .152, dos, zn - .15), (sx * .165, dos + .015, zn + .10), (sx * .185, dos + .05, zn + .25)], 8), [.017] * 7 + [.012], 7), bois))
+        q = [(sx * .135, dos, zn - .02), (sx * .130, .02, zn + .5), (sx * .125, -.30, zn - .06), (sx * .140, -.6, zn - .22), (sx * .20, -.10, zn - .32), (sx * .150, dos, zn - .36)]
+        q, nn = body.drape(t, geo.smooth_path(q, 20), lambda p: A([p[0] * .75, J['chest'][1], min(p[2], zn - .07)]), .012)
+        P.append((geo.strap('courroie', q, .046, .008, nn), cuir))
+    for z in (-.40, -.16, .07):
+        P.append((geo.sweep('traverse', [(-.175, dos + .012, zn + z), (.175, dos + .012, zn + z)], .013, 6), bois))
+    c = A([0, dos + .105, zn + .115])   # couverture roulée, bouts en spirale
+    x = np.linspace(-.40, .40, 15)
+    r = .092 - .010 * np.abs(x / .4) ** 6 + .003 * np.sin(x * 60) - .010 * np.exp(-((np.abs(x) - .20) / .018) ** 2)
+    P.append((geo.sweep('rouleau', np.stack([x, np.full(15, c[1]), c[2] + .006 * np.cos(x * 9)], 1), r, 14), drap))
+    for sx in (-1, 1):
+        a = np.linspace(0, 4.4 * math.pi, 26)
+        P.append((geo.sweep('spire', np.stack([np.full(26, sx * .402), c[1] + np.cos(a) * (.012 + .0050 * a), c[2] + np.sin(a) * (.012 + .0050 * a)], 1), .0065, 4), drap))
+        a = np.linspace(0, 2 * math.pi, 14, endpoint=False)
+        for d in (-.009, .009):
+            P.append((geo.sweep('lien', np.stack([np.full(14, sx * .20 + d), c[1] + np.cos(a) * .087, c[2] + np.sin(a) * .087], 1), .0075, 5, closed=True), corde))
+    P.append((geo.box('caisse', (0, dos + .095, zn - .150), (.150, .072, .130), .008), bois))
+    for z in (-.215, -.085):
+        P.append((geo.box('cerclage', (0, dos + .095, zn + z), (.155, .077, .014), .003, 1), cuir))
+    return P
+
+
+def passe_garde(S):
+    """Gaspard : lourde spallière droite deux fois trempée, bleue puis paille, et sa haute plaque dressée contre le cou."""
+    J = S.j
+    bleu, paille = mats.steel('trempe_bleue', (.085, .112, .165), grime=.35, rough=.30, edge=.004, heat=.35, rust=.05), mats.bronze('trempe_paille', (.46, .27, .10), patina=.15, soot=.25, edge=.003)
+    P = []
+    for i, (ob, rv) in enumerate(gear.pauldron(S, 'r', 3, .136, 1.12, spread=112, ridge=.010, thick=.008)):
+        P += [(ob, paille if i == 1 else bleu), (rv, paille)]
+    sh = J['sh_r'] + A([.055, .004, .085])
+    a = np.radians(np.linspace(-68, 68, 17))
+    q = np.linspace(0, 1, 6)
+    haut = .175 - .055 * np.abs(np.linspace(-1, 1, 17)) ** 1.6
+    R_ = lambda u, off=0: np.stack([sh[0] + .135 - (.150 + .035 * u + off) * np.cos(a), sh[1] + (.150 + .02 * u) * np.sin(a) * 1.10, sh[2] - .035 + haut * u], 1)
+    P.append((geo.outward(geo.grid('passe_garde', A([R_(u) for u in q]), thick=.009)), bleu))
+    P.append((geo.sweep('ourlet', R_(1.0), .0095, 6), paille))
+    P.append((geo.sweep('jonc', R_(.45, .004), .0055, 5), paille))
+    b = R_(.18, .004)
+    P += [(geo.rivet(b[i], (-math.cos(a[i]), math.sin(a[i]), 0), .011), paille) for i in (3, 6, 10, 13)]
+    return P
+
+
+def masque(F):
+    """Hersande : masque de forge en deux tôles, fente aux yeux, et couronne de tisonniers."""
+    fer, laiton = mats.iron('masque', (.055, .052, .052), rust=.16, wear=1.3, soot=.55, edge=.004, rough=.40), mats.bronze('tisons', (.62, .30, .085), patina=.10, soot=.30, edge=.002)
+    P, n = [], 25
+    a = np.linspace(-1, 1, n)
+    arete = lambda k: k * np.exp(-(a * 88 / 8) ** 2)
+
+    def tole(rows, arc, ar):
+        R_ = []
+        for z, rx, ry in rows:
+            p = tour(z, rx, ry, -arc, arc, n)
+            p[:, 1] -= arete(ar)
+            R_.append(p)
+        return geo.outward(geo.grid('tole', A(R_), thick=.004))
+    P.append((tole([(-.010, .100, .131), (-.030, .106, .141), (-.055, .110, .143), (-.085, .108, .142), (-.115, .098, .138), (-.142, .080, .126), (-.160, .060, .108)], 92, .012), fer))
+    P.append((tole([(.014, .099, .122), (.030, .100, .126), (.050, .099, .121), (.072, .096, .115)], 100, .007), fer))
+    P.append((geo.box('nasal', (0, -.121, .002), (.0065, .006, .020), .002, 1), fer))
+    for sx in (-1, 1):   # évents en éventail, rivets des tempes
+        for i in range(4):
+            q = math.radians(sx * (16 + 11 * i))
+            c = lambda z, r: (math.sin(q) * r[0], .012 - math.cos(q) * r[1], z)
+            P.append((geo.sweep('event', [c(-.062 - .004 * i, (.113, .146)), c(-.090 - .002 * i, (.110, .145)), c(-.112 + .003 * i, (.102, .142))], .0042, 5), laiton))
+        for z in (-.028, .042):
+            p = tour(z, .105, .138, sx * 78, sx * 78, 1)[0]
+            P.append((geo.rivet(p, (sx, -.25, 0), .0075), laiton))
+    P.append((geo.sweep('bandeau', tour(.070, .099, .120, n=30, ferme=True), .011, 6, sq=(.45, 1), up=(1, 0, .01), closed=True), laiton))
+    for i in range(9):
+        d = -100 + 25 * i
+        h = .150 - .058 * abs(d / 100) ** 1.3
+        b, m, e = (tour(z, x, y, d, d, 1)[0] for z, x, y in ((.050, .102, .124), (.070 + h * .55, .108, .130), (.070 + h, .122, .144)))
+        P.append((geo.sweep('tisonnier', geo.smooth_path([b, m, e], 6), [.0085, .0085, .008, .0075, .0065, .002], 5), fer))
+        P.append((geo.sweep('pointe', [m + (e - m) * .62, m + (e - m) * .80, e + (e - m) * .10], [.0090, .0098, .0015], 5), laiton))
+    return [(geo.xf(ob, F.M), mt) for ob, mt in P]
+
 
 def clips(S, F):
     H = S.H
     P = dc.Corps(S, 'poing', two=(.34, geo.R('Y', 20)))
-    P.extra = F.extra()
+    P.extra = {**F.extra(), **{'toe_' + n: orteils(S, n) for n in 'lr'}}
     P.tips = ((0, .775, 0, .012), (.14, .715, 0, .012), (-.14, .715, 0, .012), (0, -.29, 0, .02))
     z = S.j['chest'][2]
     W = (A([-.19, -.35, z - .22]), (.56, -.36, .74), (-.1, -1, -.35))
@@ -154,7 +336,46 @@ def clips(S, F):
     ge = dict(hip=(0, .02, -.262), hipr=(7, 0, -8), spine=(11, 0, 0), chest=(11, 0, 0))
     ap_ = m.monde((A([-.12, -.66, .80]), (.05, .16, -.98), (.10, -.98, -.16)), **ge)
     out['Defeat'] = m.genou(2.4, [(.16, m.dw(W, (0, .0, -.04), (14, 0, 0))), (.42, ap_), (.58, ap_, True), (1, ap_, True)], [(1, L, True)], dos=(11, 0, 0), extra={'slide': [(0, (0,)), (.42, (-.22,)), (1, (-.22,), True)]})
-    gi = (A([-.30, -.30, .12 * H + z]), (-.5, -.2, .85), (-.3, -.9, 0))
-    m.sur = {'w': [(0, W), (.12, m.dw(W, (-.04, -.02, .04), (-6, 0, 12))), (.36, m.dw(W, (-.08, -.04, -.05), (10, 0, 14))), (.52, m.dw(W, (-.09, -.05, -.03), (6, 0, 16))), (.72, gi), (.85, gi, True), (1, gi, True)]}
-    out['Death'] = m.death_front(2.0)
+    out['Death'] = mort(m, W, L)
     return out
+
+
+def orteils(S, n):
+    """Pied couché : la pointe de la botte suit le cou-de-pied au lieu de rester à plat (canal « pointe », 0 à 1)."""
+    b = S.j['ball_' + n]
+
+    def f(D, c):
+        M, k = D['toe_' + n].copy(), float(np.atleast_1d(c.get('pointe', 0))[0])
+        if k > 0:
+            p, u, v = ap(M, b), m2q(M), m2q(D['foot_' + n])
+            M[:3, :3] = q2m(u * (1 - k) + (v if u @ v > 0 else -v) * k)
+            M[:3, 3] = p - M[:3, :3] @ b
+        return M
+    return f
+
+
+def mort(m, W, L):
+    """Chute de face du socle commun, reprise à partir des genoux : le corps finit à plat, joue et mains au sol, jambes allongées."""
+    J, h = m.p.k.j, m.H
+    z, cr = -J['hips'][2] / h, m.cr
+    kn = z + J['kn_l'][2] / h * .98 + cr
+    fin = dict(hip=(.02, -.27, z + .118 + cr), hipr=(86, 3, -4), spine=(1, 2, 0), chest=(1, 2, 0))
+    tete = (5, 8, 62)
+    sol = lambda p, y, x: m.monde((A(p), y, x), **fin, lk=0)
+    gw = sol([-.42, -1.23, .07], (.30, -.95, 0), (-.95, -.30, 0))
+    gs = sol([.44, -1.19, .07], (-.80, -.60, 0), (.60, -.80, -.05))
+    tient = lambda t, v: [(t, v), (1, v, True)]
+    m.sur = {
+        'hip': [(0, (0, 0, 0)), (.10, (0, .04, -.02)), (.30, (.01, -.02, kn + .06)), (.36, (.01, -.03, kn)), (.42, (.01, -.03, kn + .012)), (.52, (.01, -.04, kn)), (.60, (.015, -.11, z + .27 + cr)), (.67, (.02, -.21, z + .19 + cr)), (.75, fin['hip']), (.80, A(fin['hip']) + (0, 0, .006))] + tient(.86, fin['hip']),
+        'hipr': [(0, (0, 0, 0)), (.10, (-8, 0, 8)), (.34, (4, 0, 0)), (.52, (12, 3, -3)), (.66, (60, 4, -4)), (.75, A(fin['hipr']) + (1, 0, 0))] + tient(.85, fin['hipr']),
+        'spine': [(0, (0, 0, 0)), (.10, (-12, 0, 8)), (.36, (14, 4, 0)), (.50, (4, -4, 0)), (.66, (0, 0, 0))] + tient(.78, fin['spine']),
+        'chest': [(0, (0, 0, 0)), (.08, (-18, 0, 12)), (.36, (18, 6, 0)), (.50, (6, -6, 0)), (.66, (-6, 0, 0))] + tient(.77, fin['chest']),
+        'head': [(0, (0, 0, 0)), (.08, (12, 0, 0)), (.18, (-20, 0, 8)), (.37, (26, 8, 4)), (.50, (14, -8, 0)), (.66, (-18, 0, 24)), (.76, A(tete) - (4, 0, 4))] + tient(.86, tete),
+        'w': [(0, W), (.12, m.dw(W, (-.04, -.02, .04), (-6, 0, 12))), (.36, m.dw(W, (-.08, -.04, -.05), (10, 0, 14))), (.52, m.dw(W, (-.09, -.05, -.03), (6, 0, 16)))] + tient(.74, gw),
+        's': [(0, L), (.12, m.dw(L, (.08, -.04, .12), (-20, 0, -20))), (.36, m.dw(L, (.07, -.02, -.06))), (.52, m.dw(L, (.05, -.08, 0)))] + tient(.74, gs),
+        'foot_l': [(0, (0, 0, 0)), (.12, (0, 0, 0), True), (.24, (0, .15, .05)), (.35, (.01, .30, 0), True), (.55, (.01, .30, 0), True)] + tient(.76, (.05, .60, .055)),
+        'foot_r': [(0, (0, 0, 0)), (.06, (0, .06, .04)), (.14, (0, .10, 0), True), (.22, (0, .10, 0), True), (.34, (0, .15, .03)), (.42, (0, .18, 0), True), (.55, (0, .18, 0), True)] + tient(.76, (-.06, .34, .055)),
+        'fr_l': [(0, (0, 0, 0)), (.14, (0, 0, 0)), (.34, (74, 0, 0)), (.55, (74, 0, 0))] + tient(.77, (150, 0, 14)),
+        'fr_r': [(0, (0, 0, 0)), (.18, (0, 0, 0)), (.40, (74, 0, 0)), (.55, (74, 0, 0))] + tient(.77, (146, 0, -20)),
+        'pointe': [(0, (0,)), (.55, (0,), True)] + tient(.74, (1,))}
+    return m.death_front(2.0)

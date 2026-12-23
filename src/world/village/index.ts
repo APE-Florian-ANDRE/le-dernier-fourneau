@@ -7,7 +7,7 @@ import { commonMaterials, Stage } from '../stage';
 import { noiseTexture } from '../tex/surfaces';
 import { buildVillage, chimney, treeGeometry } from './houses';
 import { Villagers } from './npcs';
-import { BARRELS, BENCHES, benchTurn, BOARD, CHEST, doorstep, HALF, heightAt, HEARTH, HOUSES, INNER_TREES, local, MANNEQUIN, MARBLES_AT, PORCH, PORCH_BANNERS, PORTAL, RACK, SMITHY, snowAt, solids, spawn, stairwell, surfaceAt, TREES, WAGON, WELL } from './plan';
+import { BARRELS, behindPorch, BENCHES, benchTurn, BOARD, CHEST, doorstep, HALF, heightAt, HEARTH, HOUSES, INNER_TREES, local, MANNEQUIN, MARBLES_AT, PORCH, PORCH_BANNERS, PORTAL, RACK, SMITHY, snowAt, solids, spawn, stairwell, surfaceAt, TREES, WAGON, WELL } from './plan';
 
 /** Matin d'hiver clair ; setDawn(1) le dore. Le village n'a pas de nuit. */
 export const DAY: SkyState = {
@@ -15,6 +15,15 @@ export const DAY: SkyState = {
   hemiSky: 0xbcd4f2, hemiGround: 0xa8a29c, hemiPower: 0.95, env: 0.5, fog: 0xbfd0e0, density: 0.0062, rim: 0xffffff, rimPower: 0.25, haze: 0xb9cde2,
 };
 export const GOLDEN: SkyState = { ...DAY, zenith: 0x5a80b4, horizon: 0xf0cba4, glow: 0xffb468, sun: [0.6, 0.42, 0.5], sunColor: 0xffd2a0, sunPower: 2.9, hemiSky: 0xb8c6e0, fog: 0xd6c2b0, haze: 0xd8bfae };
+
+/** Maille du sol proche. */
+const STEP = 0.68;
+/** Rebouche ce que les mailles retirées sous le porche découvrent derrière son mur. */
+export function porchPatch(height: (x: number, z: number) => number, mat: THREE.Material): THREE.Mesh {
+  const [cx, cz] = local(PORCH, 0, -PORCH.depth), snap = (v: number): number => Math.round((v + 34) / STEP) * STEP - 34, mid = (v: number): number => Math.floor((v + 34) / STEP) * STEP - 34 + STEP / 2;
+  const x = snap(cx), z = snap(cz), r = 3 * STEP;
+  return groundMesh(x - r, x + r, z - r, z + r, STEP / 4, height, snowAt, mat, (a, b) => !stairwell(mid(a), mid(b)) || !behindPorch(a, b));
+}
 
 export async function createVillage(ctx: Ctx): Promise<Level> {
   const [fx, fz] = local(SMITHY, 1.7, -1.3), py = heightAt(PORTAL.x, PORTAL.z) + 5.75, [hx, hz] = local(PORCH, 0, 0.7), [gx, gz] = local(PORCH, 0, -2.4), arena = local(PORCH, 0, PORCH.mouth);
@@ -35,7 +44,7 @@ export async function createVillage(ctx: Ctx): Promise<Level> {
   const coals = m.add('braise', moltenMaterial(nz, [0.05, 0.04])); st.ticks.push((_dt, time) => { coals.uniforms.uTime.value = time; });
   // Sol : fin au centre, large au-delà ; il remonte en talus derrière la clôture.
   const out = (x: number, z: number) => { const r = Math.hypot(x, z); return heightAt(x, z) + Math.max(0, r - 30) * 0.13; };
-  st.group.add(groundMesh(-34, 34, -34, 34, 0.68, out, snowAt, m.get('sol'), stairwell), groundMesh(-85, 85, -85, 85, 3.4, (x, z) => out(x, z) - 0.05, () => 1, m.get('sol'), (x, z) => Math.abs(x) < 33.9 && Math.abs(z) < 33.9));
+  st.group.add(groundMesh(-34, 34, -34, 34, STEP, out, snowAt, m.get('sol'), stairwell), porchPatch(out, m.get('sol')), groundMesh(-85, 85, -85, 85, 3.4, (x, z) => out(x, z) - 0.05, () => 1, m.get('sol'), (x, z) => Math.abs(x) < 33.9 && Math.abs(z) < 33.9));
   buildVillage(st.kit);
   // Sapins : deux silhouettes instanciées
   const all = [...TREES, ...INNER_TREES], q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), p = new THREE.Vector3(), s = new THREE.Vector3(), mt = new THREE.Matrix4();

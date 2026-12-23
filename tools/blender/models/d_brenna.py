@@ -3,7 +3,9 @@ import math
 import numpy as np
 from lib import geo, mats, mats2, gear, body, rig, face, poil
 from lib.bake import Kit
+from lib.sdf import Solid, decimate
 from models import d_commun as dc
+from models.d_oric import finir, tour
 
 A = np.array
 
@@ -100,7 +102,56 @@ def build():
     c, f, bb = fourreau(S, zb)
     k.add(c, cuir, 'hips', den=1.0); k.add(f, m['laiton'], 'hips'); k.add(bb, cuir, 'hips')
     dc.membres(k, S, m, peau)
-    dc.finir(k, S, clips(S, F), 62)
+    finir(k, S, clips(S, F), [('perrine', 'head', coiffe(F)), ('mahaut', 'head', chapel(F))], 62)
+
+
+def coiffe(F):
+    """Perrine : coiffe de souffletière, couvre-nuque plissé comme un soufflet, lunettes de forge relevées sur le front."""
+    cuir, soufflet = mats.leather('coiffe', (.21, .092, .036), wear=.9, soot=.30, edge=.003), mats.leather('soufflet', (.34, .150, .052), wear=1.0, soot=.22, edge=.004)
+    laiton, verre = mats.bronze('lunettes', (.60, .36, .13), patina=.12, soot=.25, edge=.002), mats.steel('verre', (.030, .050, .055), grime=.1, rough=.10, rust=0)
+    so = Solid((-.13, -.13, -.09), (.13, .19, .16), .0042)
+    so.ell((0, .014, .036), (.087, .106, .099), 0)
+    so.ell((0, .112, .014), (.044, .050, .044), .03)
+    so.cut((0, -.09, .047), (0, .33, -1), .003)
+    c = decimate(so.mesh('coiffe'), 520)
+    P = [(c, cuir)]
+    rows = []
+    for i in range(11):   # plis en accordéon, du bord de la coiffe jusqu'aux épaules
+        g = i / 10
+        rows.append(tour(.030 - .0135 * i, .094 + .026 * g + .013 * (i % 2), .118 + .030 * g + .013 * (i % 2), 62, 298, 27, y=.018))
+    P.append((geo.outward(geo.grid('soufflet', A(rows), thick=.003)), soufflet))
+    P.append((geo.sweep('bord', tour(-.107, .122, .150, 62, 298, 27, y=.018), .0058, 5), laiton))
+    P.append((geo.strap('bandeau', tour(.050, .0885, .1075, n=31, y=.013), .020, .003, tour(0, 1, 1, n=31, y=0)), cuir))
+    for sx in (-1, 1):
+        d = A([sx * .40, -.90, .20])
+        M = geo.look((sx * .037, -.092, .060), d)
+        P.append((geo.xf(geo.lathe('monture', [(.031, -.012), (.032, .010), (.029, .017), (.023, .017), (.023, .010)], 16, cap=(True, False)), M), laiton))
+        P.append((geo.xf(geo.lathe('verre', [(.0235, .0085), (.014, .0125), (.001, .014)], 12, cap=(False, False)), M), verre))
+    P.append((geo.sweep('pont', [(-.012, -.108, .062), (0, -.112, .063), (.012, -.108, .062)], .0045, 5), laiton))
+    return [(geo.xf(ob, F.M), mt) for ob, mt in P]
+
+
+def chapel(F):
+    """Mahaut : chapel de fer à large bord rabattu, crête haute et bande de laine rouge."""
+    acier, laiton, laine = mats.steel('chapel', (.42, .41, .39), grime=.35, rough=.30, edge=.004, rust=.10), mats.bronze('cercle', (.50, .30, .12), patina=.2, soot=.3, edge=.002), mats.cloth('bande', (.30, .022, .016), weave=200, soot=.15, mud=.05)
+    prof = [(1.92, .004), (1.80, .018), (1.48, .036), (1.17, .050), (1.10, .058), (1.08, .080), (.98, .106), (.76, .130), (.42, .146), (.03, .151)]
+    rows = []
+    for r, z in prof:
+        p = tour(z, .080 * r, .098 * r, n=32, y=.016, ferme=True)
+        if r > 1.12:   # le bord plonge devant et derrière
+            p[:, 2] -= .055 * (r - 1.12) * (((p[:, 1] - .016) / (.098 * r)) ** 2 - .35)
+        rows.append(p)
+    P = [(geo.outward(geo.grid('chapel', A(rows), True, .004)), acier), (geo.sweep('ourlet', rows[0], .0050, 5, closed=True), acier)]
+    P.append((geo.sweep('bande', tour(.066, .090, .109, n=28, y=.016, ferme=True), .0125, 6, sq=(.42, 1), up=(1, 0, .01), closed=True), laine))
+    a = np.radians(np.linspace(-62, 74, 14))
+    bas = np.stack([.016 + np.sin(a) * .100, .040 + np.cos(a) * .105], 1)
+    ht = np.stack([.016 + np.sin(a) * .150 + .012, .040 + np.cos(a) * (.105 + .058 * np.cos(np.linspace(-1.25, 1.25, 14)))], 1)
+    P.append((geo.outward(geo.grid('crete', A([[(sx * e, y, z) for y, z in c] for c, sx, e in ((bas, -1, .007), (ht, -1, .0025), (ht, 1, .0025), (bas, 1, .007))]))), acier))
+    P.append((geo.sweep('fil', [(0, y, z) for y, z in ht], .0055, 5), laiton))
+    for d in range(0, 360, 45):
+        p = tour(.044, .080 * 1.31, .098 * 1.31, d + 22, d + 22, 1, y=.016)[0]
+        P.append((geo.rivet(p, (0, 0, 1), .0065), laiton))
+    return [(geo.xf(ob, F.M), mt) for ob, mt in P]
 
 
 def clips(S, F):
