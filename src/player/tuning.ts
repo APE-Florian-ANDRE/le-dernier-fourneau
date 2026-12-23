@@ -41,9 +41,16 @@ export const SHOVE = {
   cost: 14, cooldown: 1.2, time: 0.3, contact: 0.07,
   /** Portée au-delà du corps visé, demi-angle de face. */
   reach: 1.6, halfAngle: 0.85, push: 6, stagger: 0.5, hitstop: 40,
+  /** Poursuite : tant de secondes après avoir touché, l'appel du pied vers un Sourd qu'elle a fait chanceler porte plus loin. */
+  chase: 0.7,
+  /** Amortissement du recul d'un Sourd (par seconde), pour prévoir où il sera à l'impact. */
+  drag: 6,
 };
 /** Appel du pied vers une cible au centre du regard, juste hors d'allonge : jusqu'où elle attire, et de combien. */
 export const LUNGE = { beyond: 0.7, step: 0.5, slack: 0.04 };
+/** Le même appel, vers un Sourd que la bourrade vient d'écarter. `speed` : vitesse jamais dépassée, sous celle de l'esquive.
+ * `at` : part du passage de la lame à laquelle elle atteint le centre du regard. */
+export const CHASE = { beyond: 1.2, step: 0.9, speed: 8.2, at: 0.6 };
 /** Plus long arrêt sur image permis à un coup (ms). */
 export const HITSTOP_MAX = 105;
 export const AIM = {
@@ -80,6 +87,10 @@ export const BOW = {
   drawTime: 0.72, minDraw: 0.28, recover: 0.26, cost: 8, speedMin: 20, speedMax: 46, gravity: 7.5,
   damageMin: 0.5, damageMax: 1.35, headBonus: 1.5, pool: 28, life: 7, push: 2.6,
   volleyCount: 5, volleyStep: 0.105, volleyDraw: 0.85,
+  /** Allonge de base de Sifa (HERO_BASE) : tout bonus d'allonge accélère les traits dans la même proportion. */
+  reach: 1.9,
+  /** Sourds à achever qu'un trait peut retenir. */
+  marks: 8,
 };
 export const SKILL = {
   rallyTime: 6, rallyDamage: 1.3,

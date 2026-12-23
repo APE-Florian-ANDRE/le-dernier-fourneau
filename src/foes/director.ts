@@ -20,6 +20,8 @@ export const PACE = {
   dawn: 8, won: 6,
   /** Or versé pour une vague appelée avant l'heure. */
   callGold: 2,
+  /** Suite appelée en pleine vague : délai laissé avant elle, vivants tolérés, et gain à partir duquel l'interface le propose. */
+  callLead: 1, callAlive: 2, callWorth: 2.5,
 };
 const ALL: readonly GateId[] = ['col', 'galerie', 'corniche'];
 /** Dureté d'une vague de veille, `wave` partant de 0. Le héros plafonne vers la douzième vague ; la montagne, non : une veille finit toujours. */
@@ -36,6 +38,8 @@ export class Director implements NightDirector {
   private queue: Entry[] = []; private head = 0;
   private gates: GateId[] = []; private turn = 0;
   private gateFree: Record<GateId, number> = { col: 0, galerie: 0, corniche: 0 };
+  /** Vorgar de passage dans une vague de veille : tant qu'il est debout, rien ne s'appelle. */
+  private guest: Foe | null = null;
   private boss: Foe | null = null; private won = false; private silence = -1;
 
   constructor(private ctx: Ctx) {
@@ -53,7 +57,7 @@ export class Director implements NightDirector {
   }
 
   stop(): void {
-    this.state = 'idle'; this.night = null; this.plan = null; this.boss = null;
+    this.state = 'idle'; this.night = null; this.plan = null; this.boss = this.guest = null;
     this.queue.length = 0; this.head = 0; this.t = 0;
   }
 
@@ -67,9 +71,25 @@ export class Director implements NightDirector {
     else this.sunrise();
   }
 
-  /** Le joueur appelle la suite : le répit saute jusqu'à l'annonce, qui dure toujours PACE.warn. Faux s'il n'y a rien à avancer. */
+  /** Ce qu'un appel ferait venir : la vague suivante au répit, le groupe suivant en pleine vague, ou rien. */
+  get callable(): 'vague' | 'suite' | null {
+    if (this.state === 'respite') return !this.warned && this.t < this.wait - PACE.warn ? 'vague' : null;
+    return this.ahead > 0 ? 'suite' : null;
+  }
+  /** Secondes qu'un appel ferait gagner en pleine vague ; 0 s'il serait refusé. */
+  get ahead(): number {
+    if (this.state !== 'wave' || this.head >= this.queue.length || this.guest?.alive) return 0;
+    const gain = this.queue[this.head].at - PACE.callLead - this.t;
+    // Sous la milliseconde, ce n'est que l'arrondi de l'appel précédent.
+    return gain > 1e-3 && this.ctx.foes().aliveCount() <= PACE.callAlive ? gain : 0;
+  }
+
+  /** Le joueur appelle la suite. Au répit, saut jusqu'à l'annonce, qui dure toujours PACE.warn ; en vague, saut jusqu'à une seconde
+   * avant le groupe suivant, les écarts d'après restant les mêmes. Faux s'il n'y a rien à avancer. */
   hasten(): boolean {
-    if (this.state !== 'respite' || this.warned || this.t >= this.wait - PACE.warn) return false;
+    const what = this.callable;
+    if (!what) return false;
+    if (what === 'suite') { this.t = this.queue[this.head].at - PACE.callLead; return true; }
     this.t = this.wait - PACE.warn;
     this.announce();
     return true;
@@ -95,7 +115,7 @@ export class Director implements NightDirector {
 
   private launch(n: NightSpec, w: WaveSpec): void {
     const many = modsOf(this.ctx).count;
-    this.state = 'wave'; this.t = 0; this.turn = 0; this.head = 0; this.queue.length = 0;
+    this.state = 'wave'; this.t = 0; this.turn = 0; this.head = 0; this.queue.length = 0; this.guest = null;
     this.gates = this.usable(w.gates);
     for (const g of ALL) this.gateFree[g] = 0;
     for (const g of w.groups) for (let i = 0, c = g.kind === 'sonneur' ? g.count : Math.max(1, Math.round(g.count * many)); i < c; i++) this.queue.push({ kind: g.kind, at: g.delay + i * 0.35 });
@@ -110,14 +130,14 @@ export class Director implements NightDirector {
   private fight(n: NightSpec): void {
     const foes = this.ctx.foes(), cap = PACE.cap[Math.min(PACE.cap.length, Math.max(1, n.index)) - 1];
     // Terrasse vide : la suite de la vague arrive sans attendre.
-    if (this.head < this.queue.length && foes.aliveCount() === 0 && this.queue[this.head].at > this.t + 1) this.t = this.queue[this.head].at - 1;
+    if (this.head < this.queue.length && foes.aliveCount() === 0 && this.queue[this.head].at > this.t + PACE.callLead) this.t = this.queue[this.head].at - PACE.callLead;
     while (this.head < this.queue.length && this.queue[this.head].at <= this.t && foes.aliveCount() < cap) {
       const at = this.door();
       if (!at) break;
       const e = this.queue[this.head++], hard = n.hardness * (n.next ? vigilHardness(this.wave) : 1 + this.wave * PACE.waveRamp);
       const foe = e.elite ? (foes as Foes).spawn(e.kind, at, hard, true) : foes.spawn(e.kind, at, hard);
       // Veille : le chef passe au milieu d'une vague, et la nuit continue après lui.
-      if (e.kind === 'sonneur') this.ctx.bus.emit('boss:start', { foe, name: SPECS[e.kind].name });
+      if (e.kind === 'sonneur') { this.guest = foe; this.ctx.bus.emit('boss:start', { foe, name: SPECS[e.kind].name }); }
     }
     if (this.head < this.queue.length || foes.aliveCount() > 0) return;
     this.ctx.bus.emit('wave:end', { index: this.wave });

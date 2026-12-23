@@ -7,6 +7,8 @@ import type { FoeUnit, State } from './unit';
 import { distXZ, wrap } from './shared';
 
 const LEAP_TIME = 0.34;
+/** Ce que le héros dit de son esquive ; absent d'un héros factice. `fled` : place quittée, tant que l'esquive peut être parfaite. */
+interface Evader { readonly evading?: boolean; readonly fled?: THREE.Vector3 | null }
 const a0 = new THREE.Vector3(), b0 = new THREE.Vector3();
 const DIRS: readonly Dir[] = ['up', 'down', 'left', 'right'];
 /** Relit l'état : receiveHit peut avoir fait chanceler le Sourd entre-temps. */
@@ -140,7 +142,7 @@ function impact(u: FoeUnit, a: AttackSpec): void {
       result = 'ignored';
       break;
     case 'leap':
-      u.leapFrom.copy(u.position); u.struck = false;
+      u.leapFrom.copy(u.position); u.struck = u.grazed = false;
       u.enter('leap', u.kind === 'sonneur' ? BOSS.chargeTime : LEAP_TIME);
       if (u.kind === 'sonneur') { u.body.loop('Run', 1.6, 0.08); shake(u, 0.3, 14); }
       return;
@@ -207,11 +209,21 @@ export function advance(u: FoeUnit, dt: number): void {
     u.position.x += u.aim.x * v * dt; u.position.z += u.aim.z * v * dt;
     u.body.lift = chief ? 0 : Math.sin(k * Math.PI) * 0.75;
     u.body.pose(0, 1 - k * 0.5, u.attackDir);
-    if (!u.struck && distXZ(u.position, h) < (chief ? BOSS.chargeHit : 0.95) && Math.abs(h.y - u.position.y) < 1.6) {
-      u.struck = true;
-      const r = strike(u, a, a.damage);
-      if (stateOf(u) !== 'leap') return;
-      if (r === 'blocked') { u.knock.set(-u.aim.x * 5, 0, -u.aim.z * 5); recover(u, a, false); return; }
+    if (!u.struck && Math.abs(h.y - u.position.y) < 1.6) {
+      const d = distXZ(u.position, h), hit = chief ? BOSS.chargeHit : PACK.leapHit, { evading, fled } = u.pack.ctx.player() as Evader;
+      if (d < hit) {
+        u.struck = true;
+        // Esquive déjà annoncée par ce bond : rien à redire.
+        if (!(u.grazed && evading)) {
+          const r = strike(u, a, a.damage);
+          if (stateOf(u) !== 'leap') return;
+          if (r === 'blocked') { u.knock.set(-u.aim.x * 5, 0, -u.aim.z * 5); recover(u, a, false); return; }
+        }
+      } else if (!u.grazed && evading && fled && (d < (chief ? PACK.chargeGraze : PACK.leapGraze) || distXZ(u.position, fled) < hit)) {
+        // Une bonne esquive l'a tiré du contact : le bond passe tout près, ou là où il était. Invulnérable, il ne risque rien.
+        u.grazed = true;
+        strike(u, a, a.damage);
+      }
     }
     if (k >= 1) recover(u, a, !u.struck);
   } else if (u.state === 'recover') {

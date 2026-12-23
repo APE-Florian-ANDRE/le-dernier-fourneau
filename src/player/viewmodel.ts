@@ -10,7 +10,7 @@ import { Spring3 } from './spring';
 import { BOW } from './tuning';
 import type { SwingMachine } from './swing';
 import {
-  BOW_AIM, BOW_AWAY, BOW_ELBOW, BOW_IDLE, CUTS, FIST, FIST_ELBOW, GUARDS, HAFT_GRIP, IDLE, RAISED, SHIELD_AWAY, SHIELD_ELBOW, SHIELD_GUARDS, SHIELD_IDLE, SHIELD_VIA,
+  BOW_AIM, BOW_AWAY, BOW_ELBOW, BOW_IDLE, CUTS, FIST, FIST_ELBOW, GUARDS, HAFT_GRIP, IDLE, RAISED, SHIELD_AWAY, SHIELD_FOREARM, SHIELD_GUARDS, SHIELD_IDLE, SHIELD_UPPER, SHIELD_VIA,
   SLAMMED, STRING_ELBOW, THRUST, copyPose, mixPose, newPose, type Pose,
 } from './poses';
 
@@ -30,8 +30,8 @@ const tip = new THREE.Vector3(), base = new THREE.Vector3(), hand = new THREE.Ve
 const inv = new THREE.Matrix4(), rel = new THREE.Matrix4(), qa = new THREE.Quaternion(), qb = new THREE.Quaternion();
 const goalR = newPose(), goalL = newPose(), box = new THREE.Box3(), euler = new THREE.Euler();
 
-const foreDir = new THREE.Vector3(), elbow = new THREE.Vector3();
-const UPPER = { l: new THREE.Vector3(0.12, -0.3, -0.9), r: new THREE.Vector3(-0.12, -0.3, -0.9), haft: new THREE.Vector3(0.25, 0.35, -0.9), high: new THREE.Vector3(0.3, 0.75, -0.6) }, HAFT_FORE = new THREE.Vector3(0.5, 0.55, -0.68);
+const foreDir = new THREE.Vector3(), elbow = new THREE.Vector3(), camQ = new THREE.Quaternion();
+const UPPER = { l: new THREE.Vector3(0.12, -0.3, -0.9), r: new THREE.Vector3(-0.12, -0.3, -0.9), haft: new THREE.Vector3(0.25, 0.35, -0.9) }, HAFT_FORE = new THREE.Vector3(0.5, 0.55, -0.68);
 /** Durée des gestes du village ; 0 : tenu jusqu'au suivant. */
 const GESTURE: Record<HeroGesture, number> = { reach: 0.6, warm: 3, drink: 1.7, forge: 0, strike: 0.4, rest: 0 };
 /** Montée d'un geste tenu, et fondu d'un geste au suivant. */
@@ -73,9 +73,8 @@ export class ViewModel {
   private twang = 9;
   /** Âge de la bourrade en cours. */
   private bash = 9;
-  private readonly elbowL = new THREE.Vector3(...SHIELD_ELBOW.idle);
-  /** Bras gauche : il rejoint la garde haute sans claquer d'une image à l'autre. */
-  private readonly upperL = UPPER.l.clone();
+  /** Haut du bras au bouclier : il change de garde sans claquer d'une image à l'autre. */
+  private readonly upperL = SHIELD_UPPER.idle.clone();
   private readonly fists = [new THREE.Object3D(), new THREE.Object3D()] as const;
   private readonly nock = new THREE.Object3D();
   private tool: ModelInstance | null = null;
@@ -116,7 +115,7 @@ export class ViewModel {
     this.held.add(...this.fists, this.tool.root);
     copyPose(this.right, IDLE[id]);
     copyPose(this.left, id === 'sifa' ? BOW_IDLE : SHIELD_IDLE);
-    this.upperL.copy(UPPER.l);
+    this.upperL.copy(SHIELD_UPPER.idle);
     for (const p of [...this.shown, ...this.start]) copyPose(p, FIST.rest);
     this.blendAge = BLEND;
     if (arms.placeholder) { this.fallback = new FallbackArms(); this.rig.add(this.fallback.group); }
@@ -243,11 +242,15 @@ export class ViewModel {
     if (!this.armL) return;
     if (s.bare) { this.armL.take(this.fists[0], 0, this.from(this.fists[0], -FIST_ELBOW[0], FIST_ELBOW[1], FIST_ELBOW[2]), UPPER.l, cam); return; }
     if (this.hero === 'oric') { this.armL.take(this.weapon!.root, HAFT_GRIP, HAFT_FORE, UPPER.haft, cam); return; }
-    const e = this.hero === 'sifa' ? BOW_ELBOW : SHIELD_ELBOW[s.guardUp ? s.guardDir : 'idle'], k = 1 - Math.exp(-20 * dt);
-    this.elbowL.x += (e[0] - this.elbowL.x) * k; this.elbowL.y += (e[1] - this.elbowL.y) * k; this.elbowL.z += (e[2] - this.elbowL.z) * k;
-    // Seul le bouclier monte au-dessus du front : l'arc de Sifa ne change pas de place en garde.
-    this.upperL.lerp(this.hero === 'brenna' && s.guardUp && s.guardDir === 'up' ? UPPER.high : UPPER.l, k);
-    this.armL.take(this.off!.root, 0, this.from(this.off!.root, this.elbowL.x, this.elbowL.y, this.elbowL.z), this.upperL, cam);
+    if (this.hero === 'brenna') {
+      // Le bras suit le bouclier : c'est la sangle qui décide de l'avant-bras, jamais l'inverse.
+      this.upperL.lerp(SHIELD_UPPER[s.guardUp ? s.guardDir : 'idle'], 1 - Math.exp(-20 * dt));
+      this.held.updateWorldMatrix(true, false); this.off!.root.updateWorldMatrix(false, false);
+      foreDir.copy(SHIELD_FOREARM).negate().transformDirection(this.off!.root.matrixWorld).applyQuaternion(cam.getWorldQuaternion(camQ).invert());
+      this.armL.take(this.off!.root, 0, foreDir, this.upperL, cam);
+      return;
+    }
+    this.armL.take(this.off!.root, 0, this.from(this.off!.root, BOW_ELBOW[0], BOW_ELBOW[1], BOW_ELBOW[2]), UPPER.l, cam);
   }
   /** Direction coude → main, repère caméra. */
   private from(item: THREE.Object3D, x: number, y: number, z: number): THREE.Vector3 {

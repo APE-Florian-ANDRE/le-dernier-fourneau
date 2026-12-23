@@ -82,9 +82,15 @@ export const SHIELD_GUARDS: Record<Dir, Pose> = {
 };
 /** Points de passage du bouclier : il change de garde en contournant le point de visée, par le bas ou par la gauche. */
 export const SHIELD_VIA = { below: new THREE.Vector3(-0.75, -0.9, -0.62), side: new THREE.Vector3(-0.75, 0.1, -0.55), above: new THREE.Vector3(-0.75, 0.3, -0.55) };
-/** Coude gauche, repère caméra : l'avant-bras vient toujours du bas du cadre. */
-export const SHIELD_ELBOW: Record<Dir | 'idle', V> = {
-  idle: [-0.52, -0.62, -0.16], up: [-0.17, 0, -0.42], down: [-0.2, -0.72, -0.24], left: [-0.42, -0.6, -0.26], right: [0.08, -0.62, -0.34],
+/**
+ * Du poing au coude, repère du bouclier : l'avant-bras passe toujours dans la même sangle, à plat contre le revers.
+ * Doit suivre la sangle de tools/blender/models/w_bouclier.py.
+ */
+export const SHIELD_FOREARM = new THREE.Vector3(0.9, -0.42, 0).normalize();
+/** Épaule vers coude, repère caméra : le haut du bras quitte toujours l'image par le bord le plus proche. */
+export const SHIELD_UPPER: Record<Dir | 'idle', THREE.Vector3> = {
+  idle: new THREE.Vector3(0.12, -0.3, -0.9), up: new THREE.Vector3(0.75, 0.45, -0.5), down: new THREE.Vector3(0.25, 0.3, -0.9),
+  left: new THREE.Vector3(0.35, 0.5, -0.8), right: new THREE.Vector3(0.1, 0.8, -0.6),
 };
 /** Arc : la corde (+Z du modèle) revient vers l'épaule. Incliné, il laisse le centre libre. */
 export const BOW_IDLE = facing([-0.3, -0.33, -0.6], [0.22, 0.12, 0.95], [-0.3, 0.9, -0.32]);

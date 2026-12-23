@@ -11,17 +11,23 @@ export class Shove {
   wait = 0;
   private age = Infinity;
   private landed = true;
+  /** Sourds que la dernière a fait chanceler, et temps écoulé depuis. */
+  private readonly reeled: number[] = [];
+  private since = Infinity;
   constructor(private readonly ctx: Ctx, private readonly done: (hits: number) => void) {}
 
   get busy(): boolean { return this.age < SHOVE.time; }
   begin(): void { this.age = 0; this.landed = false; this.wait = SHOVE.cooldown; }
   cancel(): void { this.age = Infinity; this.landed = true; }
-  reset(): void { this.cancel(); this.wait = 0; }
+  reset(): void { this.cancel(); this.wait = 0; this.since = Infinity; this.reeled.length = 0; }
+  /** Une bourrade vient de faire chanceler quelqu'un : le coup qui suit peut le rattraper. */
+  get chasing(): boolean { return this.since < SHOVE.chase && this.reeled.length > 0; }
+  chases(id: number): boolean { return this.since < SHOVE.chase && this.reeled.includes(id); }
 
   update(dt: number, eye: THREE.Vector3, yaw: number): void {
-    this.wait = Math.max(0, this.wait - dt); this.age += dt;
+    this.wait = Math.max(0, this.wait - dt); this.age += dt; this.since += dt;
     if (this.landed || this.age < SHOVE.contact) return;
-    this.landed = true;
+    this.landed = true; this.since = 0; this.reeled.length = 0;
     this.done(this.strike(eye, yaw));
   }
   private strike(eye: THREE.Vector3, yaw: number): number {
@@ -44,7 +50,7 @@ export class Shove {
         point: new THREE.Vector3(f.position.x - nx * f.radius, mid.y, f.position.z - nz * f.radius),
         push: new THREE.Vector3(nx * SHOVE.push, 0, nz * SHOVE.push),
       });
-      if (!massive) f.stagger(SHOVE.stagger);
+      if (!massive) { f.stagger(SHOVE.stagger); this.reeled.push(f.id); }
     }
     return hits;
   }

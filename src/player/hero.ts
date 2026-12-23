@@ -5,7 +5,7 @@ import { clamp } from '../core/math';
 import { modsOf } from '../core/mods';
 import { AnvilStrike } from './anvil';
 import { Arrows, type ArrowHit } from './arrows';
-import { BowMachine, arrowDamage, arrowSpeed } from './bow';
+import { BowMachine, arrowDamage, arrowReach, arrowSpeed } from './bow';
 import { CameraRig } from './camerarig';
 import { blow, Momentum } from './combo';
 import { fallbackDirection } from './direction';
@@ -17,12 +17,14 @@ import { Shove } from './shove';
 import { Stamina } from './stamina';
 import { Striker } from './strike';
 import { SwingMachine, type SwingKind } from './swing';
-import { AIM, BOW, BUFFER, COMBO, EXECUTE, GUARD, HARD_TARGET, HITSTOP_MAX, LUNGE, MOVE, PERFECT, SHOVE, SKILL, STAMINA, STEADY, WEAPONS, type WeaponTuning } from './tuning';
+import { AIM, BOW, BUFFER, CHASE, COMBO, EXECUTE, GUARD, HARD_TARGET, HITSTOP_MAX, LUNGE, MOVE, PERFECT, SHOVE, SKILL, STAMINA, STEADY, WEAPONS, type WeaponTuning } from './tuning';
 import { ViewModel, type ViewState } from './viewmodel';
 
 /** Distance au banc, en mètres, après laquelle le héros est tout à fait debout. */
 const RISE = 1.6;
-const aim = new THREE.Vector3(), muzzle = new THREE.Vector3(), probe = new THREE.Vector3();
+const aim = new THREE.Vector3(), muzzle = new THREE.Vector3(), probe = new THREE.Vector3(), ahead = new THREE.Vector3();
+/** Recul en cours d'un vrai Sourd. */
+interface Reeling { readonly knock?: THREE.Vector3 }
 
 export class Hero implements PlayerSystem {
   readonly position = new THREE.Vector3();
@@ -60,6 +62,10 @@ export class Hero implements PlayerSystem {
   private holding = false;
   private lastDir: Dir = 'right';
   private riposte = 0;
+  /** Le geste demandé ou en cours a été lancé à temps : il garde sa riposte même si le délai expire avant l'impact. */
+  private claimed = false;
+  /** Sourds à achever repérés quand l'arc s'est bandé. */
+  private readonly prey: number[] = [];
   /** L'aube est là : plus rien ne peut abattre le héros avant sa remise à neuf. */
   private safe = false;
   private skillPress = 0;
@@ -76,6 +82,7 @@ export class Hero implements PlayerSystem {
   private dodgePress = 0;
   private dodgedFrom = -1;
   private dodgeAge = Infinity;
+  private readonly dodgeAt = new THREE.Vector3();
   /** Endurance rendue si l'esquive est parfaite, et si c'est elle qui a mis à bout. */
   private dodgePaid = 0;
   private dodgeDrained = false;
@@ -118,6 +125,18 @@ export class Hero implements PlayerSystem {
   set stamina(v: number) { this.breath.value = clamp(v, 0, this.breath.max); }
   get draw(): number { return this.bow.draw; }
   get exhausted(): boolean { return this.breath.exhausted; }
+  /** Souffle coupé ou rendu de l'extérieur (cloche de Vorgar). Le Cri de ralliement passe outre. */
+  set exhausted(v: boolean) {
+    if (v === this.breath.exhausted || (v && (this.breath.free || !this.alive))) return;
+    this.breath.exhausted = v;
+    if (!v) return;
+    this.release();
+    this.ctx.bus.emit('player:exhausted', {});
+  }
+  /** Invulnérabilité d'esquive active. */
+  get evading(): boolean { return this.move.invulnerable > 0; }
+  /** Place quittée par une esquive encore assez récente pour être parfaite, sinon null. */
+  get fled(): THREE.Vector3 | null { return this.dodgeAge < PERFECT.window ? this.dodgeAt : null; }
 
   /* --- commandes du jeu --- */
   setHero(id: HeroId): void { this.id = id; this.view.setHero(id); this.restore(); }
@@ -159,7 +178,7 @@ export class Hero implements PlayerSystem {
   /** Lâche tout sans rien déclencher. */
   private release(): void {
     this.queued = null; this.holding = false; this.guardPress = this.dodgePress = this.skillPress = this.shovePress = 0;
-    this.guardDue = this.resume = false; this.shove.cancel();
+    this.guardDue = this.resume = this.claimed = false; this.shove.cancel();
     this.bow.cancel(); this.lower();
   }
   private endRally(): void { this.skill.active = 0; this.breath.free = false; }
@@ -342,7 +361,7 @@ export class Hero implements PlayerSystem {
     this.dodgePress = 0;
     const had = this.breath.value;
     if (!this.pay(STAMINA.dodge)) return;
-    this.dodgePaid = had - this.breath.value; this.dodgeDrained = this.breath.exhausted; this.dodgeAge = 0;
+    this.dodgePaid = had - this.breath.value; this.dodgeDrained = this.breath.exhausted; this.dodgeAge = 0; this.dodgeAt.copy(this.position);
     if (this.swing.busy) this.view.interrupt();
     this.swing.cancel(); this.shove.cancel(); this.lower(); this.dodgedFrom = -1;
     this.move.startDodge(this.input.strafe, this.input.forward, this.yaw);
@@ -388,14 +407,20 @@ export class Hero implements PlayerSystem {
   /* --- attaque --- */
   private attack(dt: number, st: HeroStats): void {
     const i = this.input, bow = (this.id ?? st.hero) === 'sifa', cut = i.take('attack');
-    if (i.take('thrust')) { this.queued = 'thrust'; this.queuedFor = BUFFER.attack; this.guardDue = false; this.bow.cancel(); }
+    // Geste annulé ou appui expiré : sa riposte ne survit que dans le délai d'origine.
+    if (!this.queued && !this.bow.drawing && !(this.swing.busy && !this.swing.committed)) this.claimed = false;
+    if (i.take('thrust')) { this.queued = 'thrust'; this.queuedFor = BUFFER.attack; this.guardDue = false; this.bow.cancel(); this.claim(); }
     else if (cut) {
       if (!this.breath.canAct) this.refuse();
-      else if (i.guard) {
+      else if (i.guard && this.riposte <= 0) {
         // En garde, le clic pousse : il ne frappe pas en plus, mais tenu, il enchaînera quand la garde se baissera.
         this.holding = true;
         if (this.shove.wait > BUFFER.shove - 0.05) this.refuse(); else this.shovePress = BUFFER.shove;
-      } else { this.queued = 'cut'; this.queuedFor = BUFFER.attack; this.holding = true; }
+      } else {
+        this.queued = 'cut'; this.queuedFor = BUFFER.attack; this.holding = true;
+        // Riposte ouverte : le clic frappe même garde tenue. Elle remontera ensuite, sans parade gratuite.
+        if (this.riposte > 0) { this.guardDue = false; this.guardPress = this.shovePress = 0; this.claim(); }
+      }
     }
     if (!i.attack) this.holding = false;
     if (!this.holding) this.resume = false;
@@ -410,9 +435,12 @@ export class Hero implements PlayerSystem {
     this.queued = null;
     if (!this.breath.canAct) { this.holding = false; this.refuse(); return; }
     const w = WEAPONS[this.id ?? st.hero], base = st.swingTime > 0 ? st.swingTime : w.time;
-    this.lower();
+    this.lower(); this.claim();
     this.swing.begin(kind, this.mouse(AIM.swingPixels) ?? fallbackDirection(this.lastDir), kind === 'thrust' ? w.thrustTime * base / w.time : base, w, chained);
   }
+  private claim(): void { if (this.riposte > 0) this.claimed = true; }
+  /** Un seul coup par riposte. */
+  private spendRiposte(): boolean { const on = this.claimed || this.riposte > 0; this.claimed = false; this.riposte = 0; return on; }
   private bash(): void {
     if (this.shovePress <= 0) return;
     // Garde relâchée avant que le geste parte : l'appui redevient un coup.
@@ -430,29 +458,37 @@ export class Hero implements PlayerSystem {
   private shootBow(dt: number, st: HeroStats): void {
     const w = WEAPONS.sifa, time = BOW.drawTime * (st.swingTime > 0 ? st.swingTime / w.time : 1);
     if (this.queued === 'cut' && this.bow.ready && !this.swing.busy && !this.shove.busy && this.move.dodge <= 0) {
-      this.queued = null; this.lower();
+      this.queued = null; this.lower(); this.claim(); this.spot();
       this.bow.begin(time); this.ctx.bus.emit('player:draw', { time });
     }
     const power = this.bow.update(dt, this.input.attack);
     if (power < 0) return;
     this.spend(BOW.cost);
     // Une seule riposte par parade ou esquive parfaite : ce trait l'emporte.
-    this.loose(st, power, 0, this.riposte > 0);
-    this.riposte = 0;
+    this.loose(st, power, 0, this.spendRiposte(), this.prey);
     this.view.loosed(0.6 + 0.6 * power); this.shake(0.06 + 0.1 * power);
     this.ctx.bus.emit('player:swing', { dir: 'up', kind: 'arrow', chain: 0 });
   }
-  private loose(st: HeroStats, power: number, spread: number, riposte = false): void {
+  /** Retient les Sourds à achever devant elle : le chancellement peut finir avant que le trait n'arrive. */
+  private spot(): void {
+    const list = this.ctx.foes().list, p = this.position;
+    this.prey.length = 0;
+    for (let n = 0; n < list.length; n++) {
+      const f = list[n];
+      if (f.finishable && Math.abs(bearing(p.x, p.z, this.yaw, f.position.x, f.position.z)) < Math.PI / 2) this.prey.push(f.id);
+    }
+  }
+  private loose(st: HeroStats, power: number, spread: number, riposte = false, prey: readonly number[] | null = null): void {
     const yaw = this.yaw + spread, c = Math.cos(this.pitch);
     aim.set(-Math.sin(yaw) * c, Math.sin(this.pitch), -Math.cos(yaw) * c);
     // Le trait part de l'arc et rejoint l'axe du regard à une quinzaine de mètres.
     muzzle.copy(this.eye).addScaledVector(aim, 0.3); muzzle.y -= 0.1;
     aim.multiplyScalar(15).add(this.eye).sub(muzzle);
-    this.arrows.shoot(muzzle, aim, arrowSpeed(power), st.damage * this.power() * arrowDamage(power), power > 0.97, riposte);
+    this.arrows.shoot(muzzle, aim, arrowSpeed(power) * arrowReach(st.reach), st.damage * this.power() * arrowDamage(power), power > 0.97, riposte, prey);
   }
   private arrowHit(h: ArrowHit): boolean {
-    const finish = h.foe.finishable === true;
-    const hit: OutgoingHit = { amount: blow(h.foe, h.damage), dir: h.dir, kind: 'arrow', point: h.point, push: h.push, source: 'hero', crit: h.head || h.riposte, burn: this.ctx.stats().flaming ? 3 : undefined };
+    const finish = h.foe.finishable === true || (h.marked && h.foe.hp < h.foe.maxHp * EXECUTE.below);
+    const hit: OutgoingHit = { amount: blow(h.foe, h.damage, finish), dir: h.dir, kind: 'arrow', point: h.point, push: h.push, source: 'hero', crit: h.head || h.riposte, burn: this.ctx.stats().flaming ? 3 : undefined };
     h.foe.takeHit(hit);
     const killed = !h.foe.alive;
     if (h.first) this.combo.gain(COMBO.hit);
@@ -474,35 +510,52 @@ export class Hero implements PlayerSystem {
     if (!engaged) return;
     this.lastDir = m.dir;
     const vertical = m.dir === 'up' || m.dir === 'down';
-    this.striker.begin(this.riposte > 0, this.eye, this.yaw, st.reach > 0 ? st.reach : w.reach);
-    this.riposte = 0;
+    this.striker.begin(this.spendRiposte(), this.eye, this.yaw, st.reach > 0 ? st.reach : w.reach, this.shove.chasing ? CHASE.beyond : LUNGE.beyond);
     this.reachOut(w, st, thrust);
     this.view.swing(m); this.rig.windup(m.dir, thrust ? 0.4 : w.heavy ? 1.5 : 0.9);
     this.ctx.bus.emit('player:swing', { dir: m.dir, kind: thrust ? 'thrust' : w.heavy ? 'heavy' : 'light', chain: m.chain });
     this.spend(thrust ? w.thrustCost : vertical ? w.verticalCost : w.sideCost);
   }
-  /** Appel du pied : une cible au centre du regard, juste hors d'allonge, attire le pas. Jamais la vue, ni à reculons, ni à travers un mur. */
+  /** Appel du pied : une cible au centre du regard, juste hors d'allonge, attire le pas. Jamais la vue, ni à reculons, ni à travers un mur.
+   * Un Sourd que la bourrade vient d'écarter est attendu là où il sera à l'impact, et rattrapé de plus loin. */
   private reachOut(w: WeaponTuning, st: HeroStats, thrust: boolean): void {
     if (this.input.forward < 0 || !this.move.grounded) return;
-    const list = this.ctx.foes().list, e = this.eye, reach = (st.reach > 0 ? st.reach : w.reach) * (thrust ? 1.12 : 1);
-    let best: Foe | null = null, need: number = LUNGE.beyond;
+    const list = this.ctx.foes().list, e = this.eye, reach = (st.reach > 0 ? st.reach : w.reach) * (thrust ? 1.12 : 1), level = this.ctx.level();
+    const delay = this.swing.duration * (w.windup + w.active * CHASE.at) - AIM.afterClick;
+    let best: Foe | null = null, need = Infinity, chase = false, bx = 0, bz = 0;
     for (let n = 0; n < list.length; n++) {
       const f = list[n];
       if (!f.alive) continue;
-      const d = Math.hypot(f.position.x - e.x, f.position.z - e.z), gap = d - f.radius - reach;
-      if (gap >= need || Math.abs(bearing(e.x, e.z, this.yaw, f.position.x, f.position.z)) > Math.asin(Math.min(1, f.radius / Math.max(d, 0.01))) + LUNGE.slack) continue;
-      const level = Math.tan(this.pitch) * d - 0.2, feet = f.position.y - e.y;
-      if (level < feet - 0.45 || level > feet + f.height + 0.45) continue;
-      if (!this.ctx.level().lineOfSight(e, probe.set(f.position.x, f.position.y + f.height * 0.65, f.position.z))) continue;
+      const chased = this.shove.chases(f.id), at = chased ? this.foresee(f, delay) : f.position;
+      const d = Math.hypot(at.x - e.x, at.z - e.z), gap = d - f.radius - reach;
+      if (gap >= Math.min(need, chased ? CHASE.beyond : LUNGE.beyond) || Math.abs(bearing(e.x, e.z, this.yaw, at.x, at.z)) > Math.asin(Math.min(1, f.radius / Math.max(d, 0.01))) + LUNGE.slack) continue;
+      const sight = Math.tan(this.pitch) * d - 0.2, feet = f.position.y - e.y;
+      if (sight < feet - 0.45 || sight > feet + f.height + 0.45) continue;
+      if (!level.lineOfSight(e, probe.set(at.x, f.position.y + f.height * 0.65, at.z))) continue;
       // Quelqu'un est déjà à portée : rien à rattraper.
       if (gap <= 0) return;
-      best = f; need = gap;
+      best = f; need = gap; chase = chased; bx = at.x; bz = at.z;
     }
     if (!best) return;
-    const dx = best.position.x - e.x, dz = best.position.z - e.z, l = Math.hypot(dx, dz);
+    const dx = bx - e.x, dz = bz - e.z, l = Math.hypot(dx, dz), drag = this.input.forward || this.input.strafe ? MOVE.accel : MOVE.brake;
     // La vitesse donnée s'amortit : divisée par le freinage, elle vaut la distance voulue.
-    const v = Math.min(LUNGE.step, need + 0.12) * (this.input.forward || this.input.strafe ? MOVE.accel : MOVE.brake) / l;
-    this.move.shove(dx * v, dz * v);
+    let v = Math.min(chase ? CHASE.step : LUNGE.step, need + 0.12) * drag;
+    if (chase) {
+      // Le pas doit être fait à l'impact ; élan de la marche compris, il reste plus lent qu'une esquive.
+      const along = Math.max(0, (this.velocity.x * dx + this.velocity.z * dz) / l);
+      v = Math.max(0, Math.min(v / (1 - Math.exp(-drag * delay)), CHASE.speed - along));
+    }
+    this.move.shove(dx / l * v, dz / l * v);
+  }
+  /** Place d'un Sourd repoussé dans `delay` secondes ; la sienne si un mur doit l'arrêter avant. */
+  private foresee(f: Foe, delay: number): THREE.Vector3 {
+    const k = (f as Reeling).knock;
+    ahead.copy(f.position);
+    if (!k) return ahead;
+    const t = (1 - Math.exp(-SHOVE.drag * delay)) / SHOVE.drag;
+    ahead.x += k.x * t; ahead.z += k.z * t; ahead.y += f.height * 0.65;
+    if (!this.ctx.level().lineOfSight(this.eye, ahead)) ahead.copy(f.position);
+    return ahead;
   }
   private execute(foe: Foe, point: THREE.Vector3): void {
     const hp = this.hp;

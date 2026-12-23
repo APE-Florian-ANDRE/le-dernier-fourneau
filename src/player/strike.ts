@@ -27,13 +27,13 @@ export class Striker {
   private readonly target: Target = { distance: 0, angle: 0, radius: 0, feet: 0, head: 0 };
 
   constructor(private readonly ctx: Ctx, private readonly hooks: StrikeHooks) {}
-  /** Le geste s'engage. `reach` : allonge du coup, à laquelle s'ajoute l'appel du pied. */
-  begin(riposte: boolean, eye: THREE.Vector3, yaw: number, reach: number): void {
+  /** Le geste s'engage. `reach` : allonge du coup, à laquelle s'ajoute `beyond`, l'appel du pied. */
+  begin(riposte: boolean, eye: THREE.Vector3, yaw: number, reach: number, beyond: number = LUNGE.beyond): void {
     this.touched.length = this.marked.length = 0; this.clanged = false; this.riposte = riposte; this.yaw = yaw;
     const list = this.ctx.foes().list;
     for (let n = 0; n < list.length; n++) {
       const f = list[n];
-      if (!f.finishable || Math.hypot(f.position.x - eye.x, f.position.z - eye.z) > reach * 1.15 + LUNGE.beyond + f.radius) continue;
+      if (!f.finishable || Math.hypot(f.position.x - eye.x, f.position.z - eye.z) > reach * 1.15 + beyond + f.radius) continue;
       if (Math.abs(bearing(eye.x, eye.z, yaw, f.position.x, f.position.z)) < Math.PI / 2) this.marked.push(f.id);
     }
   }
