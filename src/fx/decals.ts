@@ -61,7 +61,11 @@ if (vLookS.w > 0.5) {
 }
 if (diffuseColor.a < 0.01) discard;`;
 const FRAG_ROUGH = /* glsl */`
-float roughnessFactor = vLookS.w > 0.5 ? 0.96 : mix(0.82, 0.13, stWet) + (stTex.b - 0.5) * 0.12 * (1.0 - stWet);`;
+float roughnessFactor = vLookS.w > 0.5 ? 0.96 : mix(0.82, 0.4, stWet) + (stTex.b - 0.5) * 0.12 * (1.0 - stWet);`;
+/** Un reflet large blanchirait toute la tache face au soleil : le sang frais ne renvoie qu'une part de la lumière. */
+const FRAG_SHEEN = /* glsl */`
+#include <lights_physical_fragment>
+float stSheen = mix(1.0, 0.12, stWet); material.specularColor *= stSheen; material.specularF90 *= stSheen;`;
 const FRAG_NORMAL = /* glsl */`
 vec2 stB = vLookS.w > 0.5 ? vec2(0.0) : (stTex.rg * 2.0 - 1.0) * mix(0.35, 1.0, stWet);
 normal = normalize(normal + normalize(vTanS) * stB.x + normalize(vBitS) * stB.y);`;
@@ -87,7 +91,7 @@ export class Decals {
       s.uniforms.uStain = { value: texture }; s.uniforms.uClock = this.clock;
       s.vertexShader = s.vertexShader.replace('#include <common>', VERT_HEAD).replace('#include <begin_vertex>', VERT_BODY);
       s.fragmentShader = s.fragmentShader.replace('#include <common>', FRAG_HEAD).replace('#include <color_fragment>', FRAG_COLOR)
-        .replace('#include <roughnessmap_fragment>', FRAG_ROUGH).replace('#include <normal_fragment_maps>', FRAG_NORMAL).replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += stEmber;');
+        .replace('#include <roughnessmap_fragment>', FRAG_ROUGH).replace('#include <normal_fragment_maps>', FRAG_NORMAL).replace('#include <lights_physical_fragment>', FRAG_SHEEN).replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += stEmber;');
     };
     this.mesh = new THREE.InstancedMesh(geo, mat, CAP);
     // Une place jamais écrite ne dessine rien.

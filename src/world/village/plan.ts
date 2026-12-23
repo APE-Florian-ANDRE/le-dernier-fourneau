@@ -25,11 +25,13 @@ export const WAGON = { x: -11.8, z: 2.4, ry: 1.15 }, CHEST = { x: -9.3, z: -1, r
 export function local(o: { x: number; z: number; ry: number }, lx: number, lz: number): [number, number] {
   const c = Math.cos(o.ry), s = Math.sin(o.ry); return [o.x + lx * c + lz * s, o.z - lx * s + lz * c];
 }
-/** Mailles du sol retirées sous le porche : l'escalier y descend. */
+const inPorch = (x: number, z: number): [number, number] => { const dx = x - PORCH.x, dz = z - PORCH.z, c = Math.cos(PORCH.ry), s = Math.sin(PORCH.ry); return [dx * c - dz * s, dx * s + dz * c]; };
+/** Mailles du sol retirées sous le porche, jusqu'au mur du fond : l'escalier y descend. */
 export function stairwell(x: number, z: number): boolean {
-  const dx = x - PORCH.x, dz = z - PORCH.z, c = Math.cos(PORCH.ry), s = Math.sin(PORCH.ry), lx = dx * c - dz * s, lz = dx * s + dz * c;
-  return Math.abs(lx) < PORCH.half + 0.36 && lz < -0.35 && lz > -PORCH.depth + 0.3;
+  const [lx, lz] = inPorch(x, z); return Math.abs(lx) < PORCH.half + 0.36 && lz < -0.35 && lz > -PORCH.depth + 0.15;
 }
+/** Une maille retirée peut dépasser derrière le mur du fond, épais de 0,4 m : ce qui en sort est rebouché en mailles fines, dont le bord se perd dans le mur. */
+export const behindPorch = (x: number, z: number): boolean => inPorch(x, z)[1] < -PORCH.depth + 0.2;
 export const TREES: readonly (readonly [number, number, number])[] = (() => {
   const t: [number, number, number][] = [];
   for (let i = 0; i < 190; i++) {
