@@ -168,7 +168,7 @@ export class Game implements GameHost {
   /** En pleine nuit, le journal et l'équipement ne s'ouvrent que depuis la pause : les fermer y ramène. */
   closePanel(): void {
     const s = this.ui.screen;
-    if ((this.phase === 'night' || this.phase === 'essai') && (s === 'journal' || s === 'gear' || s === 'carnet' || s === 'faits')) this.ui.show('pause'); else this.resume();
+    if ((this.phase === 'night' || this.phase === 'essai') && (s === 'journal' || s === 'gear' || s === 'carnet' || s === 'faits' || s === 'maitrise')) this.ui.show('pause'); else this.resume();
   }
   private pause(): void {
     if (this.busy || this.ui.screen !== 'play' || !this.playing) return;
@@ -298,7 +298,7 @@ export class Game implements GameHost {
       // Avec la souris capturée, Échap est avalée par le navigateur et la perte de capture met en pause.
       if (e.defaultPrevented || e.repeat) return;
       const s = this.ui.screen;
-      if (e.code === 'Escape') { if (s === 'journal' || s === 'gear' || s === 'carnet' || s === 'faits') this.closePanel(); else this.pause(); }
+      if (e.code === 'Escape') { if (s === 'journal' || s === 'gear' || s === 'carnet' || s === 'faits' || s === 'maitrise') this.closePanel(); else this.pause(); }
       else if (!this.busy && !e.ctrlKey && !e.metaKey && !e.altKey) this.mode?.key?.(canon(this.ctx.settings.keys, e.code));
     });
     addEventListener('pointerdown', () => this.audio.unlock());

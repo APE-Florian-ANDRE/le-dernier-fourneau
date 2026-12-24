@@ -97,3 +97,23 @@ export const SKILL = {
   anvilWindup: 0.42, anvilRadius: 5, anvilSpeed: 15, anvilDamage: 1.25, anvilPush: 7, anvilStagger: 1.8,
   names: { brenna: 'Cri de ralliement', oric: 'Coup d’enclume', sifa: 'Volée' } satisfies Record<HeroId, string>,
 };
+/** Gestes de maîtrise. Aucun ne touche aux réglages ci-dessus : sans maîtrise, rien ne change. */
+export const ART = {
+  /** Part de la force du héros qu'emporte un carreau renvoyé. */
+  renvoi: { damage: 1.2, power: 0.75 },
+  /** Bourrade qui porte en avant (Brenna) ou en arrière (Sifa) : vitesse tenue pendant le geste, sous celle de l'esquive. */
+  percee: 6.5, bond: 8,
+  fente: { step: 11, cost: 4 },
+  defi: { time: 4, radius: 7, stagger: 1.8 },
+  serment: { time: 5, more: 1.5, most: 9 },
+  contrecoup: 0.8,
+  belier: { cost: 2, wait: 2, stagger: 0.8 },
+  fracas: { cost: 6, ahead: 1.6 },
+  crochet: { pull: 7, stagger: 0.5 },
+  /** Secondes après une esquive, et part du temps de tension. */
+  encoche: { time: 1, draw: 0.5 },
+  cloue: 0.7,
+  ricochet: { range: 8, damage: 0.6, power: 0.4 },
+  faisceau: 0.018,
+  couronne: { count: 10, damage: 0.7 },
+};

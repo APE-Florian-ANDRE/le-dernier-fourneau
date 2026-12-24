@@ -241,3 +241,19 @@ Une fois la quête rendue, le personnage demande de trancher (`src/game/choices.
 | Tobin, « Le ruban bleu » | Le ruban flotte en haut du mât | Le wagonnet de son père attend près du feu |
 
 « Je veux y réfléchir » laisse la question ouverte. Une partie qui avait déjà rendu ces quêtes la retrouve chez le personnage. La réponse donnée est définitive.
+
+## Maîtrise
+
+Trois paliers par héros, deux gestes par palier, un seul porté (`src/game/arts.ts`). Les paliers s'ouvrent à 5, 14 et 26 vagues tenues **avec ce héros**. Le choix est gratuit et se change au village (journal, touche M) ; de nuit, il se lit seulement. Aucun geste ne donne de chiffre dans son texte, et chacun a une contrepartie.
+
+| Héros | Palier 1 | Palier 2 | Palier 3 |
+|---|---|---|---|
+| Brenna | Renvoi ou Percée | Ronde ou Fente | Cri de défi ou Serment |
+| Oric | Contrecoup ou Bélier | Fracas ou Crochet | Faille ou Appel |
+| Sifa | Bond ou Encoche vive | Trait clouant ou Ricochet | Faisceau ou Couronne |
+
+- Le combat de base n'est pas touché : sans maîtrise, `HeroStats.arts` est absent et chaque geste suit son chemin d'origine. Les réglages sont à part, dans `ART` (`src/player/tuning.ts`).
+- La fiche de l'arène (`duelSheet`) n'a jamais de maîtrise : les duels restent à armes égales. L'exercice, lui, les garde.
+- Une partie d'avant la maîtrise reçoit 6 vagues par nuit tenue, pour le héros qu'elle joue.
+- Les vagues comptées s'écrivent à la fin de la nuit, jamais pendant : un onglet oublié effacerait sinon ce qu'un autre vient d'encaisser.
+- Mesure : `MAITRISE=oric GRAINES=100 npx vitest run tests/nuit.test.ts -t maîtrise` (`GESTE=sans,belier`, `NUITS=3,4`). À 100 nuits par case, l'écart dû au hasard va jusqu'à dix points. Le robot ne se sert ni de Percée, ni de Bond, ni de l’estoc (Fente, Crochet), et n'achève presque personne : ces gestes se jugent avec des joueurs.

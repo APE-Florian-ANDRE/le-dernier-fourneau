@@ -174,7 +174,12 @@ export interface HeroStats {
   hero: HeroId; maxHp: number; maxStamina: number; staminaRegen: number; armor: number; speed: number;
   damage: number; reach: number; swingTime: number; parryWindow: number; guardEfficiency: number;
   runCost: number; flaming: boolean; skillCooldown: number;
+  /** Gestes de maîtrise portés, de nuit et à l'exercice. Absent en arène : les duels restent à armes égales. */ arts?: readonly ArtId[];
 }
+/** Maîtrises : deux gestes par palier et par héros, un seul des deux à la fois. */
+export type ArtId = 'renvoi' | 'percee' | 'ronde' | 'fente' | 'defi' | 'serment'
+  | 'contrecoup' | 'belier' | 'fracas' | 'crochet' | 'faille' | 'appel'
+  | 'bond' | 'encoche' | 'cloue' | 'ricochet' | 'faisceau' | 'couronne';
 
 export type AttackKind = 'light' | 'heavy' | 'thrust' | 'arrow' | 'slam' | 'spin' | 'leap' | 'area';
 export interface IncomingHit { amount: number; dir: Dir; kind: AttackKind; from: THREE.Vector3; sourceId: number; unblockable?: boolean }
@@ -266,6 +271,7 @@ export interface Progress {
   /** Défi du jour, ou null tant qu'il est fermé. */ daily(): DailyView | null;
   /* équipement */
   gear(): GearState; /** Porte la pièce dans son emplacement, ou la retire si elle y est déjà. */ equip(id: string): boolean; improveGear(id: string): boolean;
+  /** Porte un geste de maîtrise, ou le retire s'il l'est déjà ; faux si son palier est fermé ou pendant une nuit. */ setArt(h: HeroId, id: ArtId): boolean;
   /* quêtes */
   /** Fait d'armes visé pour les prochaines nuits ; null : aucun. */ aim(id: string | null): void;
   quests(): QuestView[]; acceptQuest(id: string): boolean; /** Rend une quête prête ; phrase de remerciement, ou null. */ claimQuest(id: string): string | null;
@@ -279,6 +285,7 @@ export interface Profile { version: 1; gold: number; hero: HeroId; nightsWon: nu
   /** Faits d'armes inscrits, et avec quel héros ; celui que l'on vise. */ feats: Partial<Record<string, HeroId>>; aim: string | null;
   /** Arène : champions battus, duels gagnés et perdus. */ arena: { beaten: string[]; won: number; lost: number; /** Coupes gagnées. */ cups: number };
   /** Parure choisie pour chaque héros. À lire par `wornLook`. */ looks: Partial<Record<HeroId, Look>>;
+  /** Maîtrise : vagues tenues avec chaque héros, et gestes choisis. À lire par `wornArts`. */ held: Partial<Record<HeroId, number>>; arts: Partial<Record<HeroId, ArtId[]>>;
   /** Suites de quêtes : rang atteint, avancement et état, par personnage. */
   quests: Partial<Record<NpcId, { step: number; count: number; accepted: boolean }>> }
 export interface ShopItem { id: string; name: string; text: string; price: number; level: number; max: number }
@@ -296,7 +303,7 @@ export interface NightReport { won: boolean; night: number; time: number; kills:
 /** `wounds` : PV perdus par espèce, du pire au moindre. `dodged` compte les gestes, `perfect` les esquives parfaites. */
 export interface NightNotes { wounds: { kind: FoeKind | null; lost: number }[]; blocked: number; wrongSide: number; parried: number; dodged: number; perfect: number }
 
-export type Screen = 'title' | 'hero' | 'nights' | 'play' | 'pause' | 'cards' | 'report' | 'settings' | 'dialog' | 'shop' | 'chest' | 'anvil' | 'gear' | 'journal' | 'carnet' | 'faits'
+export type Screen = 'title' | 'hero' | 'nights' | 'play' | 'pause' | 'cards' | 'report' | 'settings' | 'dialog' | 'shop' | 'chest' | 'anvil' | 'gear' | 'journal' | 'carnet' | 'faits' | 'maitrise'
   /** launch : premier écran, avant le titre. arena : choix nuit ou arène, puis salon. versus : présentation. duel : bilan. offline : connexion perdue. */
   | 'launch' | 'credits' | 'photo' | 'arena' | 'versus' | 'duel' | 'offline';
 /** Tout ce que l'interface peut demander au jeu. */

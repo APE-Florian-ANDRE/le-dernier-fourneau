@@ -1,4 +1,4 @@
-import type { HeroId, HeroStats, NightMods, Profile, RunState } from '../core/types';
+import type { ArtId, HeroId, HeroStats, NightMods, Profile, RunState } from '../core/types';
 import { ARMOR_CAP, GIFT, HERO_BASE, HERO_WEAPON } from './balance';
 import { giftLevel, weaponLevel } from './cards';
 import { applyBlessing, setCount, sumBonus, SURGE } from './economy';
@@ -7,11 +7,12 @@ import { BOONS, type BoonId } from './errands';
 /** Ce que les ensembles complets réveillent en plein combat : coups embrasés, vivacité, palier d'élan. */
 export interface Surge { flame: boolean; swift: boolean; tier: number }
 export interface StatsInput { hero: HeroId; run: RunState; upgrades: Record<string, number>; equipped: Profile['equipped']; gearLevels: Profile['gearLevels']; blessed: boolean; boons?: readonly BoonId[];
-  /** Règles de la nuit. */ mods?: Readonly<NightMods>; surge?: Readonly<Surge> }
+  /** Règles de la nuit. */ mods?: Readonly<NightMods>; surge?: Readonly<Surge>; /** Gestes de maîtrise portés. */ arts?: readonly ArtId[] }
 
 /** Recalcule tout dans `out`, objet stable que le joueur peut garder en référence. */
 export function computeStats(out: HeroStats, i: StatsInput): HeroStats {
   Object.assign(out, HERO_BASE[i.hero]);
+  if (i.arts?.length) out.arts = i.arts; else delete out.arts;
   const b = sumBonus(i.upgrades, i.equipped, i.gearLevels);
   const g = (id: Parameters<typeof giftLevel>[1]) => giftLevel(i.run, id);
   const s = i.surge, on = (id: Parameters<typeof setCount>[1]) => setCount(i.equipped, id) >= 3;

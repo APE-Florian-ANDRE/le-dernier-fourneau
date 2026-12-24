@@ -1,5 +1,6 @@
 /** Journal : à gauche les quatre suites, à droite la quête visée en détail. */
 import type { NpcId, QuestView } from '../../core/types';
+import { unpicked } from '../../game/arts';
 import type { ScreenEnv, ScreenView } from '../data';
 import { digit, questOf } from '../data';
 import { h, key } from '../dom';
@@ -66,17 +67,20 @@ export function journalScreen(env: ScreenEnv): ScreenView {
   const quit = h('button', { class: 'ink', type: 'button', onclick: () => env.back() }, 'Refermer', key('Échap'));
   const foes = h('button', { class: 'ink', type: 'button', 'data-open': 'carnet', onclick: () => env.openFoes() }, 'Carnet des Sourds', key('C'));
   const feats = h('button', { class: 'ink', type: 'button', 'data-open': 'faits', onclick: () => env.openFeats() }, 'Faits d’armes', key('F'));
+  const free = unpicked(env.progress.profile, env.progress.profile.hero);
+  const arts = h('button', { class: 'ink', type: 'button', 'data-open': 'maitrise', onclick: () => env.openArts() }, free > 0 ? 'Maîtrise, un geste à choisir' : 'Maîtrise', key('M'));
   const el = h('section', { class: 'scr ledger', 'aria-label': 'Journal des quêtes' },
     h('div', { class: 'page wide' },
       h('header', { class: 'page-h' }, h('h1', null, 'Journal'), h('p', null, turnIn > 1 ? `${turnIn} quêtes sont à rendre au village.` : turnIn ? 'Une quête est à rendre au village.' : 'Ce que Val-Tison attend de vous.')),
       h('div', { class: 'jr-body' }, h('div', { class: 'jr-list' }, ...rows), detail),
-      h('footer', { class: 'page-f' }, quit, foes, feats)));
+      h('footer', { class: 'page-f' }, quit, foes, feats, arts)));
   return {
     el, focus: rows[lines.indexOf(best)],
     onKey(code) {
       const r = rows[digit(code)];
       if (r) { r.focus(); return true; }
       if (code === 'KeyC') { env.openFoes(); return true; }
+      if (code === 'KeyM') { env.openArts(); return true; }
       if (code === 'KeyF') { env.openFeats(); return true; }
       if (code === 'Escape' || code === 'KeyJ') { env.back(); return true; }
       return false;

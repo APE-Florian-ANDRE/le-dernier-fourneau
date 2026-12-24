@@ -9,7 +9,7 @@ const GREET = 0.8, LOUNGE = 6;
 /** `back` : on rentre d'une nuit. */
 export class VillageMode implements GameMode<boolean> {
   readonly id = 'village'; readonly place = 'village';
-  readonly live: ReadonlySet<string> = new Set(['play', 'dialog', 'shop', 'chest', 'nights', 'anvil', 'gear', 'journal', 'carnet', 'faits', 'arena']);
+  readonly live: ReadonlySet<string> = new Set(['play', 'dialog', 'shop', 'chest', 'nights', 'anvil', 'gear', 'journal', 'carnet', 'faits', 'maitrise', 'arena']);
   private readonly talk: VillageTalk;
   /** Secondes de jeu avant l'accueil ; négatif : déjà fait. */ private due = -1;
 

@@ -1,10 +1,11 @@
 import { stream } from '../core/math';
 import { NEUTRAL } from '../core/mods';
-import type { NpcId, Card, ChestLoot, Ctx, DailyPlan, DailyView, Foe, GearSetId, GearState, HeroId, HeroStats, Look, NightMods, NightReport, OathId, OathView, Profile, Progress, QuestView, RunState, ShopItem, VillageEvent } from '../core/types';
+import type { ArtId, NpcId, Card, ChestLoot, Ctx, DailyPlan, DailyView, Foe, GearSetId, GearState, HeroId, HeroStats, Look, NightMods, NightReport, OathId, OathView, Profile, Progress, QuestView, RunState, ShopItem, VillageEvent } from '../core/types';
 import type { Arsenal } from './arsenal';
 import { BANISHES, ELITE_GOLD, GOLD_BY_KIND, HERO_BASE, NIGHT_COUNT, REROLLS, nightBonus, xpToNext } from './balance';
 import { computeMods, isOath, nightShards, oathRank, oathViews, VIGIL, VIGIL_PAYS, vigilGold, vigilShards } from './challenge';
 import { DAILY, dailyEnd, dailyView } from './daily';
+import { openTiers, pickArt, wornArts } from './arts';
 import { CHOICES, isChoice, type ChoiceId } from './choices';
 import { FeatWatch, FEATS } from './feats';
 import { pen } from './foebook';
@@ -121,7 +122,7 @@ export class ProgressImpl implements GameProgress {
     this.owed = this.redeem();
     this.off.push(
       ctx.bus.on('wave:start', (e) => { if (this.inRun && e.total <= 0) this.vigilId ||= Date.now(); }),
-      ctx.bus.on('wave:end', () => this.noteVigil()),
+      ctx.bus.on('wave:end', () => { this.noteVigil(); this.train(); }),
       ctx.bus.on('foe:death', (e) => this.onKill(e.foe)),
       ctx.bus.on('foe:spawn', (e) => { if (this.inRun) pen(this.profile, e.foe.kind); }),
       ctx.bus.on('player:skill', () => this.ignite()),
@@ -318,7 +319,7 @@ export class ProgressImpl implements GameProgress {
 
   private recompute(): void {
     const { upgrades, equipped, gearLevels } = this.profile;
-    const input: StatsInput = { hero: this.hero, run: this.run, upgrades, equipped, gearLevels, blessed: this.blessed, boons: this.boons, mods: this.rules, surge: this.surge };
+    const input: StatsInput = { hero: this.hero, run: this.run, upgrades, equipped, gearLevels, blessed: this.blessed, boons: this.boons, mods: this.rules, surge: this.surge, arts: wornArts(this.profile, this.hero) };
     computeStats(this.cached, input);
     const p = arsenalPower(input);
     this.arsenal?.setPower(p.damage, p.area);
@@ -326,6 +327,20 @@ export class ProgressImpl implements GameProgress {
     this.xpMul = (1 + b.xp) * this.rules.xp; this.goldMul = 1 + b.gold;
   }
 
+  /** Une vague tenue forme le héros qui la tient. Un palier ouvert en pleine nuit se choisit au retour. */
+  private train(): void {
+    if (!this.inRun) return;
+    const p = this.profile, h = this.hero, had = openTiers(p, h);
+    p.held[h] = (p.held[h] ?? 0) + 1;
+    // Rien n'est écrit ici : un onglet oublié en pleine veille effacerait ce qu'un autre vient d'encaisser. `endRun` sauvegarde.
+    const tier = openTiers(p, h);
+    if (tier > had) this.ctx.bus.emit('art:open', { hero: h, tier });
+  }
+  setArt(h: HeroId, id: ArtId): boolean {
+    if (this.inRun || !pickArt(this.profile, h, id)) return false;
+    this.recompute(); this.save();
+    return true;
+  }
   setHero(h: HeroId): void { this.lost = null; this.hero = h; this.profile.hero = h; this.recompute(); this.save(); }
   wear(h: HeroId, look: Look | null): void {
     if (look && !ownsLook(this.profile, h, look)) return;
