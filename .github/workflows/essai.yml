@@ -1,5 +1,5 @@
 name: Essai
-# À chaque envoi : types, tests en trois parts, construction.
+# À chaque envoi : types, tests en trois parts, couverture réunie (80 % au moins), construction, serveur, dépendances.
 on:
   push: { branches: [main] }
   pull_request:
@@ -17,7 +17,27 @@ jobs:
       - run: npm ci
       - run: npm ci
         working-directory: server
-      - run: npx vitest run --shard=${{ matrix.part }}/3
+      # Une part ne couvre qu'un tiers du jeu : le seuil se juge une fois les trois réunies.
+      - run: npx vitest run --shard=${{ matrix.part }}/3 --coverage --reporter=default --reporter=blob --outputFile.blob=parts/${{ matrix.part }}.json
+      - uses: actions/upload-artifact@v4
+        with: { name: "part-${{ matrix.part }}", path: parts, retention-days: 1 }
+  couverture:
+    needs: tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - uses: actions/download-artifact@v4
+        with: { pattern: part-*, path: parts, merge-multiple: true }
+      - run: npm run couverture:reunir
+      - if: ${{ !cancelled() }}
+        run: node tools/couverture.mjs >> "$GITHUB_STEP_SUMMARY"
+      - if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with: { name: couverture, path: couverture, retention-days: 14 }
   construction:
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -26,7 +46,12 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: 22, cache: npm }
       - run: npm ci
+      # Vérifie aussi les types.
       - run: npm run build
+      # Seulement ce qui part chez le joueur ou sur le serveur ; les outils de développement n'y vont pas.
+      - run: npm audit --omit=dev --audit-level=high
+      - run: npm audit --omit=dev --audit-level=high
+        working-directory: server
   serveur:
     runs-on: ubuntu-latest
     timeout-minutes: 10
