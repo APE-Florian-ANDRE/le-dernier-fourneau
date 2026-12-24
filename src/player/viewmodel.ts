@@ -1,7 +1,8 @@
 /** Bras et armes à la première personne : clips du GLB s'ils existent, animation procédurale par-dessus. */
 import * as THREE from 'three';
 import { dropSkeletons } from '../core/assets';
-import type { ArmsClip, Ctx, Dir, HeroEmote, HeroGesture, HeroId, ModelInstance } from '../core/types';
+import { ARMS } from '../core/looks';
+import type { ArmsClip, Ctx, Dir, HeroEmote, HeroGesture, HeroId, Look, ModelInstance } from '../core/types';
 import { clamp, damp } from '../core/math';
 import { EMOTES, EmoteState, FINISHES, sampleTrack } from './emotes';
 import { BladeTrail } from './trail';
@@ -107,7 +108,7 @@ export class ViewModel {
     ctx.camera.add(this.rig, this.held, this.trail.mesh);
   }
 
-  setHero(id: HeroId): void {
+  setHero(id: HeroId, look: Look | null = null): void {
     this.unload();
     this.hero = id;
     const { assets } = this.ctx;
@@ -115,13 +116,14 @@ export class ViewModel {
     this.rig.add(arms.root);
     this.boneR = arms.bone('weapon_r') ?? this.socket(0.3, arms.root);
     this.boneL = arms.bone('shield_l') ?? this.socket(-0.3, arms.root);
-    this.weapon = assets.spawn(id === 'oric' ? 'w_marteau' : id === 'sifa' ? 'w_dague' : 'w_epee');
+    const [main, second] = ARMS[id];
+    this.weapon = assets.spawn(main); if (look) assets.coat(this.weapon.root, main, look);
     this.weapon.root.name = 'hero_weapon';
     box.setFromObject(this.weapon.root);
     this.length = clamp(box.max.y, 0.3, 1.5);
     this.boneR.add(this.weapon.root);
-    if (id !== 'oric') {
-      this.off = assets.spawn(id === 'sifa' ? 'w_arc' : 'w_bouclier');
+    if (second) {
+      this.off = assets.spawn(second); if (look) assets.coat(this.off.root, second, look);
       this.off.root.name = 'hero_offhand';
       this.held.add(this.off.root);
     }

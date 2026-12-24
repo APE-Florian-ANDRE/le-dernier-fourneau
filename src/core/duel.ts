@@ -1,5 +1,5 @@
 /** CONTRATS DE L'ARÈNE ET DU RÉSEAU. Propriété de l'intégrateur. Aucune dépendance : le serveur lit aussi ce fichier. */
-import type { AttackKind, Dir, HeroId, HitResult } from './types';
+import type { AttackKind, Dir, HeroId, HitResult, Look } from './types';
 
 /** Version du protocole : deux joueurs de versions différentes ne se rencontrent pas. */
 export const PROTOCOL = 1;
@@ -21,7 +21,7 @@ export interface DuelVerdict { n: number; result: HitResult; damage: number; hp:
 
 /** Du joueur au serveur. */
 export type ToServer =
-  | { k: 'bonjour'; v: number; hero: HeroId; name: string; /** Jeton rendu par le serveur, pour revenir après une coupure. */ back?: string }
+  | { k: 'bonjour'; v: number; hero: HeroId; name: string; /** Parure portée ; facultative, les anciens jeux s'en passent. */ look?: Look; /** Jeton rendu par le serveur, pour revenir après une coupure. */ back?: string }
   | { k: 'creer' } | { k: 'rejoindre'; code: string } | { k: 'chercher' } | { k: 'quitter' }
   | { k: 'pret' } | { k: 'pose'; p: DuelPose } | { k: 'coup'; h: DuelHit } | { k: 'verdict'; r: DuelVerdict }
   | { k: 'tombe'; round: number } | { k: 'revanche' } | { k: 'ping'; t: number };
@@ -29,7 +29,7 @@ export type NetFault = 'version' | 'salon_inconnu' | 'salon_plein' | 'message' |
 /** Du serveur au joueur. Le serveur tient le score, les manches et le temps ; il relaie poses, coups et verdicts. */
 export type ToClient =
   | { k: 'bienvenue'; back: string } | { k: 'salon'; code: string } | { k: 'attente' }
-  | { k: 'face'; side: 0 | 1; hero: HeroId; name: string }
+  | { k: 'face'; side: 0 | 1; hero: HeroId; name: string; look?: Look }
   | { k: 'manche'; round: number; score: [number, number]; /** Secondes avant le départ. */ in: number }
   | { k: 'pose'; p: DuelPose } | { k: 'coup'; h: DuelHit } | { k: 'verdict'; r: DuelVerdict }
   | { k: 'fin_manche'; winner: 0 | 1 | null; score: [number, number]; why: 'ko' | 'temps' }
@@ -54,5 +54,5 @@ export interface CupView { bout: number; of: number; held: string[]; offer: Temp
 /** La Coupe vue du salon. */
 export interface CupDoor { open: boolean; need: number; won: number; prize: string }
 export interface RivalView { id: string; name: string; title: string; hero: HeroId; rank: number; /** Phrase d'entrée. */ line: string; beaten: boolean; open: boolean; reward: string }
-export interface VersusData { mode: DuelMode; me: { hero: HeroId; name: string }; rival: { hero: HeroId; name: string; title: string; line: string }; /** Coupe : rang du combat. */ bout?: { n: number; of: number } }
-export interface DuelReport { mode: DuelMode; won: boolean | null; score: [number, number]; why: 'score' | 'abandon' | 'absence' | 'coupure'; rival: string; time: number; parries: number; hits: number; reward?: string; rematch: boolean; cup?: CupView }
+export interface VersusData { mode: DuelMode; me: { hero: HeroId; name: string; look?: Look | null }; rival: { hero: HeroId; name: string; look?: Look | null; title: string; line: string }; /** Coupe : rang du combat. */ bout?: { n: number; of: number } }
+export interface DuelReport { mode: DuelMode; won: boolean | null; score: [number, number]; why: 'score' | 'abandon' | 'absence' | 'coupure'; rival: string; time: number; parries: number; hits: number; /** Parure gagnée, en clair. */ look?: string; reward?: string; rematch: boolean; cup?: CupView }

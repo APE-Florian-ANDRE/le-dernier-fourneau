@@ -300,10 +300,34 @@ def arene():
     shoot(sc, 'arene')
 
 
-def kit(name, parts):
-    """Les armes d'un héros, cadrées sur leur encombrement."""
+def dress(obs, name, look):
+    """Pose une parure d'arène sur une arme : les mêmes images que dans le jeu."""
+    if not os.path.exists(os.path.join(bake.OUT, 'parures', f'{name}_{look}_color.webp')):
+        return
+    for m in {m for o in obs if o.type == 'MESH' for m in o.data.materials}:
+        nt = m.node_tree
+        for n in [n for n in nt.nodes if n.type == 'TEX_IMAGE']:
+            mode = next((k for k in ('color', 'orm') if n.image.name.split('.')[0].endswith('_' + k)), None)
+            if mode:
+                n.image = bpy.data.images.load(os.path.join(bake.OUT, 'parures', f'{name}_{look}_{mode}.webp'))
+                n.image.colorspace_settings.name = 'sRGB' if mode == 'color' else 'Non-Color'
+        glow = os.path.join(bake.OUT, 'parures', f'{name}_{look}_emit.webp')
+        if os.path.exists(glow):
+            t = nt.nodes.new('ShaderNodeTexImage')
+            t.image = bpy.data.images.load(glow)
+            pb = next(n for n in nt.nodes if n.type == 'BSDF_PRINCIPLED')
+            nt.links.new(t.outputs[0], pb.inputs['Emission Color'])
+            pb.inputs['Emission Strength'].default_value = 2.2
+
+
+def kit(name, parts, look=None):
+    """Les armes d'un héros, cadrées sur leur encombrement ; `look` : dans une parure d'arène."""
     sc = scene((.42, .50, .62), .30, clear=True)
-    lo, hi = bounds([o for p in parts for o in load(*p)])
+    got = [(p[0], load(*p)) for p in parts]
+    for n, obs in got:
+        if look:
+            dress(obs, n, look)
+    lo, hi = bounds([o for _, obs in got for o in obs])
     mid = (lo + hi) / 2
     for at, watt, col, size in (((-1.6, -2.4, 1.5), 160, (1, .82, .62), 1.0), ((1.9, -1.3, .1), 44, (.70, .82, 1), 1.2), ((.4, 1.9, 1.1), 150, (1, .52, .22), .7)):
         lamp(mid + Vector(at), mid, watt, col, size)
@@ -311,19 +335,19 @@ def kit(name, parts):
     c = sc.camera.data
     c.sensor_fit, c.sensor_height, c.sensor_width = 'VERTICAL', 30, 24
     c.lens = 6 * .93 * min(30 / (hi.z - lo.z), 24 / (hi.x - lo.x))
-    shoot(sc, name)
+    shoot(sc, name + (f'_{look}' if look else ''))
 
 
-def brenna():
-    kit('brenna', [('w_bouclier', (.06, .05, .52), (0, 0, .22)), ('w_epee', (-.33, -.16, .20), (0, math.radians(24), .2))])
+def brenna(look=None):
+    kit('brenna', [('w_bouclier', (.06, .05, .52), (0, 0, .22)), ('w_epee', (-.33, -.16, .20), (0, math.radians(24), .2))], look)
 
 
-def oric():
-    kit('oric', [('w_marteau', (0, 0, 0), (0, math.radians(27), .5))])
+def oric(look=None):
+    kit('oric', [('w_marteau', (0, 0, 0), (0, math.radians(27), .5))], look)
 
 
-def sifa():
-    kit('sifa', [('w_arc', (.16, 0, .56), (0, math.radians(-14), 1.25)), ('w_dague', (-.20, -.16, .32), (0, math.radians(24), .3)), ('w_fleche', (-.02, -.08, .16), (0, math.radians(24), .2))])
+def sifa(look=None):
+    kit('sifa', [('w_arc', (.16, 0, .56), (0, math.radians(-14), 1.25)), ('w_dague', (-.20, -.16, .32), (0, math.radians(24), .3)), ('w_fleche', (-.02, -.08, .16), (0, math.radians(24), .2))], look)
 
 
 def sourd(kind, clip, k, turn=.45, fill=.94):
@@ -349,4 +373,7 @@ def sourd(kind, clip, k, turn=.45, fill=.94):
 
 SOURDS = dict(rodeur=('Walk', .3), piocheur=('Attack_A', .3), arbaletrier=('Attack_B', .35), fouisseur=('Run', .2), enclume=('Walk', .3), sonneur=('Walk', .3))
 for w in want:
+    if '_' in w:
+        globals()[w.split('_')[0]](w.split('_')[1])
+        continue
     sourd(w, *SOURDS[w]) if w in SOURDS else globals()[w]()

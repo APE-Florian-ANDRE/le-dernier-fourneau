@@ -1,10 +1,11 @@
 /** L'arène : « nuit ou arène », puis le salon : champions, entraînement, duel en ligne. */
+import { lookViews, wornLook, type LookView } from '../../game/looks';
 import { serverOf } from '../../game/profile';
 import type { NetFault, RivalView } from '../../core/duel';
 import type { HeroId } from '../../core/types';
 import { safeUrl } from '../../net';
 import type { ArenaData, ScreenEnv, ScreenView } from '../data';
-import { digit, isObj, scenery } from '../data';
+import { armsOf, digit, isObj, scenery } from '../data';
 import { h, key, TextCell } from '../dom';
 import { nameField, field, serverField } from '../field';
 import { icon } from '../icons';
@@ -84,7 +85,28 @@ function lounge(env: ScreenEnv, d: ArenaData): ScreenView {
   const paintHero = (): void => {
     const x = heroOf(p.hero);
     HEROES.forEach((o, i) => heroes[i]!.setAttribute('aria-pressed', String(o.id === p.hero)));
-    portrait.setAttribute('src', scenery(x.id)); who.replaceChildren(h('strong', null, x.weapon), `${x.skill} : ${x.skillText[0]!.toLowerCase()}${x.skillText.slice(1)}`);
+    portrait.setAttribute('src', armsOf(x.id, wornLook(p))); paintLooks(); who.replaceChildren(h('strong', null, x.weapon), `${x.skill} : ${x.skillText[0]!.toLowerCase()}${x.skillText.slice(1)}`);
+  };
+  const looks = h('div', { class: 'looks', role: 'group', 'aria-label': 'Parure des armes' }), lookSay = h('p', { class: 'look-say' });
+  let chips: HTMLElement[] = [];
+  const paintLooks = (): void => {
+    const all = lookViews(p, p.hero), on = all.find((v) => v.worn)!;
+    chips = all.map((v) => h('button', { type: 'button', class: `look ${v.look ?? 'forge'}`, 'aria-pressed': String(v.worn), 'aria-disabled': v.owned ? undefined : 'true', 'aria-label': v.owned ? v.name : `${v.name}, à gagner. ${v.how}`, title: v.owned ? v.name : v.how, onclick: () => wear(v) },
+      v.owned ? null : icon('lock')));
+    looks.replaceChildren(...chips);
+    lookSay.replaceChildren('Parure : ', h('strong', null, on.name));
+  };
+  const wear = (v: LookView): void => {
+    if (waiting()) { tell('Votre adversaire vous attend avec ces armes. Annulez la recherche pour en changer.'); return; }
+    if (!v.owned) { tell(`${v.name} reste à gagner. ${v.how}.`); return; }
+    const i = lookViews(p, p.hero).findIndex((x) => x.look === v.look);
+    env.wear(v.look); tell(''); paintHero(); chips[i]?.focus({ preventScroll: true }); env.say(`Parure : ${v.name}.`);
+  };
+  /** La touche passe d'une parure gagnée à la suivante. */
+  const turn = (): void => {
+    const own = lookViews(p, p.hero).filter((v) => v.owned);
+    if (own.length < 2) { const first = lookViews(p, p.hero)[1]!; tell(`Aucune parure gagnée pour ce héros. ${first.how}.`); return; }
+    wear(own[(own.findIndex((v) => v.worn) + 1) % own.length]!);
   };
   const take = (id: HeroId): void => { if (waiting()) { tell('Votre adversaire vous attend avec ce héros. Annulez la recherche pour en changer.'); return; } env.setHero(id); paintHero(); };
   const train = h('button', { class: 'iron', type: 'button', onclick: () => fight(null) }, 'S’entraîner', key('T'));
@@ -165,7 +187,7 @@ function lounge(env: ScreenEnv, d: ArenaData): ScreenView {
       h('div', { class: 'pit-col' }, h('h2', null, 'Les champions'), rows.length ? h('div', { class: 'rivals' }, ...rows, cupRow) : h('p', { class: 'pit-empty' }, 'Aucun champion n’est descendu aujourd’hui.'),
         h('p', { class: 'pit-tally' }, won + lost ? `Duels gagnés : ${won}. Perdus : ${lost}.` : 'Chaque champion paie une seule fois, à sa première défaite.')),
       h('div', { class: 'pit-col' }, h('h2', null, 'Votre duelliste'),
-        h('div', { class: 'pit-hero' }, portrait, h('div', null, h('div', { class: 'seg', role: 'group', 'aria-label': 'Héros' }, ...heroes), who, train)),
+        h('div', { class: 'pit-hero' }, portrait, h('div', null, h('div', { class: 'seg', role: 'group', 'aria-label': 'Héros' }, ...heroes), who, h('div', { class: 'look-row' }, looks, lookSay, key('P')), train)),
         h('h2', null, 'En ligne'), line)),
     h('footer', null, out, note));
   paintHero(); refresh(true);
@@ -187,6 +209,7 @@ function lounge(env: ScreenEnv, d: ArenaData): ScreenView {
       if (code === 'KeyT') { fight(null); return true; }
       if (code === 'KeyB') { enter(); return true; }
       if (code === 'KeyH') { take(HEROES[(HEROES.findIndex((x) => x.id === p.hero) + 1) % HEROES.length]!.id); return true; }
+      if (code === 'KeyP') { turn(); return true; }
       if (code === 'KeyC') { ask('nouveau'); return true; }
       if (code === 'KeyV') { ask(null); return true; }
       if (code === 'KeyR' && serverOf(st)) { join.input.focus(); return true; }

@@ -2,6 +2,7 @@
  * Seuls la carte graphique, la sortie audio et le navigateur manquent. REGLES=vraies : manches, comptes et pauses à leur vraie durée.
  * DISTANT=wss://… : les deux parcours passent par un serveur déjà en ligne, avec ses vraies durées. */
 import * as THREE from 'three';
+import { giftText } from '../src/game/looks';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { DuelReport } from '../src/core/duel';
 import { AssetLibrary } from '../src/core/assets';
@@ -30,7 +31,7 @@ interface Sock { on(e: string, f: (...a: never[]) => void): void; send(d: unknow
 const DT = 1 / 60, wait = (ms: number): Promise<void> => new Promise((r) => { setTimeout(r, ms); });
 /** Clips demandés à un modèle qui ne les a pas : `play` les ignore en silence. */
 const mute = new Set<string>();
-const warned: string[] = [], failed: unknown[] = [], servers: { close(): unknown }[] = [], sides: Side[] = [];
+const drawn = new Set<string>(), warned: string[] = [], failed: unknown[] = [], servers: { close(): unknown }[] = [], sides: Side[] = [];
 class Key extends Event { code: string; repeat = false; constructor(t: string, o: { code: string }) { super(t, { cancelable: true }); this.code = o.code; } }
 class Mouse extends Event { button: number; movementX: number; movementY: number; constructor(t: string, o: { button?: number; movementX?: number; movementY?: number }) { super(t, { cancelable: true }); this.button = o.button ?? 0; this.movementX = o.movementX ?? 0; this.movementY = o.movementY ?? 0; } }
 
@@ -132,6 +133,8 @@ beforeAll(() => {
   const { spawn } = AssetLibrary.prototype;
   vi.spyOn(AssetLibrary.prototype, 'spawn').mockImplementation(function watched(this: AssetLibrary, id: ModelId) { const m = spawn.call(this, id), { play: go } = m; m.play = (name, o) => { if (!m.clips.some((c) => c.name === name)) mute.add(`${id}.${name}`); go(name, o); }; return m; });
   // Les vrais modèles, lus sur le disque au lieu du réseau ; ce que le jeu oublie de demander reste absent et se fait remarquer.
+  // Sans navigateur, une parure se télécharge mais ne se décode pas : une image vide suffit.
+  vi.spyOn(THREE.ImageBitmapLoader.prototype, 'loadAsync').mockImplementation(async (url) => { drawn.add(url); return {} as ImageBitmap; });
   vi.spyOn(AssetLibrary.prototype, 'preload').mockImplementation(async function preload(this: AssetLibrary, ids: ModelId[]) { await realModels({ assets: this } as unknown as Ctx, ids); });
 });
 beforeEach(() => { vi.stubGlobal('document', Object.assign(new EventTarget(), fakeDocument(), { createTextNode: (d: string) => new Txt(d), hidden: false, exitPointerLock: () => undefined })); warned.length = failed.length = sides.length = 0; });
@@ -222,7 +225,7 @@ describe('de bout en bout', () => {
       s.key(`Digit${i + 1}`); await still(s); await play(s, () => s.game.phase === 'duel', c.name, 5); expect(s.text()).toContain(c.name); s.only('arene');
       s.bot.enable(true); await play(s, () => s.fighting, 'le combat', 10); s.step(DT); s.step(DT); expect((s.ui.querySelector('.guide') as unknown as { classes: string[] }).classes.includes('on'), c.name).toBe(i === 0); await play(s, () => !s.fighting || s.game.duel!.machine!.time > 8, 'un échange', 20); s.bot.enable(false);
       await play(s, () => s.game.phase === 'report', 'le bilan', 400, () => { s.smite(); });
-      expect(s.report).toMatchObject({ mode: 'defi', won: true, rival: c.name }); expect(s.report.reward).toContain(`${c.gold} or`); expect(s.game.progress.profile.gold).toBe(gold += c.gold); expect(s.text()).toContain('La Fosse est à vous');
+      expect(s.report).toMatchObject({ mode: 'defi', won: true, rival: c.name }); expect(s.report.reward).toContain(`${c.gold} or`); expect(s.report.look).toBe(giftText(c.id)); expect(s.text()).toContain('Parure gagnée'); expect(s.game.progress.profile.gold).toBe(gold += c.gold); expect(s.text()).toContain('La Fosse est à vous');
       const after = CHAMPIONS[i + 1]; if (after) expect(s.text('.page-f')).toContain(`Affronter ${after.name}`); else expect(s.text('.page-f')).not.toContain('Affronter');
       s.key('Escape'); await still(s); expect(s.game.phase).toBe('village'); s.only('village');
       if (i === 0) weight = s.weight; else expect(s.weight, c.name).toEqual(weight);
@@ -238,9 +241,13 @@ describe('de bout en bout', () => {
     // Les outils de développement mènent au même bilan.
     await s.as(async () => {
       (await import('../src/game/dev')).install(s.game); const dev = window.__jeu!; expect((await dev.duel('entrainement:sifa')).lieu).toBe('arene'); dev.manche(true); expect(dev.manche(false).phase).toBe('duel'); expect(dev.manche(true)).toMatchObject({ phase: 'report', ecran: 'duel' }); expect(s.report).toMatchObject({ won: true, score: [2, 1] });
-      await dev.duel(null, 'brenna'); while (!s.fighting) dev.tick(0.1); dev.tempsDuel(0.1); dev.tick(0.3); expect(s.fighting).toBe(false); expect((await dev.toVillage()).phase).toBe('village'); s.game.progress.setHero('oric');
+      await dev.duel(null, 'brenna'); while (!s.fighting) dev.tick(0.1); dev.tempsDuel(0.1); dev.tick(0.3); expect(s.fighting).toBe(false); expect((await dev.toVillage()).phase).toBe('village'); s.game.progress.setHero('oric'); s.game.progress.wear('oric', 'braise'); s.game.progress.wear('oric', 'airain');
     });
-    s.game.onStep = (dt) => s.bot.step(dt); await s.as(() => s.game.startNight(1)); s.only('forge'); s.bot.enable(true); await play(s, () => s.game.progress.run.kills > 2, 'trois Sourds abattus', 120); expect(s.game.ctx.stats().maxHp).toBeLessThan(270);
+    // Celles des champions ne sont pas restées ; la nôtre se charge en montant, et le marteau la porte dès la première image.
+    const looks = (): string[] => [...(s.game.ctx.assets as unknown as { looks: Map<string, unknown> }).looks.keys()]; expect(looks()).toEqual([]);
+    s.game.onStep = (dt) => s.bot.step(dt); await s.as(() => s.game.startNight(1)); s.only('forge'); expect(looks()).toEqual(['w_marteau airain']); expect([...drawn].some((u) => u.includes('w_marteau_airain_color'))).toBe(true);
+    let held = ''; s.game.ctx.camera.getObjectByName('hero_weapon')!.traverse((o) => { const m = (o as THREE.Mesh).material as THREE.Material | undefined; if (m) held = m.name; }); expect(held).toBe('w_marteau_airain');
+    s.bot.enable(true); await play(s, () => s.game.progress.run.kills > 2, 'trois Sourds abattus', 120); expect(s.game.ctx.stats().maxHp).toBeLessThan(270);
     expect(warned.filter((w) => w.includes('non préchargé') || w.includes('indisponible'))).toEqual([]); expect([...mute]).toEqual([]); expect(failed).toEqual([]);
   }, 240_000);
 });

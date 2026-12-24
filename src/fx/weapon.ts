@@ -81,6 +81,8 @@ export class WeaponFx {
         if (kept) return kept;
         const c = src.clone();
         this.worn.set(key, c);
+        // Une parure rendue emporte son habillage.
+        src.addEventListener('dispose', () => { if (this.worn.get(key) === c) this.worn.delete(key); c.dispose(); });
         c.onBeforeCompile = (s) => {
           s.uniforms.uFxM = { value: rel }; s.uniforms.uFxBlood = main ? u.blood : u.offBlood; s.uniforms.uFxDry = u.dry;
           s.uniforms.uFxHeat = main ? u.heat : { value: 0 }; s.uniforms.uFxTime = u.time; s.uniforms.uFxSpan = main ? u.span : u.offSpan;

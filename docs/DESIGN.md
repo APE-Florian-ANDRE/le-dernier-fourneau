@@ -187,6 +187,11 @@ Chaque champion qui partage un corps porte son accessoire : nœud `acc_<id>` du 
 
 Coupe des Braises (`tournoi`, `src/game/cup.ts`) : ouverte après trois champions battus. Quatre champions tirés au sort, du plus indulgent au plus rude ; entre deux combats, une trempe à choisir parmi deux, qui donne et qui prend, sans jamais toucher au rythme des coups. Une défaite ou un départ y met fin, une égalité se rejoue. 20 or par combat gagné, 80 or et 1 éclat de plus pour la Coupe, à chaque fois.
 
+Parures (`src/game/looks.ts`, `src/core/looks.ts`) : les armes d'un héros dans une autre matière, sans aucun chiffre. Perrine, Nielle et Côme donnent l'acier bleui, Mahaut, Gaspard et Hersande l'airain (Hersande : celui de Sifa), la première Coupe donne la scorie vive aux trois héros. Chaque champion porte la sienne. La possession se lit dans `arena.beaten` et `arena.cups`, jamais enregistrée ; seul le choix l'est (`profile.looks`), à lire par `wornLook`.
+- Images : `public/models/parures/<arme>_<parure>_{color,orm,emit}.webp`, posées sur le modèle livré, dont forme et relief ne changent pas. Refaire : `blender -b --python tools/blender/parures.py -- [arme] [parure]`, qui refuse d'écrire si le dépliage a bougé ; **à relancer après toute retouche d'une arme**. Portraits : `ecrans/rendus.py -- brenna_bleui …`.
+- Chargées seulement si on les porte (`Assets.wear`, `coat`), rendues en changeant de lieu (`strip`).
+- En ligne : champ facultatif `look` de `bonjour` et `face`. Absent ou inconnu, il s'ignore : `PROTOCOL` reste à 1.
+
 Parcours : la présentation se passe d'une touche hors ligne ; un champion battu propose le suivant, sa revanche est un entraînement. En ligne, on peut renoncer jusqu'à l'entrée dans la Fosse, une panne relance la même demande (`ArenaData.ask`), la souris n'est reprise qu'à la nouvelle manche et aucun ralenti ne joue (`GameMode.shared`) ; l'arrêt sur image reste. Tout voyage passe par `GameHost.go`, qui rend faux si le jeu est occupé ; `idle()` attend la fin du voyage en cours.
 
 Premier duel hors ligne sans `seenGuide` : le guide du HUD montre frapper, enchaîner, garder, esquiver, pendant le combat seulement, sans rien retenir.

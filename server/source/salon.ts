@@ -1,13 +1,13 @@
 /** Un salon : deux places, des manches, un score. Ni horloge ni socket ici : le temps arrive par `step`. */
 import type { ToClient, ToServer } from '../../src/core/duel.ts';
-import type { HeroId } from '../../src/core/types.ts';
+import type { HeroId, Look } from '../../src/core/types.ts';
 
 export interface Rules { wins: number; roundTime: number; countdown: number; pause: number; silence: number; grace: number;
   /** Manches au plus, égalités comprises. */ rounds: number; /** Attente des deux « prêt ». */ ready: number; /** Attente d'une revanche. */ after: number;
   /** Délai laissé à l'autre pour tomber aussi. */ twin: number; /** Absence cumulée admise par duel. */ away: number }
 export type Seat = 0 | 1;
 export interface Player {
-  hero: HeroId; name: string; room: Room | null; seat: Seat; /** Ligne muette ou coupée. */ away: boolean; /** Secondes d'absence restantes : cette fois, et pour tout le duel. */ left: number; credit: number; /** Secondes de combat sans pose. */ mute: number;
+  hero: HeroId; name: string; look?: Look | undefined; room: Room | null; seat: Seat; /** Ligne muette ou coupée. */ away: boolean; /** Secondes d'absence restantes : cette fois, et pour tout le duel. */ left: number; credit: number; /** Secondes de combat sans pose. */ mute: number;
   send(m: ToClient): void;
 }
 type Phase = 'attente' | 'face' | 'compte' | 'combat' | 'pause' | 'fin';
@@ -31,7 +31,7 @@ export class Room {
     this.seats[seat] = p; p.room = this; p.seat = seat; p.left = this.rules.grace; p.credit = this.rules.away; p.mute = 0;
     if (seat === 0) { p.send(this.code ? { k: 'salon', code: this.code } : { k: 'attente' }); return; }
     this.phase = 'face'; this.left = this.rules.ready;
-    for (const s of this.seats) { const o = this.other(s!)!; s!.send({ k: 'face', side: s!.seat, hero: o.hero, name: o.name }); }
+    for (const s of this.seats) { const o = this.other(s!)!; s!.send({ k: 'face', side: s!.seat, hero: o.hero, name: o.name, ...(o.look && { look: o.look }) }); }
   }
 
   /** Départ voulu, ou absence trop longue. */

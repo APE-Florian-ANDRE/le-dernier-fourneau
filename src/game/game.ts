@@ -16,6 +16,7 @@ import { NOBODY, type GameHost, type GameMode, type GameUi, type ModeId, type Mo
 import type { NightMode } from '../modes/night';
 import type { PracticeMode } from '../modes/practice';
 import { canDrill } from './foebook';
+import { wornLook } from './looks';
 import { VillageMode } from '../modes/village';
 import { createRenderer } from '../world';
 import { FLOW } from './balance';
@@ -79,7 +80,8 @@ export class Game implements GameHost {
     // La progression d'abord : elle recopie les réglages sauvegardés dans ctx.settings.
     this.progress = createGameProgress(ctx);
     this.gfx = createRenderer(app, settings);
-    this.places = new Places(ctx, assets, this.gfx.renderer, { dress: () => { this.player.setHero(this.progress.profile.hero); this.fx.dress(); }, draw: () => this.gfx.render(ctx.scene, ctx.camera, 0) });
+    this.places = new Places(ctx, assets, this.gfx.renderer, { dress: () => { this.player.setHero(this.progress.profile.hero, wornLook(this.progress.profile)); this.fx.dress(); }, draw: () => this.gfx.render(ctx.scene, ctx.camera, 0) },
+      () => ({ hero: this.progress.profile.hero, look: wornLook(this.progress.profile) }));
     this.audio = createAudio(ctx);
     this.lock = new PointerLock(app, () => { if (this.ui.screen === 'play') this.pause(); });
     this.overlay = new Overlay(app, () => this.lock.insist());
@@ -260,7 +262,7 @@ export class Game implements GameHost {
   place(combat: boolean): void {
     const { spawn } = this.places.current();
     if (!this.ctx.camera.parent) this.ctx.scene.add(this.ctx.camera);
-    this.player.setHero(this.progress.profile.hero);
+    this.player.setHero(this.progress.profile.hero, wornLook(this.progress.profile));
     this.player.setCombat(combat);
     this.player.teleport(spawn.position, spawn.yaw);
     this.player.heal(1e4);

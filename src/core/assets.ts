@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { clone } from 'three/examples/jsm/utils/SkeletonUtils.js';
-import type { Assets, ModelId, ModelInstance } from './types';
+import type { Assets, Look, ModelId, ModelInstance } from './types';
 
 const SIZE: Partial<Record<ModelId, [number, number, number]>> = {
   f_rodeur: [0.6, 1.75, 0.4], f_piocheur: [0.7, 1.85, 0.45], f_arbaletrier: [0.65, 1.8, 0.4], f_fouisseur: [0.7, 0.9, 1.6],
@@ -37,6 +37,9 @@ export const dropSkeletons = (root: THREE.Object3D): void => root.traverse((o) =
 export class AssetLibrary implements Assets {
   private cache = new Map<ModelId, Entry>();
   private loader = new GLTFLoader();
+  /** Matières des parures, par « arme parure ». Relief et forme restent ceux de l'arme. */
+  private looks = new Map<string, Promise<THREE.MeshStandardMaterial | null>>();
+  private ready = new Map<string, THREE.MeshStandardMaterial>();
   async preload(ids: ModelId[], onProgress?: (k: number) => void): Promise<void> {
     let done = 0;
     await Promise.all([...new Set(ids)].map(async (id) => {
@@ -76,6 +79,50 @@ export class AssetLibrary implements Assets {
       this.cache.delete(id);
     }
   }
+  private base(id: ModelId): THREE.MeshStandardMaterial | null {
+    let m: THREE.Material | null = null; const e = this.cache.get(id);
+    if (e && !e.placeholder) e.scene.traverse((o) => { const x = (o as THREE.Mesh).material; if (x && !Array.isArray(x)) m ??= x; });
+    return (m as THREE.Material | null) instanceof THREE.MeshStandardMaterial ? m : null;
+  }
+  async wear(ids: readonly ModelId[], look: Look): Promise<void> {
+    await Promise.all(ids.map(async (id) => {
+      const key = `${id} ${look}`, base = this.base(id); if (!base) return;
+      let job = this.looks.get(key);
+      if (!job) {
+        this.looks.set(key, job = this.tint(id, look, base).catch((e: unknown) => { console.warn(`[assets] parure ${key} indisponible`, e); return null; }));
+        const m = await job;
+        // Manquée, elle se redemandera ; rendue entre-temps, elle ne revient pas.
+        if (this.looks.get(key) !== job) this.discard(m); else if (m) this.ready.set(key, m); else this.looks.delete(key);
+      } else await job;
+    }));
+  }
+  private async tint(id: ModelId, look: Look, base: THREE.MeshStandardMaterial): Promise<THREE.MeshStandardMaterial> {
+    // Décodées hors du fil principal, comme celles des modèles : rien ne saccade à la première image.
+    const loader = new THREE.ImageBitmapLoader().setOptions({ imageOrientation: 'none', premultiplyAlpha: 'none', colorSpaceConversion: 'none' });
+    const get = async (what: 'color' | 'orm' | 'emit'): Promise<THREE.Texture> => {
+      const t = new THREE.Texture(await loader.loadAsync(`models/parures/${id}_${look}_${what}.webp`) as unknown as HTMLImageElement);
+      t.flipY = false; t.colorSpace = what === 'orm' ? THREE.NoColorSpace : THREE.SRGBColorSpace; t.anisotropy = base.map?.anisotropy ?? 1; t.needsUpdate = true;
+      return t;
+    };
+    const [color, orm, emit] = await Promise.all([get('color'), get('orm'), look === 'braise' ? get('emit') : null]);
+    const m = base.clone(); m.name = `${id}_${look}`; m.map = color; m.roughnessMap = m.metalnessMap = m.aoMap = orm;
+    if (emit) { m.emissiveMap = emit; m.emissive.setScalar(1); m.emissiveIntensity = 2.4; }
+    // L'éclaircissement des armes ferait virer le bleu du feu à la peinture.
+    if (look === 'bleui') m.color.setScalar(1.3);
+    return m;
+  }
+  coat(root: THREE.Object3D, id: ModelId, look: Look): boolean {
+    const m = this.ready.get(`${id} ${look}`), base = this.base(id); if (!m || !base) return false;
+    root.traverse((o) => { const mesh = o as THREE.Mesh; if (mesh.isMesh && mesh.material === base) mesh.material = m; });
+    return true;
+  }
+  /** Rend les parures que personne ne porte plus. */
+  strip(ids: readonly ModelId[], look: Look | null): void {
+    const keep = new Set(ids.map((id) => `${id} ${look}`));
+    for (const key of [...this.looks.keys()]) if (!keep.has(key)) { this.discard(this.ready.get(key)); this.ready.delete(key); this.looks.delete(key); }
+  }
+  /** Le relief appartient à l'arme : il reste. */
+  private discard(m: THREE.MeshStandardMaterial | null | undefined): void { if (m) { m.map?.dispose(); m.roughnessMap?.dispose(); m.emissiveMap?.dispose(); m.dispose(); } }
   spawn(id: ModelId): ModelInstance {
     let e = this.cache.get(id);
     if (!e) { e = placeholder(id); console.warn(`[assets] ${id} non préchargé`); }

@@ -10,6 +10,7 @@ import { Face, Rival } from '../duel/rival';
 import { facing, isShove, reel, RULES } from '../duel/rules';
 import { ArenaDesk, championById, claim, duelSheet, settleCup, sparring, type DuelOrder } from '../game/arena';
 import { tempered } from '../game/cup';
+import { giftText, wornLook } from '../game/looks';
 import { HERO_IDS } from '../game/balance';
 import { GUARD, SHOVE } from '../player/tuning';
 import type { GameHost, GameMode, Mood } from './mode';
@@ -35,7 +36,7 @@ export class DuelMode implements GameMode<DuelOrder> {
     const { ctx, progress, lock } = host;
     this.mirror = new Mirror(ctx);
     this.desk = new ArenaDesk({
-      profile: () => progress.profile, me: () => ({ hero: progress.profile.hero, name: ctx.settings.name, server: serverOf(ctx.settings) }), rng: () => ctx.rng(), busy: () => host.busy,
+      profile: () => progress.profile, me: () => ({ hero: progress.profile.hero, name: ctx.settings.name, server: serverOf(ctx.settings), look: wornLook(progress.profile) }), rng: () => ctx.rng(), busy: () => host.busy,
       net: async () => (await import('../net')).createLink,
       start: (o) => { void this.depart(o); },
       // En ligne, l'autre peut refuser : la souris n'est reprise qu'à la nouvelle manche.
@@ -102,15 +103,16 @@ export class DuelMode implements GameMode<DuelOrder> {
     // Les trempes de la Coupe comptent dès la mise en place : les PV s'y règlent.
     this.desk.cup = order.cup ?? null; this.sheet = tempered(duelSheet(progress.profile.hero), order.cup?.held ?? []);
     host.place(true); host.phase = 'duel';
+    const champion = foe && championById(foe.id), look = order.online?.look ?? champion?.look ?? null;
     const hero: HeroId = order.online?.hero ?? foe!.hero, stats = duelSheet(hero); this.name = order.online?.name || foe?.name || 'Votre adversaire'; this.desk.mode = order.mode;
     if (foe) this.link = this.local = new LocalLink({ level: () => ctx.level(), rng: () => ctx.rng() }, { name: foe.name, stats, style: foe.style, spot: () => this.spot(1) }); else this.link = this.desk.link;
     const { link, local } = this;
-    this.body = new DuelBody(hero, ctx.assets, stats, foe && championById(foe.id)?.id);
+    this.body = new DuelBody(hero, ctx.assets, stats, champion?.id, look);
     this.rival = this.foes.rival = new Rival(ctx, { hero, stats, body: this.body, delay: local ? 0 : DUEL.delay, tell: () => local?.telling ?? 0 }, {
       send: (m) => this.link?.send(m), blow: (h) => this.blow(h), parried: () => this.stun(GUARD.parryStagger),
     });
     this.fresh(); this.stand();
-    ui.show('versus', { mode: order.mode, me: { hero: progress.profile.hero, name: ctx.settings.name }, rival: { hero, name: this.name, title: foe?.title ?? 'Duel en ligne', line: foe?.line ?? '' }, ...(order.cup && { bout: { n: order.cup.bout + 1, of: order.cup.field.length } }) });
+    ui.show('versus', { mode: order.mode, me: { hero: progress.profile.hero, name: ctx.settings.name, look: wornLook(progress.profile) }, rival: { hero, look, name: this.name, title: foe?.title ?? 'Duel en ligne', line: foe?.line ?? '' }, ...(order.cup && { bout: { n: order.cup.bout + 1, of: order.cup.field.length } }) });
     ctx.bus.emit('duel:start', { rival: this.name, mode: order.mode });
     if (!link) { this.cut(); return; }
     if (local) { this.off.push(link.on((m) => this.read(m))); link.send({ k: 'bonjour', v: 0, hero: progress.profile.hero, name: ctx.settings.name }); } else this.desk.attach((m) => this.read(m));
@@ -214,8 +216,9 @@ export class DuelMode implements GameMode<DuelOrder> {
     const { mode, rival } = this.order, { profile } = this.host.progress, reward = won && mode === 'defi' && rival ? claim(profile, rival) : null;
     if (mode !== 'entrainement' && why !== 'coupure' && won !== null) { if (won) profile.arena.won++; else profile.arena.lost++; }
     const { cup } = this.order, run = cup ? settleCup(profile, cup, won, () => this.host.ctx.rng()) : null, gain = reward ?? run?.reward;
+    const gift = reward && rival ? giftText(rival) : run?.view.over === 'gagnee' && profile.arena.cups === 1 ? giftText('coupe') : '';
     // En Coupe, seule une égalité se rejoue.
-    this.desk.report = { mode, won, score: this.score, why, rival: this.name, time: Math.round(this.time), parries: this.parries, hits: this.hits, ...(gain ? { reward: gain } : null), ...(run ? { cup: run.view } : null), rematch: why === 'score' && (!run || won === null) };
+    this.desk.report = { mode, won, score: this.score, why, rival: this.name, time: Math.round(this.time), parries: this.parries, hits: this.hits, ...(gain ? { reward: gain } : null), ...(gift ? { look: gift } : null), ...(run ? { cup: run.view } : null), rematch: why === 'score' && (!run || won === null) };
     this.host.progress.save();
   }
   private show(): void {

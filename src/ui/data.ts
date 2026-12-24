@@ -1,6 +1,6 @@
 /** Formes de `data` acceptées par show(screen, data), et contexte commun aux écrans. */
 import type { DuelReport, NetFault, VersusData } from '../core/duel';
-import type { Card, ChestLoot, Ctx, FoeKind, GameActions, GearSlot, GearState, GearView, HeroId, HeroStats, LevelId, NightReport, NpcId, OathView, Progress, QuestView, Screen } from '../core/types';
+import type { Card, ChestLoot, Ctx, FoeKind, GameActions, GearSlot, GearState, GearView, HeroId, HeroStats, LevelId, Look, NightReport, NpcId, OathView, Progress, QuestView, Screen } from '../core/types';
 
 export interface CardsData { cards: Card[] }
 export interface NightsData { nights?: { index: number; name: string; intro?: string }[]; /** Préparatifs en cours, une ligne chacun. */ ready?: string[] }
@@ -35,6 +35,8 @@ export interface ScreenEnv {
   openHero(): void;
   /** Change de héros sur place. */
   setHero(h: HeroId): void;
+  /** Porte une parure d'arène, visible aussitôt au village ; null : les armes de la forge. */
+  wear(look: Look | null): void;
   /** Va au salon de l'arène, par le village s'il le faut. `leave` : quitte d'abord le duel. */
   goArena(leave?: boolean): void;
   /** Quitte réglages, équipement, journal ou registre : écran d'origine, ou retour au jeu. */
@@ -96,6 +98,8 @@ export const picture = (p: Picture): string => `images/${p}.webp`;
 /** Rendues par tools/blender/ecrans/rendus.py. */
 export type Scenery = 'nuit' | 'village' | 'arene' | HeroId;
 export const scenery = (p: Scenery): string => `images/ecrans/${p}.webp`;
+/** Les armes d'un héros, dans la parure qu'il porte. */
+export const armsOf = (h: HeroId, look?: Look | null): string => `images/ecrans/${h}${look ? `_${look}` : ''}.webp`;
 /** Portraits du carnet, rendus par le même outil. */
 export const portrait = (k: FoeKind): string => `images/ecrans/sourd_${k}.webp`;
 /** Chargées et décodées dès le lancement, puis gardées : ces écrans s'ouvrent sans clignoter. */

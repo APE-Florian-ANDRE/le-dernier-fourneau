@@ -31,6 +31,8 @@
  * L'interface émet 'ui:hover' et 'ui:click'. Elle n'émet ni 'gold:spent' ni 'chest:open' : c'est à la progression de le faire.
  * RunState.cooldown01 : 1 = vient de tirer, 0 = prêt. wave:start.index : l'affichage part du premier index reçu dans la nuit.
  */
+import { armsOf } from '../core/looks';
+import { wornLook } from '../game/looks';
 import type { Card, Ctx, GameActions, LevelId, Progress, Screen } from '../core/types';
 import type { GameUi } from '../modes/mode';
 import { type ScreenEnv, type ScreenView, isObj } from './data';
@@ -108,6 +110,12 @@ export function createUi(root: HTMLElement, ctx: Ctx, progress: Progress, asked:
   root.append(hud.el, rounds.el, host, sweep, loading.el, live);
 
   const levelId = (): LevelId | null => { try { return ctx.level()?.id ?? null; } catch { return null; } };
+  /** Le héros du village reprend ses armes ; une parure se télécharge d'abord. */
+  const redress = (): void => {
+    const { profile } = progress, { hero } = profile, look = wornLook(profile);
+    if (!look) { ctx.player().setHero(hero); return; }
+    void ctx.assets.wear(armsOf(hero), look).then(() => { if (profile.hero === hero && wornLook(profile) === look && levelId() === 'village') ctx.player().setHero(hero, look); });
+  };
   const env: ScreenEnv = {
     ctx, progress, say, actions, from: () => from, cardsNote: () => hud.guide.cardsNote(),
     night: () => ({ on: levelId() === 'forge' && !drill, vigil, held: held && ctx.player().alive }),
@@ -122,8 +130,9 @@ export function createUi(root: HTMLElement, ctx: Ctx, progress: Progress, asked:
       if (id === progress.profile.hero || !progress.setHero) return;
       progress.setHero(id);
       // Au village, le corps change tout de suite ; ailleurs, le prochain départ s'en charge.
-      if (levelId() === 'village') ctx.player().setHero(id);
+      if (levelId() === 'village') redress();
     },
+    wear: (look) => { progress.wear?.(progress.profile.hero, look); if (levelId() === 'village') redress(); },
     goArena: (leave) => {
       toArena = true;
       if (leave && levelId() === 'arene') actions.arena.leave(); else if (levelId() === 'village' && screen !== 'title') actions.closePanel(); else actions.toVillage();

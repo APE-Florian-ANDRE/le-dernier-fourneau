@@ -49,6 +49,7 @@ export function duelScreen(env: ScreenEnv, data: unknown): ScreenView {
       r && h('dl', { class: cup ? 'entries re-tight' : 'entries' }, row('Manches', `${r.score[0]} à ${r.score[1]}`), row('Durée du combat', clock(r.time)), row('Coups portés', num(r.hits)), row('Parades', num(r.parries))),
       why ? h('p', { class: 'hint' }, why) : null,
       r?.reward ? h('div', { class: 're-open' }, icon('coin'), h('p', null, h('strong', null, 'Gain : '), r.reward)) : null,
+      r?.look ? h('div', { class: 're-open' }, icon('heat'), h('p', null, h('strong', null, 'Parure gagnée : '), `${r.look}. À porter depuis le salon.`)) : null,
       cup?.held.length ? h('p', { class: 'hint' }, `Vos trempes : ${cup.held.join(', ')}.`) : null,
       cup && !cup.over && r.won === null ? h('p', { class: 'hint' }, 'Une égalité se rejoue.') : null,
       offer.length ? h('div', { class: 'tempers' }, h('h2', null, `Choisissez une trempe, puis affrontez ${cup?.next ?? 'le suivant'}`), ...picks) : null,

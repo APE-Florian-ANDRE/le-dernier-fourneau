@@ -1,34 +1,34 @@
 /** L'arène côté progression : champions, gains, et ce que l'interface demande à la Fosse. */
 import type { CupView, DuelLink, DuelMode, DuelReport, NetFault, RivalView, ToClient } from '../core/duel';
 import { PROTOCOL } from '../core/duel';
-import type { GameActions, HeroId, HeroStats, Profile } from '../core/types';
+import type { GameActions, HeroId, HeroStats, Look, Profile } from '../core/types';
 import type { Style } from '../duel/brain';
 import { fit } from '../duel/rules';
 import { HERO_BASE } from './balance';
 import { advance, CUP, newCup, temper, temperView, type Cup } from './cup';
 import { DUPLICATE_SHARDS, GEAR, type Gear } from './economy';
 
-export interface Champion { id: string; name: string; title: string; hero: HeroId; line: string; gold: number; shards: number; /** Remet aussi une pièce précieuse. */ relic?: true; style: Style }
+export interface Champion { id: string; name: string; title: string; hero: HeroId; line: string; gold: number; shards: number; /** Remet aussi une pièce précieuse. */ relic?: true; /** Parure qu'il porte. */ look: Look; style: Style }
 
 /** Du plus indulgent au plus rude. `react` et `tell` baissent, le jugement monte ; vie, dégâts et souffle restent ceux du héros. */
 export const CHAMPIONS: readonly Champion[] = [
   { id: 'perrine', name: 'Perrine Lagoutte', title: 'la Souffletière', hero: 'brenna', line: 'Je tiens le soufflet depuis l’enfance. Voyons si vous avez du souffle.', gold: 60, shards: 0,
-    style: { react: 0.42, tell: 0.5, guard: 0.35, read: 0.55, parry: 0.05, dodge: 0.05, caution: 0.35, poise: 0, rest: 30, pace: [1.3, 2.2], chain: 0.1, taste: [4, 4, 1, 2, 0], cunning: 0.1, feint: 0, punish: 0.15, shove: 0, skill: 0.2, ring: 1.5, wobble: 0.06 } },
+    look: 'bleui', style: { react: 0.42, tell: 0.5, guard: 0.35, read: 0.55, parry: 0.05, dodge: 0.05, caution: 0.35, poise: 0, rest: 30, pace: [1.3, 2.2], chain: 0.1, taste: [4, 4, 1, 2, 0], cunning: 0.1, feint: 0, punish: 0.15, shove: 0, skill: 0.2, ring: 1.5, wobble: 0.06 } },
   { id: 'nielle', name: 'Nielle Corvaz', title: 'l’Œil du col', hero: 'sifa', line: 'Restez où vous êtes. C’est plus propre pour nous deux.', gold: 90, shards: 0,
-    style: { react: 0.36, tell: 0.3, guard: 0.25, read: 0.65, parry: 0.12, dodge: 0.3, caution: 0.15, poise: 0.2, rest: 20, pace: [1.6, 2.6], chain: 0.3, taste: [3, 3, 1, 1, 3], cunning: 0.35, feint: 0.05, punish: 0.4, shove: 0.2, skill: 0.25, ring: 1.6, wobble: 0.19 } },
+    look: 'bleui', style: { react: 0.36, tell: 0.3, guard: 0.25, read: 0.65, parry: 0.12, dodge: 0.3, caution: 0.15, poise: 0.2, rest: 20, pace: [1.6, 2.6], chain: 0.3, taste: [3, 3, 1, 1, 3], cunning: 0.35, feint: 0.05, punish: 0.4, shove: 0.2, skill: 0.25, ring: 1.6, wobble: 0.19 } },
   { id: 'come', name: 'Côme Brandevin', title: 'le Portefaix', hero: 'oric', line: 'Un seul coup me suffit. J’ai tout mon temps pour le placer.', gold: 120, shards: 1,
-    style: { react: 0.38, tell: 0.42, guard: 0.4, read: 0.6, parry: 0.08, dodge: 0.05, caution: 0.25, poise: 0.3, rest: 28, pace: [1.1, 1.9], chain: 0.15, taste: [2, 2, 1, 5, 0], cunning: 0.2, feint: 0, punish: 0.35, shove: 0.2, skill: 0.4, ring: 1.2, wobble: 0.05 } },
+    look: 'bleui', style: { react: 0.38, tell: 0.42, guard: 0.4, read: 0.6, parry: 0.08, dodge: 0.05, caution: 0.25, poise: 0.3, rest: 28, pace: [1.1, 1.9], chain: 0.15, taste: [2, 2, 1, 5, 0], cunning: 0.2, feint: 0, punish: 0.35, shove: 0.2, skill: 0.4, ring: 1.2, wobble: 0.05 } },
   { id: 'mahaut', name: 'Mahaut Ferrecroix', title: 'la Riposte', hero: 'brenna', line: 'Frappez. J’apprends toujours beaucoup de la première erreur.', gold: 160, shards: 1,
-    style: { react: 0.27, tell: 0.24, guard: 0.85, read: 0.85, parry: 0.3, dodge: 0.2, caution: 0.3, poise: 0.52, rest: 22, pace: [0.45, 0.95], chain: 0.3, taste: [3, 3, 2, 3, 2], cunning: 0.75, feint: 0.4, punish: 0.95, shove: 0.3, skill: 0.15, ring: 0.7, wobble: 0.03 } },
+    look: 'airain', style: { react: 0.27, tell: 0.24, guard: 0.85, read: 0.85, parry: 0.3, dodge: 0.2, caution: 0.3, poise: 0.52, rest: 22, pace: [0.45, 0.95], chain: 0.3, taste: [3, 3, 2, 3, 2], cunning: 0.75, feint: 0.4, punish: 0.95, shove: 0.3, skill: 0.15, ring: 0.7, wobble: 0.03 } },
   { id: 'gaspard', name: 'Gaspard Lorme', title: 'Double-Trempe', hero: 'oric', line: 'On m’a forgé deux fois. La première ne m’avait pas assez énervé.', gold: 210, shards: 2,
-    style: { react: 0.26, tell: 0.24, guard: 0.62, read: 0.75, parry: 0.22, dodge: 0.2, caution: 0.2, poise: 0.75, rest: 18, pace: [0.35, 0.85], chain: 0.5, taste: [4, 4, 2, 4, 1], cunning: 0.6, feint: 0.25, punish: 0.75, shove: 0.55, skill: 0.7, ring: 0.6, wobble: 0.03 } },
+    look: 'airain', style: { react: 0.26, tell: 0.24, guard: 0.62, read: 0.75, parry: 0.22, dodge: 0.2, caution: 0.2, poise: 0.75, rest: 18, pace: [0.35, 0.85], chain: 0.5, taste: [4, 4, 2, 4, 1], cunning: 0.6, feint: 0.25, punish: 0.75, shove: 0.55, skill: 0.7, ring: 0.6, wobble: 0.03 } },
   { id: 'hersande', name: 'Hersande Tisonnier', title: 'Maîtresse de la Fosse', hero: 'oric', line: 'Cette fosse a bu le nom de tous les autres. Donnez-lui le vôtre.', gold: 300, shards: 3, relic: true,
-    style: { react: 0.22, tell: 0.17, guard: 0.82, read: 0.88, parry: 0.5, dodge: 0.3, caution: 0.45, poise: 1, rest: 20, pace: [0.25, 0.7], chain: 0.6, taste: [3, 3, 2, 3, 2], cunning: 0.85, feint: 0.4, punish: 0.95, shove: 0.65, skill: 0.8, ring: 0.6, wobble: 0.02 } },
+    look: 'braise', style: { react: 0.22, tell: 0.17, guard: 0.82, read: 0.88, parry: 0.5, dodge: 0.3, caution: 0.45, poise: 1, rest: 20, pace: [0.25, 0.7], chain: 0.6, taste: [3, 3, 2, 3, 2], cunning: 0.85, feint: 0.4, punish: 0.95, shove: 0.65, skill: 0.8, ring: 0.6, wobble: 0.02 } },
 ];
 /** Partenaire d'entraînement : lisible, patient, sans récompense. */
 const SPARRING: Style = { react: 0.36, tell: 0.42, guard: 0.45, read: 0.65, parry: 0.1, dodge: 0.12, caution: 0.25, poise: 0.15, rest: 26, pace: [1, 1.8], chain: 0.25, taste: [3, 3, 2, 2, 1], cunning: 0.3, feint: 0.05, punish: 0.3, shove: 0.25, skill: 0.4, ring: 1.1, wobble: 0.045 };
 const PARTNERS: Readonly<Record<HeroId, string>> = { brenna: 'Apprentie au bouclier', oric: 'Apprenti au marteau', sifa: 'Apprentie à l’arc' };
-export type Opponent = Omit<Champion, 'gold' | 'shards' | 'relic'>;
+export type Opponent = Omit<Champion, 'gold' | 'shards' | 'relic' | 'look'>;
 export const sparring = (hero: HeroId): Opponent => ({ id: `entrainement:${hero}`, name: PARTNERS[hero], title: 'Partenaire d’entraînement', hero, line: 'Rien à gagner, rien à perdre. On y va doucement.', style: SPARRING });
 export const championById = (id: string): Champion | null => CHAMPIONS.find((c) => c.id === id) ?? null;
 
@@ -67,9 +67,9 @@ export function settleCup(p: Profile, c: Cup, won: boolean | null, rng: () => nu
 
 /* ---------- le guichet ---------- */
 /** Ce qui oppose deux duellistes. */
-export interface DuelOrder { mode: DuelMode; rival: string | null; cup?: Cup; online?: { side: 0 | 1; hero: HeroId; name: string } }
+export interface DuelOrder { mode: DuelMode; rival: string | null; cup?: Cup; online?: { side: 0 | 1; hero: HeroId; name: string; look?: Look } }
 export interface DeskHooks {
-  profile(): Profile; me(): { hero: HeroId; name: string; server: string };
+  profile(): Profile; me(): { hero: HeroId; name: string; server: string; look: Look | null };
   rng(): number;
   /** Le module réseau, chargé à la première demande. */ net(): Promise<(url: string) => DuelLink>;
   start(o: DuelOrder): void; rematch(): void; leave(): void; busy(): boolean;
@@ -120,12 +120,12 @@ export class ArenaDesk {
     this.opening = false; this.link = link;
     link.on((m) => { if (this.link === link) this.read(m); });
     link.onState((s) => { if (s === 'ferme' && this.link === link && !this.met) { this.drop(); this.h.fault('serveur'); } });
-    link.send({ k: 'bonjour', v: PROTOCOL, hero: me.hero, name: me.name });
+    link.send({ k: 'bonjour', v: PROTOCOL, hero: me.hero, name: me.name, ...(me.look && { look: me.look }) });
     link.send(code === null ? { k: 'chercher' } : code === 'nouveau' ? { k: 'creer' } : { k: 'rejoindre', code });
   }
   private read(m: ToClient): void {
     if (m.k === 'salon') this.code = m.code;
-    else if (m.k === 'face' && !this.met) { this.met = true; this.h.start({ mode: 'ligne', rival: null, online: { side: m.side, hero: m.hero, name: m.name } }); }
+    else if (m.k === 'face' && !this.met) { this.met = true; this.h.start({ mode: 'ligne', rival: null, online: { side: m.side, hero: m.hero, name: m.name, ...(m.look && { look: m.look }) } }); }
     else if (m.k === 'faute' && !this.met) { this.drop(); this.h.fault(m.why); }
     else if (this.met) { if (this.ear) this.ear(m); else if (m.k !== 'pose') this.early.push(m); }
   }

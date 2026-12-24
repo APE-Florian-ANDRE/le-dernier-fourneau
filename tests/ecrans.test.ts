@@ -375,6 +375,13 @@ describe('arène', () => {
     press('Digit3'); expect(calls).toEqual([]); expect(text('.pit-note')).toContain('rang précédent');
     press('KeyH'); expect(progress.profile.hero).toBe('oric'); press('Digit2'); press('KeyT'); expect(calls).toEqual([['fight', 'deux'], ['fight', null]]);
   });
+  it('parures : scellées et expliquées, puis portées à la souris ou au clavier', async () => {
+    await pit(); ui.show('arena'); expect(root.querySelectorAll('.look')).toHaveLength(4); const arms = (): string => root.querySelector('.pit-arms')!.getAttribute('src')!;
+    press('KeyP'); expect(text('.pit-note')).toContain('Battez Perrine Lagoutte'); (root.querySelectorAll('.look')[3] as unknown as HTMLElement).click(); expect(text('.pit-note')).toContain('Coupe des Braises'); expect(progress.profile.looks).toEqual({});
+    progress.profile.arena.beaten = ['perrine', 'mahaut']; press('KeyP'); expect(progress.profile.looks).toEqual({ brenna: 'bleui' }); expect(arms()).toContain('brenna_bleui'); expect(text('.look-say')).toContain('Acier bleui');
+    press('KeyP'); expect(progress.profile.looks.brenna).toBe('airain'); press('KeyH'); expect(arms()).toMatch(/oric\.webp$/); press('KeyH'); press('KeyH'); expect(arms()).toContain('brenna_airain'); press('KeyP'); expect(progress.profile.looks).toEqual({}); expect(arms()).toMatch(/brenna\.webp$/);
+    press('KeyC'); net = { ...net, net: 'salon', code: 'K7M2P' }; wait(); press('KeyP'); expect(progress.profile.looks).toEqual({});
+  });
   it('créer un salon : le code s’affiche, le reste attend, Échap annule avant de sortir', async () => {
     await pit(); ui.show('arena'); press('KeyC'); expect(calls).toEqual([['online', 'nouveau']]);
     net = { ...net, net: 'salon', code: 'K7M2P', ping: 42.4 }; wait(); expect((root.querySelector('.big') as unknown as { value: string }).value).toBe('K7M2P'); expect(text('.pit-ping')).toBe('42 ms');

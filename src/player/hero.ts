@@ -1,7 +1,7 @@
 /** Le héros : relie intentions, déplacement, coups, garde, compétences et vue. */
 import * as THREE from 'three';
 import type { DuelAnim } from '../core/duel';
-import type { Ctx, Dir, Foe, HeroEmote, HeroId, HeroStats, HitResult, IncomingHit, OutgoingHit, PlayerSystem } from '../core/types';
+import type { Ctx, Dir, Foe, HeroEmote, HeroId, HeroStats, HitResult, IncomingHit, Look, OutgoingHit, PlayerSystem } from '../core/types';
 import { clamp } from '../core/math';
 import { modsOf } from '../core/mods';
 import { AnvilStrike } from './anvil';
@@ -168,7 +168,7 @@ export class Hero implements PlayerSystem {
   get fled(): THREE.Vector3 | null { return this.dodgeAge < PERFECT.window ? this.dodgeAt : null; }
 
   /* --- commandes du jeu --- */
-  setHero(id: HeroId): void { this.id = id; this.view.setHero(id); this.restore(); }
+  setHero(id: HeroId, look: Look | null = null): void { this.id = id; this.view.setHero(id, look); this.restore(); }
   setControl(on: boolean): void {
     if (on === this.control) return;
     this.control = on; this.input.setEnabled(on);

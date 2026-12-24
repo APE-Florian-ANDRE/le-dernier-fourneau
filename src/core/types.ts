@@ -7,6 +7,8 @@ import type { EventBus } from './events';
 
 export type Dir = 'up' | 'down' | 'left' | 'right';
 export type HeroId = 'brenna' | 'oric' | 'sifa';
+/** Parure d'arène : les mêmes armes dans une autre matière. public/models/parures/<arme>_<parure>_{color,orm,emit}.webp */
+export type Look = 'bleui' | 'airain' | 'braise';
 export type FoeKind = 'rodeur' | 'piocheur' | 'arbaletrier' | 'fouisseur' | 'enclume' | 'sonneur';
 export type GateId = 'col' | 'galerie' | 'corniche';
 export type LevelId = 'forge' | 'village' | 'arene';
@@ -60,6 +62,10 @@ export interface Assets {
   preload(ids: ModelId[], onProgress?: (k: number) => void): Promise<void>;
   /** Clone indépendant (squelette compris). */
   spawn(id: ModelId): ModelInstance;
+  /** Télécharge une parure pour ces armes. N'échoue jamais : à défaut, l'arme garde sa matière. */
+  wear(ids: readonly ModelId[], look: Look): Promise<void>;
+  /** Pose une parure déjà là sur un exemplaire ; false si elle n'y est pas encore. */
+  coat(root: THREE.Object3D, id: ModelId, look: Look): boolean;
 }
 
 export interface Settings {
@@ -186,7 +192,7 @@ export interface PlayerSystem {
   /** false : menus, cartes, dialogue. */
   setControl(on: boolean): void;
   setCombat(on: boolean): void;
-  setHero(id: HeroId): void;
+  setHero(id: HeroId, look?: Look | null): void;
   teleport(p: THREE.Vector3, yaw: number): void;
   /** Poursuit la seule marche pendant un arrêt sur image, pour que la vue ne saccade pas. */
   coast(dt: number): void;
@@ -235,6 +241,7 @@ export interface RunState {
 export interface Progress {
   readonly run: RunState; readonly profile: Profile;
   /** Change de héros entre deux combats. */ setHero?(h: HeroId): void;
+  /** Porte une parure gagnée ; null : les armes de la forge. */ wear?(h: HeroId, look: Look | null): void;
   startRun(hero: HeroId): void; endRun(won: boolean, night: number): NightReport;
   stats(): HeroStats; draw(): Card[]; pick(c: Card): void; reroll(): Card[] | null; banish(c: Card): Card[] | null;
   /** Armes automatiques de l'arsenal. */
@@ -261,6 +268,7 @@ export interface Profile { version: 1; gold: number; hero: HeroId; nightsWon: nu
   /** Carnet des Sourds : les espèces déjà vues. */ foes: Partial<Record<FoeKind, FoeNote>>;
   /** Faits d'armes inscrits, et avec quel héros ; celui que l'on vise. */ feats: Partial<Record<string, HeroId>>; aim: string | null;
   /** Arène : champions battus, duels gagnés et perdus. */ arena: { beaten: string[]; won: number; lost: number; /** Coupes gagnées. */ cups: number };
+  /** Parure choisie pour chaque héros. À lire par `wornLook`. */ looks: Partial<Record<HeroId, Look>>;
   /** Suites de quêtes : rang atteint, avancement et état, par personnage. */
   quests: Partial<Record<NpcId, { step: number; count: number; accepted: boolean }>> }
 export interface ShopItem { id: string; name: string; text: string; price: number; level: number; max: number }

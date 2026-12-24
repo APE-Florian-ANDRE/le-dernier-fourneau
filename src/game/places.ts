@@ -1,7 +1,8 @@
 /** Lieu courant : modèles, décor, préparation des shaders, libération complète. */
 import * as THREE from 'three';
+import { armsOf } from '../core/looks';
 import { dropSkeletons, type AssetLibrary } from '../core/assets';
-import type { Ctx, Level, LevelId, ModelId } from '../core/types';
+import type { Ctx, HeroId, Level, LevelId, Look, ModelId } from '../core/types';
 import type { GameMode } from '../modes/mode';
 import { createLevel } from '../world';
 import { LOAF_MODEL, SLAG_MODEL } from './balance';
@@ -40,7 +41,7 @@ export function reveal(scene: THREE.Object3D): () => void {
 export class Places {
   private level: Level | null = null;
   private mode: GameMode<never> | null = null;
-  constructor(private readonly ctx: Ctx, private readonly library: AssetLibrary, private readonly renderer: THREE.WebGLRenderer, private readonly first: FirstLook) {}
+  constructor(private readonly ctx: Ctx, private readonly library: AssetLibrary, private readonly renderer: THREE.WebGLRenderer, private readonly first: FirstLook, private readonly worn: () => { hero: HeroId; look: Look | null }) {}
 
   get id(): LevelId | null { return this.level?.id ?? null; }
   current(): Level {
@@ -49,7 +50,10 @@ export class Places {
   }
 
   /** Télécharge les modèles d'un lieu ; sans effet s'ils sont déjà là. */
-  fetch(id: LevelId, onProgress?: (k: number) => void): Promise<void> { return this.library.preload([...HERO, ...MODELS[id]], onProgress); }
+  async fetch(id: LevelId, onProgress?: (k: number) => void): Promise<void> {
+    await this.library.preload([...HERO, ...MODELS[id]], onProgress);
+    const { hero, look } = this.worn(); if (look) await this.library.wear(armsOf(hero), look);
+  }
 
   /** Le lieu quitté reste entier tant que les fichiers du suivant ne sont pas arrivés. */
   async load(mode: GameMode<never>, onProgress: (k: number) => void): Promise<void> {
@@ -98,6 +102,7 @@ export class Places {
     this.level.dispose();
     this.level = null;
     this.library.release(MODELS[id].filter((m) => !keep.has(m)));
+    const { hero, look } = this.worn(); this.library.strip(armsOf(hero), look);
     this.renderer.renderLists.dispose();
   }
 }
