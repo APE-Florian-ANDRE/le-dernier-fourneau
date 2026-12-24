@@ -31,6 +31,7 @@ export const SCREENS: Readonly<Record<Exclude<Screen, 'play'>, ScreenMake | Late
   faits: later(() => import('./screens/feats').then((m) => m.featsScreen)),
   maitrise: later(() => import('./screens/arts').then((m) => m.artsScreen)),
   credits: later(() => import('./screens/credits').then((m) => m.creditsScreen)),
+  avis: later(() => import('./screens/feedback').then((m) => m.feedbackScreen)),
   arena: later(() => import('./screens/arena').then((m) => m.arenaScreen)),
   versus: later(() => import('./screens/versus').then((m) => m.versusScreen)),
   duel: later(() => import('./screens/duel').then((m) => m.duelScreen)),

@@ -1,6 +1,6 @@
 /* Fonte, braise, papier de registre. Polices système uniquement.
-   Toutes les tailles sont en rem : 1rem vaut 16 px à 1280x720 et 32 px à 2560x1440. */
-:root { font-size: clamp(14px, min(1.25vw, 2.222vh), 40px); }
+   Toutes les tailles sont en rem : 1rem vaut 16 px à 1280x720 et 32 px à 2560x1440. Sous 800x450, on demande une fenêtre plus grande (ui/welcome.ts). */
+:root { font-size: clamp(10px, min(1.25vw, 2.222vh), 40px); }
 body { margin: 0; overflow: hidden; background: radial-gradient(90% 70% at 78% 108%, #54200c 0, #22100a 42%, #0c0907 78%) #0c0907; }
 
 #app { position: fixed; inset: 0; }

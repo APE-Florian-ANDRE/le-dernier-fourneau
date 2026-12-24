@@ -23,6 +23,7 @@
 .lf .ink[aria-disabled="true"], .lf .ink[aria-disabled="true"]:hover, .lf .ink[aria-disabled="true"]:focus { border: .11rem dashed var(--ink-2); background: transparent; color: var(--ink-2); font-weight: 400; }
 
 /* Héros : trois colonnes d'un même feuillet */
+.lf .page-h:has(+ .sheets) { margin-bottom: .3rem; }
 .lf .sheets { display: grid; grid-template-columns: repeat(4, 1fr); border-top: .12rem solid var(--ink); border-bottom: .12rem solid var(--ink); }
 .lf .sheet { display: flex; flex-direction: column; padding: 1rem 1rem .9rem; border-left: 1px solid var(--rule); }
 .lf .sheet:first-child { border-left: 0; }
@@ -52,6 +53,7 @@
 .lf .night.locked .night-t strong, .lf .night.locked .night-s { font-weight: 400; }
 
 /* Bilan. À droite de l'en-tête, la place du tampon. */
+.lf .report .page { overflow: hidden auto; }
 .lf .report .page-h { padding-right: 10.5rem; }
 .lf .entries { border-top: .12rem solid var(--ink); }
 .lf .entry { display: flex; align-items: baseline; gap: .8rem; padding: .62rem .2rem; border-bottom: 1px solid var(--rule); font-size: 1.2rem; }
@@ -190,3 +192,13 @@
 .lf .cr-note { margin: 1rem 0; font-size: 1.08rem; text-wrap: pretty; }
 .lf .cr-body h2 { margin-bottom: .3rem; font-size: 1.2rem; font-weight: 600; }
 .lf .cr-mit { max-height: 11rem; padding: .7rem .9rem; border: 1px solid var(--rule); overflow: auto; font-size: .95rem; white-space: pre-line; user-select: text; -webkit-user-select: text; }
+
+/* Avis du joueur */
+.lf .page.feedback { width: 50rem; }
+.lf .feedback .field { margin: .6rem 0 .2rem; }
+.lf textarea { width: 100%; padding: .42rem .7rem; border: .11rem solid currentColor; border-radius: 0; background: var(--paper-hi); color: inherit; font: inherit; font-size: 1.1rem; resize: none; user-select: text; -webkit-user-select: text; }
+.lf .fb-note { margin-top: .7rem; font-size: 1rem; font-style: italic; color: var(--ink-2); text-wrap: pretty; }
+.lf .fb-say { min-height: 1.4rem; margin-top: .4rem; font-weight: 600; }
+.lf .feedback .page-f { margin-top: .5rem; }
+.lf .re-say { align-self: flex-start; margin-top: .8rem; font-size: 1.05rem; text-decoration: underline; text-underline-offset: .2em; }
+.lf .re-say:hover { color: var(--oxide); }

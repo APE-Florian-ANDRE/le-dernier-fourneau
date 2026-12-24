@@ -17,7 +17,7 @@ export function titleScreen(env: ScreenEnv): ScreenView {
   const el = h('section', { class: 'scr title', 'aria-label': 'Écran titre' },
     h('div', { class: 'title-in' }, createLogo(env.from() === 'launch'),
       h('nav', { class: 'spine lite-end', 'aria-label': 'Menu principal' }, started && village, !started && fresh, pit, started && fresh,
-        lite('Réglages', 'settings', () => env.openSettings()), lite('Crédits', 'credits', () => env.openCredits()), actions.quit && lite('Quitter le jeu', 'quit', () => actions.quit?.())),
+        lite('Réglages', 'settings', () => env.openSettings()), lite('Donner votre avis', 'avis', () => env.openFeedback()), lite('Crédits', 'credits', () => env.openCredits()), actions.quit && lite('Quitter le jeu', 'quit', () => actions.quit?.())),
       h('p', { class: 'title-foot' }, 'Neuf siècles que la Mère-Fonte brûle. Ils remontent cette nuit pour l’éteindre.')));
   return { el, focus: started ? village : fresh };
 }

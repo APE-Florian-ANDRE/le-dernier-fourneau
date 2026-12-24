@@ -69,5 +69,19 @@
  "Lie",
  "Sit",
  "Fly",
- "Peck"
+ "Peck",
+ "{0} en {1}, {2}",
+ "Nuit {0} ({1}), {2}",
+ "Sourds abattus : {0} ; niveau {1}",
+ "Blessures : {0} ; parades {1}, blocages {2} ({3} du mauvais côté), esquives {4} ({5} parfaites)",
+ "(sans réponse)",
+ "Relancer une nuit demain ?",
+ "Mal au cœur ?",
+ "Difficulté ?",
+ "Le plus agaçant",
+ "Un bon moment",
+ "Dernière nuit\n{0}",
+ "(aucune depuis l’ouverture du jeu)",
+ "Façon de jouer\n{0}, {1}, qualité {2}, langue {3}, fenêtre {4} × {5}",
+ "Avis de joueur"
 ]

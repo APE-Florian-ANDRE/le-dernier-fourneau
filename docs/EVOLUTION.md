@@ -43,6 +43,7 @@ Taille : **P** petite, **M** moyenne, **G** grande, comparées entre elles.
 | Séances avec 5 à 8 joueurs, nuits 1 à 3 puis arène | P | **À faire**, fiche prête : `docs/SEANCES.md` |
 | Lancer et corriger la version Windows | P | **Fait** sur un vrai PC (i5-13600KF, GTX 1060, Windows 11) : tests, construction et ouverture jusqu'au village ; reste une partie jouée par une personne |
 | Héberger le serveur de duels en `wss://`, adresse déjà réglée | P | **Fait** : offre gratuite de Render, à Francfort, adresse intégrée au jeu, duels complets rejoués dessus. Il s'endort après 15 minutes sans joueur ; réveil mesuré : 14 secondes, le jeu patiente jusqu'à 75 |
+| Accueil des joueurs par le site : écrans lisibles dès 800 × 450, message sur téléphone, vignette du lien, avis après une nuit | P | **Fait** : https://ape-florian-andre.github.io/le-dernier-fourneau/. L’avis se copie ou se publie sur GitHub, rien ne part tout seul. Reste à envoyer le lien à de vrais joueurs |
 | Manette, avec la direction du coup au stick droit | M | **Fait**, reste à régler avec une vraie manette |
 | Touches au choix | P | **Fait** |
 | Carnet de fin de nuit : ce qui a tué, parades réussies, conseil | P | **Fait** |

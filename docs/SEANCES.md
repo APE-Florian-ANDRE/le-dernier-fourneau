@@ -27,6 +27,10 @@ Recopier le carnet de chaque nuit : blessures par espèce, parades, blocages, es
 3. As-tu eu mal au cœur, même un peu ?
 4. Tu relancerais une nuit demain ? Pourquoi ?
 
+## À distance
+
+Envoyer le lien https://ape-florian-andre.github.io/le-dernier-fourneau/ avec cette seule consigne : « Joue 20 minutes, puis touche “Donner votre avis” et renvoie-moi le texte copié. » Le texte reprend les questions ci-dessus et le carnet de la dernière nuit ; il ne contient ni nom ni adresse. On perd les hésitations : garder au moins trois séances en présence.
+
 ## Décider
 
 - Un blocage vu chez trois personnes se corrige. Vu chez une seule, il se surveille.

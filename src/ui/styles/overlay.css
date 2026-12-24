@@ -10,3 +10,11 @@
 .jeu-panne{position:fixed;inset:0;display:grid;place-content:center;gap:12px;padding:24px;background:#0b0807;color:#f3e6d3;font:18px/1.5 Georgia,'Times New Roman',serif;text-align:center;z-index:100}
 .jeu-panne button{justify-self:center;padding:10px 22px;font:inherit;color:#0b0807;background:#ffb45c;border:0;cursor:pointer}
 @media (prefers-reduced-motion:reduce){.jeu-voile,.jeu-annonce{transition:none}}
+.jeu-accueil{position:fixed;inset:0;display:grid;align-content:center;justify-items:center;gap:16px;padding:24px;overflow:auto;background:#0c0907;color:#efe4cf;font:18px/1.5 Georgia,'Times New Roman',serif;text-align:center;z-index:90}
+.jeu-accueil h1{margin:0;color:#ff9a3c;font-size:34px;line-height:1.1}
+.jeu-accueil p{margin:0;max-width:30em}
+.jeu-accueil button{min-height:48px;padding:10px 22px;border:0;background:#ffb45c;color:#0b0807;font:inherit;font-weight:600;cursor:pointer}
+.jeu-accueil .ac-lite{background:none;color:#efe4cf;font-weight:400;text-decoration:underline}
+.jeu-accueil .ac-say{min-height:1.5em}
+.jeu-etroit{display:none;position:fixed;left:0;right:0;bottom:0;margin:0;padding:6px 12px;background:#0b0807;color:#ffd9a0;font:15px/1.4 Georgia,'Times New Roman',serif;text-align:center;pointer-events:none;z-index:70}
+@media (max-width:799px),(max-height:449px){.jeu-etroit{display:block}}

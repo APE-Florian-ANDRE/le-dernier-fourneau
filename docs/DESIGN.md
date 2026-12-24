@@ -29,6 +29,8 @@ Allure : un feu couve derrière chaque masque (`tools/blender/lib/sourd.py`), pl
 
 Squelette : pieds sous les hanches, genoux dans l'axe, cheville bornée (`Human.ankle`), bassin porté par la jambe d'appui (`Moves.gait`), semelles toujours au sol (`Human.settle`). `tests/squelette.test.ts` mesure ces règles sur les treize corps humains du jeu.
 
+**Accueil et avis.** Toute l’interface suit la fenêtre (10 px par rem au moins) ; plus petit que 800 × 450, un bandeau demande d’agrandir. Sans souris ni manette, on prévient avant de charger (`src/ui/welcome.ts`). L’avis (`src/ui/feedback.ts`) ne part jamais seul et ne contient que les réponses, la dernière nuit et la façon de jouer.
+
 **Souffle et manches.** Le héros respire : 0,2 de force au repos, 1 à bout de souffle ; en dessous de 0,5 on le voit sans l’entendre. La neige gagne les manches en trois quarts de minute selon le temps qu’il fait, fond sous la voûte, tombe à l’esquive ; un feu tout proche laisse de la suie. Rien ne bouge la vue, rien ne change les règles.
 
 **Terrier.** Le Fouisseur ne sort plus d’un sol intact : la terre se soulève en 0,3 s, mottes et poussière jaillissent (avec de la neige s’il y en a), un éboulis se fait entendre, puis le terrier s’affaisse au bout de onze secondes. Cinq terriers au plus, déjà prêts au chargement. Aucun effet sur les règles, ni sur la caméra.

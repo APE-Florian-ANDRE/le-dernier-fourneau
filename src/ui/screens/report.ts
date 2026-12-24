@@ -4,6 +4,7 @@ import { clock, h, num } from '../dom';
 import type { NightNotes } from '../../core/types';
 import { KINDS } from '../hud/texts';
 import { canDrill, pageOf } from '../../game/foebook';
+import { rememberNight } from '../feedback';
 import { icon } from '../icons';
 import { DAILY, nightName } from '../names';
 
@@ -32,6 +33,7 @@ function notebook(n: NightNotes): HTMLElement {
 
 export function reportScreen(env: ScreenEnv, data: unknown): ScreenView {
   const r: ReportData = isObj(data) ? { ...EMPTY, ...(data as Partial<ReportData>) } : EMPTY;
+  rememberNight(r, env.progress.profile.hero);
   const name = nightName(r.night), vigil = r.vigil !== undefined;
   const feats = [r.executions ? `${num(r.executions)} mise${r.executions > 1 ? 's' : ''} à mort` : '', r.bestCombo && r.bestCombo > 1 ? `élan de ${num(r.bestCombo)}` : ''].filter(Boolean).join(', ');
   const row = (what: string, val: string, extra?: string) => h('div', { class: 'entry' }, h('dt', null, what), h('dd', null, val, extra ? h('em', null, extra) : null));
@@ -68,6 +70,7 @@ export function reportScreen(env: ScreenEnv, data: unknown): ScreenView {
       h('div', { class: 'stamp', 'aria-hidden': 'true' }, vigil ? 'Veillée' : r.won ? 'Tenue' : 'Perdue'),
       news.length ? h('div', { class: 're-open' }, icon('heat'), h('div', null, ...news.map(([what, why]) => h('p', null, h('strong', null, what), why)))) : null,
       h('footer', { class: 'page-f' }, ...(r.won ? [home, book] : [again, train, book, home])),
+      h('button', { class: 're-say', type: 'button', 'data-open': 'avis', onclick: () => env.openFeedback() }, 'Un mot sur cette nuit ? Donner votre avis'),
       r.prepared && !r.won ? h('p', { class: 're-kept' }, 'Vos préparatifs tiennent encore si vous repartez aussitôt.') : null));
   return { el, focus: r.won ? home : again };
 }

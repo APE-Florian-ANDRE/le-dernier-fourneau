@@ -320,7 +320,7 @@ export interface NightNotes { wounds: { kind: FoeKind | null; lost: number }[]; 
 
 export type Screen = 'title' | 'hero' | 'nights' | 'play' | 'pause' | 'cards' | 'report' | 'settings' | 'dialog' | 'shop' | 'chest' | 'anvil' | 'gear' | 'journal' | 'carnet' | 'faits' | 'maitrise'
   /** launch : premier écran, avant le titre. arena : choix nuit ou arène, puis salon. versus : présentation. duel : bilan. offline : connexion perdue. */
-  | 'launch' | 'credits' | 'photo' | 'arena' | 'versus' | 'duel' | 'offline';
+  | 'launch' | 'credits' | 'avis' | 'photo' | 'arena' | 'versus' | 'duel' | 'offline';
 /** Tout ce que l'interface peut demander au jeu. */
 export interface GameActions {
   newGame(): void; chooseHero(h: HeroId): void; startNight(n: number): void; toVillage(): void; toTitle(): void;
