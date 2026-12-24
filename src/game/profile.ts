@@ -3,6 +3,7 @@ import { emptyRecord } from './daily';
 import { FEATS } from './feats';
 import { FOE_KINDS, foesOf } from './foebook';
 import { cleanKeys } from '../core/controls';
+import { LOOKS } from '../core/looks';
 import type { HeroId, NpcId, Profile, Settings, VillageEventId } from '../core/types';
 import { HERO_IDS, NIGHT_COUNT } from './balance';
 import { cleanOaths, MAX_HEAT } from './challenge';
@@ -32,7 +33,7 @@ export const defaultSettings = (): Settings => ({
 });
 export const defaultProfile = (settings: Settings = defaultSettings()): Profile => ({
   version: 1, gold: 0, hero: 'brenna', nightsWon: 0, best: {}, upgrades: {}, gear: [], seenGuide: false, settings,
-  equipped: {}, gearLevels: {}, shards: 0, oaths: {}, heatBest: {}, bestVigil: 0, daily: emptyRecord(), foes: {}, feats: {}, aim: null, arena: { beaten: [], won: 0, lost: 0, cups: 0 }, quests: {},
+  equipped: {}, gearLevels: {}, shards: 0, oaths: {}, heatBest: {}, bestVigil: 0, daily: emptyRecord(), foes: {}, feats: {}, aim: null, arena: { beaten: [], won: 0, lost: 0, cups: 0 }, looks: {}, quests: {},
 });
 export const defaultVillage = (): VillageMemory => ({ event: null, last: null, discount: false, blessed: false, freeChests: 0, turn: 0, used: [], boons: [], contract: null, marbles: [], marblesPaid: false, news: null });
 
@@ -109,6 +110,7 @@ export function cleanSave(v: unknown): SaveData {
     const d = raw.daily, day = int(d.day, 0, 0, 1e6);
     profile.daily = { day, tries: int(d.tries, 0, 0, 9999), time: num(d.time, 0, 0, 1e5), waves: int(d.waves, 0, 0, 99), paid: int(d.paid, 0, 0, 1e6), held: int(d.held, 0, 0, 99_999) };
   }
+  if (isObj(raw.looks)) for (const h of HERO_IDS) { const l = LOOKS.find((x) => x === (raw.looks as Record<string, unknown>)[h]); if (l) profile.looks[h] = l; }
   if (isObj(raw.arena)) {
     const { beaten } = raw.arena;
     if (Array.isArray(beaten)) profile.arena.beaten = [...new Set(beaten.filter((k): k is string => typeof k === 'string' && /^\w{1,32}$/.test(k)))].slice(0, 32);

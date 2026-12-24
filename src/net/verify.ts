@@ -1,6 +1,6 @@
 /** Forme exacte de chaque message, dans les deux sens. Lu aussi par le serveur : rien d'autre que des types importés. */
 import type { DuelAnim, DuelHit, DuelPose, DuelVerdict, NetFault, ToClient, ToServer } from '../core/duel';
-import type { AttackKind, Dir, HeroId, HitResult } from '../core/types';
+import type { AttackKind, Dir, HeroId, HitResult, Look } from '../core/types';
 
 /** Taille d'un message, en octets, et messages admis par seconde. */
 export const MAX_SIZE = 2048, MAX_RATE = 60;
@@ -8,6 +8,7 @@ export const MAX_SIZE = 2048, MAX_RATE = 60;
 /** Une table par type : le compilateur refuse un nom oublié. */
 const set = <T extends string>(o: Record<T, 1>): ReadonlySet<string> => new Set(Object.keys(o));
 const HEROES = set<HeroId>({ brenna: 1, oric: 1, sifa: 1 });
+const LOOKS = set<Look>({ bleui: 1, airain: 1, braise: 1 });
 const DIRS = set<Dir>({ up: 1, down: 1, left: 1, right: 1 });
 const KINDS = set<AttackKind>({ light: 1, heavy: 1, thrust: 1, arrow: 1, slam: 1, spin: 1, leap: 1, area: 1 });
 const RESULTS = set<HitResult>({ hit: 1, blocked: 1, parried: 1, dodged: 1, ignored: 1 });
@@ -33,6 +34,9 @@ export const cleanName = (v: unknown): string => (typeof v !== 'string' ? '' : A
   .replace(/[^\p{L}\p{M}\p{N} '’._-]/gu, ' ').replace(/(\p{M})\p{M}+/gu, '$1').replace(/\s+/g, ' ').trim()).slice(0, 16).join('').trim()) || 'Sans nom';
 export const cleanCode = (v: string): string => v.trim().toUpperCase();
 
+/** Une parure inconnue, venue d'un jeu plus récent, s'ignore : elle ne vaut pas un refus. */
+const look = (v: unknown): Look | undefined => (typeof v === 'string' && LOOKS.has(v) ? v as Look : undefined);
+
 const pose = (v: unknown): DuelPose => {
   const p = rec(v), maxHp = num(p.maxHp, 1, 5000);
   return {
@@ -57,6 +61,7 @@ const toServer = (m: Raw): ToServer => {
   switch (m.k) {
     case 'bonjour': {
       const out: ToServer = { k: 'bonjour', v: int(m.v, 0, 1e6), hero: one(m.hero, HEROES), name: cleanName(m.name) };
+      const l = look(m.look); if (l) out.look = l;
       if (m.back !== undefined) out.back = text(m.back, TOKEN);
       return out;
     }
@@ -75,7 +80,11 @@ const toClient = (m: Raw): ToClient => {
     case 'bienvenue': return { k: 'bienvenue', back: text(m.back, TOKEN) };
     case 'salon': return { k: 'salon', code: text(m.code, CODE) };
     case 'attente': case 'retour': return { k: m.k };
-    case 'face': return { k: 'face', side: winner(m.side) ?? bad(), hero: one(m.hero, HEROES), name: cleanName(m.name) };
+    case 'face': {
+      const out: ToClient = { k: 'face', side: winner(m.side) ?? bad(), hero: one(m.hero, HEROES), name: cleanName(m.name) }, l = look(m.look);
+      if (l) out.look = l;
+      return out;
+    }
     case 'manche': return { k: 'manche', round: int(m.round, 1, 99), score: score(m.score), in: num(m.in, 0, 60) };
     case 'pose': return { k: 'pose', p: pose(m.p) };
     case 'coup': return { k: 'coup', h: hit(m.h) };

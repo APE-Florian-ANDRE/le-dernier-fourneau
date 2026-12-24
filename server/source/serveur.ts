@@ -20,7 +20,7 @@ const HELLO = 10, FAULTS = 20;
 const LASTING: ReadonlySet<string> = new Set(['salon', 'attente', 'face', 'manche', 'fin_manche', 'fin', 'revanche']);
 
 class Client implements Player {
-  hero: Player['hero'] = 'brenna'; name = ''; room: Room | null = null; seat: Seat = 0; away = false; left = 0; credit = 0; mute = 0;
+  hero: Player['hero'] = 'brenna'; name = ''; look: Player['look']; room: Room | null = null; seat: Seat = 0; away = false; left = 0; credit = 0; mute = 0;
   /** Adresse dont il occupe une place depuis sa coupure. */ place: string | null = null;
   readonly back = randomBytes(16).toString('hex');
   ws: WebSocket | null = null; heard = 0;
@@ -125,7 +125,7 @@ export const startServer = (o: Options = {}): Promise<Running> => {
         // Le plafond se juge ici : avant le bonjour, rien ne distingue un retour d'un nouveau venu.
         if (!old && (clients.size >= maxPlayers * 2 || addresses.get(address)! > perAddress)) { refuse('serveur_plein', 1013); return; }
         clearTimeout(hello); release(c); mine = c; clients.set(c.back, c); c.heard = now;
-        if (!c.room) { c.hero = m.hero; c.name = m.name; }
+        if (!c.room) { c.hero = m.hero; c.name = m.name; c.look = m.look; }
         const last = c.ws; c.ws = ws; if (last && last !== ws) last.close(4001);
         post(ws, { k: 'bienvenue', back: c.back });
         if (old && last !== ws) { c.replay(since); if (c.room) { if (!c.away) c.room.away(c); c.room.back(c); } else post(ws, { k: 'retour' }); }

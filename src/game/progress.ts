@@ -1,12 +1,13 @@
 import { stream } from '../core/math';
 import { NEUTRAL } from '../core/mods';
-import type { Card, ChestLoot, Ctx, DailyPlan, DailyView, Foe, GearSetId, GearState, HeroId, HeroStats, NightMods, NightReport, OathId, OathView, Profile, Progress, QuestView, RunState, ShopItem, VillageEvent } from '../core/types';
+import type { Card, ChestLoot, Ctx, DailyPlan, DailyView, Foe, GearSetId, GearState, HeroId, HeroStats, Look, NightMods, NightReport, OathId, OathView, Profile, Progress, QuestView, RunState, ShopItem, VillageEvent } from '../core/types';
 import type { Arsenal } from './arsenal';
 import { BANISHES, ELITE_GOLD, GOLD_BY_KIND, HERO_BASE, NIGHT_COUNT, REROLLS, nightBonus, xpToNext } from './balance';
 import { computeMods, isOath, nightShards, oathRank, oathViews, VIGIL, VIGIL_PAYS, vigilGold, vigilShards } from './challenge';
 import { DAILY, dailyEnd, dailyView } from './daily';
 import { FeatWatch, FEATS } from './feats';
 import { pen } from './foebook';
+import { ownsLook } from './looks';
 import { QuestBook } from './quests';
 import { applyCard, drawCards, readyUniques, RECIPES, type CardKey } from './cards';
 import { bonusText, chestCost, DUPLICATE_GOLD, DUPLICATE_SHARDS, EVENT_COST, EVENT_DISCOUNT, EVENT_IDS, EVENTS, gearById, gearLevel, gearScale, gearViews, levelCost, REFORGE_COST, reforgeable, rollGear, setCount, setViews, shopItems, sumBonus, SURGE, type Gear } from './economy';
@@ -40,6 +41,7 @@ export interface GameProgress extends Progress {
   /** Tire éventuellement un événement au retour au village. */
   rollVillageEvent(): void;
   setHero(h: HeroId): void;
+  wear(h: HeroId, look: Look | null): void;
   /** Préparatif du village ; false s'il a déjà servi depuis le dernier retour. */
   prepare(what: 'puits' | 'foyer'): boolean;
   /** Fin du passage à l'enclume : coups bien placés, de 0 à 3. */
@@ -318,6 +320,11 @@ export class ProgressImpl implements GameProgress {
   }
 
   setHero(h: HeroId): void { this.lost = null; this.hero = h; this.profile.hero = h; this.recompute(); this.save(); }
+  wear(h: HeroId, look: Look | null): void {
+    if (look && !ownsLook(this.profile, h, look)) return;
+    if (look) this.profile.looks[h] = look; else delete this.profile.looks[h];
+    this.save();
+  }
 
   /* ---------- village ---------- */
   private discount(): number { return this.village.discount ? EVENT_DISCOUNT : 0; }

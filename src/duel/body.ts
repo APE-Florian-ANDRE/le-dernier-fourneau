@@ -2,8 +2,9 @@
 import * as THREE from 'three';
 import { dropSkeletons } from '../core/assets';
 import type { DuelAnim, DuelPose } from '../core/duel';
+import { ARMS, armsOf } from '../core/looks';
 import { clamp, damp } from '../core/math';
-import type { Assets, Dir, DuelistClip, HeroId, HeroStats, ModelInstance } from '../core/types';
+import type { Assets, Dir, DuelistClip, HeroId, HeroStats, Look, ModelInstance } from '../core/types';
 import { bowFlex, NOCK, REST } from '../player/bowflex';
 import { wrap } from '../player/guard';
 import { BOW, MOVE, SHOVE, WEAPONS } from '../player/tuning';
@@ -26,7 +27,6 @@ const SPARE: Readonly<Partial<Record<DuelistClip, readonly DuelistClip[]>>> = {
 const VOLLEY = 0.15;
 const TIP = new THREE.Vector3(0, 1, 0), aim = new THREE.Vector3();
 const cap = (d: Dir): 'Up' | 'Down' | 'Left' | 'Right' => (d === 'up' ? 'Up' : d === 'down' ? 'Down' : d === 'left' ? 'Left' : 'Right');
-const ARMS: Readonly<Record<HeroId, readonly ['w_epee' | 'w_marteau' | 'w_dague', 'w_bouclier' | 'w_arc' | null]>> = { brenna: ['w_epee', 'w_bouclier'], oric: ['w_marteau', null], sifa: ['w_dague', 'w_arc'] };
 
 export class DuelBody {
   readonly model: ModelInstance; readonly root: THREE.Object3D;
@@ -39,8 +39,8 @@ export class DuelBody {
   /** Sifa : la dague s'efface quand la main droite tire la corde. */
   private blade: THREE.Object3D | null = null; private shaft: THREE.Object3D | null = null; private flex: ((k: number) => void) | null = null; private pull = 0;
 
-  /** `who` : le champion, qui porte alors son accessoire ; sans lui (en ligne, à l'entraînement), le corps reste nu. */
-  constructor(readonly hero: HeroId, assets: Assets, private readonly st: HeroStats, who?: string | null) {
+  /** `who` : le champion, qui porte alors son accessoire ; sans lui (en ligne, à l'entraînement), le corps reste nu. `look` : parure de ses armes. */
+  constructor(readonly hero: HeroId, assets: Assets, private readonly st: HeroStats, who?: string | null, look?: Look | null) {
     this.model = assets.spawn(`d_${hero}`); this.root = this.model.root; this.root.rotation.order = 'YXZ'; this.root.name = 'duelliste';
     this.names = new Set(this.model.clips.map((c) => c.name));
     // Les accessoires de tous les champions sont dans le modèle : seul celui de `who` se voit.
@@ -50,6 +50,11 @@ export class DuelBody {
     const main = assets.spawn(right).root, off = left ? assets.spawn(left).root : null;
     (this.model.bone('weapon_r') ?? this.socket(-0.38)).add(main);
     if (off) (this.model.bone('shield_l') ?? this.socket(0.38)).add(off);
+    if (look) {
+      // Déjà là, ou posée dès qu'elle arrive : la présentation laisse le temps.
+      const dress = (): void => { if (this.gone) return; assets.coat(main, right, look); if (off && left) assets.coat(off, left, look); };
+      dress(); void assets.wear(armsOf(hero), look).then(dress);
+    }
     if (off && left === 'w_arc') {
       // La déformation se prépare avant d'encocher : la flèche, elle, ne plie pas.
       this.blade = main; this.flex = bowFlex(off); this.shaft = assets.spawn('w_fleche').root; this.shaft.visible = false; off.add(this.shaft);
@@ -58,7 +63,8 @@ export class DuelBody {
     this.root.traverse((o) => { o.frustumCulled = false; });
   }
   private socket(x: number): THREE.Object3D { const o = new THREE.Object3D(); o.position.set(x, 1.05, 0.3); this.root.add(o); return o; }
-  dispose(): void { this.model.mixer.stopAllAction(); dropSkeletons(this.root); this.root.removeFromParent(); }
+  private gone = false;
+  dispose(): void { this.gone = true; this.model.mixer.stopAllAction(); dropSkeletons(this.root); this.root.removeFromParent(); }
 
   reset(): void {
     this.model.mixer.stopAllAction(); this.anim = this.clip = ''; this.rate = 1; this.age = this.fall = this.veer = this.veerTo = this.stride = 0;

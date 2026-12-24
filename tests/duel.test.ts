@@ -296,7 +296,7 @@ class NetFake implements DuelLink {
 }
 
 describe('le guichet', () => {
-  const desk = (net: NetFake) => { const p = defaultProfile(), start = vi.fn(), fault = vi.fn(), lounge = vi.fn(); return { p, start, fault, lounge, d: new ArenaDesk({ profile: () => p, me: () => ({ hero: 'sifa', name: 'Zoé', server: 'wss://x' }), rng: () => 0, net: async () => () => net, start, fault, lounge, rematch: () => undefined, leave: () => undefined, busy: () => false }) }; };
+  const desk = (net: NetFake) => { const p = defaultProfile(), start = vi.fn(), fault = vi.fn(), lounge = vi.fn(); return { p, start, fault, lounge, d: new ArenaDesk({ profile: () => p, me: () => ({ hero: 'sifa', name: 'Zoé', server: 'wss://x', look: null }), rng: () => 0, net: async () => () => net, start, fault, lounge, rematch: () => undefined, leave: () => undefined, busy: () => false }) }; };
   it('refuse un rang scellé, fait du champion battu un entraînement', () => {
     const { d, p, start } = desk(new NetFake()); d.actions.fight('hersande'); d.actions.fight('inconnu'); expect(start).not.toHaveBeenCalled(); d.actions.fight('perrine'); expect(start).toHaveBeenLastCalledWith({ mode: 'defi', rival: 'perrine' });
     p.arena.beaten.push('perrine'); d.actions.fight('perrine'); expect(start).toHaveBeenLastCalledWith({ mode: 'entrainement', rival: 'perrine' }); d.actions.fight(null); expect(start).toHaveBeenLastCalledWith({ mode: 'entrainement', rival: 'entrainement:brenna' });
