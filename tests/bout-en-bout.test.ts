@@ -28,8 +28,8 @@ const AWAY = process.env['DISTANT'] ?? '', TRUE = !!AWAY || process.env['REGLES'
 interface Running { port: number; close(): Promise<void> }
 interface Sock { on(e: string, f: (...a: never[]) => void): void; send(d: unknown, o: object): void; terminate(): void; readyState: number }
 
-/** Un écran ou un lieu chargé pour la première fois : sur une machine lente et mesurée, la seconde d'origine ne suffit pas. */
-const LOAD = { timeout: 15_000, interval: 25 };
+/** Le premier chargement du module d'arène peut être long avec la couverture sur une machine occupée. */
+const LOAD = { timeout: 60_000, interval: 25 };
 const DT = 1 / 60, wait = (ms: number): Promise<void> => new Promise((r) => { setTimeout(r, ms); });
 /** Clips demandés à un modèle qui ne les a pas : `play` les ignore en silence. */
 const mute = new Set<string>();
