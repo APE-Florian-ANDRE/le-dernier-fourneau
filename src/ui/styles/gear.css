@@ -210,3 +210,10 @@
 .lf .fb-text > p { margin-top: .4rem; font-size: 1.08rem; line-height: 1.35; text-wrap: pretty; }
 .lf .fb-text .fb-move { display: grid; grid-template-columns: 6.2rem 1fr; gap: .6rem; margin-top: .5rem; padding-top: .4rem; border-top: 1px solid var(--rule); }
 .lf .fb-move b { font-weight: 400; font-style: italic; color: var(--ink-2); }
+
+/* Faits d'armes : une ligne chacun, le choix au bout. */
+.lf .ft-list { border-top: .12rem solid var(--ink); border-bottom: .12rem solid var(--ink); }
+.lf .ft-row { display: grid; grid-template-columns: 2rem 15rem minmax(0, 1fr) 8.5rem; align-items: center; gap: .8rem; min-height: 3.5rem; padding: .4rem .9rem; font-size: 1.08rem; text-align: left; }
+.lf .ft-row strong { font-size: 1.15rem; font-weight: 600; }
+.lf .ft-row[aria-pressed="true"] .jr-state { font-style: normal; font-weight: 700; color: var(--oxide); }
+.lf .ft-got .ft-text { color: var(--ink-2); }

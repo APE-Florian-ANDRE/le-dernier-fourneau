@@ -8,9 +8,10 @@ export interface NightLog {
   exhausted: number; refused: number; killer: FoeKind | null; skills: number;
   /** Part de vie la plus basse atteinte. */ low: number;
   /** Vagues tenues, plus long élan, mises à mort. */ waves: number; combo: number; executions: number;
+  /** Parades de suite sans blessure : en cours, et au mieux. */ parries: number; bestParries: number;
   /** Esquives parfaites. */ perfect: number; /** PV perdus par espèce ; `null` : origine inconnue. */ wounds: Map<FoeKind | null, number>;
 }
-export const emptyLog = (): NightLog => ({ taken: 0, blocked: 0, wrongSide: 0, parried: 0, dodged: 0, exhausted: 0, refused: 0, killer: null, skills: 0, low: 1, waves: 0, combo: 0, executions: 0, perfect: 0, wounds: new Map() });
+export const emptyLog = (): NightLog => ({ taken: 0, blocked: 0, wrongSide: 0, parried: 0, dodged: 0, exhausted: 0, refused: 0, killer: null, skills: 0, low: 1, waves: 0, combo: 0, executions: 0, parries: 0, bestParries: 0, perfect: 0, wounds: new Map() });
 
 /** Carnet du bilan ; rien si la nuit s'est passée sans un coup échangé. */
 export function nightNotes(l: NightLog): NightNotes | undefined {
@@ -45,7 +46,8 @@ export class NightWatch {
       bus.on('player:hurt', (e) => {
         const l = this.log, kind = this.kinds.get(e.source ?? -1) ?? null;
         if (e.amount > 0) l.wounds.set(kind, (l.wounds.get(kind) ?? 0) + e.amount);
-        if (e.result === 'parried') l.parried++;
+        if (e.amount > 0) l.parries = 0;
+        if (e.result === 'parried') { l.parried++; l.bestParries = Math.max(l.bestParries, ++l.parries); }
         else if (e.result === 'blocked') { if (e.amount > 0) l.wrongSide++; else l.blocked++; }
         l.taken += e.amount;
       }),

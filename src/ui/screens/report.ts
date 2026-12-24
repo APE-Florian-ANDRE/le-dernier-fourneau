@@ -53,6 +53,7 @@ export function reportScreen(env: ScreenEnv, data: unknown): ScreenView {
     r.daily ? row('Essais du jour', num(r.daily.tries), r.daily.gold ? `défi tenu : +${num(r.daily.gold)} or` : r.won ? 'gain déjà touché' : `${num(r.daily.waves)} vague${r.daily.waves > 1 ? 's' : ''} tenue${r.daily.waves > 1 ? 's' : ''}`) : null,
     r.shards ? row('Éclats de fonte', num(r.shards)) : null,
     r.heat ? row('Ferveur', num(r.heat), r.heatRecord ? 'nouveau record' : undefined) : null,
+    r.feats?.length ? row(r.feats.length > 1 ? 'Faits d’armes' : 'Fait d’armes', r.feats.join(', ')) : null,
     r.contract ? row(`Avis, ${r.contract.text}`, ...pledge(r.won, r.contract)) : null,
   ].filter((x) => x !== null);
   const el = h('section', { class: `scr ledger report ${r.won ? 'won' : 'lost'}`, 'aria-label': 'Bilan de la nuit' },

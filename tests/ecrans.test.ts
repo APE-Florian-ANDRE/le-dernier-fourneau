@@ -448,3 +448,13 @@ describe('Carnet des Sourds', () => {
     expect(lose('sonneur')).toBeUndefined(); expect(lose('fouisseur', true)).toBeUndefined(); lose('fouisseur')!.click(); expect(practice).toHaveBeenCalledWith('fouisseur', 3);
   });
 });
+
+describe('faits d’armes', () => {
+  it('s’ouvrent du journal ; un chiffre vise ou relâche, un fait inscrit ne se vise plus', async () => {
+    await open(2); progress.profile.feats = { sans_rempart: 'oric' }; ui.show('journal'); press('KeyF'); expect(ui.screen).toBe('faits');
+    const state = (i: number): string => root.querySelectorAll('.ft-row')[i]!.querySelector('.jr-state')!.textContent;
+    expect(state(1)).toBe('Avec Oric'); press('Digit1'); expect([progress.profile.aim, state(0)]).toEqual(['pied_ferme', 'Visé']);
+    press('Digit3'); expect([progress.profile.aim, state(0), state(2)]).toEqual(['voix_basse', 'Viser', 'Visé']); press('Digit2'); expect(progress.profile.aim).toBe('voix_basse'); press('Digit3'); expect(progress.profile.aim).toBeNull();
+    press('Escape'); expect(ui.screen).toBe('journal');
+  });
+});

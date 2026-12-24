@@ -1,5 +1,6 @@
 /** Sauvegarde `fourneau.v1` : chaque champ est vérifié, une donnée abîmée retombe sur sa valeur par défaut. */
 import { emptyRecord } from './daily';
+import { FEATS } from './feats';
 import { FOE_KINDS, foesOf } from './foebook';
 import { cleanKeys } from '../core/controls';
 import type { HeroId, NpcId, Profile, Settings, VillageEventId } from '../core/types';
@@ -31,7 +32,7 @@ export const defaultSettings = (): Settings => ({
 });
 export const defaultProfile = (settings: Settings = defaultSettings()): Profile => ({
   version: 1, gold: 0, hero: 'brenna', nightsWon: 0, best: {}, upgrades: {}, gear: [], seenGuide: false, settings,
-  equipped: {}, gearLevels: {}, shards: 0, oaths: {}, heatBest: {}, bestVigil: 0, daily: emptyRecord(), foes: {}, arena: { beaten: [], won: 0, lost: 0, cups: 0 }, quests: {},
+  equipped: {}, gearLevels: {}, shards: 0, oaths: {}, heatBest: {}, bestVigil: 0, daily: emptyRecord(), foes: {}, feats: {}, aim: null, arena: { beaten: [], won: 0, lost: 0, cups: 0 }, quests: {},
 });
 export const defaultVillage = (): VillageMemory => ({ event: null, last: null, discount: false, blessed: false, freeChests: 0, turn: 0, used: [], boons: [], contract: null, marbles: [], marblesPaid: false, news: null });
 
@@ -102,6 +103,8 @@ export function cleanSave(v: unknown): SaveData {
   profile.bestVigil = int(raw.bestVigil, 0, 0, 9999);
   if (!isObj(raw.foes)) profile.foes = foesOf(profile.nightsWon);
   else for (const k of FOE_KINDS) { const f = raw.foes[k]; if (isObj(f)) profile.foes[k] = { slain: int(f.slain, 0, 0, 999_999), learned: bool(f.learned, false) }; }
+  if (isObj(raw.feats)) for (const f of FEATS) { const by = raw.feats[f.id]; if (HERO_IDS.includes(by as HeroId)) profile.feats[f.id] = by as HeroId; }
+  if (FEATS.some((f) => f.id === raw.aim && !profile.feats[f.id])) profile.aim = raw.aim as string;
   if (isObj(raw.daily)) {
     const d = raw.daily, day = int(d.day, 0, 0, 1e6);
     profile.daily = { day, tries: int(d.tries, 0, 0, 9999), time: num(d.time, 0, 0, 1e5), waves: int(d.waves, 0, 0, 99), paid: int(d.paid, 0, 0, 1e6), held: int(d.held, 0, 0, 99_999) };

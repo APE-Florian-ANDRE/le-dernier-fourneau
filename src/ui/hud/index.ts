@@ -1,6 +1,7 @@
 /** HUD en jeu. Ne reçoit jamais la souris (pointer-events: none dans hud.css). */
 import { modsOf } from '../../core/mods';
 import type { Ctx, EliteId, LevelId, NpcId, Progress } from '../../core/types';
+import { featOf } from '../../game/feats';
 import { DRILL_GOAL } from '../../game/foebook';
 import { act, FlagCell, h, TextCell } from '../dom';
 import { ComboGauge } from './combo';
@@ -69,6 +70,7 @@ export class Hud {
       this.drill.set(false);
       this.reset(); this.quests.rest(); this.call.offer(false); this.firstWave = -1; this.vigil = false; this.traits.clear(); this.eliteQuiet = 0;
       this.news.push(3, e.name, e.intro, 4);
+      const aim = featOf(this.progress.profile.aim); if (aim) this.news.push(1, `Vous visez : ${aim.name}`, aim.text, 3.2, true);
       const heat = modsOf(this.ctx).heat;
       // La ferveur tient la place du compte des vagues jusqu’à la première.
       if (heat > 0) { this.wave.set(`Ferveur ${heat}`); this.news.push(1, `Ferveur ${heat}`, 'Vos serments tiennent jusqu’à la fin de la nuit.', 2.4); }
@@ -105,6 +107,7 @@ export class Hud {
       const npc = this.progress.quests().find((q) => q.id === e.id)?.npc;
       this.news.push(1, 'Objectif atteint', npc ? `${e.title}. ${NPCS[npc]} vous attend au village.` : e.title, 3.2, true);
     });
+    b.on('feat:news', (e) => (e.done ? this.news.push(1, `Fait d’armes : ${e.name}`, 'C’est inscrit dans votre journal.', 3.2, true) : this.news.push(1, `${e.name} : rompu`, 'Ce sera pour une autre nuit.', 2.4, true)));
     b.on('quest:accepted', (e) => this.news.push(1, 'Quête acceptée', e.title, 2.4, true));
     b.on('quest:claimed', (e) => this.news.push(1, 'Quête accomplie', e.reward ? `${e.title}. ${e.reward}` : e.title, 3.4, true));
     b.on('unique:forged', (e) => this.news.push(3, e.name, 'Pièce unique forgée.', 3));
