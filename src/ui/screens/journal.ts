@@ -48,7 +48,8 @@ export function journalScreen(env: ScreenEnv): ScreenView {
         h('h2', null, done.length ? 'Tout est rendu' : 'Rien pour l’instant'),
         h('p', { class: 'jr-hint' }, done.length ? `${who.name} ne vous demande plus rien.` : `Passez voir ${who.name}, ${who.where}.`),
       ]),
-      done.length ? h('p', { class: 'jr-done' }, h('b', null, 'Déjà rendues : '), done.map((q) => q.title).join(', '), '.') : '');
+      done.length ? h('p', { class: 'jr-done' }, h('b', null, 'Déjà rendues : '), done.map((q) => q.title).join(', '), '.') : '',
+      ...done.flatMap((q) => (q.chosen ? [h('p', { class: 'jr-done' }, h('b', null, 'Votre choix : '), h('span', null, q.chosen))] : [])));
   };
 
   const rows = lines.map(({ who, now, done }, i) => {

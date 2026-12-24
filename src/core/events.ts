@@ -70,7 +70,7 @@ export interface GameEvents {
   'interact:near': { id: string; label: string } | null;
   'interact:use': { id: string };
   /** Un geste du village vient d'aboutir : son et particules. */
-  'village:act': { what: 'well' | 'hearth' | 'knock' | 'marble' | 'board' | 'sit' | 'gift' };
+  'village:act': { what: 'well' | 'hearth' | 'knock' | 'marble' | 'board' | 'sit' | 'gift' | 'ring' };
   /** Petit message sans panneau, au village. */
   'village:note': { title: string; line: string; time?: number };
   'anvil:strike': { good: boolean };

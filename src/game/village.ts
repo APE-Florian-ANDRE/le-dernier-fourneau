@@ -3,10 +3,11 @@ import type * as THREE from 'three';
 import type { Ctx, NpcId, QuestView, Ui } from '../core/types';
 import { NIGHTS, VIGIL_SPEC } from '../foes/nights';
 import { bonusText, CHEST_GEAR, gearById } from './economy';
+import { CHOICES, isChoice } from './choices';
 import { BENCH_LINES, RISEN_LINES, STALL_LINES, BOONS, CONTRACTS, MARBLES } from './errands';
 import type { GameProgress } from './progress';
-import { questGear } from './quests';
-import { anselinLine, DOOR_TELLERS, liseLine, liseTopics, MARBLES_DONE, marblesLost, maudLine, NEWS_LINES, NPC_NAME, OPENED_LINES, QUEST_YES, questAsk, tobinLine, WELCOME, type Teller } from './villagers';
+import { questGear, questTitle } from './quests';
+import { anselinLine, DOOR_TELLERS, liseLine, liseTopics, MARBLES_DONE, marblesLost, maudLine, NEWS_LINES, NPC_NAME, OPENED_LINES, QUEST_YES, askAgain, questAsk, tobinLine, WELCOME, type Teller } from './villagers';
 
 /** Une réponse possible et sa suite ; sans suite, le dialogue se referme. */
 type Reply = [label: string, then?: () => void];
@@ -96,6 +97,12 @@ export class VillageTalk {
       if (r.gold) bus.emit('village:act', { what: 'gift' });
       // Le don remplace la réplique : on ne refuse pas d'ouvrir en tendant de l'or.
       this.note(r.name, r.gold > 0 ? `La porte s’entrouvre. Une main vous tend ${r.gold} pièces, puis se retire.` : (who && this.news(who)) ?? r.line, 5);
+    } else if (id.startsWith('oeuvre:')) {
+      const k = id.slice(7), a = this.progress.village.chosen[k as keyof typeof CHOICES], w = isChoice(k) && a !== undefined ? CHOICES[k].answers[a] : null;
+      if (!w?.seen) return;
+      // L'enclume de la place se frappe ; le reste se regarde.
+      if (k === 'maud_4' && a === 1) { bus.emit('hero:gesture', { what: 'forge' }); bus.emit('village:act', { what: 'ring' }); }
+      this.note(w.name, w.seen, 5);
     } else if (id.startsWith('bille:')) {
       const n = this.progress.marble(i);
       bus.emit('hero:gesture', { what: 'reach' }); bus.emit('village:act', { what: 'marble' });
@@ -138,6 +145,17 @@ export class VillageTalk {
   private quest(npc: NpcId): QuestView | null { return this.progress.quests().find((q) => q.npc === npc && q.state !== 'scellee' && q.state !== 'faite') ?? null; }
   /** La réplique qui aborde la quête, à glisser parmi les autres. `back` : retour aux fonctions du personnage, `again` : le réaborder. */
   private questReply(npc: NpcId, back: () => void, again: () => void): Reply[] {
+    const due = this.progress.asking(npc);
+    return [...(due ? [[askAgain(questTitle(due)), () => { this.decide(npc, back); }] as Reply] : []), ...this.questLine(npc, back, again)];
+  }
+  /** La question laissée par une quête rendue ; `next` : ce qui suit la réponse. Rien à trancher : on passe. */
+  private decide(npc: NpcId, next: () => void): void {
+    const id = this.progress.asking(npc);
+    if (!id) { next(); return; }
+    const { ask, answers } = CHOICES[id], pick = (i: 0 | 1): Reply => [answers[i].say, () => { this.progress.choose(id, i); this.menu(npc, answers[i].reply, [['Merci', next]]); }];
+    this.menu(npc, ask, [pick(0), pick(1), ['Je veux y réfléchir', next]]);
+  }
+  private questLine(npc: NpcId, back: () => void, again: () => void): Reply[] {
     const q = this.quest(npc);
     if (!q) return [];
     const say = (text: string, ...replies: Reply[]): void => this.menu(npc, text, replies);
@@ -149,7 +167,7 @@ export class VillageTalk {
       const thanks = this.progress.claimQuest(q.id);
       if (!thanks) { back(); return; }
       const got = `${thanks}\n\nReçu : ${q.reward}.`, g = questGear(q.id);
-      if (!g) { say(got, ['Merci', again]); return; }
+      if (!g) { say(got, ['Merci', () => this.decide(npc, again)]); return; }
       const worn = gearById(this.progress.profile.equipped[g.slot] ?? ''), what = `${got}\nEmplacement : ${g.slot}. ${bonusText(g.bonus)}`;
       if (worn?.id === g.id) say(`${what}\nVous portez déjà cette pièce.`, ['Merci', again]);
       else say(worn ? `${what}\nCette pièce prendrait la place de : ${worn.name}.` : what, ['La porter', () => { this.progress.equip(g.id); again(); }], ['La ranger', again]);
@@ -166,7 +184,7 @@ export class VillageTalk {
       const note = now?.state === 'active' ? `${line} « ${now.title} » : ${now.count} sur ${now.goal}.` : line;
       if (npc === 'maud') this.open('shop', { note }); else this.open('chest', { note, pool: CHEST_GEAR.map((g) => g.id) });
     };
-    if (!q || q.state === 'active') { shop(); return; }
+    if ((!q || q.state === 'active') && !this.progress.asking(npc)) { shop(); return; }
     this.menu(npc, line, [[npc === 'maud' ? 'Voir la forge' : 'Voir le coffre', shop], ...this.questReply(npc, shop, () => this.use(npc)), ['Plus tard']]);
   }
 

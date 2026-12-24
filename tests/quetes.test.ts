@@ -145,7 +145,7 @@ describe('au village', () => {
   it('pièce unique : emplacement et effet dits à la remise, portée ou rangée au choix', () => {
     const g = gearById('trempe_perdue')!, ready = { step: 4, count: 1, accepted: true };
     for (const wear of [true, false]) {
-      const v = village(5), claimed: string[] = []; v.ctx.bus.on('quest:claimed', (e) => claimed.push(e.reward)); Object.assign(v.p.profile, { gear: ['contrepoids_plomb'], equipped: { arme: 'contrepoids_plomb' } }); v.p.profile.quests.maud = { ...ready };
+      const v = village(5), claimed: string[] = []; v.ctx.bus.on('quest:claimed', (e) => claimed.push(e.reward)); Object.assign(v.p.profile, { gear: ['contrepoids_plomb'], equipped: { arme: 'contrepoids_plomb' } }); v.p.profile.quests.maud = { ...ready }; v.p.village.chosen.maud_4 = 0;
       v.talk.use('maud'); v.choose(/C’est fait/); expect(v.last().d.choices).toEqual(['La porter', 'La ranger']); for (const t of [g.name, 'Emplacement : arme', bonusText(g.bonus), 'Contrepoids de plomb']) expect(v.last().d.text).toContain(t);
       expect(claimed).toEqual(['60 or, La Trempe perdue']); v.choose(wear ? /porter/ : /ranger/); expect(v.p.profile.equipped.arme).toBe(wear ? g.id : 'contrepoids_plomb'); expect(v.p.profile.gear).toContain(g.id); expect(v.last().s).toBe('shop');
     }

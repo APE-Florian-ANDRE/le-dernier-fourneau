@@ -31,6 +31,8 @@ export type ModelId =
   /** Attributs d'élite, attachés à l'os « chest » (repère de l'os, mètres). */
   | 'e_plaque' | 'e_fers' | 'e_hotte' | 'e_fanion'
   | 'p_mannequin' | 'p_enclume' | 'p_coffre' | 'p_brasero' | 'p_soufflet' | 'p_tonneau' | 'p_charrette' | 'p_ratelier' | 'p_etal'
+  /** Ouvrages laissés au village par les réponses du héros. */
+  | 'p_aieule' | 'p_memorial' | 'p_cairn' | 'p_lanterne' | 'p_ruban' | 'p_wagonnet'
   /** Prises au sol : éclat de scorie et miche. */
   | 'p_scorie' | 'p_miche';
 /** Clips fps_arms (os d'attache : 'weapon_r', 'shield_l'). */
@@ -90,6 +92,8 @@ export interface Ctx {
   mods?: () => NightMods;
   /** Nuits tenues : le village s'en ressent. Absent, il est entièrement relevé. */
   won?: () => number;
+  /** Réponses données aux personnages (game/choices.ts) : le village en garde la trace. */
+  chosen?: () => Readonly<Record<string, number | undefined>>;
 }
 
 /* ---------- défi ---------- */
@@ -138,6 +142,7 @@ export interface QuestView {
   id: string; npc: NpcId; title: string; /** Ce que dit le personnage. */ text: string; /** Objectif en clair. */ goalText: string;
   count: number; goal: number; reward: string; state: QuestState;
   /** Rang dans la suite de ce personnage, à partir de 1. */ step: number; steps: number;
+  /** Ce que le héros a répondu quand la quête laissait un choix. */ chosen?: string;
 }
 
 export interface Level {
@@ -160,7 +165,7 @@ export interface Level {
   dispose(): void;
 }
 /** Choses du village avec lesquelles on interagit ; les suffixes numérotent les maisons, bancs et billes du plan. */
-export type VillageSpot = 'portail' | 'puits' | 'foyer' | 'tableau' | 'enclume' | 'mannequin' | 'arene' | 'etal' | `banc:${number}` | `porte:${number}` | `bille:${number}`;
+export type VillageSpot = 'portail' | 'puits' | 'foyer' | 'tableau' | 'enclume' | 'mannequin' | 'arene' | 'etal' | `banc:${number}` | `porte:${number}` | `bille:${number}` | `oeuvre:${string}`;
 /** `prop` : objet à cacher une fois ramassé. */
 export interface Interactable { id: NpcId | VillageSpot; label: string; position: THREE.Vector3; radius: number; prop?: THREE.Object3D; /** Place assise : où se poser et vers où regarder. */ seat?: { at: THREE.Vector3; yaw: number } }
 
