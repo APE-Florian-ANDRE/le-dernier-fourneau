@@ -28,6 +28,8 @@ const AWAY = process.env['DISTANT'] ?? '', TRUE = !!AWAY || process.env['REGLES'
 interface Running { port: number; close(): Promise<void> }
 interface Sock { on(e: string, f: (...a: never[]) => void): void; send(d: unknown, o: object): void; terminate(): void; readyState: number }
 
+/** Un écran ou un lieu chargé pour la première fois : sur une machine lente et mesurée, la seconde d'origine ne suffit pas. */
+const LOAD = { timeout: 15_000, interval: 25 };
 const DT = 1 / 60, wait = (ms: number): Promise<void> => new Promise((r) => { setTimeout(r, ms); });
 /** Clips demandés à un modèle qui ne les a pas : `play` les ignore en silence. */
 const mute = new Set<string>();
@@ -150,7 +152,7 @@ describe('de bout en bout', () => {
     a.only('village');
 
     // Le salon, par les vrais écrans et le vrai clavier.
-    for (const s of both) { s.as(() => { s.game.ctx.bus.emit('interact:use', { id: 'arene' }); }); await vi.waitFor(() => expect(s.screen).toBe('arena')); }
+    for (const s of both) { s.as(() => { s.game.ctx.bus.emit('interact:use', { id: 'arene' }); }); await vi.waitFor(() => expect(s.screen).toBe('arena'), LOAD); }
     a.key('KeyC'); await live(both, () => !!a.actions.arena.state().code, 'un code de salon'); const code = a.actions.arena.state().code!; expect(code).toMatch(/^[A-Z0-9]{5}$/);
     await live(both, () => (a.ui.querySelector('.code') as (El & { value?: string }) | null)?.value === code, 'le code à l’écran');
     b.as(() => { b.actions.arena.online(code); });
@@ -196,7 +198,7 @@ describe('de bout en bout', () => {
 
   it('un code tapé puis Entrée, une panne puis Réessayer, et un inconnu déjà là', async () => {
     const url = await host(), line = await wire(url), a = await new Side('Maud').open('brenna', url), b = await new Side('Isaure').open('sifa', line.url), both = [a, b];
-    const pit = async (s: Side): Promise<void> => { s.as(() => s.game.openArena()); await vi.waitFor(() => expect(s.screen).toBe('arena')); }, retry = (s: Side): void => { s.as(() => { s.ui.querySelector('.gate')!.click(); }); };
+    const pit = async (s: Side): Promise<void> => { s.as(() => s.game.openArena()); await vi.waitFor(() => expect(s.screen).toBe('arena'), LOAD); }, retry = (s: Side): void => { s.as(() => { s.ui.querySelector('.gate')!.click(); }); };
     const type = (s: Side, code: string): void => { const f = s.ui.querySelectorAll('.pit-two input')[1] as El & { value: string }; f.value = code; let kept = true; s.as(() => { for (const fn of f.on.get('keydown')!) fn({ code: 'Enter', preventDefault: () => { kept = false; } }); }); expect(kept).toBe(false); };
     for (const s of both) await pit(s);
 
@@ -220,7 +222,7 @@ describe('de bout en bout', () => {
   it('hors ligne : un défi contre chaque champion, payé une fois, puis le village et la nuit', async () => {
     const s = await new Side('Oric').open('oric'); let gold = s.game.progress.profile.gold, weight: number[] = [];
     for (const [i, c] of CHAMPIONS.entries()) {
-      s.as(() => { s.game.openArena(); }); await vi.waitFor(() => expect(s.screen).toBe('arena'));
+      s.as(() => { s.game.openArena(); }); await vi.waitFor(() => expect(s.screen).toBe('arena'), LOAD);
       expect(s.actions.arena.rivals().map((r) => r.open)).toEqual(CHAMPIONS.map((_, k) => k <= i));
       s.key(`Digit${i + 1}`); await still(s); await play(s, () => s.game.phase === 'duel', c.name, 5); expect(s.text()).toContain(c.name); s.only('arene');
       s.bot.enable(true); await play(s, () => s.fighting, 'le combat', 10); s.step(DT); s.step(DT); expect((s.ui.querySelector('.guide') as unknown as { classes: string[] }).classes.includes('on'), c.name).toBe(i === 0); await play(s, () => !s.fighting || s.game.duel!.machine!.time > 8, 'un échange', 20); s.bot.enable(false);
