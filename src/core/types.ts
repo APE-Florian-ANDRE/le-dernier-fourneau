@@ -288,11 +288,13 @@ export interface NightNotes { wounds: { kind: FoeKind | null; lost: number }[]; 
 
 export type Screen = 'title' | 'hero' | 'nights' | 'play' | 'pause' | 'cards' | 'report' | 'settings' | 'dialog' | 'shop' | 'chest' | 'anvil' | 'gear' | 'journal' | 'carnet' | 'faits'
   /** launch : premier écran, avant le titre. arena : choix nuit ou arène, puis salon. versus : présentation. duel : bilan. offline : connexion perdue. */
-  | 'launch' | 'credits' | 'arena' | 'versus' | 'duel' | 'offline';
+  | 'launch' | 'credits' | 'photo' | 'arena' | 'versus' | 'duel' | 'offline';
 /** Tout ce que l'interface peut demander au jeu. */
 export interface GameActions {
   newGame(): void; chooseHero(h: HeroId): void; startNight(n: number): void; toVillage(): void; toTitle(): void;
   /** Exercice contre un Sourd déjà vu ; `night` : la nuit à proposer en sortant. */ practice(kind: FoeKind, night?: number): void;
+  /** Mode photo, depuis la pause : la caméra quitte le héros, `stop` la rend et ramène à la pause. */
+  photo: { start(): void; stop(): void; reset(): void; arms(show: boolean): void; /** Glissé, en pixels. */ drag(x: number, y: number): void; /** Enregistre l'image ; faux si c'est impossible. */ shoot(): Promise<boolean> };
   resume(): void; pause(): void; pick(c: Card): void; reroll(): void; banish(c: Card): void; closePanel(): void;
   applySettings(s: Partial<Settings>): void;
   /** Quitte l'application de bureau ; absent dans un navigateur. */ quit?(): void;

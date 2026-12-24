@@ -108,3 +108,18 @@
 .lf .banning .plate { border-style: dashed; border-color: var(--danger); }
 .lf .banning .plate::after { border-color: var(--danger); background: repeating-linear-gradient(-45deg, rgb(0 0 0 / .45) 0 .5rem, transparent .5rem 1rem); }
 .lf .banning .cards-line, .lf .cards.banning .cards-line { font-weight: 700; }
+
+/* Mode photo : rien ne voile l'image, seule une barre reste en bas. */
+.lf .photo { cursor: grab; touch-action: none; }
+.lf .photo:active { cursor: grabbing; }
+.lf .ph-bar { position: absolute; left: 50%; bottom: 1.2rem; transform: translateX(-50%); width: max-content; max-width: calc(100% - 3rem); padding: .6rem .9rem; background: rgb(24 21 19 / .9); border: .1rem solid var(--iron-3); cursor: default; }
+.lf .ph-help { margin-bottom: .5rem; color: var(--ash); font-size: .98rem; }
+.lf .ph-help kbd { margin-right: .3rem; }
+.lf .ph-pad, .lf.pad .ph-keys { display: none; }
+.lf.pad .ph-pad { display: block; }
+.lf .ph-row { display: flex; flex-wrap: wrap; gap: .6rem; }
+.lf .ph-b { display: inline-flex; align-items: center; gap: .6rem; padding: .3rem .8rem; border: .1rem solid var(--iron-4); background: transparent; color: var(--bone); font-size: 1rem; font-weight: 600; cursor: pointer; }
+.lf .ph-b.strong, .lf .ph-b[aria-pressed="true"] { border-color: var(--melt-1); }
+.lf .ph-b:hover, .lf .ph-b:focus { background: var(--melt-1); border-color: var(--melt-1); color: var(--iron-0); }
+.lf .ph-note { margin-top: .4rem; color: var(--melt-0); }
+.lf .ph-note:empty { display: none; }

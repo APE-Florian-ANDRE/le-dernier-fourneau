@@ -22,6 +22,7 @@ import { createRenderer } from '../world';
 import { FLOW } from './balance';
 import { Overlay, showFailure } from './overlay';
 import { Places } from './places';
+import { PhotoCam, savePicture } from './photo';
 import { Pad } from './pad';
 import { PointerLock } from './pointer';
 import { defaultSettings } from './profile';
@@ -57,6 +58,7 @@ export class Game implements GameHost {
   private random = mulberry32((Date.now() ^ (performance.now() * 1000)) >>> 0);
 
   private time = 0;
+  private readonly photo: PhotoCam;
   private last = 0;
   private control = false;
   private mood: Mood | null = null;
@@ -87,8 +89,9 @@ export class Game implements GameHost {
     this.overlay = new Overlay(app, () => this.lock.insist());
     this.ui = createUi(uiRoot, ctx, this.progress, this.actions());
     this.modes = { village: new VillageMode(this) };
+    this.photo = new PhotoCam(ctx);
     this.listen();
-    this.pad = new Pad({ ctx, playing: () => this.ui.screen === 'play' && !this.busy, pause: () => this.pause(), switched: () => {
+    this.pad = new Pad({ ctx, playing: () => this.ui.screen === 'play' && !this.busy, pause: () => this.pause(), fly: (...s) => this.photo.sticks(...s), switched: () => {
       this.lock.pad = controls.device === 'manette';
       // De la manette au clavier, en plein jeu : la souris se reprend sur ce même appui.
       if (!this.lock.pad && this.ui.screen === 'play') this.lock.request();
@@ -122,6 +125,13 @@ export class Game implements GameHost {
       practice: (kind, night) => { void this.practice(kind, night); },
       toVillage: () => { void this.toVillage(); },
       toTitle: () => { void this.toTitle(); },
+      photo: {
+        // En ligne, le combat continue pendant la pause : la caméra ne peut pas partir.
+        start: () => { if (this.ui.screen !== 'pause' || !this.playing || this.busy || this.mode?.live.has('pause')) return; this.photo.start(); this.ui.show('photo'); },
+        stop: () => { this.photo.stop(); if (this.ui.screen === 'photo') this.ui.show('pause'); },
+        reset: () => this.photo.reset(), arms: (on) => this.photo.arms(on), drag: (x, y) => { if (this.photo.on) this.photo.drag(x, y); },
+        shoot: () => { this.gfx.render(this.ctx.scene, this.ctx.camera, 0); return savePicture(this.gfx.renderer.domElement); },
+      },
       resume: () => this.resume(),
       pause: () => this.pause(),
       pick: (c) => this.modes.night?.pick(c),
@@ -178,6 +188,7 @@ export class Game implements GameHost {
   /** Quitte le mode en cours et charge le lieu du suivant, sans y entrer ; null si un autre voyage est déjà en route. */
   private async travel(id: ModeId): Promise<GameMode<never> | null> {
     if (this.busy) return null;
+    this.photo.stop();
     this.busy = true;
     this.phase = 'loading';
     this.overlay.hush(); this.overlay.prompt(false);
@@ -300,6 +311,7 @@ export class Game implements GameHost {
     const real = Math.min(FLOW.maxFrame, Math.max(0, (now - this.last) / 1000));
     this.last = now;
     this.pad.poll(real);
+    this.photo.update(real);
     this.advance(real, false);
     if (this.places.id) this.gfx.render(this.ctx.scene, this.ctx.camera, real);
   };

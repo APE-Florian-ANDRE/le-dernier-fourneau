@@ -22,7 +22,7 @@ Le jeu a un combat validé, un village, une arène et une version Mac et Windows
 | Village | 4 personnages, quêtes, coffres, équipement | Un village qui change avec les victoires |
 | Arène | 6 champions, Coupe à quatre combats, entraînement, duel par code, serveur hébergé | Classement |
 | Accès | Couleurs contrastées, sang, secousses, balancement, manette, touches au choix | Anglais |
-| Technique | 702 tests, bancs de mesure, applications, essai automatique | Signature, mises à jour |
+| Technique | 709 tests, bancs de mesure, applications, essai automatique | Signature, mises à jour |
 
 ## Ce qui ne change pas
 
@@ -105,7 +105,7 @@ Des essais courts, jetables. Chacun répond à une question ; si la réponse est
 Chacune est de taille P et peut se glisser entre deux chantiers.
 
 - Salle d'entraînement : choisir un Sourd et répéter sa parade. **Fait** (depuis le carnet, ou depuis le bilan d'une nuit perdue).
-- Mode photo, caméra libre pendant la pause.
+- Mode photo, caméra libre pendant la pause. **Fait** : au village, la nuit et en duel hors ligne, image PNG sans interface. Le héros n'y figure pas : le jeu n'a que ses bras.
 - Carnet des Sourds : une page par ennemi, remplie en le combattant. **Fait** (touche C dans le journal).
 - Apparences gagnées en arène, sans effet sur les chiffres. **Fait** : trois parures par héros (acier bleui, airain de cloche, scorie vive), données par les champions et la Coupe, choisies au salon (touche P), vues aussi par l'adversaire en ligne.
 - Succès liés au style : une nuit sans esquive, dix parades de suite. **Fait** : huit faits d'armes (touche F dans le journal), dont un que l'on vise avant la nuit.
