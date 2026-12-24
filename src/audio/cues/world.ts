@@ -68,6 +68,9 @@ export function worldCues(k: Kit): { update(dt: number): void; dispose(): void }
     voices.play('cloche', { ...(p ? { at: p } : null), reach: 13, gain: 1, rate: 0.95, cut: 5000, prio: 4, send: 1 });
     if (from[1]) voices.play('corne', { at: from[1], reach: 12, gain: 1, rate: 0.72, delay: 0.9, prio: 3, send: 0.9 });
   }));
+  // La montagne retient son souffle, la cloche tombe dans le silence, la vague le brise.
+  off.push(bus.on('wave:hush', ({ time, boss }) => { mix.hush(boss ? 0 : 0.1, boss ? 0 : 0.3, time + 6); }));
+  for (const e of ['wave:start', 'boss:start', 'night:start', 'night:dawn', 'player:death'] as const) off.push(bus.on(e, () => { mix.lift(); }));
   off.push(bus.on('wave:start', () => { flat('corne', 0.7, 0, 0.8); mix.duck(0.6, 0.5, 0.8); }));
   off.push(bus.on('wave:end', () => { flat('butin_commun', 0.7, 0.2, 0.75); }));
   off.push(bus.on('boss:start', ({ foe }) => {

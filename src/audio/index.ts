@@ -99,7 +99,7 @@ export function createAudio(ctx: Ctx): Audio {
       rig.mix.setEnclosure(enclosure.value, level?.id === 'village');
       rig.later.update(step);
       for (let i = 0; i < rig.cues.length; i++) rig.cues[i]!.update(step);
-      rig.ambience.update(step, level, enclosure.value, mood === 'dawn', ctx.hour?.() ?? 10, mood === 'combat' || mood === 'boss');
+      rig.ambience.update(step, level, enclosure.value, mood === 'dawn', ctx.hour?.() ?? 10, mood === 'combat' || mood === 'boss', ctx.weather?.() ?? 'calme');
       rig.music.setHeat(heat(), step);
     },
   };

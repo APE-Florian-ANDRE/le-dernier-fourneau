@@ -1,6 +1,7 @@
 /** Ciel, astre, ambiance et brouillard d'un lieu, avec passage continu d'un état à l'autre (nuit → aube). */
 import * as THREE from 'three';
 import type { Ctx } from '../../core/types';
+import { WEATHER, type Air } from '../../core/weather';
 import type { Mountains } from '../build/terrain';
 import type { WorldQuality } from '../quality';
 
@@ -52,13 +53,15 @@ export function mixSky(a: SkyState, b: SkyState, k: number, out: SkyState): SkyS
   for (let i = 0; i < 3; i++) out.sun[i] = a.sun[i]! + (b.sun[i]! - a.sun[i]!) * k;
   return out;
 }
+const shine = (c: THREE.Color): number => 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b;
 const blend = (out: THREE.Color, a: number, b: number, k: number) => out.copy(cA.setHex(a)).lerp(cB.setHex(b), k);
 
 export class Atmosphere {
   readonly group = new THREE.Group();
   readonly sun: THREE.DirectionalLight; private rim: THREE.DirectionalLight; private hemi: THREE.HemisphereLight;
   private fog: THREE.FogExp2; private sky: THREE.ShaderMaterial; private env: THREE.DataTexture; private dir = new THREE.Vector3(); private span: number;
-  private sunDirs: [THREE.Vector3, THREE.Vector3]; k = -1;
+  private sunDirs: [THREE.Vector3, THREE.Vector3]; k = -1; private even = false;
+  /** Temps qu'il fait. */ private air: Readonly<Air> = WEATHER.calme;
   constructor(private ctx: Ctx, private a: SkyState, private b: SkyState, q: WorldQuality, private mountains: Mountains) {
     this.span = q.shadowSpan; this.sunDirs = [new THREE.Vector3(...a.sun).normalize(), new THREE.Vector3(...b.sun).normalize()];
     const color = () => ({ value: new THREE.Color() });
@@ -95,7 +98,7 @@ export class Atmosphere {
     this.k = -1; this.set(k, even);
   }
   set(k: number, even = false): void {
-    k = Math.min(1, Math.max(0, k)); if (k === this.k) return; this.k = k;
+    k = Math.min(1, Math.max(0, k)); if (k === this.k) return; this.k = k; this.even = even; const { air } = this;
     const { a, b } = this, e = even ? k : k * k * (3 - 2 * k), l = (p: number, r: number) => p + (r - p) * e, u = this.sky.uniforms;
     blend(u.uZen.value as THREE.Color, a.zenith, b.zenith, e); blend(u.uHor.value as THREE.Color, a.horizon, b.horizon, e);
     u.uStars.value = l(a.stars, b.stars); u.uCloud.value = l(a.clouds, b.clouds);
@@ -109,9 +112,16 @@ export class Atmosphere {
     blend(this.hemi.color, a.hemiSky, b.hemiSky, e); blend(this.hemi.groundColor, a.hemiGround, b.hemiGround, e); this.hemi.intensity = l(a.hemiPower, b.hemiPower);
     blend(this.rim.color, a.rim, b.rim, e); this.rim.intensity = l(a.rimPower, b.rimPower);
     blend(this.fog.color, a.fog, b.fog, e); this.fog.density = l(a.density, b.density); this.ctx.scene.environmentIntensity = l(a.env, b.env);
+    (u.uZen.value as THREE.Color).lerp(cB.copy(u.uHor.value as THREE.Color).multiplyScalar(0.85), air.grey);
+    u.uStars.value *= air.stars; u.uCloud.value = Math.min(1, Math.max(0, u.uCloud.value + air.clouds)); this.fog.density *= air.fog;
+    // Astre voilé : ce qu'il perd revient par le ciel, un corps debout reçoit autant de lumière.
+    const lost = this.sun.intensity * air.veil; this.sun.intensity -= lost; this.hemi.intensity += lost * shine(this.sun.color) / Math.max(0.05, shine(this.hemi.color));
+    if (u.uMoon.value > 0) (u.uDisc.value as THREE.Color).multiplyScalar(1 - 0.6 * air.veil); else (u.uDisc.value as THREE.Color).multiplyScalar(1 - air.veil);
     const m = this.mountains.mat.uniforms; (m.uSun.value as THREE.Vector3).copy(this.dir); (m.uSunCol.value as THREE.Color).copy(this.sun.color).multiplyScalar(this.sun.intensity);
     (m.uSky.value as THREE.Color).copy(this.hemi.color).multiplyScalar(this.hemi.intensity * 0.32); blend(m.uHaze.value as THREE.Color, a.haze, b.haze, e);
   }
+  /** L'air a changé : même heure, autre temps. */
+  tune(air: Readonly<Air>): void { this.air = air; const { k } = this; this.k = -1; this.set(k, this.even); }
   update(time: number): void {
     this.sky.uniforms.uTime.value = time;
     const cam = this.ctx.camera; cam.getWorldPosition(eye); cam.getWorldDirection(fwd); fwd.y = 0; fwd.normalize();

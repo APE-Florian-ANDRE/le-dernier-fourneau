@@ -10,7 +10,7 @@ import { commands } from '../names';
 import { saveBox } from '../savebox';
 
 type NumKey = 'volume' | 'music' | 'ambience' | 'sensitivity' | 'fov' | 'padLook';
-type BoolKey = 'damageNumbers' | 'safeColors' | 'swapMouse' | 'sway' | 'padInvert' | 'rumble' | 'hours';
+type BoolKey = 'damageNumbers' | 'safeColors' | 'swapMouse' | 'sway' | 'padInvert' | 'rumble' | 'hours' | 'weather';
 
 export function settingsScreen(env: ScreenEnv): ScreenView {
   const s = env.ctx.settings;
@@ -69,6 +69,7 @@ export function settingsScreen(env: ScreenEnv): ScreenView {
       slider('Sensibilité de la souris', 'sensitivity', 0.2, 3, 0.05, (v) => `× ${v.toFixed(2).replace('.', ',')}`),
       toggle('Inverser les boutons', 'Frapper à droite, garder à gauche', 'swapMouse', fillCmds),
       toggle('Le temps passe', 'Le jour tourne au village, la nuit pâlit vers l’aube', 'hours'),
+      toggle('La météo change', 'Neige, brume, vent ou ciel clair ; coupé, l’air reste calme', 'weather'),
       slider('Champ de vision', 'fov', 60, 110, 1, (v) => `${Math.round(v)}°`),
       choice('Qualité', 'Baissez-la si l’image saccade', 'quality', [['low', 'Basse'], ['medium', 'Moyenne'], ['high', 'Haute']]),
       full,

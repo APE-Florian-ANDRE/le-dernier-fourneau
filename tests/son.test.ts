@@ -222,6 +222,12 @@ describe('ambiance et musique', () => {
     const rumble = (closed: boolean): number => { const g = game('brenna', { ...flatLevel(), lineOfSight: () => !closed }); g.run(6); const loops = g.ac.sources.filter((s) => s.loop); const gains = loops.map((s) => (s.out[0]!.out[0] as import('./fauxson').Node).gain.last); vi.restoreAllMocks(); return gains[2]!; };
     expect(rumble(true)).toBeGreaterThan(rumble(false) * 1.5);
   });
+  it('avant une vague le lieu et la musique s’éteignent, puis reviennent ; sans vague, ils reviennent seuls', () => {
+    const { mix } = desk(), m = mix as unknown as Record<'hushMusic' | 'hushAmbience', { gain: import('./fauxson').Param }>, lows = (p: import('./fauxson').Param): number => Math.min(...p.calls.filter((c) => c.f === 'target').map((c) => c.v));
+    mix.hush(0.1, 0.3, 8); expect(lows(m.hushAmbience.gain)).toBe(0.1); expect(lows(m.hushMusic.gain)).toBe(0.3); expect(m.hushMusic.gain.last).toBe(1); expect(m.hushMusic.gain.calls.at(-1)!.at).toBeCloseTo(8);
+    mix.lift(); expect(m.hushAmbience.gain.calls.at(-1)).toMatchObject({ v: 1, at: 0 });
+    const g = game(), low = vi.spyOn(Mixer.prototype, 'hush'), up = vi.spyOn(Mixer.prototype, 'lift'); g.bus.emit('wave:hush', { time: 2, boss: true }); expect(low).toHaveBeenCalledWith(0, 0, 8); g.bus.emit('boss:start', { foe: g.foe('sonneur'), name: '' }); expect(up).toHaveBeenCalled();
+  });
   it('la musique suit le climat demandé, se tait au silence, et ne joue aucune note dans le passé', () => {
     const g = game(), notes = (s: number): number => { const n = g.ac.sources.length; g.run(s); return g.ac.sources.length - n; };
     g.run(2); const idle = notes(4); g.audio.setMood('combat', 2); expect(notes(8)).toBeGreaterThan(idle + 20); g.foe('sonneur', 0, -2); expect(notes(6)).toBeGreaterThan(20);

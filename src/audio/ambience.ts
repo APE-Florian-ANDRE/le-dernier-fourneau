@@ -1,6 +1,7 @@
 /** Ambiances continues : vent, grondement de la forge, foyer, soufflets et marteau lointain. */
 import { damp } from '../core/math';
 import type { Level } from '../core/types';
+import { WEATHER, type WeatherId } from '../core/weather';
 import type { Bank, SoundName } from './bank';
 import { glide, type Mixer } from './mix/mixer';
 import type { Voices } from './mix/voices';
@@ -47,7 +48,8 @@ export class Ambience {
     this.hearth = level.interactables.find((i) => i.id === 'foyer')?.position ?? null;
     if (m) { this.anvil.x = m.position.x * 1.6; this.anvil.y = m.position.y + 1; this.anvil.z = m.position.z * 1.6; }
   }
-  update(dt: number, level: Level | null, inside: number, dawn: boolean, hour: number, busy: boolean): void {
+  update(dt: number, level: Level | null, inside: number, dawn: boolean, hour: number, busy: boolean, weather: WeatherId): void {
+    const air = WEATHER[level?.id === 'arene' ? 'calme' : weather];
     if (level && level !== this.level) this.enter(level);
     this.wind ??= this.layer('vent', 'lowpass', 500, 0.6);
     this.whistle ??= this.layer('vent', 'bandpass', 900, 14, 1.13);
@@ -61,13 +63,13 @@ export class Ambience {
     if (this.tick <= 0) {
       this.tick = 0.12;
       const t = this.mix.ac.currentTime, p = PLACE[level?.id ?? 'none'], out = 1 - inside, g = this.gust, calm = dawn ? 0.5 : 1;
-      if (this.wind) { glide(this.wind.gain.gain, p.wind * calm * (0.35 + g) * (0.25 + 0.75 * out), t, 0.25); glide(this.wind.tone.frequency, p.windTone * (0.5 + g * 1.6) * (0.35 + 0.65 * out), t, 0.25); }
-      if (this.whistle) { glide(this.whistle.gain.gain, p.whistle * calm * g * g * 6 * out, t, 0.3); glide(this.whistle.tone.frequency, 520 + g * 620, t, 0.4); }
+      if (this.wind) { glide(this.wind.gain.gain, p.wind * calm * air.wind * (0.35 + g) * (0.25 + 0.75 * out), t, 0.25); glide(this.wind.tone.frequency, p.windTone * air.tone * (0.5 + g * 1.6) * (0.35 + 0.65 * out), t, 0.25); }
+      if (this.whistle) { glide(this.whistle.gain.gain, p.whistle * calm * air.whistle * g * g * 6 * out, t, 0.3); glide(this.whistle.tone.frequency, 520 + g * 620, t, 0.4); }
       if (this.rumble) glide(this.rumble.gain.gain, p.rumble * (0.3 + 0.7 * inside), t, 0.4);
       if (this.fire) glide(this.fire.gain.gain, p.fire * (level?.id === 'forge' ? inside : 1) + (this.hearth ? 0.3 * Math.max(0, 1 - this.voices.distance(this.hearth) / HEARTH) ** 2 : 0), t, 0.4);
     }
     if (!level) return;
-    this.place.update(dt, level, hour, inside, busy);
+    this.place.update(dt, level, hour, inside, busy, air);
     if (level.id === 'forge') {
       this.bellows -= dt;
       if (this.bellows <= 0) { this.bellows = this.voices.range(5.4, 6.4); this.voices.play('soufflet', { at: this.forge, bus: 'ambience', reach: 6, gain: 1.3, prio: 1, gap: 2, spread: 0.04, send: 0.8 }); }

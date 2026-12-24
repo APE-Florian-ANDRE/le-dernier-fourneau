@@ -1,5 +1,6 @@
 /** CONTRATS PARTAGÉS. Propriété de l'intégrateur : les agents ne modifient pas ce fichier.
  * Unités : mètres, secondes, radians. Y vers le haut. Yaw 0 regarde -Z ; avant = (-sin yaw, 0, -cos yaw). */
+import type { WeatherId } from './weather';
 import type { Keys } from './controls';
 import type * as THREE from 'three';
 import type { DuelReport, DuelMode, NetState, RivalView, CupDoor } from './duel';
@@ -72,7 +73,7 @@ export interface Assets {
 
 export interface Settings {
   volume: number; music: number; /** Vent, feux et bruits du lieu. */ ambience: number; sensitivity: number;
-  /** Le temps passe au village et pendant la nuit ; coupé : toujours la même lumière. */ hours: boolean; fov: number;
+  /** Le temps passe au village et pendant la nuit ; coupé : toujours la même lumière. */ hours: boolean; /** Le temps change d'une nuit à l'autre ; coupé : toujours l'air d'origine. */ weather: boolean; fov: number;
   /** Balancement de la vue à la marche et à la course ; coupé par défaut, il donne la nausée à certains. */
   sway: boolean;
   shake: 0 | 0.5 | 1; blood: 'full' | 'reduced' | 'off'; quality: 'low' | 'medium' | 'high';
@@ -94,6 +95,7 @@ export interface Ctx {
   /** Nuits tenues : le village s'en ressent. Absent, il est entièrement relevé. */
   won?: () => number;
   /** Heure du village, de 0 à 24. */ hour?: () => number;
+  /** Temps qu'il fait ; absent : calme. */ weather?: () => WeatherId;
   /** Réponses données aux personnages (game/choices.ts) : le village en garde la trace. */
   chosen?: () => Readonly<Record<string, number | undefined>>;
 }

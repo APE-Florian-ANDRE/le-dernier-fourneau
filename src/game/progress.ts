@@ -1,3 +1,4 @@
+import { turns } from '../core/weather';
 import { HOURS } from './hours';
 import { stream } from '../core/math';
 import { NEUTRAL } from '../core/mods';
@@ -200,7 +201,7 @@ export class ProgressImpl implements GameProgress {
       this.lost = died && !vigil && (this.boons.length > 0 || this.blessed) ? { boons: this.boons, blessed: this.blessed } : null;
       if (this.lost) report.prepared = true;
       this.counted = won || r.kills >= REAL_NIGHT_KILLS;
-      const v = this.village; if (this.counted || kept) v.hour = won ? HOURS.won : HOURS.lost;
+      const v = this.village; if (this.counted || kept) { v.hour = won ? HOURS.won : HOURS.lost; v.sky++; }
       // Repartir vivant d'une nuit qui n'a pas eu lieu ne coûte rien : ni la cotte, ni le rabais. Une mort garde ses propres règles.
       if (this.counted || kept || died) v.discount = false; else if (this.lent) v.blessed = true;
       if (v.contract) {
@@ -364,7 +365,7 @@ export class ProgressImpl implements GameProgress {
     return true;
   }
 
-  setHour(h: number): void { this.village.hour = h; }
+  setHour(h: number): void { if (turns(this.village.hour, h)) this.village.sky++; this.village.hour = h; }
   chestPrice(): number { return this.village.freeChests > 0 ? 0 : reforgeable(this.profile).length ? Math.round((REFORGE_COST * (1 - this.discount())) / 5) * 5 : chestCost(this.profile.gear.length, this.discount()); }
 
   openChest(): ChestLoot | null {

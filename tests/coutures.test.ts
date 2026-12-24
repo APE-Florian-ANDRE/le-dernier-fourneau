@@ -53,7 +53,7 @@ async function world(save?: object, seed = 7) {
   const { Hud } = await import('../src/ui/hud'), hud = new Hud(ctx, progress, (t) => { said.push(t); });
   const said: string[] = [], sounds: string[] = [];
   const voices = { play: (n: string) => { sounds.push(n); return null; }, stop: () => undefined, chance: () => false, range: (a: number) => a, distance: () => 5 };
-  const kit = { ctx, voices, mix: { duck: () => undefined, ac: { currentTime: 0 } }, later: new Later() } as unknown as Kit; heroCues(kit); worldCues(kit);
+  const kit = { ctx, voices, mix: { duck: () => undefined, hush: () => undefined, lift: () => undefined, ac: { currentTime: 0 } }, later: new Later() } as unknown as Kit; heroCues(kit); worldCues(kit);
   player = createPlayer(ctx, new EventTarget() as unknown as HTMLElement); foes = createFoes(ctx);
   const director = createDirector(ctx), fx = createFx(ctx), pickups = new Pickups(ctx, (n) => progress.addXp(n));
   ctx.bus.on('wave:end', () => pickups.callAll()); ctx.bus.on('night:dawn', () => pickups.callAll());

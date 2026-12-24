@@ -22,7 +22,7 @@ export class Mixer {
   /** Départ de réverbération des effets, puis de la musique. */
   readonly send: GainNode; readonly musicSend: GainNode;
   private hall: GainNode; private open: GainNode; private openVerb: ConvolverNode;
-  private duckMusic: GainNode; private duckAmbience: GainNode; private musicVolume: GainNode; private master: GainNode; private gate: GainNode;
+  private hushMusic: GainNode; private hushAmbience: GainNode; private duckMusic: GainNode; private duckAmbience: GainNode; private musicVolume: GainNode; private master: GainNode; private gate: GainNode;
   private village: AudioBuffer; private outside: AudioBuffer;
   private duckUntil = 0; private duckDepth = 1; private inVillage = false; private inside = -1;
   private pit: AudioBuffer | null = null; private inPit = false;
@@ -41,10 +41,12 @@ export class Mixer {
     this.sfx = gain(0.8, lim);
     this.ui = gain(MIX.ui * 0.8, lim);
     this.duckAmbience = gain(1, lim);
-    this.ambience = gain(MIX.ambience, this.duckAmbience);
+    this.hushAmbience = gain(1, this.duckAmbience);
+    this.ambience = gain(MIX.ambience, this.hushAmbience);
     this.musicVolume = gain(0, lim);
     this.duckMusic = gain(1, this.musicVolume);
-    this.music = gain(MIX.music, this.duckMusic);
+    this.hushMusic = gain(1, this.duckMusic);
+    this.music = gain(MIX.music, this.hushMusic);
 
     const hallIr = impulseBuffer('hall', ac.sampleRate, rnd);
     this.outside = impulseBuffer('outside', ac.sampleRate, rnd);
@@ -56,7 +58,7 @@ export class Mixer {
     this.hall = gain(0, lim); this.open = gain(MIX.outside, lim);
     low.connect(verb(hallIr, this.hall));
     this.openVerb = verb(this.outside, this.open); low.connect(this.openVerb);
-    const musicReturn = gain(MIX.musicVerb, this.duckMusic);
+    const musicReturn = gain(MIX.musicVerb, this.hushMusic);
     this.musicSend = gain(1, verb(hallIr, musicReturn));
     this.applySettings();
   }
@@ -94,6 +96,13 @@ export class Mixer {
       p.cancelScheduledValues(t); p.setTargetAtTime(d, t, 0.012); p.setTargetAtTime(1, t + hold, recover / 3);
     }
   }
+  /** Le lieu et la musique s'éteignent, les effets restent. Rouvert de lui-même après `hold` secondes si rien ne vient. */
+  hush(place: number, music: number, hold: number): void {
+    const t = this.ac.currentTime;
+    for (const [p, d] of [[this.hushAmbience.gain, place], [this.hushMusic.gain, music]] as const) { p.cancelScheduledValues(t); p.setTargetAtTime(d, t, 0.4); p.setTargetAtTime(1, t + hold, 0.8); }
+  }
+  /** Fin du silence. */
+  lift(): void { const t = this.ac.currentTime; for (const p of [this.hushAmbience.gain, this.hushMusic.gain]) { p.cancelScheduledValues(t); p.setTargetAtTime(1, t, 0.12); } }
   /** Coupe ou rouvre la sortie (onglet masqué). */
   setOpen(on: boolean): void {
     const t = this.ac.currentTime, g = this.gate.gain;

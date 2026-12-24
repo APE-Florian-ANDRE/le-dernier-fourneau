@@ -1,5 +1,6 @@
 /** Bruits de passage de chaque lieu : quoi, quand, d'où. Les yeux fermés, on sait où l'on est et quelle heure il est. */
 import type { Level, LevelId } from '../core/types';
+import { WEATHER, type Air } from '../core/weather';
 import type { SoundName } from './bank';
 import type { Voices } from './mix/voices';
 
@@ -8,17 +9,18 @@ export interface Accent {
   /** Secondes entre deux, au hasard entre ces bornes. */ every: readonly [number, number];
   /** Distance et hauteur d'où il vient ; `spot` : début du nom d'une chose du lieu, qui en est alors la source. */
   far: readonly [number, number]; high: number; spot?: string;
+  /** Bête : elle se terre par grand vent ou forte neige. */ beast?: true; /** Le vent le fait battre. */ loose?: true;
   gain: number; reach: number; cut?: number; rate?: number;
   /** Heures du village où il s'entend, bornes comprises, à cheval sur minuit s'il le faut. */ from?: number; to?: number;
   /** Sous la voûte seulement, ou dehors seulement. */ roof?: boolean;
 }
 export const ACCENTS: Record<LevelId, readonly Accent[]> = {
   village: [
-    { name: 'corbeau', every: [14, 38], far: [16, 30], high: 9, gain: 0.8, reach: 7, from: 6.5, to: 18.5 },
-    { name: 'chien', every: [30, 75], far: [24, 34], high: 1, gain: 0.8, reach: 8, cut: 3800, from: 6, to: 22 },
-    { name: 'volet', every: [22, 55], far: [14, 24], high: 2, spot: 'porte:', gain: 0.8, reach: 5 },
-    { name: 'chouette', every: [16, 40], far: [20, 32], high: 6, gain: 0.8, reach: 9, from: 20, to: 5.5 },
-    { name: 'loup', every: [50, 120], far: [36, 44], high: 14, gain: 1, reach: 14, cut: 2600, from: 21, to: 5 },
+    { name: 'corbeau', beast: true, every: [14, 38], far: [16, 30], high: 9, gain: 0.8, reach: 7, from: 6.5, to: 18.5 },
+    { name: 'chien', beast: true, every: [30, 75], far: [24, 34], high: 1, gain: 0.8, reach: 8, cut: 3800, from: 6, to: 22 },
+    { name: 'volet', loose: true, every: [22, 55], far: [14, 24], high: 2, spot: 'porte:', gain: 0.8, reach: 5 },
+    { name: 'chouette', beast: true, every: [16, 40], far: [20, 32], high: 6, gain: 0.8, reach: 9, from: 20, to: 5.5 },
+    { name: 'loup', beast: true, every: [50, 120], far: [36, 44], high: 14, gain: 1, reach: 14, cut: 2600, from: 21, to: 5 },
     { name: 'craquement', every: [26, 60], far: [14, 28], high: 3, gain: 0.7, reach: 6, from: 18, to: 9 },
   ],
   forge: [
@@ -44,16 +46,17 @@ export class PlaceSounds {
   private level: Level | null = null; private due: number[] = []; private hour = -1;
   constructor(private voices: Voices) {}
   /** `busy` : on se bat, le lieu se tait et laisse toute la place aux annonces. */
-  update(dt: number, level: Level, hour: number, inside: number, busy: boolean): void {
+  update(dt: number, level: Level, hour: number, inside: number, busy: boolean, air: Readonly<Air> = WEATHER.calme): void {
     const list = ACCENTS[level.id], { voices } = this;
     if (level !== this.level) { this.level = level; this.hour = hour; this.due = list.map((a) => voices.range(a.every[0] * 0.3, a.every[1] * 0.6)); }
     if (level.id === 'village') this.chime(hour);
     if (busy) return;
     for (let i = 0; i < list.length; i++) {
       const a = list[i]!; if (!heardAt(a, hour) || (a.roof !== undefined && a.roof !== inside > 0.5)) continue;
-      if ((this.due[i]! -= dt) > 0) continue;
+      if (a.beast && (air.wind > 1.4 || air.snow > 2)) continue;
+      if ((this.due[i]! -= dt * (a.loose ? air.wind : 1)) > 0) continue;
       this.due[i] = voices.range(a.every[0], a.every[1]);
-      voices.play(a.name, { at: this.from(a, level), bus: 'ambience', gain: a.gain * voices.range(0.7, 1), reach: a.reach, prio: 0, spread: 0.05, send: 0.9, gap: 1, max: 1, ...(a.cut ? { cut: a.cut } : null), ...(a.rate ? { rate: a.rate } : null) });
+      voices.play(a.name, { at: this.from(a, level), bus: 'ambience', gain: a.gain * voices.range(0.7, 1), reach: a.reach, prio: 0, spread: 0.05, send: 0.9, gap: 1, max: 1, cut: (a.cut ?? 9000) * air.muffle, ...(a.rate ? { rate: a.rate } : null) });
     }
   }
   private from(a: Accent, level: Level): { x: number; y: number; z: number } {

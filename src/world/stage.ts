@@ -1,6 +1,7 @@
 /** Socle commun aux deux lieux : matériaux, obstacles, navigation, ciel, météo, feux et contrat Level. */
 import * as THREE from 'three';
 import type { Ctx, Interactable, Level, LevelId, Surface } from '../core/types';
+import { WEATHER, type Air } from '../core/weather';
 import { Solids } from './build/collide';
 import { Kit } from './build/kit';
 import { bakeGlow, Materials, type GlowSource } from './build/materials';
@@ -19,14 +20,15 @@ export interface StagePlan {
   states: [SkyState, SkyState]; mountains: Mountains;
   solids: Solids; spawn: THREE.Vector3; yaw: number;
   flames: Flame[]; smokes: Smoke[]; hearths: Hearth[]; glow: GlowSource[];
-  snowTint: number; mist: number; keepMistOut?: (x: number, z: number) => boolean;
+  snowTint: number; mist: number; /** À ciel ouvert : le temps s'y voit. 1 : brouillard mesuré, on s'y bat ; 2 : plus franc, on s'y promène. */ open?: 1 | 2; keepMistOut?: (x: number, z: number) => boolean;
   heightAt(x: number, z: number): number; surfaceAt(x: number, z: number): Surface;
 }
-const FAR = 520;
+const FAR = 520, AIR = Object.keys(WEATHER.calme) as (keyof Air)[];
 export class Stage {
   readonly group = new THREE.Group(); readonly kit = new Kit(); readonly mats: Materials; readonly props: Props; readonly nav: Nav; readonly q: WorldQuality;
   readonly atmosphere: Atmosphere; private weather: Weather; private fires: Fires; private lights: LightPool; private glow: THREE.DataTexture;
   private extra: THREE.Material[] = []; private smoke = new THREE.Color(); private flicker = 1; private warmth = 1;
+  private air: Air = { ...WEATHER.calme }; private seen = -1;
   /** Animations propres au lieu. */ readonly ticks: ((dt: number, time: number) => void)[] = [];
   private constructor(readonly ctx: Ctx, readonly plan: StagePlan, mats: Materials, glow: THREE.DataTexture, q: WorldQuality) {
     this.mats = mats; this.glow = glow; this.q = q; this.group.name = plan.id;
@@ -36,6 +38,16 @@ export class Stage {
     this.fires = new Fires(plan.flames, plan.smokes, noiseTexture()); this.lights = new LightPool(q.lights, plan.hearths);
     this.group.add(this.atmosphere.group, this.weather.group, this.fires.group, this.lights.group, this.props.group);
     if (ctx.camera.far < FAR) { ctx.camera.far = FAR; ctx.camera.updateProjectionMatrix(); }
+  }
+  /** L'air glisse vers le temps du moment ; au retour dans un lieu, il y est déjà. */
+  private breathe(time: number): void {
+    const want = WEATHER[this.plan.open ? this.ctx.weather?.() ?? 'calme' : 'calme'], dt = time - this.seen, away = this.seen < 0 || dt > 1; this.seen = time;
+    const { open = 1 } = this.plan; let moved = false;
+    for (const k of AIR) {
+      const goal = k === 'fog' ? want.fog ** open : want[k], gap = goal - this.air[k]; if (gap === 0) continue;
+      moved = true; this.air[k] = away || Math.abs(gap) < 1e-3 ? goal : this.air[k] + gap * (1 - Math.exp(-0.3 * Math.max(0, dt)));
+    }
+    if (moved) this.atmosphere.tune(this.air);
   }
   static async open(ctx: Ctx, plan: StagePlan): Promise<Stage> {
     const q = QUALITY[ctx.settings.quality], tex = await bakeSurfaces(plan.surfaces, ctx.settings.quality === 'low'), eyeA = new THREE.Vector3(), eyeB = new THREE.Vector3();
@@ -65,7 +77,7 @@ export class Stage {
       lineOfSight: (a, b) => solids.clear(a, b),
       setDawn: (k) => { this.atmosphere.set(k); this.warmth = 1 - 0.55 * Math.min(1, Math.max(0, k)); this.lights.level = this.warmth; },
       update: (dt, time) => {
-        nav.tick(); this.atmosphere.update(time); this.weather.update(time, ctx.scene); this.lights.update(dt, time, ctx.camera);
+        nav.tick(); this.breathe(time); this.atmosphere.update(time); this.weather.update(time, ctx.scene, this.air); this.lights.update(dt, time, ctx.camera);
         this.flicker = 0.95 + 0.035 * Math.sin(time * 7.3) + 0.03 * Math.sin(time * 12.9 + 1); this.mats.shared.uGlowK.value = this.flicker * this.warmth;
         const fog = ctx.scene.fog; if (fog) this.smoke.copy(fog.color).multiplyScalar(0.75);
         this.fires.update(time, this.smoke); this.props.update(dt);

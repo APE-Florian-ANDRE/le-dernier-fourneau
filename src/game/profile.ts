@@ -28,20 +28,21 @@ export interface VillageMemory { event: VillageEventId | null; last: VillageEven
   /** Issue de la dernière nuit qui a compté : le village en parle. */ news: News | null;
   /** Dernière étape du relèvement déjà annoncée, en nuits tenues. */ risen: number;
   /** Heure qu'il est, de 0 à 24 (hours.ts). */ hour: number;
+  /** Rang du temps qu'il fait (core/weather.ts). */ sky: number;
   /** Réponses données aux personnages. */ chosen: Chosen }
 const NPCS: readonly NpcId[] = ['maud', 'anselin', 'lise', 'tobin'];
 export const USABLE = ['puits', 'foyer', 'enclume', 'cadeau'] as const;
 export interface SaveData { profile: Profile; village: VillageMemory }
 
 export const defaultSettings = (): Settings => ({
-  volume: 0.8, music: 0.6, ambience: 1, hours: true, sensitivity: 1, fov: 80, sway: false, shake: 0.5, blood: 'full', quality: 'high',
+  volume: 0.8, music: 0.6, ambience: 1, hours: true, weather: true, sensitivity: 1, fov: 80, sway: false, shake: 0.5, blood: 'full', quality: 'high',
   damageNumbers: false, safeColors: false, swapMouse: false, keys: {}, padLook: 1, padInvert: false, rumble: true, server: '', name: '', language: 'fr',
 });
 export const defaultProfile = (settings: Settings = defaultSettings()): Profile => ({
   version: 1, gold: 0, hero: 'brenna', nightsWon: 0, best: {}, upgrades: {}, gear: [], seenGuide: false, settings,
   equipped: {}, gearLevels: {}, shards: 0, oaths: {}, heatBest: {}, bestVigil: 0, daily: emptyRecord(), foes: {}, feats: {}, aim: null, arena: { beaten: [], won: 0, lost: 0, cups: 0 }, looks: {}, held: {}, arts: {}, quests: {},
 });
-export const defaultVillage = (): VillageMemory => ({ event: null, last: null, discount: false, blessed: false, freeChests: 0, turn: 0, used: [], boons: [], contract: null, marbles: [], marblesPaid: false, news: null, risen: 0, hour: HOURS.first, chosen: {} });
+export const defaultVillage = (): VillageMemory => ({ event: null, last: null, discount: false, blessed: false, freeChests: 0, turn: 0, used: [], boons: [], contract: null, marbles: [], marblesPaid: false, news: null, risen: 0, hour: HOURS.first, sky: 0, chosen: {} });
 
 type Raw = Record<string, unknown>;
 const isObj = (v: unknown): v is Raw => typeof v === 'object' && v !== null && !Array.isArray(v);
@@ -63,7 +64,7 @@ export function cleanSettings(v: unknown): Settings {
   const d = defaultSettings();
   if (!isObj(v)) return d;
   return {
-    volume: num(v.volume, d.volume, 0, 1), music: num(v.music, d.music, 0, 1), ambience: num(v.ambience, d.ambience, 0, 1), hours: bool(v.hours, d.hours),
+    volume: num(v.volume, d.volume, 0, 1), music: num(v.music, d.music, 0, 1), ambience: num(v.ambience, d.ambience, 0, 1), hours: bool(v.hours, d.hours), weather: bool(v.weather, d.weather),
     sensitivity: num(v.sensitivity, d.sensitivity, 0.05, 10), fov: num(v.fov, d.fov, 55, 115),
     sway: bool(v.sway, d.sway),
     shake: oneOf<Settings['shake']>(v.shake, [0, 0.5, 1], d.shake),
@@ -143,7 +144,7 @@ export function cleanSave(v: unknown): SaveData {
     village.last = oneOf<VillageEventId | null>(m.last, EVENT_IDS, null);
     village.discount = bool(m.discount, false); village.blessed = bool(m.blessed, false);
     village.freeChests = int(m.freeChests, 0, 0, 9);
-    village.turn = int(m.turn, 0, 0, 1e6); village.hour = wrap(num(m.hour, HOURS.first, 0, 24));
+    village.turn = int(m.turn, 0, 0, 1e6); village.hour = wrap(num(m.hour, HOURS.first, 0, 24)); village.sky = int(m.sky, 0, 0, 1e6);
     if (Array.isArray(m.used)) for (const u of USABLE) if (m.used.includes(u)) village.used.push(u);
     if (Array.isArray(m.boons)) {
       village.boons = [...new Set(m.boons.filter(isBoon))];

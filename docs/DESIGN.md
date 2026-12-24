@@ -172,7 +172,9 @@ Une suite de 4 ou 5 quêtes par personnage : Maud, Père Anselin, Lise, Tobin. U
 - **Village** (`src/world/village/hours.ts`, `src/game/hours.ts`) : neuf étapes de ciel entre 0 h et 24 h, une journée en 14 minutes, dix fois plus vite sur un banc. L'heure est gardée dans la sauvegarde. Nuit tenue : retour à 7 h ; nuit perdue : 4 h 36 ; nuit quittée sans se battre : l'heure ne bouge pas.
 - **Terrasse** : `Director.progress` va de 0 à 1 ; le ciel passe de `NIGHT` à `LATE`, puis `DAWN` après la dernière vague. Règle tenue par un essai : la lumière reçue ne baisse jamais, les coups restent lisibles.
 - **Bruits** (`src/audio/place.ts`, `src/audio/sfx/wild.ts`) : corbeaux et chien le jour, chouette et loup la nuit, volets aux portes, gouttes et bois sous la voûte, glace et éboulis dehors. Tout se tait pendant une vague. La chapelle a son propre timbre, pour ne pas être prise pour la cloche qui annonce les Sourds.
-- **Réglages** : « Le temps passe » et « Bruits du lieu ».
+- **Météo** (`src/core/weather.ts`) : clair, neige, brume, vent. Le temps tourne à 6 h, à 18 h et après une vraie nuit ; le ciel du village annonce la nuit qui vient. Aucune règle de combat n'en dépend, et le tirage ne touche pas au hasard des nuits. L'air glisse d'un temps à l'autre (`Stage.breathe`). Quand l'astre se voile, le ciel rend la lumière perdue : un Sourd reçoit autant de lumière par tous les temps. Brouillard mesuré à la forge (85 % du contraste gardé à 15 m, tenu par `tests/meteo.test.ts`), plus franc au village.
+- **Silences** (`wave:hush`) : le lieu et la musique s'éteignent, pas les effets. La cloche, la corne et les annonces de coups gardent leur niveau. Le son revient avec la vague ou le chef, ou de lui-même si rien ne vient.
+- **Réglages** : « Le temps passe », « La météo change » et « Bruits du lieu ».
 
 ### Couverture des essais
 - `npm run couverture` ; page détaillée dans `couverture/index.html`. Seuil : 80 % des lignes, instructions, fonctions et branches, sur `src` et `server/source`, sans rien exclure. GitHub refuse l'envoi en dessous.

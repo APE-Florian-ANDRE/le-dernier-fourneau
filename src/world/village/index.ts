@@ -33,7 +33,7 @@ export async function createVillage(ctx: Ctx): Promise<Level> {
     smokes: [...HOUSES.map((h, i) => { const [x, y, z] = chimney(h, i); return { x, y, z, size: 0.75, rise: 7.5 }; }).filter((_s, i) => HOUSES[i].smoke && now.lit(i)), { x: fx, y: 7.2, z: fz, size: 0.95, rise: 9 }, { x: HEARTH.x, y: 3.2, z: HEARTH.z, size: 0.6, rise: 6 }],
     hearths: [{ x: HEARTH.x, y: 1.9, z: HEARTH.z, power: 26, reach: 13 }, { x: fx, y: 1.9, z: fz, power: 15, reach: 9 }, { x: PORTAL.x - 3.1, y: py + 0.5, z: PORTAL.z + 1, power: 7, reach: 8 }, { x: PORTAL.x + 3.1, y: py + 0.5, z: PORTAL.z + 1, power: 7, reach: 8 }, { x: gx, y: 0.5, z: gz, power: 16, reach: 6, color: 0xff7a2a }, { x: hx, y: 2, z: hz, power: 5, reach: 6 }],
     glow: [{ x: HEARTH.x, z: HEARTH.z, radius: 9, power: 0.22 }, { x: fx, z: fz, radius: 6, power: 0.35 }, { x: hx, z: hz, radius: 4, power: 0.2 }],
-    snowTint: 0.35, mist: 0.1, heightAt, surfaceAt,
+    open: 2, snowTint: 0.35, mist: 0.1, heightAt, surfaceAt,
   });
   const m = st.mats, nz = noiseTexture(); commonMaterials(m, () => true);
   m.make('dalles', 'dalles', { snow: 0.7 }); m.make('sol', 'paves', { ground: true, bump: 1.1 }); m.make('glace', 'neige', { color: 0xc8e0f4, roughness: 0.3 });

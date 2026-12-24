@@ -84,9 +84,9 @@ Demandé le 24 décembre 2026, **à faire juste après Ilse et l'essai automatiq
 | Bruits du lieu : corbeaux, chien, volets, bois qui craque, glace, gouttes, éboulis lointains, cloche d'en bas | M | **Fait**, à écouter par des joueurs : `src/audio/place.ts`. Le lieu se tait pendant une vague ; la chapelle sonne 7 h, midi et 18 h avec un timbre à elle |
 | Pas selon le sol (neige, pavé, bois, fer) et écho selon le lieu | P | Le poids du héros se sent. Vérifier d'abord ce qui existe |
 | La vie du village : gens qui changent de place selon l'heure, bribes de voix, fumées, bêtes | G | Le village vit sans le joueur |
-| Météo : chute de neige, brume, vent fort, ciel clair ; elle s'entend autant qu'elle se voit | M | Deux nuits ne se ressemblent plus |
+| Météo : chute de neige, brume, vent fort, ciel clair ; elle s'entend autant qu'elle se voit | M | **Fait**, sons à écouter par des joueurs : `src/core/weather.ts`. Les quatre temps passent avant qu'un revienne ; le défi du jour a le même pour tous ; la toute première nuit reste calme |
 | Corps et souffle : buée, respiration courte quand l'endurance manque, neige et suie sur les gants | P | On habite le héros |
-| Silences avant une vague ou Vorgar | P | La tension vient aussi de ce qui s'arrête |
+| Silences avant une vague ou Vorgar | P | **Fait** : lieu et musique s'éteignent 2 s avant la cloche d'une vague, 3,5 s avant celle de Vorgar, jusqu'à leur arrivée. Le déroulé des nuits n'a pas bougé |
 
 Limites : la caméra ne bouge pas d'elle-même, les annonces de coups restent lisibles et audibles à toute heure, les sons sont synthétisés, et chaque effet se coupe ou se baisse dans les réglages. Les images par seconde se mesurent avant et après.
 

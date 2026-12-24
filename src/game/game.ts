@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { AssetLibrary } from '../core/assets';
 import { EventBus } from '../core/events';
 import { mulberry32 } from '../core/math';
+import { weatherAt, weatherOf, type WeatherId } from '../core/weather';
 import { canon, controls, learn } from '../core/controls';
 import type { Audio, Card, Ctx, FoeKind, Fx, GameActions, HeroId, PlayerSystem, Settings } from '../core/types';
 import { createAudio } from '../audio';
@@ -79,6 +80,7 @@ export class Game implements GameHost {
       rng: () => this.random(),
       mods: () => this.progress.mods(), won: () => this.progress.profile.nightsWon, chosen: () => this.progress.village.chosen,
       hour: () => (this.ctx.settings.hours ? this.progress.village.hour : HOURS.still),
+      weather: () => this.sky(),
     };
     this.ctx = ctx;
     // La progression d'abord : elle recopie les réglages sauvegardés dans ctx.settings.
@@ -370,6 +372,12 @@ export class Game implements GameHost {
     cam.rotation.set(0.04 + Math.sin(a * 0.9) * 0.02, spawn.yaw + Math.sin(a * 0.7) * 0.22, 0);
     const fov = 55;
     if (Math.abs(cam.fov - fov) > 0.01) { cam.fov += (fov - cam.fov) * Math.min(1, real * 4); cam.updateProjectionMatrix(); }
+  }
+
+  /** Le ciel du village annonce la nuit qui vient. La toute première garde l'air calme : elle s'apprend. */
+  private sky(): WeatherId {
+    const { progress } = this, { seed } = progress.mods();
+    return !this.ctx.settings.weather ? 'calme' : seed ? weatherOf(seed) : progress.profile.nightsWon ? weatherAt(progress.village.sky) : 'calme';
   }
 
   setControl(on: boolean): void { if (on !== this.control) { this.control = on; this.player.setControl(on); } }

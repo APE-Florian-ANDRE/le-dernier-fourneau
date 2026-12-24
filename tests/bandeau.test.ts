@@ -56,7 +56,7 @@ describe('sons de l’arène', () => {
   const cues = () => {
     vi.stubGlobal('document', { querySelector: () => null });
     const w = fakeWorld(), heard: string[] = [], place = { ...w.ctx.level(), id: 'arene' as const }; w.ctx.level = () => place;
-    const kit = { ctx: w.ctx, voices: { play: (n: string) => { heard.push(n); return { done: false }; }, stop: (v: { done: boolean }) => { v.done = true; }, chance: () => true, range: (a: number) => a, distance: () => 5 }, mix: { duck: () => undefined, ac: { currentTime: 0 } }, later: { add: () => undefined, cancel: () => undefined, clear: () => undefined } } as unknown as Kit;
+    const kit = { ctx: w.ctx, voices: { play: (n: string) => { heard.push(n); return { done: false }; }, stop: (v: { done: boolean }) => { v.done = true; }, chance: () => true, range: (a: number) => a, distance: () => 5 }, mix: { duck: () => undefined, hush: () => undefined, lift: () => undefined, ac: { currentTime: 0 } }, later: { add: () => undefined, cancel: () => undefined, clear: () => undefined } } as unknown as Kit;
     return { ...w, kit, heard, take: (): string[] => heard.splice(0) };
   };
   it('gong, compte, public et issue ; le serment a le sien', () => {

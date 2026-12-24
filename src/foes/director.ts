@@ -9,6 +9,7 @@ import type { Foes } from './system';
 export const PACE = {
   /** Mise en place avant la première vague, puis répit entre deux vagues. */
   opening: 7, respite: 9, warn: 4,
+  /** Silence avant l'annonce d'une vague, et avant celle du chef. */ hush: 2, hushBoss: 3.5,
   /** Écart entre deux apparitions à la même porte. */
   gateGap: 0.6,
   /** Plafond de vivants par nuit (12 à 28). */
@@ -35,7 +36,7 @@ export class Director implements NightDirector {
   private night: NightSpec | null = null;
   /** Vague en préparation ou en cours ; null quand il ne reste que le chef. */
   private plan: WaveSpec | null = null;
-  private t = 0; private wait = 0; private warned = false;
+  private t = 0; private wait = 0; private warned = false; private hushed = false;
   private queue: Entry[] = []; private head = 0;
   private gates: GateId[] = []; private turn = 0;
   private gateFree: Record<GateId, number> = { col: 0, galerie: 0, corniche: 0 };
@@ -106,10 +107,12 @@ export class Director implements NightDirector {
 
   private rest(n: NightSpec, seconds: number): void {
     this.plan = n.next ? n.next(this.wave) : n.waves[this.wave] ?? null;
-    this.state = 'respite'; this.t = 0; this.wait = seconds; this.warned = false;
+    this.state = 'respite'; this.t = 0; this.wait = seconds; this.warned = this.hushed = false;
   }
 
   private respite(n: NightSpec): void {
+    const boss = !this.plan, left = this.wait - PACE.warn - this.t;
+    if (!this.hushed && left <= (boss ? PACE.hushBoss : PACE.hush)) { this.hushed = true; this.ctx.bus.emit('wave:hush', { time: Math.max(0, left), boss }); }
     if (!this.warned && this.t >= this.wait - PACE.warn) this.announce();
     if (this.t < this.wait) return;
     const w = this.plan;

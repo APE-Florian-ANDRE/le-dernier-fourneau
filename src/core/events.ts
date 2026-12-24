@@ -63,6 +63,7 @@ export interface GameEvents {
   'boss:open': { foe: Foe; time: number; why: 'parry' | 'bell' | 'miss' | 'slam' };
   /** Le corps du chef touche le sol. */
   'boss:fall': { foe: Foe };
+  /** La montagne se tait : l'annonce tombe dans `time` secondes. */ 'wave:hush': { time: number; boss: boolean };
   'night:dawn': Record<string, never>;
   'night:won': Record<string, never>;
   'level:up': { level: number };

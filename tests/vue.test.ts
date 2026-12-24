@@ -71,7 +71,7 @@ describe('Volée', () => {
   });
   it('aucune corde ne grince après les flèches', () => {
     const bus = new EventBus(), play = vi.fn();
-    const kit = { ctx: { bus, stats: () => HERO_BASE.sifa }, voices: { play, stop: vi.fn(), chance: () => false }, mix: { duck: vi.fn() }, later: { clear: vi.fn() } } as unknown as Kit;
+    const kit = { ctx: { bus, stats: () => HERO_BASE.sifa }, voices: { play, stop: vi.fn(), chance: () => false }, mix: { duck: vi.fn(), hush: vi.fn(), lift: vi.fn() }, later: { clear: vi.fn() } } as unknown as Kit;
     heroCues(kit); bus.emit('player:skill', { name: 'Volée', duration: 0.4 }); expect(play).not.toHaveBeenCalled();
   });
 });

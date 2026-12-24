@@ -41,7 +41,7 @@ export async function createForge(ctx: Ctx): Promise<Level> {
       ...BRAZIERS.map(([x, z]) => ({ x, z, radius: 9, power: 0.2 })), { x: VASQUE.x, z: VASQUE.z, radius: 17, power: 0.38 },
       { x: 0, z: -26.5, radius: 20, power: 0.45 }, { x: -16.5, z: -30, radius: 18, power: 0.5 }, { x: 16.5, z: -30, radius: 18, power: 0.5 }, { x: 0, z: -14, radius: 13, power: 0.1 }, { x: STACK.x, z: STACK.z, radius: 6, power: 0.16 },
     ],
-    snowTint: 0.28, mist: 0.2, keepMistOut: (_x, z) => z < -2, heightAt, surfaceAt,
+    open: 1, snowTint: 0.28, mist: 0.2, keepMistOut: (_x, z) => z < -2, heightAt, surfaceAt,
   });
   const m = st.mats, k = st.kit, nz = noiseTexture();
   commonMaterials(m, () => false);
