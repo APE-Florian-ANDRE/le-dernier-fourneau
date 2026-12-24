@@ -133,7 +133,8 @@ def leather(name='cuir', base=(0.085, 0.045, 0.024), wear=0.6, soot=0.5, mud=0.4
     col = g.mix(col, (0.30, 0.19, 0.11), w * 0.75)
     col = g.mix(col, (0.018, 0.011, 0.008), crk * 0.85)
     if burn:
-        b = g.voro(9, vec=g.warp(g.P, 0.05, 14)).step(0.32, 0.18) * burn
+        # éclaboussures de fonte : gerbes groupées de petites brûlures, pas des pois réguliers
+        b = (g.voro(34, vec=g.warp(g.P, 0.02, 30)).step(0.26, 0.10) * n1.step(0.50, 0.62)).max(n1.step(0.62, 0.78) * n2.step(0.42, 0.60) * 0.7) * burn
         col = g.mix(col, (0.008, 0.007, 0.006), b)
     r = n2 * 0.25 + rough - 0.10 + w * 0.18 + crk * 0.2
     col, r = _soot(g, col, r, soot)

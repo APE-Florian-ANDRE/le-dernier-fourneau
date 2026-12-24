@@ -1,7 +1,7 @@
 """Vorgar, le Sonneur : colosse coiffé d'une cloche fêlée, cotte de mailles, étole de grelots, battant de cloche pour masse."""
 import math
 import numpy as np
-from lib import geo, mats, mats2, gear, body, rig
+from lib import geo, mats, mats2, gear, body, rig, sourd
 from lib.anim import Human
 from lib.rig import basis
 from lib.solve import m2q
@@ -61,24 +61,25 @@ def clapper():
 
 
 def skel():
-    return rig.human(H=2.86, shoulder=1.30, hunch=.42, girth=1.26, stance=1.6, arm=1.06, neck=.45)
+    return rig.human(H=2.86, shoulder=1.34, hunch=.36, girth=1.26, stance=1.15, arm=1.06, neck=.45)
 
 
 def build():
     S = skel()
     J, H = S.j, S.H
-    k = Kit('f_sonneur', 2048, S, 30000)
+    k = Kit('f_sonneur', 2048, S, 32000)
     br = mats.bronze('cloche', (.30, .175, .085), patina=.62, wear=1.2, soot=.55, edge=.006)
     lai = mats.bronze('grelots', (.42, .25, .11), patina=.35, soot=.45, edge=.003)
     fer = mats.iron('battant', (.125, .118, .112), rust=.50, wear=1.6, soot=.35, edge=.010, blood=.35)
     plaque = mats.iron('plaque', (.12, .112, .106), rust=.55, wear=1.2, soot=.45, edge=.006)
     maille = mats.mail('mailles', ring=.017, rust=.45, mud=.0)
-    drap = mats.cloth('robe', (.058, .020, .016), weave=300, soot=.7, mud=.9, var=.6)
-    drap2 = mats.cloth('etole', (.120, .100, .072), weave=320, soot=.75, mud=.3, blood=.3)
+    drap = mats.cloth('robe', (.130, .026, .019), weave=300, soot=.5, mud=.9, var=.6)
+    drap2 = mats.cloth('etole', (.260, .215, .145), weave=320, soot=.5, mud=.3, blood=.3)
     cuir = mats.leather('cuir', (.052, .029, .018), wear=.9, soot=.45, mud=.5, edge=.007, burn=.5)
     bande = mats2.linen('bandes', (.24, .195, .135), soot=.7, blood=.5, band=.045)
     corde = mats2.rope('corde', (.23, .17, .10), turns=22)
     peau = mats2.skin('cou', (.30, .20, .155), age=.8, dirt=.9, pallor=.5, scars=1)
+    feu = sourd.lueur(scale=.45)
 
     sh = body.shirt(S, 1.12, .030, belly=.05, chest=1.08, to=.45, tri=4200, amp=.011, seed=31, vox=.013)
     k.add(sh, maille, rig.UPPER, soft=.22, it=5)
@@ -137,10 +138,19 @@ def build():
             k.add(body.studs(br_, pts, .012, 7), lai, 'forearm_' + n)
         # épaulières en demi-cloches
         sx = 1 if n == 'l' else -1
-        pr = [(.235, -.075), (.245, -.066), (.232, -.040), (.205, .010), (.185, .055), (.150, .098), (.095, .128), (.040, .138), (.0008, .139)]
-        pb = geo.lathe('demicloche', pr, 30, thick=.012)
+        # demi-cloche pleine : lèvre épaisse, creux fermé par un cuir, plus aucun jour sous l'épaule
+        so = Solid((-.29, -.29, -.12), (.29, .29, .18), .010)
+        so.revolve(geo.smooth_path([(.250, -.080, 0), (.256, -.066, 0), (.238, -.040, 0), (.212, .010, 0), (.190, .055, 0), (.152, .098, 0), (.096, .128, 0), (.040, .138, 0), (.0, .139, 0)], 24)[:, :2], .016)
+        for an_, r_ in ((1.1 + (n == 'l'), .020), (3.6, .015), (5.0, .012)):
+            so.ell((math.sin(an_) * .268, -math.cos(an_) * .268, -.086), (r_ * 1.4, r_ * 1.4, r_), .004, op='sub')
+        pb = so.mesh('demicloche')
+        push(pb, lambda P, N: .003 * body.NZ(P, 9, 2) - .006 * np.maximum(body.NZ(P + 3, 12, 2) - .45, 0) * 2)
+        decimate(pb, 1500)
+        geo.axisuv(pb, (0, 0, -.1), (0, 0, .2), .2)
+        fond = geo.lathe('fond', [(.0008, -.020), (.120, -.024), (.205, -.038), (.232, -.052)], 24, thick=.008)
         Mp = geo.M4(geo.R('Y', sx * 34), J['sh_' + n] + A([sx * .055, .005, .035]))
         geo.xf(pb, Mp)
+        k.add(geo.xf(fond, Mp), cuir, lambda P, n=n: {'clavicle_' + n: .45, 'upperarm_' + n: .55}, it=0)
         k.add(pb, br, lambda P, n=n: {'clavicle_' + n: .45, 'upperarm_' + n: .55}, it=0)
         k.add(geo.xf(geo.sweep('couronne', [(math.cos(t) * .045, 0, math.sin(t) * .045 + .16) for t in np.linspace(0, 6.283, 14, endpoint=False)], .013, 7, up=(0, 1, 0), closed=True), Mp), br, lambda P, n=n: {'clavicle_' + n: .45, 'upperarm_' + n: .55}, it=0)
         ln = gear.pauldron(S, n, 4, .165, 1.30, thick=.010, spread=100, tilt=20)[2:]
@@ -159,6 +169,8 @@ def build():
     Mb = geo.M4(geo.R('X', 5) @ geo.R('Y', -4), c + A([0, .012, -.215]))
     be = geo.xf(bell(), Mb)
     k.add(be, br, 'head', den=1.35, keep=True, sharp=34)
+    # le feu qui le tient debout : on ne le voit que par la fêlure et les ouïes
+    k.add(geo.xf(geo.lathe('coeur', [(.0008, .040), (.120, .050), (.205, .085), (.212, .160), (.192, .250), (.176, .340), (.140, .410), (.0008, .425)], 24), Mb), feu, 'head', keep=True)
     for z, rr, th in ((.052, .324, .008), (.112, .281, .007), (.128, .272, .005), (.352, .217, .007), (.372, .213, .005)):
         a = np.linspace(.62, 2 * math.pi - .02, 46) if z < .30 else np.linspace(.50, 2 * math.pi + .20, 46)
         k.add(geo.xf(geo.sweep('filet', np.stack([np.sin(a) * rr, -np.cos(a) * rr, 0 * a + z], 1), th, 6, (1, .8)), Mb), br, 'head', keep=True)
@@ -195,9 +207,9 @@ def clips(S):
     # Repos : battant posé sur l'épaule droite, une main libre.
     W = (A([-.52, -.42, c[2] - .10]), (-.05, .50, .86), (-.15, -.85, .50))
     L = (A([.60, -.34, c[2] - .52]), (-.30, -.80, .50), (.2, -.70, -.68))
-    m = Moves(P, W, L, H, feet=((.02, -.08, 0), (-.03, .09, 0)), crouch=.028, lean=9, rest={'lh': (0,)})
+    m = Moves(P, W, L, H, feet=((.02, -.08, 0), (-.03, .09, 0)), crouch=.022, lean=7, rest={'lh': (0,)})
     out = {'Idle': m.idle(4.2, 1.5, 8)}
-    out['Walk'] = m.gait(1.4, 1.42, .63, .075, bob=.012, sway=.024, twist=8, lean=11, arm=.030, width=1.0, roll=4, pitch=(-13, 32))
+    out['Walk'] = m.gait(1.4, 1.42, .63, .075, bob=.012, sway=.024, twist=8, lean=9, arm=.030, width=1.0, roll=4, pitch=(-13, 32))
     m.around(out, (1.2, 1.34), (1.05, .98), lean=9, arm=.015)
     out['Run'] = m.gait(2.8, .96, .46, .12, True, bob=.014, sway=.016, twist=12, lean=20, arm=.045, width=.9, roll=4, pitch=(-10, 46), drop=.04)
     step = lambda y, a=.36, b=.50, c_=.76: {

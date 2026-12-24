@@ -96,6 +96,7 @@ class Human:
         k, J = s.k, s.k.j
         D = {}
         z3 = (0, 0, 0)
+        c = s.settle(c)
         g = lambda n, d=z3: c.get(n, d)
         D['hips'] = about(J['hips'], rx(g('hipr')), g('hip'))
         D['spine'] = D['hips'] @ about(J['spine'], rx(g('spine')))
@@ -129,7 +130,7 @@ class Human:
             s.arm(D, n, sx, T @ np.linalg.inv(wb.M), g('el_' + n, None))
             D['weapon_' + n] = D['hand_' + n]
         for n, sx in (('l', 1), ('r', -1)):
-            s.leg(D, n, sx, g('foot_' + n), g('fr_' + n), float(np.atleast_1d(g('kn', (0,)))[0]))
+            s.leg(D, n, sx, g('foot_' + n), g('fr_' + n), float(np.atleast_1d(g('kn', (0,)))[0]), c)
         for n, f in getattr(s, 'extra', {}).items():
             D[n] = f(D, c)
         if 'spin' in c:  # tour complet du corps entier, racine immobile
@@ -166,7 +167,7 @@ class Human:
         Rc = axang((0, 0, 1), -sx * (fw + ac)) @ axang((0, 1, 0), -sx * up * 0.62)
         D['clavicle_' + n] = C @ about(cl, Rc)
         if pole is None:
-            pole = C[:3, :3] @ np.array([sx * 0.55, 0.45, -0.75])
+            pole = C[:3, :3] @ np.array([sx * 0.30, 0.55, -0.80])  # coude vers l'arrière, près du corps
         else:
             pole = C[:3, :3] @ np.asarray(pole, float)
         U, F, E = limb(D['clavicle_' + n], a, b, w, tgt, pole)
@@ -188,26 +189,63 @@ class Human:
         M[:3, 3] = E - Hr @ w
         D['hand_' + n] = M
 
-    def leg(s, D, n, sx, off, rot, up=0.0):
+    def settle(s, c):
+        """Pied posé à plat hors de portée : c'est le bassin qui descend, jamais la semelle qui décolle."""
+        if 'marche' in c or 'foot_l' not in c or 'foot_r' not in c or 'hip' not in c or 'hipr' not in c:
+            return c
+        J, down = s.k.j, 0.0
+        for n in 'lr':
+            w = min(max(1 - float(c['foot_' + n][2]) / .02, 0), 1) * min(max(1 - abs(float(c['fr_' + n][0])) / 10, 0), 1)
+            L = np.linalg.norm(J['kn_' + n] - J['hip_' + n]) + np.linalg.norm(J['an_' + n] - J['kn_' + n])
+            down = max(down, w * (float(c['hip'][2]) - s.reach(c, n, L * .968)))
+        if down <= 0:
+            return c
+        c = dict(c)
+        c['hip'] = np.asarray(c['hip'], float) - np.array([0, 0, min(down, .04 * s.k.H)])
+        return c
+
+    def reach(s, c, n, L):
+        """Hauteur du bassin (décalage) qui place la hanche n à la distance L de la cheville demandée par c."""
+        J = s.k.j
+        off, rot = c['foot_' + n], c['fr_' + n]
+        Rf = rx((0, 0, rot[2])) @ rx((0, rot[1], 0)) @ rx((rot[0], 0, 0))
+        ball, ank = J['ball_' + n], J['an_' + n]
+        piv = np.array([ball[0], ball[1], 0.0]) if rot[0] >= 0 else s.heel[n]
+        t = piv + np.asarray(off, float) + Rf @ (ank - piv)
+        h = ap(about(J['hips'], rx(c['hipr']), (c['hip'][0], c['hip'][1], 0)), J['hip_' + n])
+        d = h - t
+        return t[2] + math.sqrt(max(L * L - d[0] ** 2 - d[1] ** 2, 0)) - h[2]
+
+    ankle = (-24, 46)   # pli de la cheville en degrés : flexion (pointe vers le tibia), extension
+
+    def leg(s, D, n, sx, off, rot, up=0.0, c0=None):
         """off : déplacement du pied au sol ; rot : (tangage +talon levé, roulis, lacet) en degrés ; up : genoux vers le haut (corps assis)."""
         k, J = s.k, s.k.j
         a, b, c, ball = J['hip_' + n], J['kn_' + n], J['an_' + n], J['ball_' + n]
         p = float(rot[0])
-        Rf = rx((0, 0, rot[2])) @ rx((0, rot[1], 0)) @ rx((p, 0, 0))
         gb = np.array([ball[0], ball[1], 0.0])
-        piv = gb if p >= 0 else s.heel[n]
-        F = np.eye(4)
-        F[:3, :3] = Rf
         base = rx((0, 0, rot[2]))
         ctr = np.array([c[0], c[1], 0.0])
-        pivot = ctr + base @ (piv - ctr) + np.asarray(off, float)
-        F[:3, 3] = pivot - Rf @ piv
-        tgt = ap(F, c)
-        fwd = rx((0, 0, rot[2] * 0.6)) @ np.array([sx * .10, -1.0, 0.15])
-        fwd = (D['hips'][:3, :3] @ fwd) * 0.5 + fwd * 0.5
+        fwd = rx((0, 0, rot[2] * 0.8)) @ np.array([0, -1.0, 0.15])   # le genou regarde au-dessus des orteils
+        fwd = (D['hips'][:3, :3] @ fwd) * 0.35 + fwd * 0.65
         if up:
             fwd = fwd + np.array([0, 0, up])
-        T, S, E = limb(D['hips'], a, b, c, tgt, fwd, 0.995, float(c['ease'][0]) if 'ease' in c else .06)
+        soft = float(c0['ease'][0]) if c0 and 'ease' in c0 else .025
+        lo, hi = (float(v) for v in (c0 or {}).get('cheville', s.ankle))
+        F = np.eye(4)
+        for i in range(5):
+            Rf = base @ rx((0, rot[1], 0)) @ rx((p, 0, 0))
+            piv = gb if p >= 0 else s.heel[n]
+            pivot = ctr + base @ (piv - ctr) + np.asarray(off, float)
+            F[:3, :3] = Rf
+            F[:3, 3] = pivot - Rf @ piv
+            T, S, E = limb(D['hips'], a, b, c, ap(F, c), fwd, 0.995, soft)
+            # Une cheville ne plie que dans ses limites : au-delà, c'est le talon qui se lève (ou la pointe qui remonte).
+            t = math.degrees(wrap(twist_of(S[:3, :3].T @ Rf, (1.0, 0, 0))))
+            e = min(max(t, lo), hi) - t
+            if abs(e) < .05 or i == 4:
+                break
+            p += e * .85
         D['thigh_' + n], D['shin_' + n] = T, S
         F[:3, 3] = E - Rf @ c
         D['foot_' + n] = F

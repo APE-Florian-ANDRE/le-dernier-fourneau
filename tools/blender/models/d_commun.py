@@ -272,6 +272,7 @@ class Corps(Human):
             s.pointes_l = [(*(s.C @ A(q)), .01) for q in ((0, .37, .08), (0, -.42, .08), (-.27, .34, .06), (.27, .34, .06), (-.24, -.22, .06), (.24, -.22, .06), (0, 0, .18))]
 
     def __call__(s, c):
+        c = s.settle(c)
         k, J, D = s.k, s.k.j, {}
         v = lambda n: float(np.atleast_1d(c.get(n, 0))[0])
         g = lambda n: c.get(n, (0, 0, 0))
@@ -318,7 +319,7 @@ class Corps(Human):
                         a, b = ((a + b) / 2, b) if manque() else (a, (a + b) / 2)
             s.ecart[n] = float(np.linalg.norm(ap(D['hand_' + n] @ wb.M, np.zeros(3)) - T[:3, 3])), fr
         for n, sx in (('l', 1), ('r', -1)):
-            s.leg(D, n, sx, g('foot_' + n), g('fr_' + n))
+            s.leg(D, n, sx, g('foot_' + n), g('fr_' + n), 0.0, c)
         for n, f in getattr(s, 'extra', {}).items():
             D[n] = f(D, c)
         return D
@@ -383,7 +384,7 @@ class Gestes(Moves):
         """Pas de côté sautillés : les pieds se rapprochent sans jamais se croiser."""
         kw = dict(bob=.010, roll=1.0, nod=1.0, sway=.0, twist=0, lean=5, arm=.006, drop=.050, **kw)
         for n, w in (('Side_L', 'l'), ('Side_R', 'r')):
-            out[n] = s.gait(v, T, .33, .055, True, pitch=(0, 16), width=1.9, way=w, **kw)
+            out[n] = s.gait(v, T * .8, .33, .055, True, pitch=(0, 16), width=1.9, way=w, **kw)
 
     def lache(s, f, d, a=.24, b=.40):
         """Mort : le bras sort de la sangle entre a et b, puis repose."""

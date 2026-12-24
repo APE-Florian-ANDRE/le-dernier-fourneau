@@ -196,12 +196,14 @@ def boots(S, g=1.0, top=.20, vox=.007, tri=1500, r=.0, seed=2, wrap=True):
     out, soles = [], []
     for n, sx in (('l', 1), ('r', -1)):
         an, ba, kn = J['an_' + n], J['ball_' + n], J['kn_' + n]
-        toe = ba + A([sx * .002 * H, -.028 * H, .004 * H])
+        toe = ba + A([sx * .002 * H, -.021 * H, .004 * H])
         so = Solid((an[0] - .13 * g - .03, toe[1] - .07 * g, -.02), (an[0] + .13 * g + .03, an[1] + .15 * g, top * H + .06), vox)
         T = an + (kn - an) * ((top * H - an[2]) / (kn[2] - an[2]))
         w = .036 * H * g + r
         so.chain([(an + A([0, .002, 0]), .031 * H * g + r), (an * .5 + T * .5 + A([0, .006 * H, 0]), w), (T, w * 1.08)], .02)
-        so.cone(an + A([0, .012 * H, -.018 * H]), ba + A([0, 0, .012 * H]), .029 * H * g + r, .029 * H * g + r, .025)
+        so.cone(an + A([0, .004 * H, -.018 * H]), ba + A([0, 0, .012 * H]), .029 * H * g + r, .029 * H * g + r, .025)
+        so.cone(an + A([0, -.012 * H, .004 * H]), an * .35 + ba * .65 + A([0, 0, .016 * H]), .026 * H * g + r, .025 * H * g + r, .03)   # cou-de-pied
+        so.ell(an + A([0, .010 * H, -.012 * H]), A([.026, .026, .034]) * H * g + r, .02)   # talon
         so.cone(ba + A([0, 0, .012 * H]), toe + A([0, 0, .009 * H]), .029 * H * g + r, .024 * H * g + r, .02, flat=((0, 0, 1), .85))
         so.cut((0, 0, .012), (0, 0, -1))
         so.cut((0, 0, top * H), (0, .12, 1), wob=lambda G: .012 * NZ(G, 18))
@@ -212,13 +214,13 @@ def boots(S, g=1.0, top=.20, vox=.007, tri=1500, r=.0, seed=2, wrap=True):
         geo.axisuv(ob, an, kn, .04 * H)
         out.append(ob)
         a = np.linspace(0, 2 * math.pi, 22, endpoint=False)
-        c0, c1 = (an[1] + .030 * H * g + r), toe[1] - .026 * H * g - r
+        c0, c1 = (an[1] + .034 * H * g + r), toe[1] - .024 * H * g - r
         yy = (c0 + c1) / 2 + np.cos(a) * (c0 - c1) / 2
         k = (yy - c1) / (c0 - c1)
         ww = (.036 - .010 * np.abs(k - .25) * 1.4 - .007 * np.sin(k * math.pi) ** 2 * (k > .4)) * H * g + r
         cx = ba[0] * (1 - k) + an[0] * k
         prof = np.sign(np.sin(a)) * np.abs(np.sin(a)) ** .7
-        P = np.stack([np.stack([cx + prof * ww * f, yy + np.cos(a) * dd, np.full_like(a, z)], -1) for f, dd, z in ((.94, -.003, .0), (1, 0, .004), (1.0, 0, .016), (.95, -.002, .022))])
+        P = np.stack([np.stack([cx + prof * ww * f, yy + np.cos(a) * dd, np.full_like(a, z)], -1) for f, dd, z in ((.90, -.004, .0), (.95, -.001, .004), (.95, -.001, .014), (.88, -.004, .020))])
         soles.append(geo.outward(geo.grid('semelle', P, True, cap=(True, True))))
     return out, soles
 

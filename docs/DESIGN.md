@@ -25,6 +25,10 @@ Au pied du col, le village de **Val-Tison** vit de la chaleur que la montagne lu
 | enclume | Porte-enclume | 150 | lourd, bloc de fonte au bout d'une chaîne | cercle rouge 3,2 m, 1,1 s |
 | sonneur | Vorgar, le Sonneur (chef) | 2800 | coiffé d'une cloche fêlée ; frappe directionnelle, coup circulaire 4 m (anneau rouge, 1,1 s), sonne pour appeler 4 Sourds à 66 % et 33 % (cloche à briser) ; phase 2 : charge en couloir ; phase 3 : la masse retombe après le cercle ; à découvert (+35 % de dégâts) après une parade, une cloche brisée ou un grand coup évité | barre de chef |
 
+Allure : un feu couve derrière chaque masque (`tools/blender/lib/sourd.py`), plus vif quand le coup s'arme, éteint à la mort (`LAMP` dans `src/foes/body.ts`). Chacun se reconnaît à sa silhouette : Rôdeur torse nu et décharné, long masque pâle fendu d'une braise ; Piocheur, la tête prise dans une lampe de mine ; Arbalétrier en long manteau clair, couvercle de creuset et gros œil de verre ; Porte-enclume, une enclume enchaînée sur la nuque ; Fouisseur nu, museau en étoile et plaques osseuses ; Vorgar, cloche fêlée d'où sort le feu, robe rouge.
+
+Squelette : pieds sous les hanches, genoux dans l'axe, cheville bornée (`Human.ankle`), bassin porté par la jambe d'appui (`Moves.gait`), semelles toujours au sol (`Human.settle`). `tests/squelette.test.ts` mesure ces règles sur les treize corps humains du jeu.
+
 Démarche : le pas joué suit la direction réelle du déplacement (Walk, Back, Side_L, Side_R ; choix dans `FoeBody.walk`, vitesses `clip*` dans `specs.ts`). Chute : `falls` (`specs.ts`) choisit Death, Death_B ou Death_C selon le côté et la force du coup ; Executed pour une mise à mort au contact, Entrance pour le chef et les élites. Vorgar n'a qu'une chute.
 
 ## Combat

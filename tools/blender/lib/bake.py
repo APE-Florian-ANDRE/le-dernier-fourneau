@@ -8,7 +8,7 @@ from . import nodes
 from .sdf import tris
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..', '..'))
-OUT = os.path.join(ROOT, 'public', 'models')
+OUT = os.environ.get('FOURNEAU_OUT') or os.path.join(ROOT, 'public', 'models')   # FOURNEAU_OUT : essais hors du jeu
 TMP = os.environ.get('FOURNEAU_TMP') or os.path.join('/tmp', 'fourneau_bake')
 FAST = '--fast' in sys.argv
 

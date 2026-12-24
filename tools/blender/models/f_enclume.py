@@ -1,7 +1,7 @@
-"""Le Porte-enclume : colosse ventru, petite tête en porte de four, spallières de tôle, bloc de fonte au bout d'une chaîne."""
+"""Le Porte-enclume : colosse ventru au torse brûlé, enclume enchaînée en joug sur la nuque, tête enfoncée derrière une porte de four ardente, bloc de fonte au bout d'une chaîne."""
 import math
 import numpy as np
-from lib import geo, mats, mats2, gear, body, rig
+from lib import geo, mats, mats2, gear, body, rig, sourd
 from lib.anim import Human
 from lib.bake import Kit, finish
 from lib.clips import Moves, write_all
@@ -22,10 +22,11 @@ def mask():
     so.box((0, -.090, -.005), (.080, .030, .100), .012, .006)
     so.box((0, -.118, -.005), (.060, .014, .078), .006, .002, op='sub')
     so.box((0, -.100, -.005), (.057, .014, .075), .006, .002)
+    so.box((0, -.128, .100), (.070, .030, .010), .006, .006, rot=geo.R('X', 16))   # auvent
     so.box((0, .10, -.02), (.16, .10, .20), .02, .01, op='sub')
     so.ell((0, .010, -.01), (.082, .088, .118), .004, op='sub')
     for i in range(3):
-        so.box((0, -.115, .034 - i * .036), (.044, .05, .0072), .003, .002, op='sub')
+        so.box((0, -.115, .034 - i * .036), (.046, .05, .0105), .003, .002, op='sub')
     for z in (.055, -.062):
         so.cone((.074, -.116, z - .016), (.074, -.116, z + .016), .0135, .0135, .003)
         so.box((.040, -.113, z), (.036, .007, .009), .003, .003)
@@ -53,7 +54,7 @@ def links(S):
 
 
 def skel():
-    S = rig.human(H=2.68, shoulder=1.40, hunch=.60, girth=1.44, stance=1.75, arm=1.10, headk=.86, neck=.55, leg=.96)
+    S = rig.human(H=2.68, shoulder=1.44, hunch=.50, girth=1.44, stance=1.20, arm=1.12, headk=.90, neck=.50, leg=.97)
     pts = links(S)
     for i in range(N):
         S.add(f'ch{i + 1}', None, pts[i], pts[i + 1], .03)
@@ -69,15 +70,16 @@ def build():
     masse = mats.iron('masse', (.115, .108, .104), rust=.55, wear=1.6, soot=.3, edge=.012, blood=.25)
     plaque = mats.iron('plaque', (.13, .12, .112), rust=.62, wear=1.2, soot=.45, edge=.006)
     chaine = mats.iron('chaine', (.17, .16, .15), rust=.5, wear=1.4, soot=.35, edge=.004, rough=.42)
-    cuir = mats.leather('tablier', (.045, .026, .017), wear=.7, soot=.5, mud=.7, edge=.008, burn=1.0, blood=.35)
+    cuir = mats.leather('tablier', (.095, .046, .026), wear=.7, soot=.4, mud=.7, edge=.008, burn=1.0, blood=.35)
     cuir2 = mats.leather('sangles', (.072, .038, .022), wear=.9, soot=.4, mud=.3, edge=.006)
     toile = mats.cloth('toile', (.080, .070, .060), weave=95, soot=.6, mud=.4, blood=.15)
     chausses = mats.cloth('chausses', (.048, .043, .040), weave=100, soot=.4, mud=1.0)
-    peau = mats2.skin('peau', (.33, .215, .165), age=.7, dirt=.8, red=.7, pallor=.35, scars=1.0)
+    peau = mats2.skin('peau', (.235, .140, .105), age=.9, dirt=.9, red=.9, pallor=.16, scars=1.0)
+    feu = sourd.lueur(scale=.6)
     bande = mats2.linen('bandes', (.25, .20, .14), soot=.7, blood=.4, band=.040)
 
-    sh = body.shirt(S, 1.10, .016, belly=.115, chest=1.06, to=.02, tri=2800, amp=.013, seed=21, vox=.013)
-    k.add(sh, toile, rig.UPPER, soft=.25, it=5)
+    sh = sourd.chair(S, 1.10, .012, belly=.135, chest=1.08, to=.02, tri=3200, vox=.013)
+    k.add(sh, peau, rig.UPPER, soft=.25, it=5, keep=True)
     k.add(body.trousers(S, 1.05, .022, tri=1500, amp=.013, seed=22, vox=.013), chausses, rig.LOWER)
     bt, so = body.boots(S, 1.20, top=.20, tri=850, vox=.010)
     for ob, s2, n in zip(bt, so, 'lr'):
@@ -95,12 +97,12 @@ def build():
         ar = so.mesh('bras')
         decimate(ar, 1000)
         geo.attr(ar, 'blush', np.clip(1 - np.linalg.norm(coords(ar) - b, axis=1) / .15, 0, 1))
-        k.add(ar, peau, ['clavicle_' + n, 'upperarm_' + n, 'forearm_' + n, 'hand_' + n], soft=.25, it=4)
+        k.add(ar, peau, ['chest', 'clavicle_' + n, 'upperarm_' + n, 'forearm_' + n, 'hand_' + n], soft=.25, it=4)
         k.add(body.fist(S, n, .024, 1.12, tri=900, thick=.003), bande, 'hand_' + n)
         k.add(gear.bracer(S, n, .34, .93, .088, .008, .012, 6, 14), plaque, 'forearm_' + n)
         for q in (.42, .84):
             k.add(gear.bracer(S, n, q - .05, q + .05, .094, .006, .0, 3, 14), chaine, 'forearm_' + n)
-        for i, (ob, rv) in enumerate(gear.pauldron(S, n, 4 if n == 'r' else 3, .118, 1.62 if n == 'r' else 1.42, thick=.010, spread=100, tilt=16)):
+        for i, (ob, rv) in enumerate(gear.pauldron(S, n, 3, .118, 1.50, thick=.014, spread=100, tilt=22) if n == 'l' else []):
             q = [(.75, .25), (.4, .6), (.1, .9), (0, 1)][i]
             for o in (ob, rv):
                 k.add(o, plaque, lambda P, q=q, n=n: {'clavicle_' + n: q[0] + 1e-5, 'upperarm_' + n: q[1]}, it=0)
@@ -108,8 +110,17 @@ def build():
     pan = body.skirt(S, zb + .03, .62, .275, .340, (-.27, .27), 26, 9, .012, .012, 4, .09, 3, sq=(1, 1.02), freq=6, c=(0, -.06))
     k.add(pan, cuir, body.skirt_bind(S, zb, 1.0), it=4)
     k.add(body.skirt(S, zb + .02, .78, .265, .30, (.26, .74), 20, 7, .010, .016, 5, .16, 8, sq=(1, .92), freq=7), cuir, body.skirt_bind(S, zb, .9), it=4)
-    bib = gear.bib(S, sh, zb - .02, J['chest'][2] + .15, .24, .15, .010, .011, 14, 12)
-    k.add(bib, cuir, ['hips', 'spine', 'chest'])
+    # enclume portée en joug sur la nuque, coussin de cuir, chaînes d'arrimage passant sous les bras
+    e0 = J['neck'] + A([.02, .235, .055])
+    Me = geo.M4(geo.R('Y', 5) @ geo.R('X', -14), e0, 1.18)
+    en = geo.xf(sourd.enclume(), Me)
+    k.add(en, masse, 'chest', den=1.1, keep=True)
+    k.add(geo.xf(geo.box('coussin', (0, 0, 0), (.30, .13, .055), .05, 3), geo.M4(geo.R('X', -14), e0 + A([0, -.035, -.150]))), cuir2, 'chest')
+    for x in (-.20, .17):
+        a_ = np.linspace(0, 2 * math.pi, 18)
+        Q = [(Me @ A([x, math.cos(t) * .115, .035 + math.sin(t) * .125, 1]))[:3] for t in a_]
+        cz, _ = geo.chain(Q, .072, .050, .0085, 7, 4)
+        k.add(cz, chaine, 'chest', it=0)
     b = gear.belt(S, sh, zb + .035, .085, .011, (0, .05, 0), off=.024)
     k.add(b[0], cuir2, 'hips'); k.add(b[1:], chaine, 'hips')
     # chaînes croisées sur le torse
@@ -129,6 +140,7 @@ def build():
     so.cone(c + A([0, .02, -.03]), J['neck'] + A([0, .0, -.02]), .095, .125, .05)
     co = so.mesh('cagoule'); decimate(co, 700)
     k.add(co, cuir2, gear.HOOD_BIND(S), it=3)
+    k.add(geo.xf(geo.box('foyer', (0, -.093, -.005), (.054, .004, .070), .002, 1), geo.M4(p=c, s=q)), feu, 'head', keep=True)
     m = geo.xf(mask(), geo.M4(p=c, s=q))
     k.add(m, fonte, 'head', den=1.4, keep=True)
     rays = [((c[0] + x * q, c[1] - .7, c[2] + z * q), (0, 1, 0)) for x in (-.076, .076) for z in (.088, .02, -.055, -.102)] + [((c[0] + x * q, c[1] - .7, c[2] + z * q), (0, 1, 0)) for x in (-.03, .03) for z in (.098, -.108)]
@@ -210,7 +222,7 @@ def clips(S):
     W = (A([-.58, -.26, c[2] - .52]), (-.10, -.75, -.65), (-.10, -.70, .70))
     L = (A([.52, -.36, c[2] - .42]), (-.30, -.80, .50), (.2, -.75, -.65))
     g0 = A([-.62, -.78, top])
-    m = Moves(P, W, L, H, feet=((.02, -.09, 0), (-.03, .08, 0)), crouch=.035, lean=11, rest={'bloc': g0, 'bd': (0, .0, -1), 'br': (0,)})
+    m = Moves(P, W, L, H, feet=((.02, -.09, 0), (-.03, .08, 0)), crouch=.026, lean=9, rest={'bloc': g0, 'bd': (0, .0, -1), 'br': (0,)})
     out = {'Idle': m.idle(3.8, 1.5, 9)}
     # Marche : le bloc traîne au sol, tiré à chaque pas.
     Ww = (A([-.60, .02, c[2] - .55]), (-.15, .45, -.88), (-.10, -.88, -.45))
@@ -233,7 +245,7 @@ def clips(S):
         return d, g, lp
     gait = lambda v, T, **kw: m.gait(v, T, W=Ww, **kw)
     run = dict(duty=.52, lift=.10, bob=.017, sway=.024, twist=12, lean=21, arm=.042, width=.9, roll=5, pitch=(-12, 40))
-    out['Walk'] = drag(gait(1.3, 1.36, duty=.64, lift=.075, bob=.012, sway=.028, twist=9, lean=13, arm=.030, width=1.0, roll=4.5, pitch=(-12, 30)), 1.36, A([-.74, .62, top - .01]), .07)
+    out['Walk'] = drag(gait(1.3, 1.36, duty=.64, lift=.075, bob=.012, sway=.028, twist=9, lean=11, arm=.030, width=1.0, roll=4.5, pitch=(-12, 30)), 1.36, A([-.74, .62, top - .01]), .07)
     out['Run'] = drag(gait(2.2, .98, **run), .98, A([-.76, .78, top + .02]), .09, .02)
     # À reculons et de côté : le bloc traîne toujours à l'opposé du déplacement.
     out['Back'] = drag(m.gait(1.0, 1.24, .66, .065, pitch=(-6, 24), sway=.020, twist=4, bob=.010, roll=3, nod=1.4, lean=9, arm=.012, way='b'), 1.24, A([-.66, -.98, top - .01]), .06, bd=(0, -.26, -1))

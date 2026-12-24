@@ -20,7 +20,7 @@ def step(u, v, T, duty, lift, strike=-16, push=38):
     if u < duty:
         k = u / duty
         y = S * (k - .5)
-        p = strike * (1 - sm(k / .18)) if k < .18 else push * sm((k - .62) / .38) if k > .62 else 0
+        p = strike * (1 - sm(k / .16)) if k < .16 else push * sm((k - .50) / .50) ** 1.35 if k > .50 else 0
         return A([0, y, 0.0]), p
     s = (u - duty) / (1 - duty)
     m = v * T * (1 - duty) * .7
@@ -36,7 +36,9 @@ def step(u, v, T, duty, lift, strike=-16, push=38):
 class Moves:
     """Réglages d'un personnage. W, S : poses de repos (p, direction, tranchant) dans le repère du buste au repos."""
     def __init__(s, poser, W, Sl, H=1.8, feet=((.03, -.10, 0), (-.03, .10, 0)), fyaw=(14, -22), crouch=.03, lean=6, heavy=1.0, headx=0, rest=None):
-        s.p, s.W, s.S, s.H, s.feet, s.fy, s.cr, s.lean, s.hv, s.hx = poser, W, Sl, H, feet, fyaw, crouch, lean, heavy, headx
+        s.p, s.W, s.S, s.H, s.cr, s.lean, s.hv, s.hx = poser, W, Sl, H, max(.0015, crouch - .010), lean, heavy, headx
+        # Appuis resserrés sous le bassin, pointes à peine ouvertes.
+        s.feet, s.fy = [(f[0] * .7, f[1] * .85, f[2]) for f in feet], [a * .7 for a in fyaw]
         s.rest = rest or {}
 
     def base(s):
@@ -61,43 +63,78 @@ class Moves:
             return s.p(c)
         return T, f, True
 
-    def gait(s, v, T, duty, lift, run=False, bob=.018, sway=.016, twist=7, lean=None, arm=.06, limp=0.0, width=.75, pitch=(-16, 38), W=None, Sl=None, drop=None, nod=2.0, roll=3.0, way='f', laps=1, over=None, ease=None):
+    def gait(s, v, T, duty, lift, run=False, bob=.018, sway=.016, twist=7, lean=None, arm=.06, limp=0.0, width=.80, pitch=(-16, 38), W=None, Sl=None, drop=None, nod=2.0, roll=3.0, way='f', laps=1, over=None, ease=None):
         """way : f avant, b arrière (marche avant lue à rebours), l / r pas chassés vers sa gauche / sa droite.
         laps : nombre de foulées du clip ; over(c, k) : geste du buste et des bras posé par-dessus, k de 0 à 1."""
         lean = s.lean if lean is None else lean
         side = {'l': 1, 'r': -1}.get(way, 0)
         W, Sl = W or s.W, Sl or s.S
+        J, H = s.p.k.j, s.H
+        x0 = J['an_l'][0]
+        # Demi-écart des pieds : sous les hanches en marche, assez large de côté pour ne jamais se croiser.
+        wd = min(v * T / 4 + .03 * H, .118 * H) if side else x0 * width
+        sway = min(sway, .45 * wd / H)
+        ease = .012 if ease is None and not run else ease
+        base_z = -(s.cr if drop is None else drop) * H * (.6 if run else 0)
+
+        def legs(ph, c):
+            for n, o, sx in (('l', 0.0, 1), ('r', .5, -1)):
+                d = duty - (limp if n == 'r' else -limp)
+                u = (ph + o) % 1
+                p, a = step(u, v, T, d, lift * (1 - limp * 2 * (n == 'r')), *pitch)
+                fly = math.sin(math.pi * (u - d) / (1 - d)) if u > d else 0
+                if side:
+                    p = A([-p[1] * side, s.feet[0 if n == 'l' else 1][1] * H * .30, p[2]])
+                c['foot_' + n] = p + A([sx * (wd - x0 + .010 * H * fly * (not side)), 0, 0])
+                c['fr_' + n] = A([a, 0, sx * 2], float)
+
+        def pelvis(ph, c):
+            a = ph * tau
+            mid = duty / 2 * tau  # milieu d'appui gauche
+            ph2 = 2 * (a - mid)
+            c['hip'] = A([sway * H * math.cos(a - mid), 0, base_z])
+            # Le bassin avance du côté de la jambe qui avance ; les épaules font l'inverse.
+            tw = 0 if side else -twist
+            c['hipr'] = A([lean * .45 + nod * .6 * math.sin(ph2), roll * math.cos(a - mid) * -1, tw * math.cos(a) + side * 12])
+            return a, mid, ph2, tw
+
+        # Marche : la jambe d'appui se tend et porte le bassin, qui passe par-dessus le pied comme un pendule renversé.
+        n_, zz = 72, None
+        if not run:
+            L = [np.linalg.norm(J['kn_l'] - J['hip_l']) + np.linalg.norm(J['an_l'] - J['kn_l'])][0]
+            zz = np.empty(n_)
+            for i in range(n_):
+                c = {}
+                legs(i / n_, c)
+                pelvis(i / n_, c)
+                zz[i] = min(s.p.reach(c, n, L * (.988 if c['foot_' + n][2] < .001 else .992)) for n in 'lr')
+            zz = np.minimum(zz, 0)
+            w = max(2, n_ // 18)
+            lo = np.min([np.roll(zz, k) for k in range(-w, w + 1)], 0)
+            zz = np.mean([np.roll(lo, k) for k in range(-w, w + 1)], 0) - max(0, s.cr - .02) * .35 * H
 
         def f(t):
-            ph = (1 - t / T) % 1 if way == 'b' else t / T
+            ph = (1 - t / T) % 1 if way == 'b' else t / T % 1
             c = s.base()
             if ease is not None:   # jambe d'appui presque tendue : le pied reste au sol
                 c['ease'] = A([ease])
             c['wp'], c['wq'] = A(W[0], float), m2q(basis(W[1], W[2]))
             c['sp'], c['sq'] = A(Sl[0], float), m2q(basis(Sl[1], Sl[2]))
-            for n, o, sx in (('l', 0.0, 1), ('r', .5, -1)):
-                d = duty - (limp if n == 'r' else -limp)
-                p, a = step((ph + o) % 1, v, T, d, lift * (1 - limp * 2 * (n == 'r')), *pitch)
-                if side:
-                    p = A([-p[1] * side, s.feet[0 if n == 'l' else 1][1] * s.H * .45, p[2]])
-                x0 = s.p.k.j['an_' + n][0]
-                c['foot_' + n] = p + A([-x0 * (1 - width), 0, 0])
-                c['fr_' + n] = A([a, 0, sx * (4 if run else 8)], float)
-            a = ph * tau
-            mid = duty / 2 * tau  # milieu d'appui gauche
-            ph2 = 2 * (a - mid)
-            up = math.cos(ph2)
-            z = -(s.cr if drop is None else drop) * s.H + bob * s.H * (up if not run else -up) - limp * .10 * s.H * max(0, math.cos(a - mid - math.pi))
-            c['hip'] = A([sway * s.H * math.cos(a - mid), 0, z])
-            # Le bassin avance du côté de la jambe qui avance ; les épaules font l'inverse.
-            tw = 0 if side else -twist
-            c['hipr'] = A([lean * .45 + nod * .6 * math.sin(ph2), roll * math.cos(a - mid) * -1, tw * math.cos(a) + side * 12])
+            c['marche'] = A([1.])
+            legs(ph, c)
+            a, mid, ph2, tw = pelvis(ph, c)
+            if run:
+                c['hip'][2] -= bob * H * math.cos(ph2)
+            else:
+                q = ph * n_
+                c['hip'][2] = zz[int(q) % n_] * (1 - q % 1) + zz[(int(q) + 1) % n_] * (q % 1)
+            c['hip'][2] -= limp * .10 * H * max(0, math.cos(a - mid - math.pi)) * bool(run)
             c['spine'] = A([lean * .35, roll * .7 * math.cos(a - mid), -tw * .8 * math.cos(a) - side * 6])
             c['chest'] = A([lean * .4 - nod * math.sin(ph2 - .4), roll * .5 * math.cos(a - mid - .3), -tw * 1.1 * math.cos(a - .15) - side * 6])
             c['head'] = A([s.hx - lean * .9 + nod * .8 * math.sin(ph2 - .8), -roll * .3 * math.cos(a - mid - .5), tw * .85 * math.cos(a - .1)])
             sw = math.cos(a - .25)
-            c['wp'] = c['wp'] + A([0, arm * s.H * -sw * 1.0, arm * .35 * s.H * abs(sw) + .012 * s.H * math.sin(ph2 - .9)])
-            c['sp'] = c['sp'] + A([0, arm * s.H * sw * 1.0, arm * .35 * s.H * abs(sw) + .012 * s.H * math.sin(ph2 - .9)])
+            c['wp'] = c['wp'] + A([0, arm * H * -sw * 1.0, arm * .35 * H * abs(sw) + .012 * H * math.sin(ph2 - .9)])
+            c['sp'] = c['sp'] + A([0, arm * H * sw * 1.0, arm * .35 * H * abs(sw) + .012 * H * math.sin(ph2 - .9)])
             if over:
                 over(c, t / T / laps)
             return s.p(c)
@@ -108,7 +145,7 @@ class Moves:
         kw = {'bob': .008, 'roll': 1.5, 'nod': 1.0, **kw}
         out['Back'] = s.gait(*back, .66, lift, pitch=(-6, 26), sway=.012, twist=4, way='b', **kw)
         for n, w in (('Side_L', 'l'), ('Side_R', 'r')):
-            out[n] = s.gait(*side, .64, lift, pitch=(0, 12), sway=.006, twist=0, width=1.25, way=w, **kw)
+            out[n] = s.gait(side[0], side[1] * .75, .64, lift, pitch=(0, 12), sway=.006, twist=0, way=w, **kw)
 
     def keyed(s, dur, ks, loop=False, noise=0.0):
         """ks : {canal: [(t01, valeur ou décalage)]}. Les canaux absolus (w, s) remplacent, les autres s'ajoutent au repos."""

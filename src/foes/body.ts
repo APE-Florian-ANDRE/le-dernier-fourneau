@@ -30,7 +30,7 @@ interface Skin { mat: THREE.MeshStandardMaterial; color: THREE.Color; intensity:
  */
 const VERT_HEAD = 'varying vec3 vBraise;\n#include <common>', VERT_BODY = '#include <begin_vertex>\nvBraise = position;';
 const FRAG_HEAD = /* glsl */`
-uniform vec4 uBraise; uniform float uFonte; varying vec3 vBraise;
+uniform vec4 uBraise; uniform float uFonte; uniform float uLueur; varying vec3 vBraise;
 float brH(vec3 p) { p = fract(p * 0.3183099 + 0.1) * 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
 float brN(vec3 x) {
   vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f); vec2 e = vec2(0.0, 1.0);
@@ -39,7 +39,10 @@ float brN(vec3 x) {
 }
 #include <common>`;
 const FRAG_BODY = /* glsl */`
-#include <emissivemap_fragment>
+// La carte ne porte que le feu derrière les masques ; la teinte des coups, elle, prend tout le corps.
+#ifdef USE_EMISSIVEMAP
+  totalEmissiveRadiance += texture2D(emissiveMap, vEmissiveMapUv).rgb * uLueur;
+#endif
 if (uBraise.y > 0.001) {
   float brY = clamp(vBraise.y / uBraise.w, 0.0, 1.0);
   float brF = brN(vBraise * 7.0) * 0.56 + brN(vBraise * 17.0 + 4.0) * 0.3 + brN(vBraise * 46.0) * 0.14;
@@ -57,11 +60,13 @@ if (uBraise.y > 0.001) {
   float brL = 0.62 + 0.38 * sin(uBraise.z * 3.1 + brF * 31.0 + vBraise.y * 9.0);
   totalEmissiveRadiance += uBraise.x * brL * (1.0 - 0.8 * brM) * (brE * mix(vec3(1.5, 0.12, 0.008), vec3(3.4, 0.85, 0.11), brE * brE) + brC * brA * vec3(1.5, 0.17, 0.012));
 }`;
-function smoulder(s: { uniforms: Record<string, THREE.IUniform>; vertexShader: string; fragmentShader: string }, fire: THREE.IUniform<THREE.Vector4>, metal: number): void {
-  s.uniforms.uBraise = fire; s.uniforms.uFonte = { value: metal };
+function smoulder(s: { uniforms: Record<string, THREE.IUniform>; vertexShader: string; fragmentShader: string }, fire: THREE.IUniform<THREE.Vector4>, metal: number, lamp: THREE.IUniform<number>): void {
+  s.uniforms.uBraise = fire; s.uniforms.uFonte = { value: metal }; s.uniforms.uLueur = lamp;
   s.vertexShader = s.vertexShader.replace('#include <common>', VERT_HEAD).replace('#include <begin_vertex>', VERT_BODY);
   s.fragmentShader = s.fragmentShader.replace('#include <common>', FRAG_HEAD).replace('#include <emissivemap_fragment>', FRAG_BODY);
 }
+/** Ardeur du feu derrière les masques : au repos, et coup armé. */
+const LAMP = { rest: 1.7, wind: 4.2 };
 const programKey = (): string => 'sourd_braise';
 
 export class FoeBody {
@@ -76,6 +81,8 @@ export class FoeBody {
   private glow = -1;
   /** Ardeur, part brûlée, temps, hauteur : lu par toutes les matières du corps. */
   private readonly fire: THREE.IUniform<THREE.Vector4> = { value: new THREE.Vector4(0, 0, 0, 1) };
+  /** Feu derrière le masque : couve, s’avive quand un coup s’arme, s’éteint avec le Sourd. */
+  private readonly lamp: THREE.IUniform<number> = { value: LAMP.rest };
   /** Braises de la hotte, propres à ce corps, et leur vigueur. */
   private coals: THREE.MeshStandardMaterial[] = [];
   private stoke = 1; private primed = false;
@@ -121,14 +128,16 @@ export class FoeBody {
   private own(m: THREE.Material): THREE.Material {
     const c = m.clone(), std = c as THREE.MeshStandardMaterial;
     if (std.isMeshStandardMaterial) {
+      if (std.emissiveMap) std.emissive.setRGB(0, 0, 0);
       this.skins.push({ mat: std, color: std.emissive.clone(), intensity: std.emissiveIntensity });
-      std.onBeforeCompile = (s) => smoulder(s, this.fire, this.kind === 'sonneur' ? 1 : 0);
+      std.onBeforeCompile = (s) => smoulder(s, this.fire, this.kind === 'sonneur' ? 1 : 0, this.lamp);
       std.customProgramCacheKey = programKey;
     }
     return c;
   }
 
   reset(): void {
+    this.lamp.value = LAMP.rest;
     this.ry = this.vy = this.rx = this.rz = this.vx = this.vz = this.wind = this.hit = this.side = this.rise = 0;
     this.sway = this.fall = this.flash = this.sink = this.lift = this.spin = this.lean = this.pending = this.heat = 0;
     this.veer = this.veerTo = this.entered = this.turn = this.turned = 0; this.step = 'Walk';
@@ -270,6 +279,8 @@ export class FoeBody {
     }
     this.flash = Math.max(0, this.flash - dt * 9);
     this.smoulder(dt, time, burning);
+    const lit = dead ? 0 : (LAMP.rest + (LAMP.wind - LAMP.rest) * this.wind) * (1 + 0.12 * Math.sin(time * 5.3 + pos.x * 3) * Math.sin(time * 2.1 + pos.z));
+    this.lamp.value = damp(this.lamp.value, lit, dead ? 1.6 : 9, dt);
     // Le coup reçu prime : son éclair pâle se lit aussi sur un corps en feu.
     if (this.flash > 0) this.setGlow(this.flash * 0.22, PALE);
     else if (burning) this.setGlow(0.65 + 0.35 * Math.sin(time * 21 + pos.x), HOT);

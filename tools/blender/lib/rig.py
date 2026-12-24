@@ -150,10 +150,11 @@ def human(H=1.8, shoulder=1.0, arm=1.0, leg=1.0, hunch=0.0, stance=1.0, girth=1.
         gp = J['grip_' + n]
         s.add('weapon_' + n, 'hand_' + n, gp, gp + np.array([0, -.1, 0]), .02 * H, rot=basis((0, -1, 0), f))
         hp = p(sx * .050 * (0.6 + 0.4 * g), .004, .515)
-        an = np.array([sx * .062 * stance * H, .012 * H, .046 * H])
-        kn = hp * .47 + an * .53 + np.array([sx * .004 * H, -.012 * H, 0])
+        # Jambes d'aplomb : chevilles sous les hanches, genoux dans l'axe, pieds presque parallèles.
+        an = np.array([hp[0] * (.88 + .30 * (stance - 1)), .012 * H, .046 * H])
+        kn = hp * .47 + an * .53 + np.array([-sx * .001 * H, -.012 * H, 0])
         kn[2] = lz(.283)
-        ball = np.array([an[0] * 1.10, -.078 * H, .014 * H])
+        ball = np.array([an[0] + sx * .007 * H, -.068 * H, .014 * H])
         J['hip_' + n], J['kn_' + n], J['an_' + n], J['ball_' + n] = hp, kn, an, ball
         s.add('thigh_' + n, 'hips', hp, kn, .050 * H * g)
         s.add('shin_' + n, 'thigh_' + n, kn, an, .034 * H * g)

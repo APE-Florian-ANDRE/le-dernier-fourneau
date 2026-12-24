@@ -12,8 +12,8 @@ import { heightAt, local, PORCH, snowAt, stairwell } from '../src/world/village/
 import { modelSize, realModels } from './modeles';
 
 const LENGTH: Record<'d_oric' | 'd_brenna', Record<string, number>> = {
-  d_oric: { Idle: 3.2, Walk: .6, Back: .567, Side_L: .433, Side_R: .433, Run: .533, Swing_Left: .867, Swing_Right: .867, Swing_Down: .867, Swing_Up: .867, Thrust: .7, Guard_Left: 1.8, Guard_Right: 1.8, Guard_Up: 1.8, Guard_Down: 1.8, Parry: .333, Shove: .367, Stagger: 1, Dodge: .367, Bow_Draw: .733, Bow_Release: .3, Skill: .9, Salute: 1.7, Victory: 2.6, Defeat: 2.4, Death: 2 },
-  d_brenna: { Idle: 2.8, Walk: .567, Back: .533, Side_L: .433, Side_R: .433, Run: .5, Swing_Left: .533, Swing_Right: .533, Swing_Down: .533, Swing_Up: .533, Thrust: .5, Guard_Left: 1.8, Guard_Right: 1.8, Guard_Up: 1.8, Guard_Down: 1.8, Parry: .333, Shove: .367, Stagger: 1, Dodge: .367, Bow_Draw: .733, Bow_Release: .3, Skill: .9, Salute: 1.7, Victory: 2.6, Defeat: 2.4, Death: 1.7 },
+  d_oric: { Idle: 3.2, Walk: .6, Back: .567, Side_L: .367, Side_R: .367, Run: .533, Swing_Left: .867, Swing_Right: .867, Swing_Down: .867, Swing_Up: .867, Thrust: .7, Guard_Left: 1.8, Guard_Right: 1.8, Guard_Up: 1.8, Guard_Down: 1.8, Parry: .333, Shove: .367, Stagger: 1, Dodge: .367, Bow_Draw: .733, Bow_Release: .3, Skill: .9, Salute: 1.7, Victory: 2.6, Defeat: 2.4, Death: 2 },
+  d_brenna: { Idle: 2.8, Walk: .567, Back: .533, Side_L: .333, Side_R: .333, Run: .5, Swing_Left: .533, Swing_Right: .533, Swing_Down: .533, Swing_Up: .533, Thrust: .5, Guard_Left: 1.8, Guard_Right: 1.8, Guard_Up: 1.8, Guard_Down: 1.8, Parry: .333, Shove: .367, Stagger: 1, Dodge: .367, Bow_Draw: .733, Bow_Release: .3, Skill: .9, Salute: 1.7, Victory: 2.6, Defeat: 2.4, Death: 1.7 },
 };
 const assets = new AssetLibrary();
 beforeAll(async () => { await realModels({ assets } as unknown as Ctx, ['d_brenna', 'd_oric', 'd_sifa', 'w_epee', 'w_bouclier', 'w_marteau', 'w_dague', 'w_arc', 'w_fleche'] satisfies ModelId[]); });

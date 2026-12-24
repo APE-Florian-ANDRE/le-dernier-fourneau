@@ -1,7 +1,7 @@
-"""Le Fouisseur : bête de galerie aveugle, garrot massif, griffes en pelle, œillères de fonte rivées, harnais de trait."""
+"""Le Fouisseur : bête de galerie aveugle et presque nue, peau plissée, museau en étoile, griffes en pelle, échine cuirassée de plaques osseuses, œillères de fonte rivées, gorge ardente."""
 import math
 import numpy as np
-from lib import geo, mats, mats2, gear, body, rig
+from lib import geo, mats, mats2, gear, body, rig, sourd
 from lib.anim import Channels
 from lib.bake import Kit, finish
 from lib.clips import step, write_all
@@ -64,7 +64,7 @@ def flesh(S):
         so.chain([(a['sc'] * .8 + A([0, -.03, .10]), .13), (a['sh'], .135), (a['el'], .088)], .06)
         so.chain([(a['el'] + A([0, .02, .01]), .085), (a['el'] * .55 + a['wr'] * .45 + A([sx * .012, 0, 0]), .078), (a['wr'], .058)], .04)
         so.chain([(a['wr'], .060), (a['ba'] + A([0, -.01, .025]), .062)], .03, flat=((0, 0, 1), .8))
-        so.chain([(h['hp'], .150), (h['kn'] * .6 + h['hp'] * .4, .120), (h['kn'], .080)], .06)
+        so.chain([(h['hp'], .135), (h['kn'] * .6 + h['hp'] * .4, .102), (h['kn'], .068)], .06)
         so.chain([(h['kn'], .078), (h['kn'] * .5 + h['hk'] * .5 + A([0, .015, 0]), .056), (h['hk'], .037)], .03)
         so.chain([(h['hk'], .038), (h['ba'] + A([0, 0, .012]), .038), (h['ti'] + A([0, .01, .012]), .034)], .025)
         for i in range(4):
@@ -102,8 +102,12 @@ BODY = ['hips', 'spine', 'chest', 'neck', 'head', 'tail1', 'tail2']
 def build():
     S = skel()
     j = S.j
-    k = Kit('f_fouisseur', 1024, S, 16000)
-    poil = mats2.fur('pelage', (.070, .054, .042), (.27, .165, .135), mange=.75, mud=.7)
+    k = Kit('f_fouisseur', 1024, S, 17500)
+    poil = mats2.fur('pelage', (.060, .046, .036), (.255, .148, .115), mange=2.1, mud=.6)
+    crin = mats2.fur('crin', (.060, .046, .036), mange=0, mud=.2)
+    os_ = mats2.wax('os', (.40, .33, .24), soot=.75)
+    feu = sourd.lueur(scale=.8)
+    etoile = mats2.skin('etoile', (.52, .20, .17), age=.5, dirt=.2, red=1.0)
     corne = mats2.horn('corne', (.21, .155, .105), soot=.35, mud=.5)
     dent = mats2.horn('dent', (.42, .34, .22), soot=.35, mud=0)
     gueule = mats2.skin('gueule', (.30, .10, .085), age=.7, dirt=.35, red=1.0, blood=.25)
@@ -142,12 +146,37 @@ def build():
             x = sx * (.022 + .012 * min(i, 2))
             k.add(claw((x, y, .478 - .010 * (i == 0) - (i > 1) * .004 + i * .004), (sx * .10, -.15, -1), L, .0075, up=(0, 1, 0), curl=.2), dent, 'head')
             k.add(claw((x * .82, y + .022, .446 + i * .008), (sx * .1, -.1, 1), L * .9, .0070, up=(0, 1, 0), curl=.2), dent, 'jaw')
+    # museau en étoile : couronne de tentacules charnus autour des naseaux
+    T_ = []
+    for i in range(14):
+        a = (i + .5) / 14 * 2 * math.pi
+        d = A([math.sin(a), 0, math.cos(a)])
+        L = .062 + .018 * math.sin(i * 2.4) + .016 * abs(math.sin(a))
+        p = A([0, -1.018, .487]) + d * .026
+        T_.append(geo.sweep('tentacule', geo.smooth_path([p + A([0, .020, 0]), p + d * L * .5 + A([0, -.026, 0]), p + d * L + A([0, -.020 + .012 * (i % 2), 0])], 6), [.0105, .0115, .0105, .0095, .0075, .003], 6))
+    k.add(geo.join(T_, 'etoile'), etoile, 'head', keep=True)
+    # gorge ardente, visible quand la gueule s'ouvre
+    k.add(geo.sweep('gorge', [(0, -.60, .520), (0, -.72, .498), (0, -.82, .474)], [.050, .046, .026], 10, (1.0, .55), up=(0, 0, 1)), feu, 'head', keep=True)
+    # plaques osseuses imbriquées sur l'échine
+    for i, y in enumerate(np.linspace(-.27, .46, 9)):
+        w = (.105, .140, .160, .160, .145, .125, .105, .085, .065)[i]
+        rows = []
+        for q, (l_, up_) in enumerate(((-.055, .004), (0, .020), (.055, .040), (.100, .064))):
+            row = []
+            for an in np.linspace(-1, 1, 11):
+                an_ = an * w / .24 * 57 * (1 - .22 * q / 3)
+                d = A([math.sin(math.radians(an_)), 0, math.cos(math.radians(an_))])
+                o = A([0, y + l_ + .020 * an * an, .62])
+                h = body.onto(t, o + d * .6, -d, .006)
+                row.append((h[0] if h else o + d * .25) + d * up_ * (1.15 - .5 * abs(an)))
+            rows.append(row)
+        k.add(geo.outward(geo.grid('plaque', A(rows), thick=.016)), os_, ['hips', 'spine', 'chest', 'neck'], it=2, keep=True)
     # griffes
     for n, sx in (('l', 1), ('r', -1)):
         a, h = j['A' + n], j['P' + n]
         for i in range(4):
             x = (i - 1.5) * .034
-            L = (.150, .185, .190, .150)[i if sx > 0 else 3 - i]
+            L = (.165, .215, .225, .175)[i if sx > 0 else 3 - i]
             k.add(claw(a['ti'] + A([x * 1.2, .010, .024]), (x * 2.4 + sx * .05, -1, -.02), L, .0165, curl=.30), corne, 'paw_' + n, den=1.2)
             k.add(claw(h['ti'] + A([x * .72, -.006, .014]), (x * 1.5, -1, .02), .060, .0095, curl=.35), corne, 'toe_' + n)
         k.add(claw(a['wr'] + A([-sx * .050, -.03, -.01]), (-sx * .3, -1, -.45), .085, .012, curl=.3), corne, 'paw_' + n)
@@ -175,7 +204,7 @@ def build():
     # tôle soudée en arête, chaîne de naseau
     k.add(geo.box('arete', (0, -.70, .742), (.007, .105, .014), .003, 1, rot=geo.R('X', 16)), fonte, 'head')
     # harnais : collier, sangle ventrale, dossière, anneaux et bout de chaîne
-    for c, ax, w, bd in ((j['neck'] + A([0, -.085, .0]), (0, 1, .42), .070, ['neck', 'chest']), (j['spine'] + A([0, -.10, .0]), (0, 1, 0), .060, ['spine', 'chest'])):
+    for c, ax, w, bd in ((j['spine'] + A([0, -.10, .0]), (0, 1, 0), .060, ['spine', 'chest']),):
         st = body.wrap_strap(ob, c, ax, 0, 1, w, .010, (0, 0, 0), 36, .004)
         k.add(st, cuir, bd, it=3)
         ts = body.bvh(st)
@@ -184,22 +213,15 @@ def build():
             h = body.onto(ts, c + d * .6, -d)
             if h:
                 k.add(geo.rivet(h[0], h[1], .013, k=7), fonte, bd[0] if w > .07 else 'spine')
-    P = []
-    for y in np.linspace(-.33, .03, 12):
-        h = body.onto(t, (.0, y, 1.4), (0, 0, -1), .010)
-        P.append(h[0])
-    k.add(geo.strap('dossiere', P, .055, .009, (0, 0, 1)), cuir, ['spine', 'chest'], it=3)
-    rp = P[5] + A([0, 0, .022])
-    k.add(geo.sweep('anneau', [rp + A([math.cos(a) * .040, 0, math.sin(a) * .040 + .022]) for a in np.linspace(0, 6.283, 14, endpoint=False)], .008, 6, up=(0, 1, 0), closed=True), fonte, 'chest')
     hs = body.onto(t, (.6, .06, .62), (-1, 0, 0), .016)[0]
     ch, _ = geo.chain([hs + A([0, 0, .02]), hs + A([.012, .02, -.10]), hs + A([.004, .06, -.22])], .058, .040, .0065, 7, 4)
     k.add(ch, fonte, 'spine')
     # crins : mèches raides du garrot à la croupe
     rg = np.random.default_rng(4)
     T = []
-    for i in range(120):
+    for i in range(110):
         y = rg.uniform(-.52, .50)
-        an = rg.normal(0, 26 if y < 0 else 15)
+        an = rg.choice((-1, 1)) * rg.uniform(30, 58 if y < 0 else 44)
         d = A([math.sin(math.radians(an)), 0, math.cos(math.radians(an))])
         h = body.onto(t, A([0, y, .62]) + d * .6, -d, -.008)
         if not h:
@@ -209,7 +231,7 @@ def build():
         p = [h[0], h[0] + dr * L * .5 + h[1] * L * .10, h[0] + dr * L - A([0, 0, L * .10])]
         T.append(geo.sweep('crin', p, [.0115, .008, .0006], 4, (1, .45), cap=(False, False)))
     cr = geo.join(T, 'crins')
-    k.add(cr, poil, ['hips', 'spine', 'chest', 'neck', 'scapula_l', 'scapula_r'], it=0, keep=True)
+    k.add(cr, crin, ['hips', 'spine', 'chest', 'neck', 'scapula_l', 'scapula_r'], it=0, keep=True)
     finish(k, lambda arm: write_all(arm, S, clips(S)))
 
 
@@ -347,7 +369,7 @@ def clips(S):
         return T * laps, f, False
     out = {'Idle': cyc(3.0, idle)}
     out['Walk'] = gait(1.8, .60, .60, (0, .75, .5, .25), .085, 0, .010, -.025, 9)
-    run = (5.0, .40, .27, (0, .50, .90, .40), .14, 1.2, .035, -.045, 4)
+    run = (5.0, .40, .27, (0, .50, .90, .40), .14, 1.2, .026, -.008, 4)
     out['Run'] = gait(*run)
     out['Back'] = gait(1.5, .54, .62, (0, .75, .5, .25), .070, 0, .008, -.030, 2, way='b')
     out['Side_L'] = gait(1.4, .42, .62, (0, .5, .5, 0), .065, 0, .007, -.030, 6, way='l')

@@ -1,7 +1,7 @@
-"""L'Arbalétrier : haut et sec, long manteau, col relevé, couvercle de creuset en guise de chapeau, arbalète à cric."""
+"""L'Arbalétrier : échassier sec en longue toile cirée claire, couvercle de creuset rabattu sur un masque de tôle à gros œil de verre ardent, gerbe de traits dans le dos."""
 import math
 import numpy as np
-from lib import geo, mats, mats2, mats3, gear, body, rig
+from lib import geo, mats, mats2, mats3, gear, body, rig, sourd
 from lib.anim import Human
 from lib.bake import Kit, finish
 from lib.clips import Moves, write_all
@@ -14,20 +14,21 @@ UP = 30.5  # angle entre les phalanges de la main droite et le dessus de l'arbal
 
 
 def mask():
-    """Plaque lisse, une seule lunette boulonnée devant l'œil droit, grille d'évent sur la bouche."""
-    so = Solid((-.13, -.19, -.19), (.13, .15, .17), .004)
-    so.ell((0, 0, 0), (.080, .102, .130), 0)
-    so.box((0, -.085, -.085), (.040, .034, .038), .014, .018)
-    so.cone((-.034, -.075, .020), (-.034, -.112, .020), .031, .029, .008)
-    so.box((.036, -.094, .022), (.026, .010, .016), .004, .006, rot=geo.R('Z', 18))
-    so.box((0, .085, 0), (.14, .10, .20), .02, .01, op='sub')
-    so.ell((0, .012, -.01), (.072, .094, .126), .004, op='sub')
-    so.cone((-.034, -.05, .020), (-.034, -.14, .020), .017, .020, .002, op='sub')
-    for i in range(5):
-        so.box((0, -.115, -.062 - i * .012), (.027, .03, .0030), .001, .001, op='sub')
+    """Tôle lisse sans bouche : un seul œil énorme, tube de visée vissé, fente d'aération sous le menton."""
+    so = Solid((-.13, -.21, -.20), (.13, .15, .17), .004)
+    so.ell((0, 0, 0), (.080, .100, .128), 0)
+    so.cone((-.022, -.060, .012), (-.022, -.128, .012), .046, .043, .008)
+    so.cone((-.022, -.120, .012), (-.022, -.140, .012), .049, .049, .003)
+    so.cone((0, -.075, -.075), (0, -.080, -.135), .040, .024, .03)
+    so.box((.052, -.082, .012), (.022, .012, .006), .003, .006, rot=geo.R('Z', 28))
+    so.box((0, .078, 0), (.14, .10, .20), .02, .01, op='sub')
+    so.ell((0, .012, -.01), (.072, .092, .122), .004, op='sub')
+    so.cone((-.022, -.03, .012), (-.022, -.20, .012), .034, .036, .002, op='sub')
+    for i in range(4):
+        so.box((.004, -.115, -.078 - i * .013), (.022 - i * .003, .03, .0030), .001, .001, op='sub')
     ob = so.mesh('masque')
     push(ob, lambda P, N: .0011 * body.NZ(P, 24, 2))
-    return decimate(ob, 1700)
+    return decimate(ob, 1800)
 
 
 def crossbow():
@@ -58,7 +59,7 @@ def crossbow():
 
 
 def skel():
-    S = rig.human(H=1.90, shoulder=.98, hunch=.30, girth=.90, stance=1.1, leg=1.04)
+    S = rig.human(H=1.96, shoulder=.94, hunch=.30, girth=.82, stance=1.0, leg=1.05, neck=1.15)
     J = S.j
     Rw = S.b['weapon_r'].M @ geo.M4(geo.R('X', -90)) @ geo.M4(geo.R('Z', UP))
     nut = (Rw @ A([.03, 0, .062, 1]))[:3]
@@ -74,25 +75,27 @@ def build():
     k = Kit('f_arbaletrier', 1024, S, 17000)
     fonte = mats.iron('fonte', (.14, .135, .13), rust=.35, wear=1.1, soot=.4, edge=.004, rough=.45)
     plaque = mats.iron('plaque', (.12, .112, .105), rust=.6, wear=1.2, soot=.4, edge=.003)
-    manteau = mats.cloth('manteau', (.052, .056, .058), weave=130, twill=True, soot=.45, mud=.9, var=.5)
-    doubl = mats.cloth('toile', (.095, .080, .062), weave=120, soot=.5, mud=.5)
-    cuir = mats.leather('cuir', (.070, .037, .021), wear=.8, soot=.45, mud=.3, edge=.005)
+    manteau = mats.cloth('manteau', (.180, .165, .125), weave=130, twill=True, soot=.35, mud=1.0, var=.55)
+    doubl = mats.cloth('toile', (.060, .050, .042), weave=120, soot=.5, mud=.5)
+    cuir = mats.leather('cuir', (.052, .029, .018), wear=.8, soot=.45, mud=.3, edge=.005)
     bottes = mats.leather('bottes', (.040, .027, .020), wear=.8, soot=.4, mud=1.0, edge=.005)
     bois = mats.wood('fut', (.12, .062, .030), soot=.4, wear=1.0, edge=.004)
     plume = mats2.feather('plume', (.32, .29, .25))
     corde = mats2.rope('corde', (.26, .21, .14), turns=60)
+    pale = mats.iron('tole', (.30, .29, .27), rust=.30, wear=1.0, soot=.40, edge=.004, rough=.42)
+    feu = sourd.lueur(hot=(1.0, .50, .10), scale=.7)
 
     sh = body.shirt(S, .98, .020, to=.93, tri=2700, amp=.008, seed=11)
     k.add(sh, manteau, rig.UPPER, soft=.2, it=4)
     k.add(body.trousers(S, .95, .012, tri=1200, seed=5), doubl, rig.LOWER)
-    bt, so = body.boots(S, .98, top=.24, tri=800)
+    bt, so = body.boots(S, .92, top=.25, tri=800)
     for ob, s2, n in zip(bt, so, 'lr'):
         k.add(ob, bottes, ['shin_' + n, 'foot_' + n, 'toe_' + n], soft=.5)
         k.add(s2, bottes, ['foot_' + n, 'toe_' + n], it=2)
     zb = J['hips'][2] + .055 * S.H
     # manteau fendu devant et derrière, ourlet usé
     for a0, a1, sd in ((.025, .49, 3), (.51, .975, 9)):
-        pan = body.skirt(S, zb + .02, .36, .168, .275, (a0, a1), 32, 11, .008, .020, 7, .09, sd, sq=(1, .86), flare=1.15, freq=10)
+        pan = body.skirt(S, zb + .02, .27, .150, .262, (a0, a1), 34, 13, .008, .022, 7, .12, sd, sq=(1, .86), flare=1.15, freq=10)
         k.add(pan, manteau, body.skirt_bind(S, zb, 1.05), it=4)
     b = gear.belt(S, sh, zb + .01, .048, .007, (0, .02, 0), off=.012)
     k.add(b[0], cuir, 'hips'); k.add(b[1:], plaque, 'hips')
@@ -120,31 +123,32 @@ def build():
         k.add(body.fist(S, n, .0205, 1.02, tri=950, thick=.0022, cuff=.008), cuir, 'hand_' + n)
         k.add(gear.bracer(S, n, .40, 1.0, .046, .004, .006, 5, 14), cuir, 'forearm_' + n)
     # tête : cagoule, masque, couvercle de creuset
-    hd = gear.hood(S, True, .003, .02, tri=900, shoulders=0, open_=1.16)
+    hd = gear.hood(S, True, .001, .02, tri=900, shoulders=0, open_=1.16)
     k.add(hd, doubl, gear.HOOD_BIND(S), it=4)
     m = gear.head_piece(S, mask())
-    k.add(m, fonte, 'head', den=1.5, keep=True)
-    lens = gear.head_piece(S, geo.xf(geo.lathe('lunette', [(.019, -.004), (.019, .004), (.012, .009), (.0004, .010)], 16), geo.look((-.034, -.098, .020), (0, -1, 0))))
-    k.add(lens, plaque, 'head')
+    k.add(m, pale, 'head', den=1.5, keep=True)
+    lens = gear.head_piece(S, geo.xf(geo.lathe('lunette', [(.036, -.004), (.034, .006), (.022, .014), (.0004, .018)], 20), geo.look((-.022, -.112, .012), (0, -1, 0))))
+    k.add(lens, feu, 'head', keep=True)
+    k.add(sourd.braise(S, (.060, .070, .100), at=(0, -.004, -.010)), feu, 'head', keep=True)
     k.add(body.studs(m, gear.head_rays(S, [(.058, None, .062), (-.058, None, .062), (.058, None, -.055), (-.058, None, -.055), (.016, None, .022), (.056, None, .022), (.0, None, .088)]), .0062, 6), plaque, 'head')
-    k.add(body.studs(m, gear.head_rays(S, [(-.034 + .025 * math.cos(a), None, .020 + .025 * math.sin(a)) for a in np.linspace(0, 6.28, 6, endpoint=False)]), .0036, 5), plaque, 'head')
+    k.add(body.studs(m, gear.head_rays(S, [(-.022 + .044 * math.cos(a), None, .012 + .044 * math.sin(a)) for a in np.linspace(0, 6.28, 8, endpoint=False)]), .0048, 5), plaque, 'head')
     w = lambda P: P + np.stack([0 * P[..., 0], 0 * P[..., 0], .010 * body.NZ(P.astype(np.float32), 9, 2)], -1)
     hat = geo.lathe('couvercle', [(.075, .070), (.150, .066), (.208, .046), (.216, .044), (.217, .052), (.208, .058), (.150, .080), (.096, .092), (.084, .100), (.080, .130), (.066, .140), (.020, .143), (.018, .160), (.034, .166), (.034, .176), (.012, .182), (.0005, .183)], 32, wob=w)
-    k.add(gear.head_piece(S, geo.xf(hat, geo.M4(geo.R('X', 7), (0, .004, .008)))), fonte, 'head', den=1.1, keep=True)
+    k.add(gear.head_piece(S, geo.xf(hat, geo.M4(geo.R('X', 1) @ geo.R('Y', -9), (0, .016, .030)) @ np.diag([1.12, 1.12, 1.0, 1.0]))), fonte, 'head', den=1.1, keep=True)
     hb = body.bvh(k.obs[-1])
     c = gear.hc(S)[0]
     rv = [body.onto(hb, c + A([math.sin(a) * .185, -math.cos(a) * .185, .5]), (0, 0, -1)) for a in np.linspace(0, 6.28, 12, endpoint=False)]
     k.add(geo.rivets([q[0] for q in rv if q], [q[1] for q in rv if q], .0085, 6), plaque, 'head')
     # carquois au creux des reins, traits empennés
-    Q = geo.look(J['chest'] + A([-.04, .205, .02]), (-.42, .10, .90), (0, 1, 0))
+    Q = geo.look(J['chest'] + A([-.02, .195, .05]), (-.50, .12, .86), (0, 1, 0))
     a = np.linspace(0, 2 * math.pi, 18, endpoint=False)
     sq = lambda v: np.sign(v) * np.abs(v) ** .6
     qv = geo.outward(geo.grid('carquois', A([np.stack([sq(np.cos(a)) * .045 * s, sq(np.sin(a)) * .075 * s, 0 * a + z], 1) for z, s in ((-.20, .86), (-.19, .95), (.10, 1.0), (.13, 1.06), (.14, 1.06))]), True, cap=(True, True)))
     k.add(geo.xf(qv, Q), cuir, ['chest', 'spine'], it=2)
-    for i in range(7):
-        x, y = (-.018 + .036 * (i % 2)), -.055 + .018 * i
-        o = [geo.sweep('fut', [(x, y, .10), (x * 1.3, y * 1.05, .23 + .012 * (i % 3))], .0048, 6)]
-        o += [geo.xf(geo.plate('penne', [(0, 0), (.015, .008), (.015, .05), (0, .06)], .0012), geo.M4(geo.R('Z', a + i * 40), (x * 1.25, y * 1.04, .165 + .012 * (i % 3)))) for a in (0, 120, 240)]
+    for i in range(9):
+        x, y = (-.020 + .040 * (i % 2)), -.058 + .0145 * i
+        o = [geo.sweep('fut', [(x, y, .10), (x * 2.2, y * 2.3, .34 + .022 * (i % 3))], .0048, 6)]
+        o += [geo.xf(geo.plate('penne', [(0, 0), (.022, .010), (.022, .06), (0, .075)], .0012), geo.M4(geo.R('Z', a + i * 40), (x * 2.0, y * 2.05, .275 + .022 * (i % 3)))) for a in (0, 120, 240)]
         k.add(geo.xf(o[0], Q), bois, 'chest')
         k.add([geo.xf(q, Q) for q in o[1:]], plume, 'chest')
     k.add(body.wrap_strap(sh, J['chest'] + A([0, .02, .03]), (-.62, .05, .78), 0, 1, .034, .006, (0, 0, 0), 32, .012), cuir, ['spine', 'chest', 'clavicle_r'], it=3)
@@ -176,7 +180,7 @@ def clips(S):
     c = J['chest']
     W = (A([-.10, -.30, c[2] - .13]), (.52, -.80, -.12), (.42, .12, .90))
     L = (A([.28, -.25, c[2] - .15]), (0, -1, .1), (.3, -.2, -1))
-    m = Moves(P, W, L, H, feet=((.02, -.12, 0), (-.03, .11, 0)), crouch=.025, lean=7)
+    m = Moves(P, W, L, H, feet=((.02, -.12, 0), (-.03, .11, 0)), crouch=.016, lean=5)
     out = {'Idle': m.idle(3.4, .9, 12)}
     out['Walk'] = m.gait(1.5, 1.0, .63, .075, bob=.010, sway=.010, twist=7, lean=6, arm=.010, roll=2.0, nod=1.2, pitch=(-13, 32))
     m.around(out, (1.2, .98), (.9, .72), lean=5, arm=.006)
