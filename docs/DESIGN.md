@@ -126,6 +126,9 @@ Portraits : `tools/blender/ecrans/rendus.py`, six rendus depuis les modèles du 
 ### Musique du village (`src/audio/music/theme.ts`, `score.ts`)
 L'air de Val-Tison compte huit mesures fixes ; il ouvre chaque retour au village, puis alterne avec des sections improvisées. Selon les nuits tenues : 0, cordes seules et deux mesures de l'air ; 1, les lames et quatre mesures ; 2, tambour et grelots ; 3, une seconde corde et six mesures ; 4, l'enclume et l'air entier ; 5, le chœur, cordes et lames ensemble. Volume mesuré : 3,6 dB d'écart entre la nuit 0 et la nuit 5. `setMood(climat, nuits)` ; les autres climats n'en dépendent pas.
 
+### Mode photo (`src/game/photo.ts`, `src/ui/screens/photo.ts`)
+Depuis la pause, jamais en ligne puisque le combat y continue. La caméra se promène à 14 m au plus du héros, hors des murs, entre 30 cm du sol et 7 m au-dessus de l'œil. Pas de roulis ni de zoom, comme dans le reste du jeu. `stop` rend position, orientation, focale et bras exactement. L'image est celle du rendu, donc sans interface.
+
 ### Faits d'armes (`src/game/feats.ts`)
 Huit façons de jouer, inscrites une fois avec le héros qui les a faites, sans aucune récompense chiffrée. Cinq se jugent à l'aube d'une nuit tenue, à partir de la nuit 3 (défi du jour compris, veille exclue) : sans esquive, sans garde avec un héros de mêlée, sans compétence, sans tomber à bout de souffle, avec une seule arme automatique. Trois s'inscrivent sur-le-champ, même si la nuit est perdue : dix parades de suite sans blessure, cinq esquives parfaites, dix mises à mort. On peut en viser un depuis le journal (touche F) : la nuit le rappelle au départ et annonce une seule fois qu'il est rompu.
 

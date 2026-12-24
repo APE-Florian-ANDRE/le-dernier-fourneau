@@ -13,7 +13,7 @@ export function pauseScreen(env: ScreenEnv): ScreenView {
   const journal = gate('Journal', 'Quêtes de Val-Tison{, touche J|}', () => env.openJournal()), settings = gate('Réglages', 'Image, son et commandes', () => env.openSettings());
   const foes = gate('Carnet des Sourds', 'Relire ses coups, ou en choisir un autre', () => env.openFoes());
   foes.dataset['open'] = 'carnet'; journal.dataset['open'] = 'journal'; settings.dataset['open'] = 'settings';
-  const menu = h('nav', { class: 'spine', 'aria-label': 'Menu de pause' }, resume, drill ? foes : !inDuel && journal, settings);
+  const menu = h('nav', { class: 'spine', 'aria-label': 'Menu de pause' }, resume, drill ? foes : !inDuel && journal, !online && gate('Mode photo', 'Se promener dans la scène figée', () => env.actions.photo.start()), settings);
   const wasted = inNight && run.kills < REAL_NIGHT_KILLS && env.progress.quests().some((q) => q.state === 'active') ? ' Moins de dix Sourds abattus : vos quêtes n’avanceront pas.' : '';
   // Quitter une nuit la perd : on demande confirmation sur place.
   const ask = (label: string, what: string, fn: () => void) => {

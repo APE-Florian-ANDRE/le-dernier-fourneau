@@ -15,6 +15,7 @@ const L3 = 10;
 
 export interface PadHost {
   readonly ctx: Ctx; playing(): boolean; pause(): void; /** L'appareil en main vient de changer. */ switched(): void;
+  /** Mode photo : prend les sticks et les gâchettes ; vrai s'il s'en sert. */ fly?(mx: number, my: number, lx: number, ly: number, rise: number): boolean;
 }
 /** Zone morte ronde, puis étirée : le stick part de zéro, sans saut. */
 export function shape(x: number, y: number): [number, number] {
@@ -71,7 +72,7 @@ export class Pad {
     if (controls.device !== 'manette') { this.keep(); return; }
     const playing = this.host.playing();
     if (playing !== this.playing) { this.playing = playing; this.drop(); this.nav = ''; }
-    if (playing) this.play(dt, mx, my, lx, ly); else this.menu(dt, mx, my, ly);
+    if (playing) this.play(dt, mx, my, lx, ly); else if (this.host.fly?.(mx, my, lx, ly, (this.now[PAD.frapper!] ? 1 : 0) - (this.now[PAD.garder!] ? 1 : 0))) this.menu(dt, 0, 0, 0); else this.menu(dt, mx, my, ly);
     this.keep();
   }
   private keep(): void { for (let i = 0; i < this.now.length; i++) this.was[i] = this.now[i]!; }

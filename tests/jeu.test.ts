@@ -305,3 +305,15 @@ describe('exercice contre un Sourd', () => {
     act().pause(); expect(h.screen).toBe('pause'); act().resume(); await game.toVillage(); expect(game.phase).toBe('village');
   });
 });
+
+describe('mode photo en jeu', () => {
+  it('s’ouvre depuis la pause seulement, fige la nuit et y ramène', async () => {
+    await game.startNight(1); run(3); const cam = game.ctx.camera;
+    act().photo.start(); expect(h.screen).toBe('play');
+    act().pause(); const at = cam.position.clone(), foes = (): string => game.ctx.foes().list.map((f) => f.position.toArray().join()).join('|'), was = foes();
+    act().photo.start(); expect(h.screen).toBe('photo'); act().photo.drag(90, 40); run(2); expect(foes()).toBe(was);
+    act().photo.stop(); expect(h.screen).toBe('pause'); expect(cam.position.equals(at)).toBe(true);
+    // Changer de lieu depuis la photo ne garde pas la caméra libre.
+    act().photo.start(); await game.toVillage(); act().photo.drag(500, 0); const yaw = cam.rotation.y; act().photo.drag(500, 0); expect(cam.rotation.y).toBe(yaw);
+  });
+});
