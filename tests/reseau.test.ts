@@ -212,7 +212,7 @@ describe('serveur sur ses gardes', () => {
     await raw(url); await raw(url); const last = new Hero(url, 'Z'); expect((await last.see('faute')).why).toBe('serveur_plein'); expect(last.link.state).toBe('ferme');
   });
   it('une adresse qui crée puis coupe en boucle ne ferme pas le service', async () => {
-    const s = await serve({ parAdresse: 8, proxy: true, rules: { ...FAST, grace: 0.6 } }), name = '../server/node_modules/ws/wrapper.mjs';
+    const s = await serve({ parAdresse: 8, proxy: true, rules: { ...FAST, grace: 1.5 } }), name = '../server/node_modules/ws/wrapper.mjs';
     const { WebSocket: WS } = await import(/* @vite-ignore */ name) as { WebSocket: new (u: string, o: object) => Sock };
     /** Un joueur venu de cette adresse ; rend ce qu'il a reçu une fois sa demande traitée, ou sa ligne refusée. */
     const from = (ip: string, back?: string): Promise<{ ws: Sock; got: ToClient[] }> => new Promise((done) => {

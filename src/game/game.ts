@@ -364,7 +364,7 @@ export class Game implements GameHost {
     if (this.phase === 'title') return 'calm';
     return this.mode ? this.mode.mood() : this.mood ?? 'silence';
   }
-  private setMood(m: Mood): void { if (m !== this.mood) { this.mood = m; this.audio.setMood(m); } }
+  private setMood(m: Mood): void { if (m !== this.mood) { this.mood = m; this.audio.setMood(m, this.progress.profile.nightsWon); } }
 
   /* ---------- pour les outils de développement et les essais ---------- */
   get director(): Director {

@@ -20,7 +20,7 @@ export interface MoodSpec {
 }
 export const MOODS: Record<Playing, MoodSpec> = {
   village: { bpm: 63, steps: 12, scale: [0, 2, 4, 7, 9, 10], roads: [[0, 0, 4, 0, 3, 3, 1, 0], [0, 5, 5, 0, 3, 1, 1, 0], [0, 4, 3, 3, 0, 5, 1, 0]],
-    drone: 0.11, pad: 0.42, lead: 0.5, bars: 0.7, drums: 0.3, chant: 0, dark: 520, busy: 2.4 },
+    drone: 0.11, pad: 0.42, lead: 0.5, bars: 0.7, drums: 0.3, chant: 0.26, dark: 520, busy: 2.4 },
   calm: { bpm: 69, steps: 16, scale: [0, 2, 3, 5, 7, 9, 10], roads: [[0, 0, 6, 6, 3, 3, 0, 0], [0, 0, 2, 2, 6, 6, 4, 4], [0, 5, 5, 3, 3, 6, 0, 0]],
     drone: 0.2, pad: 0.46, lead: 0.42, bars: 0.42, drums: 0.5, chant: 0, dark: 640, busy: 1.5 },
   combat: { bpm: 112, steps: 16, scale: [0, 2, 3, 5, 7, 8, 10], roads: [[0, 0, 5, 5, 0, 0, 6, 4], [0, 0, 3, 3, 5, 5, 6, 6], [0, 2, 0, 2, 5, 5, 1, 1]],
