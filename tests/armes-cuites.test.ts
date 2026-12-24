@@ -1,4 +1,5 @@
 /** Occlusion cuite des armes : une pièce modelée à l'envers se croit enfermée et paraît noire dès que la lumière tourne. */
+// @ts-expect-error — les types de Node ne sont pas installés ; vitest, lui, tourne bien dans Node.
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 
