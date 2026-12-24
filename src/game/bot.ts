@@ -117,13 +117,13 @@ export class Bot {
     if (this.shoving >= SHOVE.end) { this.shoving = -1; this.button(0, false); this.button(2, false); }
     return true;
   }
-  /** Sourds légers à portée de bourrade, devant lui. */
+  /** Sourds légers à portée de bourrade, devant lui ; une porte fermée la réclame à elle seule. */
   private crowd(): number {
     const p = this.game.ctx.player(); let n = 0;
     for (const f of this.game.ctx.foes().list) {
       if (!f.alive || f.kind === 'enclume' || f.kind === 'sonneur') continue;
       const x = f.position.x - p.position.x, z = f.position.z - p.position.z, d = Math.hypot(x, z);
-      if (d < SHOVE.range && -(x * Math.sin(p.yaw) + z * Math.cos(p.yaw)) > d * 0.5) n++;
+      if (d < SHOVE.range && -(x * Math.sin(p.yaw) + z * Math.cos(p.yaw)) > d * 0.5) n += f.closed ? SHOVE.crowd : 1;
     }
     return n;
   }

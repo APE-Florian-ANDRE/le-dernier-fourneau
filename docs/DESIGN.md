@@ -134,6 +134,8 @@ La date universelle donne une nuit (de 1 à 4, chacune une fois tous les quatre 
 ### Carnet des Sourds et exercice (`src/game/foebook.ts`, `src/modes/practice.ts`)
 Une page par Sourd : ses attaques, leur signe, la réponse. Elle s'ouvre à la première rencontre de nuit (le Rôdeur est connu d'avance) ; son point faible s'écrit après 10 à 1 abattus selon l'espèce. Accès : journal, touche C ; bilan d'une défaite, contre celui qui a fait tomber le héros.
 L'exercice est un mode à part (`essai`) sur la terrasse, qui emprunte la population de `NightMode`. Un Sourd à la fois, remplacé à sa mort, coups et rythme de la nuit 1. On n'y meurt pas, on n'y gagne ni or, ni renommée, ni quête, ni page. Parade, garde du bon côté, esquive et pas de côté devant un trait, un bond ou un bloc comptent ; une blessure remet la série à zéro ; cinq de suite marquent la page « Appris », sans aucun bonus. Vorgar a une page mais ne se répète pas.
+Veille avec le Bouclier de fonte et le Porte-lanterne, au robot, 48 parties : 18,8 vagues tenues en moyenne (± 1,3), contre 17,8 (± 1,2) sans eux.
+
 Portraits : `tools/blender/ecrans/rendus.py`, huit rendus depuis les modèles du jeu.
 
 ### Musique du village (`src/audio/music/theme.ts`, `score.ts`)

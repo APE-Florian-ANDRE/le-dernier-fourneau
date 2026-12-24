@@ -232,6 +232,7 @@ export interface Foe {
   readonly id: number; readonly kind: FoeKind; readonly position: THREE.Vector3;
   readonly radius: number; readonly height: number; readonly maxHp: number; hp: number; alive: boolean;
   /** Dégâts réellement infligés. */
+  /** Une porte de fonte arrête tout ce qui vient de face. */ readonly closed?: boolean;
   takeHit(h: OutgoingHit): number;
   /** Appelé après une parade réussie. */
   stagger(seconds: number): void;
