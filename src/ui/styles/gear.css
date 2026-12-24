@@ -217,3 +217,21 @@
 .lf .ft-row strong { font-size: 1.15rem; font-weight: 600; }
 .lf .ft-row[aria-pressed="true"] .jr-state { font-style: normal; font-weight: 700; color: var(--oxide); }
 .lf .ft-got .ft-text { color: var(--ink-2); }
+
+/* Maîtrise : trois paliers côte à côte, deux gestes l'un sous l'autre. */
+.lf .ar-heroes { display: flex; gap: .5rem; }
+.lf .ar-heroes [aria-pressed="true"] { color: var(--oxide); text-decoration: underline; text-underline-offset: .25em; }
+.lf .ar-tiers { display: grid; grid-template-columns: repeat(3, 1fr); border-top: .12rem solid var(--ink); border-bottom: .12rem solid var(--ink); }
+.lf .ar-tier { display: grid; grid-template-rows: auto 1fr 1fr; padding: .9rem 1.1rem 1.1rem; border-left: 1px solid var(--rule); }
+.lf .ar-tier:first-child { border-left: 0; }
+.lf .ar-tier h2 { display: flex; align-items: baseline; justify-content: space-between; gap: .6rem; margin-bottom: .5rem; }
+.lf .ar-tier h2 .jr-state { font-size: 1rem; font-weight: 400; }
+.lf .ar-card { display: flex; flex-direction: column; gap: .4rem; min-height: 9.5rem; padding: .8rem .9rem; border-top: 1px solid var(--rule); text-align: left; }
+.lf .ar-card:hover, .lf .ar-card[aria-pressed="true"] { background: var(--paper-hi); }
+.lf .ar-card[aria-pressed="true"] { box-shadow: inset .3rem 0 0 var(--oxide); }
+.lf .page .ar-card:focus-visible { outline-offset: -.2rem; }
+.lf .ar-name { display: flex; align-items: center; gap: .6rem; }
+.lf .ar-name strong { font-size: 1.25rem; font-weight: 600; }
+.lf .ar-text { font-size: 1.08rem; line-height: 1.32; text-wrap: pretty; }
+.lf .ar-cost { font-style: italic; color: var(--ink-2); text-wrap: pretty; }
+.lf .ar-shut .ar-card { color: var(--ink-2); cursor: default; }

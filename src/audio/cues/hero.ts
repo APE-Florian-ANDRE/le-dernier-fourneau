@@ -50,6 +50,12 @@ export function heroCues(k: Kit): { update(dt: number): void; dispose(): void } 
     if (hits > 0) voices.play(tone().block, { prio: 2, gain: 0.3, send: 0.2 });
     say('effort', 1.1, 0.02);
   }));
+  off.push(bus.on('player:art', ({ id, at }) => {
+    if (id === 'fracas') voices.play('bourrade', { at, prio: 3, rate: 0.6, gain: 1.2, send: 0.35 });
+    else if (id === 'ronde') voices.play('whoosh_marteau', { prio: 3, rate: 1.5, rateTo: 1.1, gain: 0.7 });
+    else if (id === 'renvoi' || id === 'ricochet' || id === 'cloue') voices.play('instant', { at, prio: 2, gap: 0.08, rate: 1.4, gain: 0.45 });
+    else if (id === 'percee' || id === 'bond') voices.play('esquive', { prio: 3 });
+  }));
   // Le choc fatal est déjà joué au contact ; on n'ajoute que ce qui distingue la mise à mort.
   off.push(bus.on('player:execute', ({ point }) => { voices.play('acheve', { at: point, prio: 4, delay: 0.03, send: 0.3 }); say('inspire', 1.5, 0.35); }));
   off.push(bus.on('player:combo', ({ tier, lost }) => {

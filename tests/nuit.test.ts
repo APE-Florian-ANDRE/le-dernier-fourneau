@@ -4,7 +4,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { AssetLibrary } from '../src/core/assets';
 import { EventBus } from '../src/core/events';
 import { mulberry32 } from '../src/core/math';
-import type { Ctx, DailyPlan, FoeSystem, HeroId, NpcId, OathId, PlayerSystem, Progress, QuestView } from '../src/core/types';
+import type { ArtId, Ctx, DailyPlan, FoeSystem, HeroId, NpcId, OathId, PlayerSystem, Progress, QuestView } from '../src/core/types';
 import { createDirector, createFoes, NIGHTS, VIGIL_SPEC } from '../src/foes';
 import { Arsenal } from '../src/game/arsenal';
 import { Bot } from '../src/game/bot';
@@ -15,6 +15,7 @@ import { ProgressImpl } from '../src/game/progress';
 import { dailyPlan } from '../src/game/daily';
 import { createPlayer } from '../src/player';
 import { PACE } from '../src/foes/director';
+import { ARTS } from '../src/game/arts';
 import { errands } from '../src/ui/hud/texts';
 import { FakeFoe, fakeWorld, flatLevel, MemoryStore } from './aide';
 import { type El, fakeDocument } from './fauxdom';
@@ -22,6 +23,7 @@ import { type El, fakeDocument } from './fauxdom';
 class Key extends Event { code: string; repeat = false; ctrlKey = false; metaKey = false; constructor(t: string, o: { code: string }) { super(t, { cancelable: true }); this.code = o.code; } }
 class Mouse extends Event { button: number; movementX: number; movementY: number; constructor(t: string, o: { button?: number; movementX?: number; movementY?: number }) { super(t, { cancelable: true }); this.button = o.button ?? 0; this.movementX = o.movementX ?? 0; this.movementY = o.movementY ?? 0; } }
 /** `BILAN=1 npx vitest run tests/nuit.test.ts` joue 75 nuits pour juger l'équilibre ; BILAN=oric n'en joue que 25.
+ * MAITRISE=oric mesure chaque geste seul, puis les deux branches (GESTE=sans,belier pour n'en garder que certains, NUITS=3,4).
  * FERVEUR=fonte:2,meute:1 y ajoute des serments ; VEILLE=1 joue la veille sans fin à la place des nuits, DEFI=1 (ou un héros) seize défis du jour, avec et sans leurs serments. */
 const ENV = (globalThis as { process?: { env: Record<string, string | undefined> } }).process?.env ?? {};
 const ONLY = ENV['BILAN'] ?? (ENV['VEILLE'] ? '1' : undefined), VEILLE = !!ENV['VEILLE'];
@@ -40,7 +42,7 @@ beforeAll(() => {
 });
 afterAll(() => { vi.unstubAllGlobals(); vi.restoreAllMocks(); });
 
-function play(hero: HeroId, night: number, seed: number, god: boolean, bought: Record<string, number> = {}, duel = 0, oaths: typeof OATHS = [], daily?: DailyPlan) {
+function play(hero: HeroId, night: number, seed: number, god: boolean, bought: Record<string, number> = {}, duel = 0, oaths: typeof OATHS = [], daily?: DailyPlan, arts: readonly ArtId[] = []) {
   const rng = mulberry32(seed); const level = flatLevel(); let player: PlayerSystem; let foes: FoeSystem; let progress: ProgressImpl;
   const ctx: Ctx = {
     scene: new THREE.Scene(), camera: new THREE.PerspectiveCamera(), bus: new EventBus(), assets: new AssetLibrary(), settings: defaultSettings(),
@@ -48,12 +50,14 @@ function play(hero: HeroId, night: number, seed: number, god: boolean, bought: R
   };
   progress = new ProgressImpl(ctx, new MemoryStore()); progress.arm(new Arsenal(ctx, progress.run)); Object.assign(progress.profile.upgrades, bought);
   if (WORN) { progress.profile.gear.push(...Object.values(DRESS)); Object.assign(progress.profile.equipped, DRESS); for (const id of Object.values(DRESS)) progress.profile.gearLevels[id] = WORN; }
+  if (arts.length) { progress.profile.held[hero] = 99; for (const a of arts) if (!progress.setArt(hero, a)) throw new Error(`geste refusé : ${a}`); }
   if (oaths.length) { progress.profile.nightsWon = 5; for (const [id, n] of oaths) progress.setOath(id, n); }
   player = createPlayer(ctx, new EventTarget() as unknown as HTMLElement); foes = createFoes(ctx);
   const director = createDirector(ctx); const pickups = new Pickups(ctx, (n) => progress.addXp(n));
   ctx.bus.on('wave:end', () => pickups.callAll()); ctx.bus.on('night:dawn', () => pickups.callAll());
   const bot = new Bot({ phase: 'night', ctx } as unknown as Game); bot.enable(true);
-  const seen = { won: false, dead: false, peak: 0, results: {} as Record<string, number>, levels: 0, acts: {} as Record<string, number>, tier: 0 };
+  const seen = { won: false, dead: false, peak: 0, results: {} as Record<string, number>, levels: 0, acts: {} as Record<string, number>, tier: 0, arts: 0 };
+  ctx.bus.on('player:art', () => { seen.arts++; });
   for (const k of Object.keys(ACTS) as (keyof typeof ACTS)[]) ctx.bus.on(k, () => { seen.acts[ACTS[k]] = (seen.acts[ACTS[k]] ?? 0) + 1; });
   ctx.bus.on('player:combo', (e) => { seen.tier = Math.max(seen.tier, e.tier); });
   ctx.bus.on('night:won', () => { seen.won = true; }); ctx.bus.on('player:death', () => { seen.dead = true; }); ctx.bus.on('level:up', () => { seen.levels++; });
@@ -105,6 +109,15 @@ describe('nuit simulée', () => {
       const plans = Array.from({ length: 16 }, (_, i) => dailyPlan(20_812 + i)).filter((p) => p.night === n), shop = { trempe: 2, plastron: 2, rivets: 1 };
       const runs = (on: boolean): string => { const l = plans.flatMap((p) => [7, 14].map((s) => play(h, n, s, false, shop, 0, [], on ? p : undefined))); return `${l.filter((r) => r.won).length}/${l.length} ${l.map((r) => `${r.won ? 'G' : 'm'}v${r.wave + 1}`).join(' ')}`; };
       console.log('DEFI', h, n, 'défi', runs(true), '| nue', runs(false), plans.map((p) => JSON.stringify(p.oaths)).join(' '));
+    }
+  }, 3_000_000);
+  if (ENV['MAITRISE']) it('maîtrise', () => {
+    const h = ENV['MAITRISE'] as HeroId, pairs = ARTS[h].map((t) => t.arts.map((a) => a.id)), only = ENV['GESTE']?.split(','), nights = (ENV['NUITS'] ?? '3,4').split(',').map(Number);
+    const sets: ArtId[][] = [[], ...pairs.flat().map((a) => [a]), pairs.map((p) => p[0]!), pairs.map((p) => p[1]!)];
+    for (const arts of sets) {
+      if (only && !only.includes(arts.join('+') || 'sans')) continue;
+      const l = nights.map((n) => SEEDS.map((s) => play(h, n, s * 7, false, n > 3 ? { trempe: 2, plastron: 2, rivets: 1 } : { trempe: 2, plastron: 1 }, 0, [], undefined, arts)));
+      console.log('MAITRISE', h, (arts.join('+') || 'sans').padEnd(24), l.map((r, i) => `n${nights[i]} ${r.filter((x) => x.won).length}/${r.length} vagues ${(r.reduce((k, x) => k + x.wave + (x.won ? 1 : 0), 0) / r.length).toFixed(2)}`).join(' | '), `gestes ${(l.flat().reduce((k, x) => k + x.arts, 0) / l.flat().length).toFixed(1)}`);
     }
   }, 3_000_000);
   if (VEILLE) it('veille', () => {

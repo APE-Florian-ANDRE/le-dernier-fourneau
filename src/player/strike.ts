@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import type { Ctx, Foe, HeroStats } from '../core/types';
 import { clamp } from '../core/math';
 import { blow } from './combo';
-import { EXECUTE, GUARD, LUNGE, type WeaponTuning } from './tuning';
+import { ART, EXECUTE, GUARD, LUNGE, type WeaponTuning } from './tuning';
 import { bearing } from './guard';
 import { bladeAngle, sweepHits, type Sweep, type SwingMachine, type Target } from './swing';
 
@@ -22,14 +22,15 @@ export class Striker {
   private readonly marked: number[] = [];
   private clanged = false;
   private riposte = false;
+  /** Ronde : le coup de côté fait tout le tour du héros. */ private round = false;
   private yaw = 0;
   private readonly sweep: Sweep = { kind: 'cut', dir: 'left', from: 0, to: 0, yawDelta: 0, pitch: 0, reach: 0, sideArc: 0, verticalArc: 0 };
   private readonly target: Target = { distance: 0, angle: 0, radius: 0, feet: 0, head: 0 };
 
   constructor(private readonly ctx: Ctx, private readonly hooks: StrikeHooks) {}
   /** Le geste s'engage. `reach` : allonge du coup, à laquelle s'ajoute `beyond`, l'appel du pied. */
-  begin(riposte: boolean, eye: THREE.Vector3, yaw: number, reach: number, beyond: number = LUNGE.beyond): void {
-    this.touched.length = this.marked.length = 0; this.clanged = false; this.riposte = riposte; this.yaw = yaw;
+  begin(riposte: boolean, eye: THREE.Vector3, yaw: number, reach: number, beyond: number = LUNGE.beyond, round = false): void {
+    this.touched.length = this.marked.length = 0; this.clanged = false; this.riposte = riposte; this.round = round; this.yaw = yaw;
     const list = this.ctx.foes().list;
     for (let n = 0; n < list.length; n++) {
       const f = list[n];
@@ -38,13 +39,16 @@ export class Striker {
     }
   }
 
+  /** Ce coup a déjà touché ce Sourd. */
+  struck(id: number): boolean { return this.touched.includes(id); }
+
   update(m: SwingMachine, w: WeaponTuning, st: HeroStats, power: number, eye: THREE.Vector3, yaw: number, pitch: number): void {
     const before = this.yaw;
     this.yaw = yaw;
     if (!m.sweeping) return;
     const s = this.sweep, t = this.target, reach = st.reach > 0 ? st.reach : w.reach;
     s.kind = m.kind; s.dir = m.dir; s.from = m.from; s.to = m.to; s.yawDelta = before - yaw;
-    s.pitch = pitch; s.reach = reach; s.sideArc = w.sideArc; s.verticalArc = w.verticalArc;
+    s.pitch = pitch; s.reach = reach; s.sideArc = this.round ? Math.PI : w.sideArc; s.verticalArc = w.verticalArc;
     const list = this.ctx.foes().list;
     for (let n = 0; n < list.length; n++) {
       const f = list[n];
@@ -67,14 +71,15 @@ export class Striker {
     // La poussée suit la lame : vers l'avant, et du côté où elle passe.
     const side = thrust || vertical ? 0 : m.dir === 'left' ? -0.55 : 0.55;
     const force = w.push * (thrust ? 1.2 : 1);
-    const push = new THREE.Vector3((nx + Math.cos(yaw) * side) * force, vertical ? (m.dir === 'up' ? 1.2 : -0.8) : 0, (nz - Math.sin(yaw) * side) * force);
+    const hook = thrust && st.arts?.includes('crochet');
+    const push = hook ? new THREE.Vector3(-nx * ART.crochet.pull, 0, -nz * ART.crochet.pull) : new THREE.Vector3((nx + Math.cos(yaw) * side) * force, vertical ? (m.dir === 'up' ? 1.2 : -0.8) : 0, (nz - Math.sin(yaw) * side) * force);
     const low = f.position.y + Math.min(0.3, f.height * 0.4), high = f.position.y + f.height - 0.08;
     const point = new THREE.Vector3(f.position.x - nx * f.radius * 0.75, clamp(eye.y - 0.2 + Math.tan(pitch) * d, low, high), f.position.z - nz * f.radius * 0.75);
     const finish = f.finishable === true || (f.hp < f.maxHp * EXECUTE.below && this.marked.includes(f.id));
     f.takeHit({
       amount: blow(f, st.damage * power * (thrust ? w.thrustFactor : vertical ? w.verticalFactor : 1) * (this.riposte ? GUARD.riposteBonus : 1), finish),
       dir: m.dir, kind: thrust ? 'thrust' : w.heavy ? 'heavy' : 'light', point, push, source: 'hero',
-      stagger: w.stagger > 0 && !thrust ? w.stagger : undefined, burn: st.flaming ? BURN : undefined, crit: this.riposte,
+      stagger: hook ? ART.crochet.stagger : w.stagger > 0 && !thrust ? w.stagger : undefined, burn: st.flaming ? BURN : undefined, crit: this.riposte,
     });
     this.hooks.contact(first, !f.alive, this.riposte, f, finish && !f.alive, point);
   }

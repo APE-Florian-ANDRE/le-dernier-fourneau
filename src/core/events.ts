@@ -19,6 +19,10 @@ export interface GameEvents {
   'player:perfect': { at: THREE.Vector3 };
   /** Bourrade : clic gauche en garde levée ; repousse sans blesser vraiment. */
   'player:shove': { hits: number };
+  /** Un geste de maîtrise agit : `at` au sol, `radius` son étendue. */
+  'player:art': { id: import('./types').ArtId; at: THREE.Vector3; radius: number };
+  /** Un palier de maîtrise s'ouvre. */
+  'art:open': { hero: import('./types').HeroId; tier: number };
   /** Mise à mort d'un ennemi chancelant ; `heal` : PV rendus. */
   'player:execute': { foe: Foe; point: THREE.Vector3; heal: number };
   /** L'élan change de palier (0 à 3) ; `lost` : il vient de se briser. */

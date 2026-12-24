@@ -61,8 +61,8 @@ import './styles/overlay.css';
 export type { ArenaData, CardsData, ChestData, DialogData, GearData, NightsData, OfflineData, ReportData, ShopData } from './data';
 
 /** Écrans posés par-dessus un autre, et ceux auxquels on peut revenir (un dialogue ou le jeu ne se rejouent pas). */
-const OVER: ReadonlySet<Screen> = new Set<Screen>(['settings', 'gear', 'journal', 'carnet', 'faits', 'credits']);
-const ORIGIN: ReadonlySet<Screen> = new Set<Screen>(['title', 'hero', 'nights', 'pause', 'report', 'shop', 'chest', 'settings', 'gear', 'journal', 'carnet', 'faits', 'arena', 'duel']);
+const OVER: ReadonlySet<Screen> = new Set<Screen>(['settings', 'gear', 'journal', 'carnet', 'faits', 'maitrise', 'credits']);
+const ORIGIN: ReadonlySet<Screen> = new Set<Screen>(['title', 'hero', 'nights', 'pause', 'report', 'shop', 'chest', 'settings', 'gear', 'journal', 'carnet', 'faits', 'maitrise', 'arena', 'duel']);
 /** Écrans posés sur le jeu, qui reste visible : la transition commune ne passe pas devant. */
 const THIN: ReadonlySet<Screen> = new Set<Screen>(['play', 'cards', 'dialog', 'anvil', 'launch']);
 /** Un simple rechargement de la page ne rejoue pas le lancement. */
@@ -121,7 +121,7 @@ export function createUi(root: HTMLElement, ctx: Ctx, progress: Progress, asked:
     night: () => ({ on: levelId() === 'forge' && !drill, vigil, held: held && ctx.player().alive }),
     openSettings: () => ui.show('settings'),
     openGear: (slot) => ui.show('gear', slot && { slot }),
-    openJournal: () => ui.show('journal'), openCredits: () => ui.show('credits'), openFeats: () => ui.show('faits'), openFoes: (kind) => ui.show('carnet', kind && { kind }),
+    openJournal: () => ui.show('journal'), openCredits: () => ui.show('credits'), openFeats: () => ui.show('faits'), openArts: () => ui.show('maitrise'), openFoes: (kind) => ui.show('carnet', kind && { kind }),
     drill: () => (levelId() === 'forge' ? drill : null),
     // Le jeu, lui, ouvre le registre par show() : sans origine, le refermer rend la main au village.
     openNights: (data) => { trail = [{ screen, data: lastData, over: 'nights' }]; render('nights', data); },

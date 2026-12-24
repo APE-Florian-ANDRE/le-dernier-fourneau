@@ -1,0 +1,148 @@
+/** Maîtrise : chaque geste fait ce qu'il dit, se paie, et n'existe ni sans choix, ni pendant qu'on n'y a pas droit, ni dans l'arène. */
+import * as THREE from 'three';
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import type { GameEvents } from '../src/core/events';
+import type { ArtId, Dir, HeroId, HeroStats, IncomingHit, OutgoingHit } from '../src/core/types';
+import { duelSheet } from '../src/game/arena';
+import { ART_WAVES, ARTS, openTiers, unpicked, wornArts } from '../src/game/arts';
+import { HERO_BASE, HERO_IDS } from '../src/game/balance';
+import { cleanSave, loadSave } from '../src/game/profile';
+import { createGameProgress } from '../src/game/progress';
+import { createPlayer } from '../src/player';
+import { ART, MOVE, SHOVE, SKILL, STAMINA, WEAPONS } from '../src/player/tuning';
+import { FakeFoe, fakeWorld, MemoryStore } from './aide';
+
+const win = new EventTarget(), FRAME = 1 / 60, close: (() => void)[] = [];
+beforeAll(() => { vi.stubGlobal('window', win); });
+afterEach(() => { for (const f of close.splice(0)) f(); });
+afterAll(() => { vi.unstubAllGlobals(); vi.restoreAllMocks(); });
+const key = (code: string, on = true): void => { win.dispatchEvent(Object.assign(new Event(on ? 'keydown' : 'keyup', { cancelable: true }), { code })); };
+const button = (n: 0 | 2, on = true): void => { win.dispatchEvent(Object.assign(new Event(on ? 'mousedown' : 'mouseup'), { button: n })); };
+const nudge = (x: number, y: number): void => { win.dispatchEvent(Object.assign(new Event('mousemove'), { movementX: x, movementY: y })); };
+const WAY: Record<Dir, [number, number]> = { left: [-40, 0], right: [40, 0], up: [0, -40], down: [0, 40] };
+
+function arena(id: HeroId, ...arts: ArtId[]) {
+  const { ctx, foes } = fakeWorld(), st: HeroStats = { ...HERO_BASE[id], ...(arts.length ? { arts } : {}) }, seen: { k: string; e: unknown }[] = [];
+  ctx.stats = () => st;
+  for (const k of ['player:art', 'player:execute', 'player:shove', 'foe:hit', 'projectile', 'player:swing'] as const) ctx.bus.on(k, (e) => { seen.push({ k, e }); });
+  const hero = createPlayer(ctx, new EventTarget() as unknown as HTMLElement); hero.setHero(id); ctx.player = () => hero;
+  let t = 0; const run = (s: number): void => { for (let i = 0; i < Math.round(s * 60); i++) hero.update(FRAME, t += FRAME); };
+  const of = <K extends keyof GameEvents>(k: K): GameEvents[K][] => seen.filter((s) => s.k === k).map((s) => s.e as GameEvents[K]);
+  const at = (x: number, z: number, hp = 1e5): FakeFoe => { const f = new FakeFoe(ctx.bus, x, z, hp); foes.push(f); return f; };
+  const hurt = (o: Partial<IncomingHit> = {}): IncomingHit => ({ amount: 10, dir: hero.guard.dir, kind: 'light', from: new THREE.Vector3(0, 0, -1.5), sourceId: 77, ...o });
+  close.push(() => { for (const c of ['KeyW', 'KeyS', 'KeyF', 'Space', 'KeyE']) key(c, false); button(0, false); button(2, false); hero.dispose(); });
+  run(0.2);
+  const hits = (f: FakeFoe): OutgoingHit[] => f.hits;
+  const guard = (s: number): void => { button(2); run(s); };
+  const shove = (forward: boolean): void => { if (forward) key('KeyW'); guard(0.3); button(0); run(0.02); button(0, false); run(0.6); key('KeyW', false); button(2, false); };
+  const slash = (dir: Dir): void => { nudge(...WAY[dir]); button(0); run(0.05); button(0, false); run(1); };
+  return { ctx, hero, st, run, of, at, hurt, hits, guard, shove, slash, arts: () => of('player:art').map((e) => e.id) };
+}
+const gone = (a: ReturnType<typeof arena>): number => a.hero.position.z;
+
+describe('Brenna', () => {
+  it('Renvoi : le carreau paré touche le tireur ; gardé, il ne repart pas', () => {
+    for (const [art, late] of [[true, false], [true, true], [false, false]] as const) {
+      const a = arena('brenna', ...(art ? ['renvoi' as const] : [])), f = a.at(0, -14); a.guard(late ? 0.6 : 0.08);
+      expect(a.hero.receiveHit(a.hurt({ kind: 'arrow', from: f.position, sourceId: f.id }))).toBe(late ? 'blocked' : 'parried'); a.run(1);
+      expect(a.hits(f)).toHaveLength(art && !late ? 1 : 0);
+    }
+  });
+  it('Percée : elle avance et heurte tout le long, sans dépasser l’esquive ; sur place, rien ne change', () => {
+    const plain = arena('brenna'), far = plain.at(0, -3.4); plain.shove(true); const near = gone(plain); expect(plain.of('player:shove')[0]!.hits).toBe(0); expect(plain.hits(far)).toHaveLength(0);
+    const a = arena('brenna', 'percee'), f = a.at(0, -3.4); let top = 0, last = a.hero.position.z; const step = a.hero.update.bind(a.hero);
+    a.hero.update = (d, t) => { step(d, t); top = Math.max(top, (last - a.hero.position.z) / d); last = a.hero.position.z; };
+    a.shove(true); expect(gone(a)).toBeLessThan(near - 0.5); expect(a.of('player:shove')).toEqual([{ hits: 1 }]); expect(a.hits(f)).toHaveLength(1); expect(top).toBeLessThanOrEqual(MOVE.dodgeSpeed);
+    const b = arena('brenna', 'percee'); b.shove(false); expect(Math.abs(gone(b))).toBeLessThan(0.05); expect(b.arts()).toEqual([]);
+  });
+  it('Ronde : la riposte de côté atteint le dos, le coup ordinaire et l’estoc non', () => {
+    for (const [arts, parry, back] of [[['ronde'], true, 1], [['ronde'], false, 0], [[], true, 0]] as const) {
+      const a = arena('brenna', ...arts), front = a.at(0, -1.5), behind = a.at(0, 1.6);
+      if (parry) { a.guard(0.08); expect(a.hero.receiveHit(a.hurt())).toBe('parried'); button(2, false); a.run(0.05); }
+      a.slash('left'); expect(a.hits(front)).toHaveLength(1); expect(a.hits(behind)).toHaveLength(back);
+    }
+  });
+  it('Fente : l’estoc va plus loin et coûte davantage', () => {
+    const go = (...arts: ArtId[]) => { const a = arena('brenna', ...arts), had = a.hero.stamina; key('KeyF'); a.run(0.05); key('KeyF', false); a.run(0.3); const cost = had - a.hero.stamina; a.run(0.6); return { z: gone(a), cost }; };
+    const p = go(), f = go('fente'); expect(f.z).toBeLessThan(p.z - 0.6); expect(f.z).toBeGreaterThan(-2); expect(f.cost).toBeGreaterThan(p.cost + 3); expect(p.cost).toBeGreaterThanOrEqual(WEAPONS.brenna.thrustCost - 1);
+  });
+  it('Cri de défi et Serment', () => {
+    const time = (...arts: ArtId[]) => { const a = arena('brenna', ...arts); const f = a.at(0, -5), far = a.at(0, -9), s = vi.spyOn(f, 'stagger'), s2 = vi.spyOn(far, 'stagger'); key('KeyE'); a.run(0.05); key('KeyE', false); return { a, left: a.hero.skill.active, near: s.mock.calls.length, far: s2.mock.calls.length }; };
+    expect(time().left).toBeCloseTo(SKILL.rallyTime, 0); expect(time().near).toBe(0); const d = time('defi'); expect(d.left).toBeLessThan(4.01); expect([d.near, d.far]).toEqual([1, 0]);
+    const s = time('serment'); expect(s.left).toBeLessThan(5.01); const prey = s.a.at(0, -1.5, 10); Object.defineProperty(prey, 'finishable', { get: () => prey.alive });
+    s.a.slash('down'); expect(s.a.of('player:execute')).toHaveLength(1); expect(s.a.hero.skill.active).toBeGreaterThan(5 - 1.05 + 1.2); expect(s.a.hero.skill.active).toBeLessThanOrEqual(ART.serment.most);
+  });
+});
+
+describe('Oric', () => {
+  it('Contrecoup : garder du bon côté ouvre une riposte, pas du mauvais, pas une flèche', () => {
+    const go = (o: Partial<IncomingHit>, ...arts: ArtId[]): boolean => { const a = arena('oric', ...arts), f = a.at(0, -1.6); a.guard(0.8); expect(a.hero.receiveHit(a.hurt(o))).toBe('blocked'); button(2, false); a.run(0.02); a.slash('left'); return a.hits(f)[0]!.crit === true; };
+    expect(go({}, 'contrecoup')).toBe(true); expect(go({})).toBe(false); expect(go({ kind: 'arrow' }, 'contrecoup')).toBe(false);
+    const a = arena('oric'); a.guard(0.8); const wrong: Dir = a.hero.guard.dir === 'left' ? 'right' : 'left'; expect(go({ dir: wrong }, 'contrecoup')).toBe(false);
+  });
+  it('Bélier : le porte-enclume chancelle, pas le chef ; souffle et attente doublés', () => {
+    const go = (kind: string, ...arts: ArtId[]) => { const a = arena('oric', ...arts), f = a.at(0, -1.5); Object.defineProperty(f, 'kind', { value: kind }); const s = vi.spyOn(f, 'stagger'); const had = a.hero.stamina; a.guard(0.3); button(0); a.run(0.05); const cost = had - a.hero.stamina; button(0, false); a.run(0.4); return { n: s.mock.calls.length, cost }; };
+    expect(go('enclume').n).toBe(0); expect(go('enclume', 'belier').n).toBe(1); expect(go('sonneur', 'belier').n).toBe(0); expect(go('rodeur', 'belier').cost - go('rodeur').cost).toBeCloseTo(SHOVE.cost, 0);
+  });
+  it('Fracas : de haut en bas seulement, jamais deux fois le même Sourd', () => {
+    const go = (dir: Dir, ...arts: ArtId[]) => { const a = arena('oric', ...arts), f = a.at(0, -1.6), side = a.at(1.9, -1.8); a.slash(dir); return [a.hits(f).length, a.hits(side).length]; };
+    expect(go('down', 'fracas')).toEqual([1, 1]); expect(go('down')).toEqual([1, 0]); expect(go('up', 'fracas')).toEqual([1, 0]);
+  });
+  it('Crochet : l’estoc ramène', () => {
+    const go = (...arts: ArtId[]): number => { const a = arena('oric', ...arts), f = a.at(0, -2); key('KeyF'); a.run(0.05); key('KeyF', false); a.run(1); return a.hits(f)[0]!.push.z; };
+    expect(go()).toBeLessThan(0); expect(go('crochet')).toBeGreaterThan(0);
+  });
+  it('Faille et Appel : l’onde change de forme', () => {
+    const go = (...arts: ArtId[]) => { const a = arena('oric', ...arts), l = [a.at(0, -10), a.at(3.5, -0.9), a.at(0, -4)]; key('KeyE'); a.run(0.05); key('KeyE', false); a.run(1.5); return { n: l.map((f) => a.hits(f).length), push: a.hits(l[2]!)[0]!.push.z }; };
+    expect(go().n).toEqual([0, 1, 1]); expect(go().push).toBeLessThan(0); expect(go('faille').n).toEqual([1, 0, 1]); const p = go('appel'); expect(p.n).toEqual([0, 1, 1]); expect(p.push).toBeGreaterThan(0);
+  });
+});
+
+describe('Sifa', () => {
+  const shoot = (a: ReturnType<typeof arena>, s = 1): void => { button(0); a.run(s); button(0, false); a.run(1.2); };
+  it('Bond : en arrière si l’on n’avance pas', () => {
+    const go = (fwd: boolean, ...arts: ArtId[]): number => { const a = arena('sifa', ...arts); a.shove(fwd); return gone(a); };
+    expect(go(false, 'bond')).toBeGreaterThan(1); expect(go(false, 'bond')).toBeLessThan(3.2); expect(go(false)).toBeCloseTo(0, 1); expect(go(true, 'bond')).toBeCloseTo(go(true), 5);
+  });
+  it('Encoche vive : deux fois plus vite après une esquive, jamais autrement', () => {
+    const go = (dodge: boolean, ...arts: ArtId[]): number => { const a = arena('sifa', ...arts); if (dodge) { key('Space'); a.run(0.02); key('Space', false); a.run(0.4); } button(0); a.run(0.2); return a.hero.draw; };
+    expect(go(true, 'encoche')).toBeGreaterThan(go(true) + 0.15); expect(go(false, 'encoche')).toBeCloseTo(go(false), 5);
+  });
+  it('Trait clouant : la tête, pas le corps', () => {
+    const go = (up: number, ...arts: ArtId[]): number => { const a = arena('sifa', ...arts), f = a.at(0, -5), s = vi.spyOn(f, 'stagger'); a.hero.pitch = up; shoot(a); expect(a.hits(f)).toHaveLength(1); return s.mock.calls.length; };
+    const head = Math.atan2(new FakeFoe(arena('sifa').ctx.bus, 0, 0, 1).height * 0.93 - 1.5, 5); expect(go(head, 'cloue')).toBe(1); expect(go(head)).toBe(0); expect(go(-0.12, 'cloue')).toBe(0);
+  });
+  it('Ricochet : plein arc, un seul rebond, vers un autre', () => {
+    const go = (s: number, ...arts: ArtId[]): number[] => { const a = arena('sifa', ...arts), l = [a.at(0, -6), a.at(3, -8), a.at(-3, -14)]; a.hero.pitch = -0.08; shoot(a, s); a.run(1); return l.map((f) => a.hits(f).length); };
+    expect(go(1.2, 'ricochet')).toEqual([1, 1, 0]); expect(go(0.35, 'ricochet')).toEqual([1, 0, 0]); expect(go(1.2)).toEqual([1, 0, 0]);
+  });
+  it('Faisceau et Couronne', () => {
+    const go = (...arts: ArtId[]) => { const a = arena('sifa', ...arts), l = [a.at(0, -9), a.at(0, 4)]; key('KeyE'); a.run(0.05); key('KeyE', false); a.run(1.5); return { n: l.map((f) => a.hits(f).length), shot: a.of('projectile').length }; };
+    expect(go()).toMatchObject({ shot: 5 }); expect(go().n[0]).toBeLessThan(3); expect(go('faisceau')).toEqual({ n: [5, 0], shot: 5 }); const c = go('couronne'); expect(c.shot).toBe(10); expect(c.n[1]).toBeGreaterThan(0);
+  });
+});
+
+describe('règles', () => {
+  const setup = () => { const { ctx } = fakeWorld(), store = new MemoryStore(), p = createGameProgress(ctx, store), open = vi.fn(); ctx.bus.on('art:open', open); return { ctx, store, p, open, hold: (h: HeroId, n: number) => { p.startRun(h); for (let i = 0; i < n; i++) ctx.bus.emit('wave:end', { index: i }); p.endRun(false, 1); } }; };
+  it('trois paliers de deux, dix-huit gestes distincts, une contrepartie chacun, aucun chiffre', () => {
+    const all = HERO_IDS.flatMap((h) => ARTS[h].flatMap((t) => t.arts)); expect(new Set(all.map((a) => a.id)).size).toBe(18);
+    for (const a of all) { expect(a.cost.length).toBeGreaterThan(10); expect(a.name + a.text + a.cost).not.toMatch(/[\d%—–']/); }
+  });
+  it('les vagues tenues ouvrent les paliers du seul héros qui les tient', () => {
+    const { p, hold, open, store } = setup(); hold('oric', ART_WAVES[0] - 1); expect(openTiers(p.profile, 'oric')).toBe(0); expect(p.setArt('oric', 'belier')).toBe(false); hold('oric', 1);
+    expect(open.mock.calls).toEqual([[{ hero: 'oric', tier: 1 }]]); expect(openTiers(p.profile, 'brenna')).toBe(0); expect(unpicked(p.profile, 'oric')).toBe(1);
+    expect(p.setArt('oric', 'renvoi')).toBe(false); expect(p.setArt('oric', 'fracas')).toBe(false); expect(p.setArt('oric', 'belier')).toBe(true); expect(p.stats().arts).toEqual(['belier']);
+    expect(p.setArt('oric', 'contrecoup')).toBe(true); expect(loadSave(store).profile.arts.oric).toEqual(['contrecoup']); expect(p.setArt('oric', 'contrecoup')).toBe(true); expect(p.stats().arts).toBeUndefined();
+  });
+  it('rien d’autre ne bouge dans la fiche ; pas de changement en pleine nuit ; pas de vague comptée hors nuit', () => {
+    const { p, hold, ctx } = setup(); hold('brenna', 30); const { arts: _, ...bare } = p.stats(); const flat = { ...bare }; for (const id of ['renvoi', 'ronde', 'defi'] as const) p.setArt('brenna', id);
+    const { arts, ...now } = p.stats(); expect(arts).toEqual(['renvoi', 'ronde', 'defi']); expect(now).toEqual(flat);
+    p.startRun('brenna'); expect(p.setArt('brenna', 'percee')).toBe(false); expect(p.stats().arts).toHaveLength(3); p.endRun(false, 1); const n = p.profile.held.brenna; ctx.bus.emit('wave:end', { index: 0 }); expect(p.profile.held.brenna).toBe(n);
+    p.setHero('sifa'); expect(p.stats().arts).toBeUndefined();
+  });
+  it('sauvegarde : ancienne partie créditée, choix impossibles écartés', () => {
+    expect(cleanSave({ gold: 0 }).profile).toMatchObject({ held: {}, arts: {} }); const old = cleanSave({ hero: 'sifa', nightsWon: 3 }).profile; expect(old.held).toEqual({ sifa: 18 }); expect(openTiers(old, 'sifa')).toBe(2);
+    const q = cleanSave({ held: { brenna: 14, oric: 'x' }, arts: { brenna: ['renvoi', 'percee', 'fente', 'defi', 'belier'], oric: ['belier'], sifa: 3 } }).profile; expect(q.held).toEqual({ brenna: 14 }); expect(q.arts.brenna).toEqual(['renvoi', 'fente']); expect(wornArts(q, 'oric')).toEqual([]);
+  });
+  it('arène : à armes égales', () => { for (const h of HERO_IDS) expect(duelSheet(h).arts).toBeUndefined(); expect(STAMINA.dodge).toBe(22); });
+});

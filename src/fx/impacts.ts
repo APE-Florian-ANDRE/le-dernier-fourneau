@@ -115,6 +115,16 @@ export class Impacts {
     }
   }
 
+  /** Gestes de maîtrise : toujours au ras du sol ou sur la cible, jamais devant les yeux. */
+  art(e: GameEvents['player:art']): void {
+    const s = this.kit.surface(e.at.x, e.at.z);
+    if (e.id === 'fracas') this.slam(e.at, e.radius * 0.8, false);
+    else if (e.id === 'defi') this.slam(e.at, e.radius);
+    else if (e.id === 'ronde' || e.id === 'couronne') this.ring(e.at, e.radius);
+    else if (e.id === 'serment') this.motes(e.at, 12, 0.8);
+    else if (e.id === 'percee' || e.id === 'bond' || e.id === 'belier') this.puff(e.at, s, 10, 1.4);
+    else this.sparks(e.at, 0, 0.6, 0, 8, 3);
+  }
   skill(e: GameEvents['player:skill']): void {
     const k = this.kit, q = k.ctx.player().position, hero = k.ctx.stats().hero;
     if (hero === 'oric') { this.anvilIn = 0.42; return; }
@@ -184,7 +194,9 @@ export class Impacts {
     const k = this.kit, q = k.ctx.player().position, l = Math.hypot(k.forward.x, k.forward.z) || 1;
     p.set(q.x + k.forward.x / l * 0.9, q.y, q.z + k.forward.z / l * 0.9); p.y = k.ground(p.x, p.z);
     n.copy(p); // L'anneau de l'onde est dessiné par le joueur, au rythme exact des dégâts.
-    this.slam(n, 5, false);
+    const arts = k.ctx.stats().arts;
+    if (arts?.includes('faille')) { for (let i = 0; i < 6; i++) { p.set(n.x + k.forward.x / l * i * 2, 0, n.z + k.forward.z / l * i * 2); p.y = k.ground(p.x, p.z); this.puff(p, k.surface(p.x, p.z), 8, 1.8); } }
+    else this.slam(n, 5, false);
     p.set(n.x, n.y + 0.1, n.z); this.sparks(p, 0, 0.8, 0, 40, 8);
   }
   clear(): void { this.anvilIn = -1; }

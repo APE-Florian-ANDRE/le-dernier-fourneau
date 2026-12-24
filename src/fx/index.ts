@@ -73,6 +73,7 @@ export function createFx(ctx: Ctx): Fx & { dispose(): void } {
     }),
     bus.on('player:perfect', (e) => impacts.perfect(e.at)),
     bus.on('player:shove', (e) => impacts.shove(e.hits)),
+    bus.on('player:art', (e) => impacts.art(e)),
     bus.on('player:execute', (e) => {
       blood.execute(e); weapon.stain(40);
       if (kit.gore === 0) impacts.puff(e.point, 'dirt', 6, 1);

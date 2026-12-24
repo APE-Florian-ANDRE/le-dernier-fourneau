@@ -108,6 +108,7 @@ export class Hud {
       this.news.push(1, 'Objectif atteint', npc ? `${e.title}. ${NPCS[npc]} vous attend au village.` : e.title, 3.2, true);
     });
     b.on('feat:news', (e) => (e.done ? this.news.push(1, `Fait d’armes : ${e.name}`, 'C’est inscrit dans votre journal.', 3.2, true) : this.news.push(1, `${e.name} : rompu`, 'Ce sera pour une autre nuit.', 2.4, true)));
+    b.on('art:open', () => this.news.push(1, 'Un palier de maîtrise s’ouvre', 'Choisissez votre geste au village, dans le journal.', 3.6, true));
     b.on('quest:accepted', (e) => this.news.push(1, 'Quête acceptée', e.title, 2.4, true));
     b.on('quest:claimed', (e) => this.news.push(1, 'Quête accomplie', e.reward ? `${e.title}. ${e.reward}` : e.title, 3.4, true));
     b.on('unique:forged', (e) => this.news.push(3, e.name, 'Pièce unique forgée.', 3));
