@@ -250,6 +250,7 @@ export interface Progress {
   /* équipement */
   gear(): GearState; /** Porte la pièce dans son emplacement, ou la retire si elle y est déjà. */ equip(id: string): boolean; improveGear(id: string): boolean;
   /* quêtes */
+  /** Fait d'armes visé pour les prochaines nuits ; null : aucun. */ aim(id: string | null): void;
   quests(): QuestView[]; acceptQuest(id: string): boolean; /** Rend une quête prête ; phrase de remerciement, ou null. */ claimQuest(id: string): string | null;
 }
 export interface Profile { version: 1; gold: number; hero: HeroId; nightsWon: number; best: Record<number, number>; upgrades: Record<string, number>; gear: string[]; seenGuide: boolean; settings: Settings;
@@ -258,6 +259,7 @@ export interface Profile { version: 1; gold: number; hero: HeroId; nightsWon: nu
   oaths: Oaths; /** Meilleure ferveur tenue par nuit. */ heatBest: Record<number, number>;
   /** Meilleure vague de la veille sans fin. */ bestVigil: number; daily: DailyRecord;
   /** Carnet des Sourds : les espèces déjà vues. */ foes: Partial<Record<FoeKind, FoeNote>>;
+  /** Faits d'armes inscrits, et avec quel héros ; celui que l'on vise. */ feats: Partial<Record<string, HeroId>>; aim: string | null;
   /** Arène : champions battus, duels gagnés et perdus. */ arena: { beaten: string[]; won: number; lost: number; /** Coupes gagnées. */ cups: number };
   /** Suites de quêtes : rang atteint, avancement et état, par personnage. */
   quests: Partial<Record<NpcId, { step: number; count: number; accepted: boolean }>> }
@@ -269,13 +271,14 @@ export interface NightReport { won: boolean; night: number; time: number; kills:
   /** Ferveur de la nuit et première fois qu'elle est tenue. */ heat?: number; heatRecord?: boolean;
   /** Éclats gagnés. */ shards?: number; /** Veille sans fin : vagues tenues. */ vigil?: number; daily?: NightOutcomeDaily;
   /** Quêtes qui ont avancé pendant la nuit. */ quests?: { title: string; count: number; goal: number; ready: boolean }[];
+  /** Faits d'armes inscrits cette nuit. */ feats?: string[];
   /** Celui qui a fait tomber le héros. */ killer?: FoeKind;
   /** Plus long élan, mises à mort. */ bestCombo?: number; executions?: number;
   /** Carnet : ce qui a blessé et ce qui a été arrêté. */ notes?: NightNotes }
 /** `wounds` : PV perdus par espèce, du pire au moindre. `dodged` compte les gestes, `perfect` les esquives parfaites. */
 export interface NightNotes { wounds: { kind: FoeKind | null; lost: number }[]; blocked: number; wrongSide: number; parried: number; dodged: number; perfect: number }
 
-export type Screen = 'title' | 'hero' | 'nights' | 'play' | 'pause' | 'cards' | 'report' | 'settings' | 'dialog' | 'shop' | 'chest' | 'anvil' | 'gear' | 'journal' | 'carnet'
+export type Screen = 'title' | 'hero' | 'nights' | 'play' | 'pause' | 'cards' | 'report' | 'settings' | 'dialog' | 'shop' | 'chest' | 'anvil' | 'gear' | 'journal' | 'carnet' | 'faits'
   /** launch : premier écran, avant le titre. arena : choix nuit ou arène, puis salon. versus : présentation. duel : bilan. offline : connexion perdue. */
   | 'launch' | 'credits' | 'arena' | 'versus' | 'duel' | 'offline';
 /** Tout ce que l'interface peut demander au jeu. */

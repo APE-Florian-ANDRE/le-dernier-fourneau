@@ -28,7 +28,7 @@ export interface ScreenEnv {
   /** Ouvre les réglages par-dessus l'écran courant, ou en revient. */
   openSettings(): void;
   /** Équipement et journal s'ouvrent aussi par-dessus l'écran courant. */
-  openGear(slot?: GearSlot): void; openJournal(): void; openCredits(): void; openFoes(kind?: FoeKind): void;
+  openGear(slot?: GearSlot): void; openJournal(): void; openCredits(): void; openFoes(kind?: FoeKind): void; openFeats(): void;
   /** Registre ouvert par-dessus le bilan ou le choix du portail ; `back` y ramène. */
   openNights(data?: unknown): void;
   /** Choix du héros par-dessus l'écran courant, sans voyage ; `back` en revient. */

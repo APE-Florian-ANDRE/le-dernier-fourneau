@@ -82,6 +82,8 @@ export interface GameEvents {
   'quest:progress': { id: string; title: string; count: number; goal: number; ready: boolean };
   'quest:accepted': { id: string; title: string };
   'quest:claimed': { id: string; title: string; reward: string };
+  /** Fait d'armes : `done` vrai, il vient d'être inscrit ; faux, celui que l'on visait est rompu. */
+  'feat:news': { name: string; done: boolean };
   'gear:equip': { id: string; slot: string; on: boolean };
   'gear:improve': { id: string; level: number };
   'gold:spent': { amount: number };

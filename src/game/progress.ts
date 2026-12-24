@@ -5,6 +5,7 @@ import type { Arsenal } from './arsenal';
 import { BANISHES, ELITE_GOLD, GOLD_BY_KIND, HERO_BASE, NIGHT_COUNT, REROLLS, nightBonus, xpToNext } from './balance';
 import { computeMods, isOath, nightShards, oathRank, oathViews, VIGIL, VIGIL_PAYS, vigilGold, vigilShards } from './challenge';
 import { DAILY, dailyEnd, dailyView } from './daily';
+import { FeatWatch, FEATS } from './feats';
 import { pen } from './foebook';
 import { QuestBook } from './quests';
 import { applyCard, drawCards, readyUniques, RECIPES, type CardKey } from './cards';
@@ -92,7 +93,7 @@ export class ProgressImpl implements GameProgress {
   private readonly surge: Surge = { flame: false, swift: false, tier: 0 };
   private flameLeft = 0;
   private swiftLeft = 0;
-  private readonly watch: NightWatch;
+  private readonly watch: NightWatch; private readonly feats: FeatWatch; private look = 0;
   private arsenal: Arsenal | null = null;
   private readonly book: QuestBook;
   private readonly off: (() => void)[] = [];
@@ -106,6 +107,7 @@ export class ProgressImpl implements GameProgress {
     this.village = s.village;
     this.hero = s.profile.hero;
     this.watch = new NightWatch(ctx.bus);
+    this.feats = new FeatWatch(this.profile, (e) => ctx.bus.emit('feat:news', e));
     this.book = new QuestBook(ctx.bus, this.profile, () => this.inRun);
     this.owed = this.redeem();
     this.off.push(
@@ -137,7 +139,7 @@ export class ProgressImpl implements GameProgress {
     this.lost = null;
     // Les préparatifs partent avec la nuit : recharger la page en plein combat ne doit pas bloquer le puits.
     this.village.used = this.village.used.filter((u) => u === 'cadeau');
-    this.watch.reset(); this.calm();
+    this.watch.reset(); this.feats.reset(); this.look = 0; this.calm();
     this.rules = daily ? { ...computeMods(daily.oaths), seed: daily.seed } : computeMods(this.unlocked('serments') ? this.profile.oaths : {});
     this.inRun = true;
     this.book.begin();
@@ -196,6 +198,7 @@ export class ProgressImpl implements GameProgress {
         // Un avis manqué reste au clou tant que la nuit n'est pas tenue.
         if (won) v.contract = null;
       }
+      const feats = this.feats.end(won, night, l, r, this.hero); if (feats.length) report.feats = feats;
       const moved = this.book.end({ won, died, night, heat, kills: r.kills, hp01: Math.max(0, l.low) });
       if (moved.length) report.quests = moved;
       if (this.counted) { v.used = []; v.turn++; v.news = report.contract?.done ? 'avis' : kept ? 'tenue' : 'perdue'; } else v.used = v.used.filter((u) => u === 'cadeau');
@@ -216,6 +219,7 @@ export class ProgressImpl implements GameProgress {
     l.low = Math.min(l.low, hero.hp / this.cached.maxHp);
     // Entre deux paliers, l'élan monte sans événement.
     if (hero.combo && hero.combo.count > l.combo) l.combo = hero.combo.count;
+    if ((this.look -= dt) <= 0) { this.look = 0.25; if (this.feats.check(l, this.run, this.hero)) this.save(); }
     if (this.flameLeft > 0 && (this.flameLeft -= dt) <= 0) { this.surge.flame = false; this.recompute(); }
     if (this.swiftLeft > 0 && (this.swiftLeft -= dt) <= 0) { this.surge.swift = false; this.recompute(); }
     this.arsenal?.update(dt, time);
@@ -517,6 +521,7 @@ export class ProgressImpl implements GameProgress {
 
   /* ---------- quêtes : elles se prennent et se rendent de vive voix, jamais en pleine nuit ---------- */
   quests(): QuestView[] { return this.book.views(); }
+  aim(id: string | null): void { if (this.inRun) return; this.profile.aim = FEATS.some((f) => f.id === id && !this.profile.feats[f.id]) ? id : null; this.save(); }
   acceptQuest(id: string): boolean {
     if (this.inRun || !this.book.accept(id)) return false;
     this.save();
