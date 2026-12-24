@@ -32,7 +32,9 @@ export class Conductor {
     }
     window.setInterval(() => this.pump(), PERIOD * 1000);
   }
-  setMood(m: Mood): void { if (m !== this.wanted) { this.wanted = m; this.swept = false; } }
+  /** Nuits tenues : ce que le village a retrouvé de sa musique. */
+  private nights = 0;
+  setMood(m: Mood, nights = this.nights): void { this.nights = nights; if (m !== this.wanted) { this.wanted = m; this.swept = false; } }
   /** Pression du combat, de 0 à 1. */
   setHeat(k: number, dt: number): void { this.heatTo = clamp(k, 0, 1); this.heat = damp(this.heat, this.heatTo, this.heatTo > this.heat ? 0.8 : 0.25, dt); }
 
@@ -74,7 +76,7 @@ export class Conductor {
   private write(at: number): void {
     const mood = this.now as Playing, spec = MOODS[mood];
     this.step = 60 / spec.bpm / 4; this.barAt = at; this.barLen = this.step * spec.steps;
-    this.notes = this.score.next(mood, this.heat).sort((a, b) => a.step - b.step);
+    this.notes = this.score.next(mood, this.heat, this.nights).sort((a, b) => a.step - b.step);
     this.cursor = 0;
   }
   private levels(at: number, tau: number): void {

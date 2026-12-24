@@ -123,6 +123,9 @@ Une page par Sourd : ses attaques, leur signe, la réponse. Elle s'ouvre à la p
 L'exercice est un mode à part (`essai`) sur la terrasse, qui emprunte la population de `NightMode`. Un Sourd à la fois, remplacé à sa mort, coups et rythme de la nuit 1. On n'y meurt pas, on n'y gagne ni or, ni renommée, ni quête, ni page. Parade, garde du bon côté, esquive et pas de côté devant un trait, un bond ou un bloc comptent ; une blessure remet la série à zéro ; cinq de suite marquent la page « Appris », sans aucun bonus. Vorgar a une page mais ne se répète pas.
 Portraits : `tools/blender/ecrans/rendus.py`, six rendus depuis les modèles du jeu.
 
+### Musique du village (`src/audio/music/theme.ts`, `score.ts`)
+L'air de Val-Tison compte huit mesures fixes ; il ouvre chaque retour au village, puis alterne avec des sections improvisées. Selon les nuits tenues : 0, cordes seules et deux mesures de l'air ; 1, les lames et quatre mesures ; 2, tambour et grelots ; 3, une seconde corde et six mesures ; 4, l'enclume et l'air entier ; 5, le chœur, cordes et lames ensemble. Volume mesuré : 3,6 dB d'écart entre la nuit 0 et la nuit 5. `setMood(climat, nuits)` ; les autres climats n'en dépendent pas.
+
 ### Faits d'armes (`src/game/feats.ts`)
 Huit façons de jouer, inscrites une fois avec le héros qui les a faites, sans aucune récompense chiffrée. Cinq se jugent à l'aube d'une nuit tenue, à partir de la nuit 3 (défi du jour compris, veille exclue) : sans esquive, sans garde avec un héros de mêlée, sans compétence, sans tomber à bout de souffle, avec une seule arme automatique. Trois s'inscrivent sur-le-champ, même si la nuit est perdue : dix parades de suite sans blessure, cinq esquives parfaites, dix mises à mort. On peut en viser un depuis le journal (touche F) : la nuit le rappelle au départ et annonce une seule fois qu'il est rompu.
 

@@ -21,7 +21,7 @@ const HEAT_RANGE = 16;
 export function createAudio(ctx: Ctx): Audio {
   const usable = typeof window !== 'undefined' && typeof AudioContext !== 'undefined';
   const bank = new Bank(), enclosure = new Enclosure();
-  let rig: Rig | null = null, mood: Mood = 'silence', sleep = 0, failed = false;
+  let rig: Rig | null = null, mood: Mood = 'silence', nights = 0, sleep = 0, failed = false;
   if (usable) bank.warm();
 
   const build = (): Rig => {
@@ -32,7 +32,7 @@ export function createAudio(ctx: Ctx): Audio {
       return !!l && !l.lineOfSight(ear, probe.set(p.x, Math.max(p.y, l.heightAt(p.x, p.z) + 0.8), p.z));
     };
     const music = new Conductor(mix, bank);
-    music.setMood(mood);
+    music.setMood(mood, nights);
     return { ac, mix, voices, later, ambience: new Ambience(mix, bank, voices), music, cues: [heroCues(kit), foeCues(kit), worldCues(kit), duelCues(kit)] };
   };
   const wake = () => {
@@ -89,7 +89,7 @@ export function createAudio(ctx: Ctx): Audio {
       }
       wake();
     },
-    setMood(m) { mood = m; rig?.music.setMood(m); },
+    setMood(m, n = nights) { mood = m; nights = n; rig?.music.setMood(m, n); },
     applySettings() { rig?.mix.applySettings(); },
     update(dt) {
       if (!rig || rig.ac.state !== 'running') return;

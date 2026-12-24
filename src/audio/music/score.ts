@@ -2,6 +2,7 @@
  *  un motif naît à chaque section de huit mesures, revient varié, puis disparaît. */
 import type { Rnd } from '../dsp/core';
 import { MOODS, type Playing } from './moods';
+import { AIR, JOINS, knownBars, ROAD } from './theme';
 
 export type Part = 'pad' | 'lead' | 'bars' | 'drums' | 'chant';
 export type Drum = 'tambour' | 'caisse' | 'enclume' | 'tole' | 'grelot' | 'raclement';
@@ -21,10 +22,12 @@ export class Score {
   private a: Cell[] = []; private b: Cell[] = [];
   private register = 0; private hammer: boolean[] = []; private bells: boolean[] = []; private ghost: boolean[] = [];
   private bar = 0; private degree = 7;
+  /** Au village, une section sur deux dit l'air ; la première, toujours : c'est lui qui accueille. */
+  private sections = 0; private air = false;
 
   constructor(private r: Rnd) {}
   /** Repart en tête de section : appelé à chaque changement de climat. */
-  reset(): void { this.bar = 0; this.degree = 7; }
+  reset(): void { this.bar = this.sections = 0; this.degree = 7; }
 
   private motif(m: Playing): Cell[] {
     const { steps, busy } = MOODS[m], r = this.r, quick = m === 'combat' || m === 'boss', unit = quick ? 2 : 4, out: Cell[] = [];
@@ -43,21 +46,23 @@ export class Score {
     this.hammer = euclid(m === 'boss' ? pick(r, [3, 5]) : pick(r, [3, 5, 6]), steps, pick(r, [0, 0, 2, 3]));
     this.bells = euclid(pick(r, [2, 3]), steps, pick(r, [2, 4, 6]));
     this.ghost = euclid(pick(r, [7, 9]), steps, pick(r, [0, 1, 3]));
+    this.air = m === 'village' && this.sections++ % 2 === 0;
+    if (this.air) this.road = ROAD;
   }
   private pitch(m: Playing, degree: number): number {
     const s = MOODS[m].scale, n = s.length, o = Math.floor(degree / n);
     return ROOT + o * 12 + s[((degree % n) + n) % n]!;
   }
-  /** `heat` (0 à 1) : pression du combat, ouvre les couches une à une. */
-  next(m: Playing, heat: number): Note[] {
+  /** `heat` (0 à 1) : pression du combat, ouvre les couches une à une. `nights` (0 à 5) : nuits tenues, qui rendent ses voix au village. */
+  next(m: Playing, heat: number, nights = 5): Note[] {
     const spec = MOODS[m], out: Note[] = [], pos = this.bar % 8;
     if (pos === 0) this.section(m);
     this.bar++;
     const root = this.road[pos]!, prev = pos > 0 ? this.road[pos - 1]! : -1, n = spec.scale.length;
-    if (spec.chant > 0) { if (pos % 2 === 0) out.push({ part: 'chant', step: 0, dur: spec.steps * 2 - 1, midi: this.pitch(m, root) - 12 + (root > 3 ? -12 : 0), vel: 0.8, pan: 0 }); }
+    if (spec.chant > 0 && (m !== 'village' || nights >= JOINS.chant)) { if (pos % 2 === 0) out.push({ part: 'chant', step: 0, dur: spec.steps * 2 - 1, midi: this.pitch(m, root) - 12 + (root > 3 ? -12 : 0), vel: m === 'village' ? 0.6 : 0.8, pan: 0 }); }
     this.pads(m, out, root, prev, n);
-    this.melody(m, out, pos, root, n, heat);
-    this.percussion(m, out, pos, heat);
+    if (this.air) this.tune(out, pos, nights); else this.melody(m, out, pos, root, n, heat, nights);
+    this.percussion(m, out, pos, heat, nights);
     return out;
   }
   private pads(m: Playing, out: Note[], root: number, prev: number, n: number): void {
@@ -77,11 +82,25 @@ export class Score {
       { part: 'pad', step: r() < 0.4 ? 2 : 0, dur: steps * 1.1, midi: this.pitch(m, fifth), vel: 0.5, pan: 0.25 });
     if (r() < 0.6) out.push({ part: 'pad', step: 4, dur: steps, midi: this.pitch(m, root + n + (r() < 0.5 ? 2 : 1)), vel: 0.32, pan: 0.1 });
   }
-  private melody(m: Playing, out: Note[], pos: number, root: number, n: number, heat: number): void {
+  /** L'air, jusqu'où le village s'en souvient. Les lames reprennent la seconde moitié, une seconde corde suit une tierce plus bas. */
+  private tune(out: Note[], pos: number, nights: number): void {
+    if (pos >= knownBars(nights)) return;
+    const r = this.r, both = nights >= JOINS.chant;
+    for (const [step, dur, degree] of AIR[pos]!) {
+      const vel = (step === 0 ? 0.85 : 0.65) * (0.92 + 0.12 * r()), midi = this.pitch('village', degree), bars = nights >= JOINS.bars && (pos >= 4 || both);
+      if (!bars || both) out.push({ part: 'lead', step, dur: dur * 1.02, midi, vel, pan: 0.12 });
+      if (bars) out.push({ part: 'bars', step, dur: 12, midi: midi + 12, vel: vel * (both ? 0.6 : 0.9), pan: 0.35 });
+      if (nights >= JOINS.second) out.push({ part: 'lead', step, dur: dur * 1.02, midi: this.pitch('village', degree - 2), vel: vel * 0.5, pan: -0.3 });
+    }
+    this.degree = AIR[pos]!.at(-1)![2];
+  }
+  private melody(m: Playing, out: Note[], pos: number, root: number, n: number, heat: number, nights: number): void {
     const spec = MOODS[m], r = this.r, calm = m !== 'combat' && m !== 'boss';
     // Forme A A' B A : une respiration à la fin de chaque moitié.
-    const cell = pos === 4 || pos === 5 ? this.b : this.a, rest = calm ? pos === 3 || pos === 7 : heat < 0.35 && pos % 4 > 1;
-    const onBars = calm && (this.register === 1 || m === 'village' && pos % 4 < 2);
+    const cell = pos === 4 || pos === 5 ? this.b : this.a, iron = m !== 'village' || nights >= JOINS.bars,
+      // Avant la première nuit, la corde se tait une mesure sur deux.
+      rest = m === 'village' && !iron ? pos % 2 === 1 : calm ? pos === 3 || pos === 7 : heat < 0.35 && pos % 4 > 1;
+    const onBars = calm && iron && (this.register === 1 || m === 'village' && pos % 4 < 2);
     let d = this.degree;
     const target = root + n * (1 + (onBars ? 1 : 0));
     d = target + ((d - target) % 3);
@@ -94,12 +113,21 @@ export class Score {
     }
     this.degree = d;
     // Scintillement des lames de fer, clairsemé.
-    if (calm && r() < 0.55) for (let s = 0; s < spec.steps; s++) if (this.bells[s] && r() < 0.6) out.push({ part: 'bars', step: s, dur: 12, midi: this.pitch(m, root + n * 2 + pick(r, [0, 2, 4])), vel: 0.26 + 0.14 * r(), pan: -0.4 });
+    if (calm && iron && r() < 0.55) for (let s = 0; s < spec.steps; s++) if (this.bells[s] && r() < 0.6) out.push({ part: 'bars', step: s, dur: 12, midi: this.pitch(m, root + n * 2 + pick(r, [0, 2, 4])), vel: 0.26 + 0.14 * r(), pan: -0.4 });
   }
-  private percussion(m: Playing, out: Note[], pos: number, heat: number): void {
+  private percussion(m: Playing, out: Note[], pos: number, heat: number, nights: number): void {
     const { steps } = MOODS[m], r = this.r;
     const hit = (drum: Drum, step: number, vel: number, pan = 0) => out.push({ part: 'drums', drum, step, dur: 1, midi: 0, vel: vel * (0.9 + 0.2 * r()), pan });
-    if (m === 'village' || m === 'dawn') { if (pos % 2 === 0) hit('tambour', 0, 0.5); if (r() < 0.4) hit('grelot', 8, 0.5, 0.4); return; }
+    if (m === 'village') {
+      if (nights < JOINS.drums) return;
+      if (pos % 2 === 0) hit('tambour', 0, 0.5); if (r() < 0.4) hit('grelot', 8, 0.5, 0.4);
+      if (nights < JOINS.forge) return;
+      // Les forges ont repris : l'enclume répond au tambour, les grelots font tourner les trois temps.
+      if (pos % 2 === 1) { hit('enclume', 4, 0.2, 0.45); hit('enclume', 8, 0.13, 0.45); }
+      hit('grelot', 4, 0.26, -0.4); if (pos % 4 === 3) hit('tambour', 8, 0.3);
+      return;
+    }
+    if (m === 'dawn') { if (pos % 2 === 0) hit('tambour', 0, 0.5); if (r() < 0.4) hit('grelot', 8, 0.5, 0.4); return; }
     if (m === 'calm') {
       hit('tambour', 0, 0.75); if (r() < 0.5) hit('tambour', 3, 0.35);
       if (pos % 4 === 2) hit('enclume', 8, 0.22, 0.45);
