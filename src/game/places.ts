@@ -1,4 +1,5 @@
 /** Lieu courant : modèles, décor, préparation des shaders, libération complète. */
+import { Ahead } from './ahead';
 import * as THREE from 'three';
 import { armsOf } from '../core/looks';
 import { dropSkeletons, type AssetLibrary } from '../core/assets';
@@ -42,6 +43,7 @@ export function reveal(scene: THREE.Object3D): () => void {
 export class Places {
   private level: Level | null = null;
   private mode: GameMode<never> | null = null;
+  private readonly ahead = new Ahead();
   constructor(private readonly ctx: Ctx, private readonly library: AssetLibrary, private readonly renderer: THREE.WebGLRenderer, private readonly first: FirstLook, private readonly worn: () => { hero: HeroId; look: Look | null }) {}
 
   get id(): LevelId | null { return this.level?.id ?? null; }
@@ -63,6 +65,7 @@ export class Places {
   async load(mode: GameMode<never>, onProgress: (k: number) => void): Promise<void> {
     const id = mode.place;
     if (this.holds(id)) return;
+    this.ahead.stop();
     await this.fetch(id, (k) => onProgress(0.05 + k * 0.45));
     this.unload(id);
     onProgress(0.55);
@@ -73,6 +76,8 @@ export class Places {
     // Un essai manqué ne laisse pas un lieu à moitié prêt : le suivant repart de zéro.
     try { await this.warm(level, mode.prepare?.() ?? null); } catch (e) { this.unload(id); throw e; }
     onProgress(1);
+    // Du village, on part surtout tenir la nuit.
+    if (id === 'village') this.ahead.start(MODELS.forge.filter((m) => !MODELS.village.includes(m)));
   }
 
   /** Compile les shaders pendant le chargement plutôt qu'à la première apparition d'un Sourd. */
