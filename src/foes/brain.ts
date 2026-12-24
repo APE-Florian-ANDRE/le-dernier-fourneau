@@ -67,7 +67,7 @@ function wantsToken(u: FoeUnit, dist: number, view: boolean): boolean {
     if (dist > u.spec.attacks.trait.range || (dist < 5 && !cornered && dist > 2.2)) return false;
     // Une place au moins reste à la mêlée.
     if (crossbowHeld(u.pack) >= Math.max(1, u.pack.tokens.limit - 1)) return false;
-  } else if (dist > u.spec.ring + 2.2) return false;
+  } else if (dist > (u.kind === 'lanterne' ? 3 : u.spec.ring + 2.2)) return false;
   if (!view && u.pack.ctx.rng() > PACK.behindChance) { u.rest = u.rand(0.3, 0.7); return false; }
   return true;
 }

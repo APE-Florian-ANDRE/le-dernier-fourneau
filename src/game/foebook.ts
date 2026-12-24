@@ -51,6 +51,10 @@ export const FOE_BOOK: readonly FoePage[] = [
       { id: 'poussee', name: 'La poussée', sign: 'Il se tasse derrière la fonte, puis la jette en avant.', answer: 'Gardez vers le bas. Une parade ouvre sa porte.' },
       { id: 'ecrasement', name: 'L’écrasement', sign: 'La porte monte au-dessus de sa tête, un cercle rouge au sol.', answer: 'Aucune garde ne tient. Frappez son ventre nu, puis sortez du cercle.' }],
     weak: 'Une bourrade écarte la porte près de deux secondes. Il tourne lentement : son dos se prend aussi.' },
+  { kind: 'lanterne', name: 'Porte-lanterne', first: 6, need: 6, drill: true,
+    text: 'Il marche derrière les autres. Tant que sa lampe brûle, ceux qu’elle éclaire courent plus vite et frappent plus souvent.',
+    moves: [{ id: 'perche', name: 'La perche', sign: 'Au contact, il ramène sa lampe de côté.', answer: 'Gardez de ce côté. Une parade souffle la lampe.' }],
+    weak: 'Une bourrade éteint sa lampe sept secondes. L’abattre l’éteint pour de bon : allez le chercher.' },
 ];
 export const FOE_KINDS: readonly FoeKind[] = FOE_BOOK.map((p) => p.kind);
 export const pageOf = (kind: FoeKind): FoePage => FOE_BOOK.find((p) => p.kind === kind)!;

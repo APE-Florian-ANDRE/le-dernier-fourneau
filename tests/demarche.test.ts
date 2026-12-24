@@ -8,7 +8,7 @@ import { SPECS } from '../src/foes/specs';
 import { realModels } from './modeles';
 
 const DT = 1 / 60, ORIGIN = new THREE.Vector3();
-const HUMANS: FoeKind[] = ['rodeur', 'piocheur', 'arbaletrier', 'enclume', 'sonneur', 'bouclier'];
+const HUMANS: FoeKind[] = ['rodeur', 'piocheur', 'arbaletrier', 'enclume', 'sonneur', 'bouclier', 'lanterne'];
 const WAYS = [['Walk', 0], ['Side_L', Math.PI / 2], ['Side_R', -Math.PI / 2], ['Back', Math.PI]] as const;
 
 async function body(kind: FoeKind): Promise<FoeBody> {

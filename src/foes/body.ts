@@ -82,6 +82,7 @@ export class FoeBody {
   /** Ardeur, part brûlée, temps, hauteur : lu par toutes les matières du corps. */
   private readonly fire: THREE.IUniform<THREE.Vector4> = { value: new THREE.Vector4(0, 0, 0, 1) };
   /** Feu derrière le masque : couve, s’avive quand un coup s’arme, s’éteint avec le Sourd. */
+  /** Vigueur de la braise : avivée par une lanterne, soufflée si c'est la sienne. */ kindle = 1;
   private readonly lamp: THREE.IUniform<number> = { value: LAMP.rest };
   /** Braises de la hotte, propres à ce corps, et leur vigueur. */
   private coals: THREE.MeshStandardMaterial[] = [];
@@ -137,7 +138,7 @@ export class FoeBody {
   }
 
   reset(): void {
-    this.lamp.value = LAMP.rest;
+    this.lamp.value = LAMP.rest; this.kindle = 1;
     this.ry = this.vy = this.rx = this.rz = this.vx = this.vz = this.wind = this.hit = this.side = this.rise = 0;
     this.sway = this.fall = this.flash = this.sink = this.lift = this.spin = this.lean = this.pending = this.heat = 0;
     this.veer = this.veerTo = this.entered = this.turn = this.turned = 0; this.step = 'Walk';
@@ -279,7 +280,7 @@ export class FoeBody {
     }
     this.flash = Math.max(0, this.flash - dt * 9);
     this.smoulder(dt, time, burning);
-    const lit = dead ? 0 : (LAMP.rest + (LAMP.wind - LAMP.rest) * this.wind) * (1 + 0.12 * Math.sin(time * 5.3 + pos.x * 3) * Math.sin(time * 2.1 + pos.z));
+    const lit = dead ? 0 : (LAMP.rest + (LAMP.wind - LAMP.rest) * this.wind) * this.kindle * (1 + 0.12 * Math.sin(time * 5.3 + pos.x * 3) * Math.sin(time * 2.1 + pos.z));
     this.lamp.value = damp(this.lamp.value, lit, dead ? 1.6 : 9, dt);
     // Le coup reçu prime : son éclair pâle se lit aussi sur un corps en feu.
     if (this.flash > 0) this.setGlow(this.flash * 0.22, PALE);

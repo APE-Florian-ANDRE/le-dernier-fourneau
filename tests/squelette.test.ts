@@ -6,7 +6,7 @@ import type { Ctx, ModelId } from '../src/core/types';
 import { SPECS } from '../src/foes/specs';
 import { realModels } from './modeles';
 
-const BODIES: ModelId[] = ['f_rodeur', 'f_piocheur', 'f_arbaletrier', 'f_enclume', 'f_sonneur', 'f_bouclier', 'n_maud', 'n_anselin', 'n_lise', 'n_tobin', 'd_brenna', 'd_oric', 'd_sifa', 'd_ilse'];
+const BODIES: ModelId[] = ['f_rodeur', 'f_piocheur', 'f_arbaletrier', 'f_enclume', 'f_sonneur', 'f_bouclier', 'f_lanterne', 'n_maud', 'n_anselin', 'n_lise', 'n_tobin', 'd_brenna', 'd_oric', 'd_sifa', 'd_ilse'];
 const STEPS = 24, DEG = 180 / Math.PI;
 
 interface Legs { knee: number; yaw: number; ankle: [number, number]; width: number; hips: number }

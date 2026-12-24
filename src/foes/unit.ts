@@ -4,7 +4,7 @@ import type { AttackKind, Dir, EliteId, Foe, FoeClip, FoeKind, OutgoingHit } fro
 import { damp } from '../core/math';
 import { modsOf } from '../core/mods';
 import { EXECUTE } from '../player/tuning';
-import { PACK, SPECS, BOSS, DOOR, type AttackSpec, type FoeSpec } from './specs';
+import { PACK, SPECS, BOSS, DOOR, LANTERN, type AttackSpec, type FoeSpec } from './specs';
 import type { FoeBody } from './body';
 import { ELITE, LOOK } from './elites';
 import { wrap, type Pack } from './shared';
@@ -75,6 +75,11 @@ export class FoeUnit implements Foe {
 
   get damageK(): number { return (1 + (this.hardness - 1) * 0.6) * this.might * (this.pack.led(this) ? ELITE.might : 1); }
   get finishable(): boolean { return this.state === 'stagger' && this.hp < this.maxHp * 0.35 && this.alive && this.kind !== 'sonneur'; }
+  /** Porte-lanterne : temps avant que sa lampe se rallume. */ private dark = 0;
+  /** Sa lampe éclaire les siens. */
+  get burning(): boolean { return this.kind === 'lanterne' && this.alive && this.dark <= 0 && this.state !== 'rout'; }
+  /** Pressé par une lampe ; relevé une fois par image. */ private pressed = false;
+  get haste(): number { return this.pace * (this.pressed ? LANTERN.pace : 1); }
   get busy(): boolean { return this.state !== 'move'; }
 
   place(at: THREE.Vector3): void {
@@ -119,6 +124,7 @@ export class FoeUnit implements Foe {
   private reel(seconds: number, why: 'parry' | 'bell' | 'slam'): void {
     if (!this.alive || this.state === 'rout') return;
     if (seconds <= 0) return;
+    if (this.kind === 'lanterne') this.dark = LANTERN.out;
     const s = Math.max(seconds * this.spec.staggerK, this.kind === 'bouclier' ? DOOR.open : 0);
     if (s <= 0) return;
     if (this.state === 'stagger') { this.span = Math.max(this.span, this.t + s); return; }
@@ -269,8 +275,9 @@ export class FoeUnit implements Foe {
 
   /** Avance l'état, le corps et la physique. Le cerveau et l'attaque ont déjà parlé. */
   step(dt: number, time: number, heroDist: number, mix: boolean): void {
-    this.t += dt;
-    this.rest -= dt * this.pace; this.steady -= dt; this.staggerIn -= dt;
+    this.t += dt; this.dark -= dt; this.pressed = this.alive && this.pack.lit(this);
+    this.body.kindle = this.kind === 'lanterne' ? (this.burning ? 2 : 0.08) : this.pressed ? 1.8 : 1;
+    this.rest -= dt * this.haste; this.steady -= dt; this.staggerIn -= dt;
     // Ici et non dans le cerveau, qui se tait pendant les coups.
     this.ringIn -= dt; this.bellIn -= dt; this.chargeIn -= dt;
     if (this.open && this.state !== 'stagger' && this.state !== 'recover') this.open = false;
@@ -280,7 +287,7 @@ export class FoeUnit implements Foe {
 
     if (this.state !== 'leap') {
       const go = this.state === 'move' || this.state === 'fear' || this.state === 'rout';
-      const w = go ? this.wishSpeed * this.pace : 0, rate = go ? 7 : 11;
+      const w = go ? this.wishSpeed * this.haste : 0, rate = go ? 7 : 11;
       this.vel.x = damp(this.vel.x, this.wish.x * w, rate, dt);
       this.vel.z = damp(this.vel.z, this.wish.z * w, rate, dt);
       p.x += (this.vel.x + this.knock.x) * dt; p.z += (this.vel.z + this.knock.z) * dt;

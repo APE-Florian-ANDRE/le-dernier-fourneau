@@ -200,7 +200,7 @@
 
 /* Carnet des Sourds : le journal, avec un portrait. */
 .lf .fb-body { flex-basis: 30rem; }
-.lf .fb-row { min-height: 4.9rem; }
+.lf .fb-row { min-height: 3.6rem; }
 .lf .fb-detail { display: grid; grid-template-columns: 15rem minmax(0, 1fr); gap: 1.4rem; align-items: start; }
 .lf .fb-face { width: 100%; height: 26rem; object-fit: contain; }
 .lf .fb-long { grid-template-columns: 10.5rem minmax(0, 1fr); gap: 1rem; }

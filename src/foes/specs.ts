@@ -97,6 +97,12 @@ export const SPECS: Record<FoeKind, FoeSpec> = {
       ecrasement: melee({ name: 'ecrasement', shape: 'slam', clip: 'Attack_B', kind: 'slam', windup: 1.2, recover: 1.4, range: 2.6, reach: 1.9, damage: 20, dirs: [1, 0, 0, 0], lunge: 0, unblockable: true }),
     },
   },
+  // Il reste derrière les autres et ne frappe qu'au contact : c'est sa lampe qui compte (`LANTERN`).
+  lanterne: {
+    model: 'f_lanterne', name: 'Porte-lanterne', hp: 36, radius: 0.36, height: 1.85, mass: 0.85,
+    walk: 1.6, run: 3.4, turn: 6, ring: 7.5, rest: [1.6, 2.8], poise: 1, staggerK: 1.15, fearK: 1.2, clipWalk: 1.4, clipRun: 3.6, clipBack: 1.1, clipSide: 0.95, falls: MAN,
+    attacks: { perche: melee({ name: 'perche', windup: 0.75, recover: 1, range: 2.3, reach: 2.7, damage: 9, dirs: [0, 0, 1, 0], lunge: 1.5 }) },
+  },
   enclume: {
     model: 'f_enclume', name: 'Porte-enclume', hp: 150, radius: 0.66, height: 2.4, mass: 3,
     walk: 1.4, run: 2.1, turn: 2.6, ring: 4.6, rest: [1.2, 2.2], poise: 34, staggerK: 0.7, fearK: 0.4, clipWalk: 1.3, clipRun: 2.2, clipBack: 1, clipSide: 0.85,
@@ -124,6 +130,10 @@ export const SPECS: Record<FoeKind, FoeSpec> = {
 
 /** Bouclier de fonte : durée minimale d'une ouverture (s), et part du recul qu'il subit derrière sa porte. */
 export const DOOR = { open: 1.7, firm: 0.45 };
+
+/** Porte-lanterne : portée de sa lampe (m), allure des Sourds qu'elle éclaire, et temps d'obscurité après une bourrade ou une parade (s).
+ * La durée des annonces ne change pas : tout coup reste lisible. */
+export const LANTERN = { reach: 8, pace: 1.3, out: 7 };
 
 /** Règles communes au groupe. */
 export const PACK = {

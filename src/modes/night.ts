@@ -9,7 +9,7 @@ import { haloSample, LOAF_MODEL, Pickups, SLAG_MODEL } from '../game/pickups';
 import type { GameHost, GameMode, Mood } from './mode';
 
 /** Corps des Sourds : leur matière brûle et a donc son propre programme. */
-const BODIES: readonly FoeKind[] = ['rodeur', 'piocheur', 'arbaletrier', 'fouisseur', 'enclume', 'sonneur', 'bouclier'];
+const BODIES: readonly FoeKind[] = ['rodeur', 'piocheur', 'arbaletrier', 'fouisseur', 'enclume', 'sonneur', 'bouclier', 'lanterne'];
 const WARM: readonly ModelId[] = ['e_plaque', 'e_fers', 'e_hotte', 'e_fanion', 'w_javelot', 'w_fleche', 'p_brasero'];
 
 export class NightMode implements GameMode<NightSpec> {

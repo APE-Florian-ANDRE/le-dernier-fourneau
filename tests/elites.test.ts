@@ -303,7 +303,7 @@ describe('veille sans fin', () => {
     const w = stage(), d = createDirector(w.ctx), elites = new Map<number, number>(); let t = 0, peak = 0;
     w.keep('wave:start', 'boss:start', 'night:won', 'night:dawn'); w.ctx.bus.on('elite:spawn', () => { elites.set(d.wave, (elites.get(d.wave) ?? 0) + 1); });
     d.start(VIGIL_SPEC);
-    while (d.wave < 12 && t < 1500) { t += DT; d.update(DT, t); w.foes.update(DT, t); peak = Math.max(peak, w.foes.aliveCount()); for (const f of [...w.foes.list]) if (f.position.length() < 6 || f.kind === 'arbaletrier') { if (f.kind === 'bouclier') f.stagger(1); blow(f, { amount: 999 }); } }
+    while (d.wave < 12 && t < 1500) { t += DT; d.update(DT, t); w.foes.update(DT, t); peak = Math.max(peak, w.foes.aliveCount()); for (const f of [...w.foes.list]) if (f.position.length() < 6 || f.kind === 'arbaletrier' || f.kind === 'lanterne') { if (f.kind === 'bouclier') f.stagger(1); blow(f, { amount: 999 }); } }
     expect(d.wave).toBe(12); expect(d.state).toBe('respite'); expect(w.log['wave:start']!.every((e) => e.total === 0)).toBe(true);
     expect([...elites]).toEqual([[2, 1], [5, 1], [8, 1], [11, 1]]); expect(w.log['boss:start']).toHaveLength(1);
     expect(w.log['night:won'] ?? w.log['night:dawn']).toBeUndefined(); expect(peak).toBeLessThanOrEqual(28);

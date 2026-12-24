@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import type { Ctx, EliteId, Foe, FoeKind, FoeSystem, GateId } from '../core/types';
 import { damp, stream } from '../core/math';
 import { modsOf } from '../core/mods';
-import { PACK } from './specs';
+import { PACK, LANTERN } from './specs';
 import { BodyPool } from './body';
 import { Bolts } from './bolts';
 import { ELITE, ELITE_IDS } from './elites';
@@ -79,6 +79,11 @@ export class Foes implements FoeSystem, Pack {
     for (let i = 0; i < room; i++) this.queue.push({ kind: kinds[i % kinds.length], in: 0.8 + i * 0.5, hardness: boss.hardness });
   }
 
+  lit(u: FoeUnit): boolean {
+    if (u.kind === 'lanterne' || u.kind === 'sonneur') return false;
+    for (const o of this.units) if (o.burning && distXZ(o.position, u.position) <= LANTERN.reach) return true;
+    return false;
+  }
   led(u: FoeUnit): boolean {
     for (const o of this.units) if (o.elite === 'meneur' && o !== u && o.alive && distXZ(o.position, u.position) <= ELITE.lead) return true;
     return false;

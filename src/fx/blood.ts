@@ -11,7 +11,7 @@ import { STAIN } from './textures';
 /** Sens du tranchant à l'écran : (droite, haut). */
 export const SWEEP: Record<Dir, readonly [number, number]> = { left: [-1, 0.12], right: [1, 0.12], up: [0, 1], down: [0, -0.7] };
 /** Largeur de la flaque sous un mort, en mètres. */
-const POOL: Record<FoeKind, number> = { rodeur: 1.25, piocheur: 1.4, arbaletrier: 1.25, fouisseur: 1.35, enclume: 2.1, sonneur: 2.9, bouclier: 1.5 };
+const POOL: Record<FoeKind, number> = { rodeur: 1.25, piocheur: 1.4, arbaletrier: 1.25, fouisseur: 1.35, enclume: 2.1, sonneur: 2.9, bouclier: 1.5, lanterne: 1.25 };
 const G = 9.8;
 
 interface Wound { left: number; next: number; foe: GameEvents['foe:hit']['foe'] | null; height: number; rate: number; dx: number; dz: number }

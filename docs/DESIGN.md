@@ -23,6 +23,7 @@ Au pied du col, le village de **Val-Tison** vit de la chaleur que la montagne lu
 | arbaletrier | Arbalétrier | 34 | garde 10-16 m | trait rouge au sol 0,9 s |
 | fouisseur | Fouisseur | 40 | bête aveugle à quatre pattes, tourne puis bondit | trait rouge 0,8 s, bond 4 m |
 | bouclier | Bouclier de fonte (veille sans fin) | 66 | porte de four tenue à deux mains : rien ne passe de face ; bourrade, parade ou dos | poussée vers le bas, 0,8 s ; écrasement, cercle rouge 1,9 m, 1,2 s, ventre nu |
+| lanterne | Porte-lanterne (veille sans fin) | 36 | reste derrière ; sa lampe presse les Sourds à 8 m (allure × 1,3), éteinte 7 s par une bourrade ou une parade | perche, 0,75 s |
 | enclume | Porte-enclume | 150 | lourd, bloc de fonte au bout d'une chaîne | cercle rouge 3,2 m, 1,1 s |
 | sonneur | Vorgar, le Sonneur (chef) | 2800 | coiffé d'une cloche fêlée ; frappe directionnelle, coup circulaire 4 m (anneau rouge, 1,1 s), sonne pour appeler 4 Sourds à 66 % et 33 % (cloche à briser) ; phase 2 : charge en couloir ; phase 3 : la masse retombe après le cercle ; à découvert (+35 % de dégâts) après une parade, une cloche brisée ou un grand coup évité | barre de chef |
 
@@ -133,7 +134,7 @@ La date universelle donne une nuit (de 1 à 4, chacune une fois tous les quatre 
 ### Carnet des Sourds et exercice (`src/game/foebook.ts`, `src/modes/practice.ts`)
 Une page par Sourd : ses attaques, leur signe, la réponse. Elle s'ouvre à la première rencontre de nuit (le Rôdeur est connu d'avance) ; son point faible s'écrit après 10 à 1 abattus selon l'espèce. Accès : journal, touche C ; bilan d'une défaite, contre celui qui a fait tomber le héros.
 L'exercice est un mode à part (`essai`) sur la terrasse, qui emprunte la population de `NightMode`. Un Sourd à la fois, remplacé à sa mort, coups et rythme de la nuit 1. On n'y meurt pas, on n'y gagne ni or, ni renommée, ni quête, ni page. Parade, garde du bon côté, esquive et pas de côté devant un trait, un bond ou un bloc comptent ; une blessure remet la série à zéro ; cinq de suite marquent la page « Appris », sans aucun bonus. Vorgar a une page mais ne se répète pas.
-Portraits : `tools/blender/ecrans/rendus.py`, sept rendus depuis les modèles du jeu.
+Portraits : `tools/blender/ecrans/rendus.py`, huit rendus depuis les modèles du jeu.
 
 ### Musique du village (`src/audio/music/theme.ts`, `score.ts`)
 L'air de Val-Tison compte huit mesures fixes ; il ouvre chaque retour au village, puis alterne avec des sections improvisées. Selon les nuits tenues : 0, cordes seules et deux mesures de l'air ; 1, les lames et quatre mesures ; 2, tambour et grelots ; 3, une seconde corde et six mesures ; 4, l'enclume et l'air entier ; 5, le chœur, cordes et lames ensemble. Volume mesuré : 3,6 dB d'écart entre la nuit 0 et la nuit 5. `setMood(climat, nuits)` ; les autres climats n'en dépendent pas.

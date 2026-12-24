@@ -59,7 +59,7 @@ Après Vorgar, la cloche sonne encore, plus bas. On descend dans les galeries de
 |---|---|---|
 | Lieu « Les Galeries mortes » : couloirs, wagonnets, puits | G | Combat étroit, l'allonge et le recul comptent autrement |
 | La lumière comme ressource : braseros à rallumer | M | Avancer ou tenir la clarté |
-| **Le Porte-lanterne** : les Sourds proches sont plus vifs tant que sa lampe brûle | M | Une cible à choisir |
+| **Le Porte-lanterne** : les Sourds proches sont plus vifs tant que sa lampe brûle **(fait, veille sans fin)** | M | Une cible à choisir |
 | **Le Bouclier de fonte** : ne cède qu'à la bourrade ou de dos **(fait, veille sans fin)** | M | Fait servir tous les gestes |
 | Trois nuits, puis **la Fondeuse**, chef qui coule du métal au sol | G | Un combat sur le placement, là où Vorgar teste la parade |
 

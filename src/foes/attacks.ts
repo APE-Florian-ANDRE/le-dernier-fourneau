@@ -31,6 +31,7 @@ export function choose(u: FoeUnit, dist: number): AttackSpec {
     case 'piocheur': return a.pic;
     case 'arbaletrier': return dist < 2.4 ? a.crosse : a.trait;
     case 'fouisseur': return dist < a.bond.min ? a.morsure : a.bond;
+    case 'lanterne': return a.perche;
     case 'bouclier': return rng() < 0.6 ? a.poussee : a.ecrasement;
     case 'enclume': return rng() < 0.65 ? a.bloc : a.chaine;
     case 'sonneur':
@@ -190,7 +191,7 @@ export function advance(u: FoeUnit, dt: number): void {
         u.turnTo(Math.atan2(h.x - u.position.x, h.z - u.position.z), u.spec.turn * 0.8, dt);
         // Avance en armant : reculer tout droit d'un pas ne suffit pas à annuler le coup.
         if (distXZ(u.position, h) > a.range * 0.7) {
-          const v = u.spec.walk * 1.2 * u.pace * dt;
+          const v = u.spec.walk * 1.2 * u.haste * dt;
           u.position.x += Math.sin(u.heading) * v; u.position.z += Math.cos(u.heading) * v;
         }
       }

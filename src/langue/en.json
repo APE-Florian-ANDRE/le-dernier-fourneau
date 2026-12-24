@@ -130,7 +130,6 @@
  "La part du poids": "Their share of the weight",
  "Tournez autour. Il ne tourne pas, lui.": "Circle it. It does not turn well.",
  "La ruée": "The rush",
- "Rien que des lames, et de tous les côtés.": "Nothing but blades, and from every side.",
  "Crochets": "Hooks",
  "Dos au mur, et comptez-les tomber.": "Back to the wall, and count them as they fall.",
  "Cent pas à la fois": "A hundred paces at a time",
@@ -1741,5 +1740,13 @@
  "Aucune garde ne tient. Frappez son ventre nu, puis sortez du cercle.": "No guard holds. Strike his bare belly, then leave the circle.",
  "Une bourrade écarte la porte près de deux secondes. Il tourne lentement : son dos se prend aussi.": "A shove swings the door aside for almost two seconds. He turns slowly: his back can be taken too.",
  "Devant sa porte de fonte, vos coups ne portent pas. Donnez une bourrade, garde levée, ou parez sa poussée : elle s’ouvre près de deux secondes.": "Your blows do nothing against his iron door. Shove him with your guard up, or parry his ram: it opens for almost two seconds.",
- "Quelque chose monte pendant la veille sans fin. Vous écrirez cette page après l’avoir vu.": "Something comes up during the endless vigil. You will write this page once you have seen it."
+ "Quelque chose monte pendant la veille sans fin. Vous écrirez cette page après l’avoir vu.": "Something comes up during the endless vigil. You will write this page once you have seen it.",
+ "Porte-lanterne": "Lantern-bearer",
+ "Une lampe les presse. Éteignez-la, ils ralentiront.": "A lamp drives them on. Put it out and they will slow down.",
+ "Il marche derrière les autres. Tant que sa lampe brûle, ceux qu’elle éclaire courent plus vite et frappent plus souvent.": "He walks behind the others. While his lamp burns, those it lights run faster and strike more often.",
+ "La perche": "The pole",
+ "Au contact, il ramène sa lampe de côté.": "Up close, he draws his lamp back to one side.",
+ "Gardez de ce côté. Une parade souffle la lampe.": "Guard on that side. A parry blows the lamp out.",
+ "Une bourrade éteint sa lampe sept secondes. L’abattre l’éteint pour de bon : allez le chercher.": "A shove puts his lamp out for seven seconds. Killing him puts it out for good: go and get him.",
+ "Le Porte-lanterne frappe peu mais presse les autres. Allez le chercher derrière eux : sa lampe éteinte, ils ralentissent.": "The Lantern-bearer strikes little but drives the others on. Go and get him behind them: once his lamp is out, they slow down."
 }

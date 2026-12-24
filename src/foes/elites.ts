@@ -31,7 +31,7 @@ const FIT: Partial<Record<FoeKind, Fit & Partial<Record<EliteId, Partial<Fit>>>>
   piocheur: { r: 0.576 },
   rodeur: { r: 0.663 },
   arbaletrier: { r: 0.314, enrage: { r: 0.12, p: [0, 0.05, 0.055] }, ardent: { p: [0, -0.03, -0.05] } },
-  bouclier: { r: 0.576 },
+  bouclier: { r: 0.576 }, lanterne: { r: 0.6 },
   enclume: { r: 0.611, s: [1.5, 1.35, 1.35], enrage: { s: [1.45, 1.4, 1.4] } },
   // La bête marche à plat : la plaque lui couvre l'échine, le reste s'y dresse.
   fouisseur: { r: 1.64, cuirasse: { r: 1.56, flip: true, p: [0, 0.05, -0.1], s: [1.12, 1, 1] }, enrage: { r: 1, p: [0, 0.03, -0.12] }, ardent: { r: 1.2, p: [0, -0.05, -0.12] }, meneur: { r: 0.8, p: [0, -0.05, -0.12] } },

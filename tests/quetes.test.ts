@@ -30,7 +30,7 @@ describe('suites', () => {
     expect(new Set(all.map((q) => q.id)).size).toBe(all.length);
     expect(QUEST_NPCS.map((n) => QUESTS[n].at(-1)!.reward.gear)).toEqual(['trempe_perdue', 'manteau_absents', 'longue_vue_lise', 'bille_du_pere']);
     /** Nuits à avoir tenues pour croiser chaque type. */
-    const from: Record<FoeKind, number> = { rodeur: 0, piocheur: 0, arbaletrier: 1, fouisseur: 2, enclume: 3, sonneur: 4, bouclier: 5 };
+    const from: Record<FoeKind, number> = { rodeur: 0, piocheur: 0, arbaletrier: 1, fouisseur: 2, enclume: 3, sonneur: 4, bouclier: 5, lanterne: 5 };
     for (const n of QUEST_NPCS) QUESTS[n].forEach((q, i) => {
       const g = q.goal, need = Math.max(g.kind ? from[g.kind] : 0, g.night ? g.night - 1 : 0, g.heat || g.on === 'elite' ? 1 : 0, g.on === 'bell' ? 4 : 0, g.on === 'vigil' ? 5 : 0);
       expect(q.need, q.id).toBeGreaterThanOrEqual(need); if (i) { expect(q.need).toBeGreaterThanOrEqual(QUESTS[n][i - 1]!.need); expect(q.reward.gear && i < QUESTS[n].length - 1).toBeFalsy(); }
