@@ -126,6 +126,9 @@ Portraits : `tools/blender/ecrans/rendus.py`, six rendus depuis les modèles du 
 ### Musique du village (`src/audio/music/theme.ts`, `score.ts`)
 L'air de Val-Tison compte huit mesures fixes ; il ouvre chaque retour au village, puis alterne avec des sections improvisées. Selon les nuits tenues : 0, cordes seules et deux mesures de l'air ; 1, les lames et quatre mesures ; 2, tambour et grelots ; 3, une seconde corde et six mesures ; 4, l'enclume et l'air entier ; 5, le chœur, cordes et lames ensemble. Volume mesuré : 3,6 dB d'écart entre la nuit 0 et la nuit 5. `setMood(climat, nuits)` ; les autres climats n'en dépendent pas.
 
+### Langues (`src/langue/`)
+Le français reste écrit dans le code. `en.json` associe chaque texte à sa traduction, trous compris (`Manche {0}. {1} à {2}`) ; `page.ts` traduit ce qui s'affiche, avant l'image suivante, et rend le français à la demande. Le lexique ne se télécharge qu'en anglais. Un texte oublié s'affiche en français ; en développement, `__textes().missing` en donne la liste. `tests/langue.test.ts` refuse un texte sans traduction ; seuls les fragments tout en minuscules sans accent peuvent lui échapper. Sourd se dit « Tolled » ; le titre du jeu et les noms propres ne changent pas.
+
 ### Mode photo (`src/game/photo.ts`, `src/ui/screens/photo.ts`)
 Depuis la pause, jamais en ligne puisque le combat y continue. La caméra se promène à 14 m au plus du héros, hors des murs, entre 30 cm du sol et 7 m au-dessus de l'œil. Pas de roulis ni de zoom, comme dans le reste du jeu. `stop` rend position, orientation, focale et bras exactement. L'image est celle du rendu, donc sans interface.
 
