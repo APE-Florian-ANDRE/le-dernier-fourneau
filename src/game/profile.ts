@@ -22,7 +22,8 @@ export interface VillageMemory { event: VillageEventId | null; last: VillageEven
   /** Préparatifs déjà faits ou cadeaux déjà reçus depuis le dernier retour. */ used: string[];
   boons: BoonId[]; contract: ContractId | null;
   /** Billes de Tobin retrouvées. */ marbles: number[]; marblesPaid: boolean;
-  /** Issue de la dernière nuit qui a compté : le village en parle. */ news: News | null }
+  /** Issue de la dernière nuit qui a compté : le village en parle. */ news: News | null;
+  /** Dernière étape du relèvement déjà annoncée, en nuits tenues. */ risen: number }
 const NPCS: readonly NpcId[] = ['maud', 'anselin', 'lise', 'tobin'];
 export const USABLE = ['puits', 'foyer', 'enclume', 'cadeau'] as const;
 export interface SaveData { profile: Profile; village: VillageMemory }
@@ -35,7 +36,7 @@ export const defaultProfile = (settings: Settings = defaultSettings()): Profile 
   version: 1, gold: 0, hero: 'brenna', nightsWon: 0, best: {}, upgrades: {}, gear: [], seenGuide: false, settings,
   equipped: {}, gearLevels: {}, shards: 0, oaths: {}, heatBest: {}, bestVigil: 0, daily: emptyRecord(), foes: {}, feats: {}, aim: null, arena: { beaten: [], won: 0, lost: 0, cups: 0 }, looks: {}, quests: {},
 });
-export const defaultVillage = (): VillageMemory => ({ event: null, last: null, discount: false, blessed: false, freeChests: 0, turn: 0, used: [], boons: [], contract: null, marbles: [], marblesPaid: false, news: null });
+export const defaultVillage = (): VillageMemory => ({ event: null, last: null, discount: false, blessed: false, freeChests: 0, turn: 0, used: [], boons: [], contract: null, marbles: [], marblesPaid: false, news: null, risen: 0 });
 
 type Raw = Record<string, unknown>;
 const isObj = (v: unknown): v is Raw => typeof v === 'object' && v !== null && !Array.isArray(v);
@@ -121,6 +122,8 @@ export function cleanSave(v: unknown): SaveData {
     if (isObj(q)) profile.quests[id] = { step: int(q.step, 0, 0, 99), count: int(q.count, 0, 0, 99_999), accepted: bool(q.accepted, false) };
   }
   const village = defaultVillage();
+  // Une partie d'avant le relèvement n'en reçoit pas l'annonce après coup.
+  village.risen = profile.nightsWon;
   const m = raw.village;
   if (isObj(m)) {
     village.event = oneOf<VillageEventId | null>(m.event, EVENT_IDS, null);
@@ -138,6 +141,7 @@ export function cleanSave(v: unknown): SaveData {
     if (Array.isArray(m.marbles)) for (let i = 0; i < MARBLES; i++) if (m.marbles.includes(i)) village.marbles.push(i);
     village.marblesPaid = bool(m.marblesPaid, false);
     village.news = oneOf<News | null>(m.news, NEWS_IDS, null);
+    village.risen = int(m.risen, profile.nightsWon, 0, profile.nightsWon);
   }
   return { profile, village };
 }

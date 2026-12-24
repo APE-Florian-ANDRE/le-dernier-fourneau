@@ -50,6 +50,8 @@ export interface GameProgress extends Progress {
   accept(id: ContractId | null): void;
   /** Ramasse une bille ; rend le nombre de billes retrouvées. */
   marble(i: number): number;
+  /** Étape du relèvement que l'on n'a pas encore annoncée, puis null. */
+  takeRisen(): number | null;
   /** Les billes sont toutes là : Tobin tient parole, une seule fois. */
   payMarbles(): boolean;
   /** Frappe à une porte. `gold` : pièces glissées par l'entrebâillement. */
@@ -464,6 +466,12 @@ export class ProgressImpl implements GameProgress {
     const m = this.village.marbles;
     if (i >= 0 && i < MARBLES && !m.includes(i)) { m.push(i); m.sort((a, b) => a - b); this.save(); }
     return m.length;
+  }
+  takeRisen(): number | null {
+    const { nightsWon } = this.profile;
+    if (nightsWon <= this.village.risen) return null;
+    this.village.risen = nightsWon; this.save();
+    return nightsWon;
   }
   payMarbles(): boolean {
     const v = this.village;

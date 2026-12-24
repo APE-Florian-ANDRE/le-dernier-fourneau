@@ -11,7 +11,7 @@ import { LOAF_MODEL, SLAG_MODEL } from './balance';
 const HERO: readonly ModelId[] = ['fps_arms', 'w_epee', 'w_bouclier', 'w_marteau', 'w_arc', 'w_fleche', 'w_dague'];
 /** Ce que chaque lieu montre, en plus : chargé en y allant, libéré en le quittant. Un modèle oublié ici s'affiche en volume de remplacement. */
 export const MODELS: Readonly<Record<LevelId, readonly ModelId[]>> = {
-  village: ['n_maud', 'n_anselin', 'n_lise', 'n_tobin', 'p_enclume', 'p_coffre', 'p_soufflet', 'p_tonneau', 'p_charrette', 'p_mannequin', 'p_ratelier', 'p_banniere'],
+  village: ['n_maud', 'n_anselin', 'n_lise', 'n_tobin', 'p_enclume', 'p_coffre', 'p_soufflet', 'p_tonneau', 'p_charrette', 'p_mannequin', 'p_ratelier', 'p_banniere', 'p_etal'],
   forge: [
     'f_rodeur', 'f_piocheur', 'f_arbaletrier', 'f_fouisseur', 'f_enclume', 'f_sonneur', 'e_plaque', 'e_fers', 'e_hotte', 'e_fanion',
     'w_javelot', 'p_enclume', 'p_brasero', 'p_soufflet', 'p_tonneau', 'p_charrette', SLAG_MODEL, LOAF_MODEL,
@@ -49,6 +49,9 @@ export class Places {
     return this.level;
   }
 
+  /** Le lieu est là, et ressemble encore à la partie en cours. */
+  holds(id: LevelId): boolean { return this.level?.id === id && !this.level.stale?.(); }
+
   /** Télécharge les modèles d'un lieu ; sans effet s'ils sont déjà là. */
   async fetch(id: LevelId, onProgress?: (k: number) => void): Promise<void> {
     await this.library.preload([...HERO, ...MODELS[id]], onProgress);
@@ -58,7 +61,7 @@ export class Places {
   /** Le lieu quitté reste entier tant que les fichiers du suivant ne sont pas arrivés. */
   async load(mode: GameMode<never>, onProgress: (k: number) => void): Promise<void> {
     const id = mode.place;
-    if (this.level?.id === id) return;
+    if (this.holds(id)) return;
     await this.fetch(id, (k) => onProgress(0.05 + k * 0.45));
     this.unload(id);
     onProgress(0.55);

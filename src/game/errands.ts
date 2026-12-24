@@ -62,6 +62,15 @@ export const doorLine = (i: number, won: number): { name: string; line: string }
 /** La maison qui glisse quelques pièces à ce retour ; celle où personne ne répond n'en donne jamais. */
 export const giftDoor = (turn: number): number => { const i = (turn * 3 + 2) % DOORS.length; return i === 5 ? 0 : i; };
 
+/** Ce que la nuit tenue a rendu au village, dans l'ordre des nuits. */
+export const RISEN_LINES: readonly string[] = [
+  'Deux cheminées fument de plus, et leurs volets sont ouverts.', 'Les toits crevés sont refaits. Une bougie veille sur le seuil vide.',
+  'Un étal est monté près du chemin du portail. On y vend du pain.', 'Les fanions sont de nouveau tendus au-dessus de la place.',
+  'Des lanternes pendent sur la place, et la maison vide a retrouvé du feu.',
+];
+export const STALL_LINES: readonly string[] = [
+  'Du pain d’Odile, trois fromages, un sac de seigle. La veille encore, on les cachait.', 'Une ardoise dit : « Servez-vous, payez quand la cloche se taira. »', 'Le pain est tiède. Quelqu’un vient de passer, et repassera.',
+];
 export const BENCH_LINES: readonly string[] = [
   'Le bois craque. Quelqu’un, derrière un volet, fredonne sans connaître la fin.',
   'De la forge vient un coup, puis un silence, puis un coup. Maud ne compte pas.',

@@ -21,6 +21,8 @@ export const RACK = { x: 13.4, z: -1.5, ry: Math.atan2(-13.4, 16.5 + 1.5) };
 /** Porche de la Fosse, entre deux maisons de l'ouest : `mouth` est l'endroit où l'on s'arrête, `half` la demi-largeur de la cage d'escalier. */
 export const PORCH = { x: -20.6, z: -1.6, ry: toward(-20.6, -1.6), w: 3.5, h: 3, depth: 3.9, half: 0.95, mouth: 1.15, reach: 2.3 };
 export const WAGON = { x: -11.8, z: 2.4, ry: 1.15 }, CHEST = { x: -9.3, z: -1, ry: 1.3 }, BOARD = { x: -4.6, z: -14.6, ry: 0.5 }, WELL = { x: 7.6, z: 9.8 };
+/** Étal du marché, sur le côté du chemin du portail, tourné vers le foyer. */
+export const STALL = { x: 4.4, z: -12.3, ry: toward(4.4, -12.3), reach: 2.1 };
 /** Repère local vers monde (rotation Y de three). */
 export function local(o: { x: number; z: number; ry: number }, lx: number, lz: number): [number, number] {
   const c = Math.cos(o.ry), s = Math.sin(o.ry); return [o.x + lx * c + lz * s, o.z - lx * s + lz * c];
@@ -62,7 +64,8 @@ export function snowAt(x: number, z: number): number {
 }
 export const surfaceAt = (x: number, z: number): Surface => (snowAt(x, z) > 0.5 ? 'snow' : 'stone');
 
-export function solids(): Solids {
+/** `stall` : l'étal est monté (troisième nuit tenue). */
+export function solids(stall = true): Solids {
   const s = new Solids(HALF), n = 28;
   // Ceinture : talus, clôtures et sapins, sans trou
   for (let i = 0; i < n; i++) { const a = ((i + 0.5) / n) * Math.PI * 2; s.box(Math.sin(a) * (RING + 1.2), Math.cos(a) * (RING + 1.2), 2 * (RING + 1.2) * Math.tan(Math.PI / n) + 1, 2.4, a, 1.6); }
@@ -72,6 +75,7 @@ export function solids(): Solids {
   const [ax, az] = local(SMITHY, 0.9, 1.7); s.circle(ax, az, 0.5, 0.95);
   s.circle(MANNEQUIN.x, MANNEQUIN.z, 0.34, 1.85); s.box(RACK.x, RACK.z, 1.5, 0.66, RACK.ry, 1.7);
   { const [x, z] = local(PORCH, 0, -PORCH.depth / 2 + 0.05); s.box(x, z, PORCH.w, PORCH.depth, PORCH.ry, PORCH.h + 0.8); for (const [bx, bz] of PORCH_BANNERS) s.circle(bx, bz, 0.3, 3.4); }
+  if (stall) s.box(STALL.x, STALL.z, 2.7, 1.25, STALL.ry, 2.3);
   s.circle(HEARTH.x, HEARTH.z, 2.35, 1.2); s.circle(WELL.x, WELL.z, 1.25, 2.4);
   s.box(WAGON.x, WAGON.z, 1.9, 3, WAGON.ry, 1.6); s.box(CHEST.x, CHEST.z, 1.2, 0.8, CHEST.ry, 0.8); s.box(BOARD.x, BOARD.z, 2.4, 0.4, BOARD.ry, 2.6);
   s.box(PORTAL.x - 3.1, PORTAL.z, 1.8, 1.8, 0, 6); s.box(PORTAL.x + 3.1, PORTAL.z, 1.8, 1.8, 0, 6);

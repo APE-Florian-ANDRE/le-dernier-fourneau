@@ -8,7 +8,7 @@ import type { Materials } from './materials';
 export type PropId = Exclude<Extract<ModelId, `p_${string}`>, 'p_scorie' | 'p_miche'>;
 export interface PropAt { x: number; y: number; z: number; ry?: number; scale?: number }
 /** Taille visée : [axe mesuré, mètres]. Le modèle garde ses proportions. */
-const FIT: Record<PropId, ['x' | 'y' | 'z', number]> = { p_enclume: ['y', 0.95], p_coffre: ['x', 1.1], p_brasero: ['y', 1.15], p_soufflet: ['y', 1.25], p_tonneau: ['y', 1.0], p_charrette: ['y', 1.5], p_mannequin: ['y', 1.85], p_gradin: ['y', 2.184], p_banniere: ['y', 3.416], p_gong: ['y', 2.531], p_ratelier: ['y', 1.673] };
+const FIT: Record<PropId, ['x' | 'y' | 'z', number]> = { p_enclume: ['y', 0.95], p_coffre: ['x', 1.1], p_brasero: ['y', 1.15], p_soufflet: ['y', 1.25], p_tonneau: ['y', 1.0], p_charrette: ['y', 1.5], p_etal: ['y', 2.58], p_mannequin: ['y', 1.85], p_gradin: ['y', 2.184], p_banniere: ['y', 3.416], p_gong: ['y', 2.531], p_ratelier: ['y', 1.673] };
 
 function fallback(id: PropId, kit: Kit): void {
   const ring = (r: number, y: number, t = 0.03) => { const g = new THREE.TorusGeometry(r, t, 6, 20); kit.add('fer', g, place(0, y, 0, 0, Math.PI / 2)); };
@@ -38,6 +38,8 @@ function fallback(id: PropId, kit: Kit): void {
     case 'p_coffre':
       kit.box('bois', 1.1, 0.5, 0.65, 0, 0.27, 0).box('bois', 1.12, 0.2, 0.67, 0, 0.62, 0);
       for (const x of [-0.42, 0, 0.42]) kit.box('fer', 0.07, 0.75, 0.69, x, 0.375, 0); kit.box('fer', 0.16, 0.2, 0.05, 0, 0.5, 0.35); break;
+    case 'p_etal':
+      kit.box('bois', 2.5, 0.05, 1.1, 0, 0.87, 0).box('bois', 2.4, 0.5, 0.04, 0, 0.47, 0.55).box('toile', 2.6, 0.03, 1.4, 0, 2.3, 0, 0, 0, 0.4); for (const x of [-1.16, 1.16]) for (const z of [-0.5, 0.5]) kit.box('rondins', 0.08, 2.1, 0.08, x, 1.05, z); break;
     case 'p_charrette':
       kit.box('bois', 1.3, 0.09, 2.3, 0, 0.78, 0); for (const x of [-0.64, 0.64]) kit.box('bois', 0.06, 0.45, 2.3, x, 1.03, 0);
       kit.box('bois', 1.3, 0.45, 0.06, 0, 1.03, -1.12);

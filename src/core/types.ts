@@ -30,7 +30,7 @@ export type ModelId =
   | 'n_maud' | 'n_anselin' | 'n_lise' | 'n_tobin'
   /** Attributs d'élite, attachés à l'os « chest » (repère de l'os, mètres). */
   | 'e_plaque' | 'e_fers' | 'e_hotte' | 'e_fanion'
-  | 'p_mannequin' | 'p_enclume' | 'p_coffre' | 'p_brasero' | 'p_soufflet' | 'p_tonneau' | 'p_charrette' | 'p_ratelier'
+  | 'p_mannequin' | 'p_enclume' | 'p_coffre' | 'p_brasero' | 'p_soufflet' | 'p_tonneau' | 'p_charrette' | 'p_ratelier' | 'p_etal'
   /** Prises au sol : éclat de scorie et miche. */
   | 'p_scorie' | 'p_miche';
 /** Clips fps_arms (os d'attache : 'weapon_r', 'shield_l'). */
@@ -88,6 +88,8 @@ export interface Ctx {
   rng: () => number;
   /** Règles de la nuit en cours, serments compris. À lire par `modsOf(ctx)` (core/mods.ts), neutre par défaut. */
   mods?: () => NightMods;
+  /** Nuits tenues : le village s'en ressent. Absent, il est entièrement relevé. */
+  won?: () => number;
 }
 
 /* ---------- défi ---------- */
@@ -153,10 +155,12 @@ export interface Level {
   /** 0 = nuit noire, 1 = aube. */
   setDawn(k: number): void;
   update(dt: number, time: number): void;
+  /** Le lieu ne ressemble plus à la partie en cours : à reconstruire au prochain chargement. */
+  stale?(): boolean;
   dispose(): void;
 }
 /** Choses du village avec lesquelles on interagit ; les suffixes numérotent les maisons, bancs et billes du plan. */
-export type VillageSpot = 'portail' | 'puits' | 'foyer' | 'tableau' | 'enclume' | 'mannequin' | 'arene' | `banc:${number}` | `porte:${number}` | `bille:${number}`;
+export type VillageSpot = 'portail' | 'puits' | 'foyer' | 'tableau' | 'enclume' | 'mannequin' | 'arene' | 'etal' | `banc:${number}` | `porte:${number}` | `bille:${number}`;
 /** `prop` : objet à cacher une fois ramassé. */
 export interface Interactable { id: NpcId | VillageSpot; label: string; position: THREE.Vector3; radius: number; prop?: THREE.Object3D; /** Place assise : où se poser et vers où regarder. */ seat?: { at: THREE.Vector3; yaw: number } }
 

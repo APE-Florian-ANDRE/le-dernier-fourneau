@@ -213,3 +213,18 @@ Lancement, chargement par lieu (gravure, conseil, avancement réel), titre, choi
 Blender, clips nommés dans `FoeClip`, `DuelistClip`, `NpcClip`, `ArmsClip`. Tout clip absent se rabat sur un clip existant. Aucun geste ne prend la caméra ni ne retarde un ordre du joueur.
 ### Pièces uniques ajoutées
 cor_de_brume + souffle = **Cor des profondeurs** (l'onde attire, puis rejette) ; chaines + cuir_bouilli = **Ronde de fer** (tourne plus vite, abat les carreaux) ; carreaux + allonge = **Tir de barrage** (cinq carreaux sur le Sourd que l'on frappe). `arsenal:fire` porte `mode` (`aspire`, `forge`) pour leurs effets et leurs sons.
+
+## Val-Tison se relève
+
+Le village dépend des nuits tenues (`src/world/village/revival.ts`). C'est du décor : aucun chiffre ne change.
+
+| Nuits tenues | Ce que l'on voit |
+|---|---|
+| 0 | Trois maisons sur sept ont du feu ; volets barrés ailleurs, deux toits crevés, mâts nus |
+| 1 | Deux cheminées et leurs volets de plus |
+| 2 | Toits refaits, une maison rallumée, une bougie sur le seuil de la maison vide |
+| 3 | Un étal près du chemin du portail (`p_etal`, modèle Blender) |
+| 4 | Fanions tendus au-dessus de la place |
+| 5 | Lanternes, et du feu dans la maison vide |
+
+L'ordre des feux suit ce que disent les voix derrière les portes (`errands.ts`). Chaque étape est annoncée une fois au retour. Une partie effacée ou reprise reconstruit le village (`Level.stale`).
