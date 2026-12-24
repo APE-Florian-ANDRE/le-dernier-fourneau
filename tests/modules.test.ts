@@ -14,7 +14,7 @@ const resolve = (from: string, spec: string): string | null => {
   return hit;
 };
 const links: Link[] = [...files].flatMap(([from, text]) => {
-  const out: Link[] = [], add = (spec: string, how: Link['how']): void => { const to = resolve(from, spec); if (to) out.push({ from, to, how }); };
+  const out: Link[] = [], add = (spec: string, how: Link['how']): void => { if (spec.endsWith('.json')) return; const to = resolve(from, spec); if (to) out.push({ from, to, how }); };
   for (const m of text.matchAll(/^\s*(?:import|export)\s+(type\s+)?([^;'"]*?)\s*from\s*'([^']+)'/gm)) {
     const names = /^\{([\s\S]*)\}$/.exec(m[2]!)?.[1]?.split(',').map((n) => n.trim()).filter(Boolean);
     add(m[3]!, m[1] || (names?.length && names.every((n) => n.startsWith('type '))) ? 'type' : 'fixe');
@@ -26,7 +26,7 @@ const links: Link[] = [...files].flatMap(([from, text]) => {
 
 /** Du socle vers l'interface : un fichier n'importe que son rang ou un rang d'avant. Dans src/game, les règles (progression, village, butin) passent avant les modes ; la boucle, après. */
 const RANKS: readonly RegExp[] = [
-  /^core\//, /^player\//, /^foes\//, /^world\//, /^fx\//, /^audio\//, /^net\//, /^duel\//,
+  /^core\//, /^langue\//, /^player\//, /^foes\//, /^world\//, /^fx\//, /^audio\//, /^net\//, /^duel\//,
   /^game\/(?!(?:game|index|places|dev|bot)\.ts$)/, /^modes\//, /^game\//, /^ui\//, /^main\.ts$/,
 ];
 const rank = (f: string): number => RANKS.findIndex((r) => r.test(f));

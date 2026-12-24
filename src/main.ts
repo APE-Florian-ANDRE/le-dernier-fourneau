@@ -1,5 +1,7 @@
 import { Game } from './game';
 import { showFailure } from './game/overlay';
+import { browserStore, hasSave } from './game/profile';
+import { followLanguage, guess } from './langue';
 import { createUi } from './ui';
 import { ready, readySoon } from './ui/desktop';
 
@@ -11,6 +13,9 @@ const need = (id: string): HTMLElement => {
 
 async function main(): Promise<void> {
   const game = new Game(need('app'), need('ui'), createUi);
+  if (!hasSave(browserStore())) game.ctx.settings.language = guess(navigator.language);
+  const words = await followLanguage(game.ctx);
+  if (import.meta.env.DEV) Object.assign(window, { __textes: words });
   if (import.meta.env.DEV) (await import('./game/dev')).install(game);
   const boot = game.boot();
   readySoon();

@@ -27,7 +27,7 @@ export function settingsScreen(env: ScreenEnv): ScreenView {
     paint(s[k]);
     return row(label, null, h('div', { class: 'slide' }, input, out), id);
   };
-  const choice = <K extends 'shake' | 'blood' | 'quality'>(label: string, note: string | null, k: K, opts: [Settings[K], string][]) => {
+  const choice = <K extends 'shake' | 'blood' | 'quality' | 'language'>(label: string, note: string | null, k: K, opts: [Settings[K], string][]) => {
     const id = `opt${uid++}`;
     const buttons = opts.map(([v, text]) => {
       const b = h('button', { type: 'button', 'aria-pressed': String(s[k] === v), onclick: () => { set(k, v); for (const x of buttons) x.setAttribute('aria-pressed', String(x === b)); } }, text);
@@ -64,6 +64,7 @@ export function settingsScreen(env: ScreenEnv): ScreenView {
       h('footer', { class: 'page-f' }, back)));
   pages[0]!.append(
     h('div', null,
+      choice('Langue', null, 'language', [['fr', 'Français'], ['en', 'English']]),
       h('h2', null, 'Souris et image'),
       slider('Sensibilité de la souris', 'sensitivity', 0.2, 3, 0.05, (v) => `× ${v.toFixed(2).replace('.', ',')}`),
       toggle('Inverser les boutons', 'Frapper à droite, garder à gauche', 'swapMouse', fillCmds),

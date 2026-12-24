@@ -78,6 +78,7 @@ export interface Settings {
   /** Manette : vitesse du regard, haut et bas inversés, vibrations. */ padLook: number; padInvert: boolean; rumble: boolean;
   /** Arène en ligne : adresse du serveur (ws:// ou wss://, vide : hors ligne) et nom affiché. */
   server: string; name: string;
+  /** Langue des textes affichés (src/langue). */ language: 'fr' | 'en';
 }
 
 export interface Ctx {
