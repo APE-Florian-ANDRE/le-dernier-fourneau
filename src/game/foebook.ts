@@ -45,6 +45,12 @@ export const FOE_BOOK: readonly FoePage[] = [
       { id: 'masse', name: 'La masse', sign: 'Elle retombe juste après le cercle, à la fin du combat.', answer: 'Bougez encore, il vise l’endroit où vous êtes.' },
       { id: 'cloche', name: 'Le glas', sign: 'Il s’arrête et sonne.', answer: 'Frappez-le sans arrêt pour briser sa cloche.' }],
     weak: 'Tout grand coup qu’il manque le met à découvert, et il encaisse alors bien davantage.' },
+  { kind: 'bouclier', name: 'Bouclier de fonte', first: 6, need: 8, drill: true,
+    text: 'Un fondeur qui a gardé la porte de son four. Devant elle, les lames et les traits ne servent à rien.',
+    moves: [
+      { id: 'poussee', name: 'La poussée', sign: 'Il se tasse derrière la fonte, puis la jette en avant.', answer: 'Gardez vers le bas. Une parade ouvre sa porte.' },
+      { id: 'ecrasement', name: 'L’écrasement', sign: 'La porte monte au-dessus de sa tête, un cercle rouge au sol.', answer: 'Aucune garde ne tient. Frappez son ventre nu, puis sortez du cercle.' }],
+    weak: 'Une bourrade écarte la porte près de deux secondes. Il tourne lentement : son dos se prend aussi.' },
 ];
 export const FOE_KINDS: readonly FoeKind[] = FOE_BOOK.map((p) => p.kind);
 export const pageOf = (kind: FoeKind): FoePage => FOE_BOOK.find((p) => p.kind === kind)!;

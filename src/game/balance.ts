@@ -28,10 +28,10 @@ export const HERO_BASE: Readonly<Record<HeroId, Readonly<HeroStats>>> = {
 };
 
 export const XP_BY_KIND: Readonly<Record<FoeKind, number>> = {
-  rodeur: 1, piocheur: 2, arbaletrier: 2, fouisseur: 2, enclume: 7, sonneur: 30,
+  rodeur: 1, piocheur: 2, arbaletrier: 2, fouisseur: 2, enclume: 7, sonneur: 30, bouclier: 4,
 };
 export const GOLD_BY_KIND: Readonly<Record<FoeKind, number>> = {
-  rodeur: 1, piocheur: 1, arbaletrier: 2, fouisseur: 2, enclume: 6, sonneur: 60,
+  rodeur: 1, piocheur: 1, arbaletrier: 2, fouisseur: 2, enclume: 6, sonneur: 60, bouclier: 3,
 };
 
 /** Or d'un élite, en multiple de celui de son espèce. */

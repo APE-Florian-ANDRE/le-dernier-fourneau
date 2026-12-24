@@ -74,7 +74,7 @@ describe('poids du coup', () => {
 
 describe('Sourds', () => {
   it('valeurs du document de conception', () => {
-    expect(Object.values(SPECS).map((s) => s.hp)).toEqual([30, 48, 34, 40, 150, 2800]); expect(BOSS.calls).toEqual([0.66, 0.33]);
+    expect(Object.values(SPECS).map((s) => s.hp)).toEqual([30, 48, 34, 40, 66, 150, 2800]); expect(BOSS.calls).toEqual([0.66, 0.33]);
     for (const s of Object.values(SPECS)) for (const a of Object.values(s.attacks)) expect(a.windup, `${s.name} ${a.name}`).toBeGreaterThanOrEqual(0.5);
   });
   it('le chef ne se laisse pas figer par l’arsenal, et ses grands coups s’évitent tous', () => {

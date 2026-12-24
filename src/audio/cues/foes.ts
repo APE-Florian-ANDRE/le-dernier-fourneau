@@ -10,6 +10,7 @@ const BODY: Record<FoeKind, Body> = {
   arbaletrier: { voice: 1.08, gain: 0.8, step: 'pas_dirt', stride: 1.1, stepGain: 1.7, whoosh: 'whoosh_epee', whooshRate: 1 },
   fouisseur: { voice: 1, gain: 1, step: 'griffes', stride: 0.8, stepGain: 1, whoosh: 'whoosh_epee', whooshRate: 0.85 },
   enclume: { voice: 0.72, gain: 1.2, step: 'pas_lourd', stride: 1.25, stepGain: 0.8, whoosh: 'whoosh_marteau', whooshRate: 0.75 },
+  bouclier: { voice: 0.86, gain: 1.05, step: 'pas_lourd', stride: 1.1, stepGain: 0.55, whoosh: 'whoosh_marteau', whooshRate: 0.9 },
   sonneur: { voice: 0.58, gain: 1.45, step: 'pas_lourd', stride: 1.4, stepGain: 1.25, whoosh: 'whoosh_marteau', whooshRate: 0.7 },
 };
 /** Hauteur de voix des duellistes. */

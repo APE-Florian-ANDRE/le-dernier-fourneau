@@ -25,7 +25,7 @@ export function foebookScreen(env: ScreenEnv, data: unknown): ScreenView {
         h('h2', null, x.name), h('p', null, x.text),
         ...x.moves.map((m) => h('p', { class: 'fb-move' }, h('b', null, m.name), h('span', null, `${m.sign} `, h('strong', null, m.answer)))),
         h('p', { class: 'jr-hint' }, n.slain >= x.need ? x.weak : `Son point faible s’écrira après ${x.need} abattu${x.need > 1 ? 's' : ''} de nuit : ${n.slain} sur ${x.need}.`),
-      ] : [h('h2', null, 'Page blanche'), h('p', null, `Quelque chose monte à la nuit ${x.first}. Vous écrirez cette page après l’avoir vu.`)])));
+      ] : [h('h2', null, 'Page blanche'), h('p', null, x.first > 5 ? 'Quelque chose monte pendant la veille sans fin. Vous écrirez cette page après l’avoir vu.' : `Quelque chose monte à la nuit ${x.first}. Vous écrirez cette page après l’avoir vu.`)])));
     go.replaceChildren(drill?.kind === kind ? 'Recommencer l’exercice' : 'S’exercer contre lui', key('E'));
     go.hidden = !ready();
   };

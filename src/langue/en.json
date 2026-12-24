@@ -1725,5 +1725,21 @@
  "Gardez l’adresse pour l’ouvrir là-bas. Si vous avez une manette, branchez-la et appuyez sur un bouton.": "Keep the address and open it there. If you have a gamepad, connect it and press a button.",
  "Copier l’adresse du jeu": "Copy the game’s address",
  "Continuer quand même": "Continue anyway",
- "Agrandissez la fenêtre pour mieux voir le jeu.": "Enlarge the window to see the game better."
+ "Agrandissez la fenêtre pour mieux voir le jeu.": "Enlarge the window to see the game better.",
+ "Bouclier de fonte": "Iron Shield",
+ "Portes closes": "Closed doors",
+ "De face, rien ne passe. Une bourrade les ouvre.": "Nothing gets through the front. A shove opens them.",
+ "Les fours vides": "Empty furnaces",
+ "Ils ont arraché les portes. Prenez-les de dos.": "They tore the doors off. Take them from behind.",
+ "Il lève sa porte pour l’abattre : c’est là qu’il est nu.": "He lifts his door to bring it down: that is when he is bare.",
+ "Un fondeur qui a gardé la porte de son four. Devant elle, les lames et les traits ne servent à rien.": "A founder who kept his furnace door. Against its front, blades and arrows are useless.",
+ "La poussée": "The ram",
+ "Il se tasse derrière la fonte, puis la jette en avant.": "He crouches behind the iron, then throws it forward.",
+ "Gardez vers le bas. Une parade ouvre sa porte.": "Guard low. A parry opens his door.",
+ "L’écrasement": "The crush",
+ "La porte monte au-dessus de sa tête, un cercle rouge au sol.": "The door rises above his head, a red circle on the ground.",
+ "Aucune garde ne tient. Frappez son ventre nu, puis sortez du cercle.": "No guard holds. Strike his bare belly, then leave the circle.",
+ "Une bourrade écarte la porte près de deux secondes. Il tourne lentement : son dos se prend aussi.": "A shove swings the door aside for almost two seconds. He turns slowly: his back can be taken too.",
+ "Devant sa porte de fonte, vos coups ne portent pas. Donnez une bourrade, garde levée, ou parez sa poussée : elle s’ouvre près de deux secondes.": "Your blows do nothing against his iron door. Shove him with your guard up, or parry his ram: it opens for almost two seconds.",
+ "Quelque chose monte pendant la veille sans fin. Vous écrirez cette page après l’avoir vu.": "Something comes up during the endless vigil. You will write this page once you have seen it."
 }

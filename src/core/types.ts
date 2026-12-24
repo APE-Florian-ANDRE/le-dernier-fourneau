@@ -10,7 +10,7 @@ export type Dir = 'up' | 'down' | 'left' | 'right';
 export type HeroId = 'brenna' | 'oric' | 'sifa' | 'ilse';
 /** Parure d'arène : les mêmes armes dans une autre matière. public/models/parures/<arme>_<parure>_{color,orm,emit}.webp */
 export type Look = 'bleui' | 'airain' | 'braise';
-export type FoeKind = 'rodeur' | 'piocheur' | 'arbaletrier' | 'fouisseur' | 'enclume' | 'sonneur';
+export type FoeKind = 'rodeur' | 'piocheur' | 'arbaletrier' | 'fouisseur' | 'enclume' | 'sonneur' | 'bouclier';
 export type GateId = 'col' | 'galerie' | 'corniche';
 export type LevelId = 'forge' | 'village' | 'arene';
 export type WeaponId = 'arme_heros' | 'javelots' | 'braseros' | 'cor_de_brume' | 'chaines' | 'carreaux';
@@ -24,7 +24,7 @@ export type Surface = 'stone' | 'snow' | 'wood' | 'metal' | 'dirt';
  * Armes : poignée à l'origine, lame vers +Y, tranchant vers +X. Arc : corde vers +Z. Bouclier : face vers +Z, poignée à l'origine. */
 export type ModelId =
   | 'fps_arms' | 'w_epee' | 'w_bouclier' | 'w_marteau' | 'w_arc' | 'w_fleche' | 'w_dague' | 'w_javelot' | 'w_lance' | 'w_grappin' | 'w_maillon'
-  | 'f_rodeur' | 'f_piocheur' | 'f_arbaletrier' | 'f_fouisseur' | 'f_enclume' | 'f_sonneur'
+  | 'f_rodeur' | 'f_piocheur' | 'f_arbaletrier' | 'f_fouisseur' | 'f_enclume' | 'f_sonneur' | 'f_bouclier'
   /** Héros vus de l'extérieur, pour l'arène : mêmes armes w_*, tenues par les os 'weapon_r' et 'shield_l'. */
   | 'd_brenna' | 'd_oric' | 'd_sifa' | 'd_ilse'
   | 'p_gradin' | 'p_banniere' | 'p_gong'

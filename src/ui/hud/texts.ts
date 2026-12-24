@@ -11,7 +11,7 @@ export const ELITES: Record<EliteId, { trait: string; line: string }> = {
   ardent: { trait: 'ardent', line: 'Écartez-vous dès qu’il tombe.' },
   meneur: { trait: 'meneur', line: 'Il renforce ceux qui l’entourent. Lui d’abord.' },
 };
-export const KINDS: Record<FoeKind, string> = { rodeur: 'Rôdeur', piocheur: 'Piocheur', arbaletrier: 'Arbalétrier', fouisseur: 'Fouisseur', enclume: 'Porte-enclume', sonneur: 'Sonneur' };
+export const KINDS: Record<FoeKind, string> = { rodeur: 'Rôdeur', piocheur: 'Piocheur', arbaletrier: 'Arbalétrier', fouisseur: 'Fouisseur', enclume: 'Porte-enclume', sonneur: 'Sonneur', bouclier: 'Bouclier de fonte' };
 /** Exercice : ce que valait la réponse. */
 export const ANSWERS: Record<import('../../core/types').Answer, string> = { parade: 'Parade', garde: 'Bien gardé', esquive: 'Esquivé', ecart: 'Évité d’un pas', travers: 'Garde du mauvais côté', touche: 'Touché' };
 export const eliteName = (kind: FoeKind, e: EliteId): string => `${KINDS[kind]} ${ELITES[e].trait}`;

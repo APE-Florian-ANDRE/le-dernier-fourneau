@@ -443,9 +443,9 @@ describe('politique de sécurité', () => {
 describe('Carnet des Sourds', () => {
   it('s’ouvre du journal, scelle les inconnus, et lance l’exercice sur un Sourd vu', async () => {
     const practice = vi.fn(); await open(2, {}, { practice }); progress.profile.foes = { piocheur: { slain: 12, learned: true } };
-    ui.show('journal'); press('KeyC'); expect(ui.screen).toBe('carnet'); expect(root.querySelectorAll('.fb-row')).toHaveLength(6);
+    ui.show('journal'); press('KeyC'); expect(ui.screen).toBe('carnet'); expect(root.querySelectorAll('.fb-row')).toHaveLength(7);
     ctx.level = () => ({ id: 'village' }) as never; ui.show('play'); ui.show('carnet');
-    press('Digit4'); expect(text('.fb-text')).toContain('nuit 3'); press('KeyE'); expect(practice).not.toHaveBeenCalled();
+    press('Digit7'); expect(text('.fb-text')).toContain('veille sans fin'); press('Digit4'); expect(text('.fb-text')).toContain('nuit 3'); press('KeyE'); expect(practice).not.toHaveBeenCalled();
     press('Digit2'); expect(text('.fb-text')).toContain('Reculez d’un pas'); expect(root.querySelectorAll('.fb-row')[1]!.textContent).toContain('Appris');
     press('KeyE'); expect(practice).toHaveBeenCalledWith('piocheur', undefined);
   });

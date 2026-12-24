@@ -69,7 +69,7 @@ const BOLT: Record<'interval' | 'count' | 'damage' | 'pierce', Steps> = {
 };
 /** Tir de barrage : salve serrée sur la cible du héros ; ce qu'elle a en trop va à ses voisins. */
 const BARRAGE = { bolts: 5, damage: 1, memory: 4, aim: 24, spread: 4 } as const;
-const THREAT: Record<FoeKind, number> = { sonneur: 5, enclume: 5, arbaletrier: 4.5, fouisseur: 3, piocheur: 2, rodeur: 1.5 };
+const THREAT: Record<FoeKind, number> = { sonneur: 5, enclume: 5, arbaletrier: 4.5, fouisseur: 3, piocheur: 2, rodeur: 1.5, bouclier: 1 };
 
 export class RampartShooters implements ArsenalWeapon {
   private wait = 1.2; private turn = 0;

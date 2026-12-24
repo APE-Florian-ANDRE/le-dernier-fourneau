@@ -47,11 +47,11 @@ describe('Sourds : la mort suit le coup', () => {
     ['dans le dos', { push: new THREE.Vector3(0, 0, -2), dir: 'left' }, 'back'], ['flèche', { kind: 'arrow', dir: 'left' }, 'front'],
   ];
   for (const kind of FALLERS) it.each(cases)(`${kind}, %s`, async (_n, o, want) => {
-    const { u } = await foe(kind); u.takeHit(hit({ amount: LETHAL(u), ...o }));
+    const { u } = await foe(kind); if (kind === 'bouclier') u.stagger(1); u.takeHit(hit({ amount: LETHAL(u), ...o }));
     expect(u.alive).toBe(false); expect(clipOf(u)).toBe(`!${SPECS[kind].falls[want]}`);
   });
   it.each(FALLERS)('%s : achevé, il a sa propre fin', async (kind) => {
-    const { u } = await foe(kind); u.takeHit(hit({ amount: u.maxHp * 10, dir: 'left' })); expect(clipOf(u)).toBe('!Executed');
+    const { u } = await foe(kind); if (kind === 'bouclier') u.stagger(1); u.takeHit(hit({ amount: u.maxHp * 10, dir: 'left' })); expect(clipOf(u)).toBe('!Executed');
   });
   it('le corps tombe bien du côté où file la lame', async () => {
     for (const dir of ['right', 'left'] as const) {

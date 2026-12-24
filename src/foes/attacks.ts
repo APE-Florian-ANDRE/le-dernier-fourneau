@@ -31,6 +31,7 @@ export function choose(u: FoeUnit, dist: number): AttackSpec {
     case 'piocheur': return a.pic;
     case 'arbaletrier': return dist < 2.4 ? a.crosse : a.trait;
     case 'fouisseur': return dist < a.bond.min ? a.morsure : a.bond;
+    case 'bouclier': return rng() < 0.6 ? a.poussee : a.ecrasement;
     case 'enclume': return rng() < 0.65 ? a.bloc : a.chaine;
     case 'sonneur':
       if (u.pendingBell || u.bellIn <= 0) return a.cloche;

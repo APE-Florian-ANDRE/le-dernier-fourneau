@@ -87,6 +87,16 @@ export const SPECS: Record<FoeKind, FoeSpec> = {
       morsure: melee({ name: 'morsure', windup: 0.55, recover: 0.7, range: 1.8, reach: 2, damage: 8, dirs: [0, 1, 0, 0], lunge: 2 }),
     },
   },
+  // Il ferme tant qu'on lui fait face (`shut` dans unit.ts) ; lent à tourner, pour que son dos se prenne.
+  bouclier: {
+    model: 'f_bouclier', name: 'Bouclier de fonte', hp: 66, radius: 0.45, height: 1.9, mass: 1.6,
+    walk: 1.2, run: 2.5, turn: 1.9, ring: 3, rest: [1.6, 2.8], poise: 14, staggerK: 1.2, fearK: 0.8, clipWalk: 1.2, clipRun: 2.8, clipBack: 0.95, clipSide: 0.85, falls: MAN,
+    attacks: {
+      poussee: melee({ name: 'poussee', windup: 0.8, recover: 0.9, range: 2, reach: 2.35, damage: 11, kind: 'heavy', dirs: [0, 1, 0, 0], lunge: 3 }),
+      // Il lève sa porte pour l'abattre : le ventre est nu tout du long.
+      ecrasement: melee({ name: 'ecrasement', shape: 'slam', clip: 'Attack_B', kind: 'slam', windup: 1.2, recover: 1.4, range: 2.6, reach: 1.9, damage: 20, dirs: [1, 0, 0, 0], lunge: 0, unblockable: true }),
+    },
+  },
   enclume: {
     model: 'f_enclume', name: 'Porte-enclume', hp: 150, radius: 0.66, height: 2.4, mass: 3,
     walk: 1.4, run: 2.1, turn: 2.6, ring: 4.6, rest: [1.2, 2.2], poise: 34, staggerK: 0.7, fearK: 0.4, clipWalk: 1.3, clipRun: 2.2, clipBack: 1, clipSide: 0.85,
@@ -111,6 +121,9 @@ export const SPECS: Record<FoeKind, FoeSpec> = {
     },
   },
 };
+
+/** Bouclier de fonte : durée minimale d'une ouverture (s), et part du recul qu'il subit derrière sa porte. */
+export const DOOR = { open: 1.7, firm: 0.45 };
 
 /** Règles communes au groupe. */
 export const PACK = {

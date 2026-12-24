@@ -4,7 +4,7 @@ import type { AttackKind, Dir, EliteId, Foe, FoeClip, FoeKind, OutgoingHit } fro
 import { damp } from '../core/math';
 import { modsOf } from '../core/mods';
 import { EXECUTE } from '../player/tuning';
-import { PACK, SPECS, BOSS, type AttackSpec, type FoeSpec } from './specs';
+import { PACK, SPECS, BOSS, DOOR, type AttackSpec, type FoeSpec } from './specs';
 import type { FoeBody } from './body';
 import { ELITE, LOOK } from './elites';
 import { wrap, type Pack } from './shared';
@@ -118,7 +118,8 @@ export class FoeUnit implements Foe {
   }
   private reel(seconds: number, why: 'parry' | 'bell' | 'slam'): void {
     if (!this.alive || this.state === 'rout') return;
-    const s = seconds * this.spec.staggerK;
+    if (seconds <= 0) return;
+    const s = Math.max(seconds * this.spec.staggerK, this.kind === 'bouclier' ? DOOR.open : 0);
     if (s <= 0) return;
     if (this.state === 'stagger') { this.span = Math.max(this.span, this.t + s); return; }
     this.drop(0.5);
@@ -139,6 +140,13 @@ export class FoeUnit implements Foe {
   /** Coup reçu de face : la poussée s'oppose au regard. */
   private faced(push: THREE.Vector3): boolean { return push.x * Math.sin(this.heading) + push.z * Math.cos(this.heading) < -0.3 * Math.hypot(push.x, push.z); }
 
+  /** La porte de fonte est entre lui et le coup. Elle s'écarte quand il chancelle ou fuit, et quand il la lève pour l'abattre. */
+  get closed(): boolean {
+    return this.kind === 'bouclier' && this.alive && (this.state === 'move' || ((this.state === 'windup' || this.state === 'recover') && this.attack?.shape !== 'slam'));
+  }
+  /** Rien ne passe de face, sauf un trait au visage, une riposte, le feu et les explosions. Seul un grand geste (marteau de compétence, chaîne) l'ouvre aussi. */
+  private wards(h: OutgoingHit): boolean { return h.amount > 0 && !h.crit && h.kind !== 'area' && h.kind !== 'slam' && this.closed && this.faced(h.push); }
+
   private flinch(heavy: boolean): void {
     if (this.state === 'stagger' || this.state === 'rout' || this.state === 'leap') return;
     this.drop(0.35);
@@ -148,6 +156,12 @@ export class FoeUnit implements Foe {
 
   takeHit(h: OutgoingHit): number {
     if (!this.alive) return 0;
+    if (this.wards(h)) {
+      const k = DOOR.firm / this.spec.mass; this.knock.x += h.push.x * k; this.knock.z += h.push.z * k;
+      this.jolt(h.push, 1.6, 0);
+      this.pack.ctx.bus.emit('world:clang', { point: h.point, surface: 'metal' });
+      return 0;
+    }
     if (this.plated && h.source === 'hero' && (h.crit || h.stagger || h.kind === 'heavy' || h.kind === 'slam')) this.crack(h.point);
     const shut = this.plated && this.state !== 'stagger' && this.faced(h.push), led = this.pack.led(this);
     const dealt = Math.min(this.hp, Math.max(0, h.amount) * (this.open ? BOSS.openDamage : 1) * (shut ? ELITE.plate : 1));

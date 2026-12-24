@@ -1,5 +1,5 @@
 """Images des écrans de chargement et de l'arène, rendues depuis les GLB du jeu (lecture seule) vers public/images/ecrans/*.webp.
-blender -b --python rendus.py -- [nuit] [village] [arene] [brenna] [oric] [sifa] [ilse] [rodeur] [piocheur] [arbaletrier] [fouisseur] [enclume] [sonneur] [--fast] [--out=DOSSIER]"""
+blender -b --python rendus.py -- [nuit] [village] [arene] [brenna] [oric] [sifa] [ilse] [rodeur] [piocheur] [arbaletrier] [fouisseur] [enclume] [sonneur] [bouclier] [--fast] [--out=DOSSIER]"""
 import math
 import os
 import random
@@ -376,7 +376,7 @@ def sourd(kind, clip, k, turn=.45, fill=.94):
     shoot(sc, 'sourd_' + kind)
 
 
-SOURDS = dict(rodeur=('Walk', .3), piocheur=('Attack_A', .3), arbaletrier=('Attack_B', .35), fouisseur=('Run', .2), enclume=('Walk', .3), sonneur=('Walk', .3))
+SOURDS = dict(rodeur=('Walk', .3), piocheur=('Attack_A', .3), arbaletrier=('Attack_B', .35), fouisseur=('Run', .2), enclume=('Walk', .3), sonneur=('Walk', .3), bouclier=('Walk', .3))
 for w in want:
     if '_' in w:
         globals()[w.split('_')[0]](w.split('_')[1])
