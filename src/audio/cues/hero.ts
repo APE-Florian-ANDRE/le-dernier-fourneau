@@ -1,5 +1,5 @@
 /** Sons du héros : armes, garde, souffle, pas. */
-import type { Dir, HeroId } from '../../core/types';
+import type { Dir, HeroId, Surface } from '../../core/types';
 import type { SoundName } from '../bank';
 import type { Voice } from '../mix/voices';
 import { playerOrNull, side, type Kit } from './kit';
@@ -19,11 +19,14 @@ const GESTURE: Record<Dir, { rate: number; to: number; pan: number; panTo: numbe
   down: { rate: 1.16, to: 0.76, pan: 0.05, panTo: 0.1 },
 };
 
+/** Part d'écho d'un pas : la pierre et le fer renvoient, la neige boit le son. */
+export const ECHO: Readonly<Record<Surface, number>> = { stone: 0.34, metal: 0.4, wood: 0.26, dirt: 0.16, snow: 0.08 };
+
 export function heroCues(k: Kit): { update(dt: number): void; dispose(): void } {
   const { ctx, voices, mix, later } = k, { bus } = ctx, off: (() => void)[] = [];
   const hero = (): HeroId => { try { return ctx.stats().hero; } catch { return 'brenna'; } };
   const tone = () => HERO[hero()];
-  let breath = 0, inhale = true, heart = 0, drawing: Voice | null = null, taut = 0;
+  let left = false, strides = 0, heart = 0, drawing: Voice | null = null, taut = 0;
   const say = (n: SoundName, gain = 1, delay = 0) => voices.play(n, { rate: tone().voice, gain, delay, spread: 0.05, gap: 0.12, send: 0.12, prio: 3 });
   const loose = () => {
     if (drawing) { voices.stop(drawing, 0.03); drawing = null; }
@@ -73,7 +76,9 @@ export function heroCues(k: Kit): { update(dt: number): void; dispose(): void } 
     if (what === 'unsheathe') voices.play('garde', { rate: hero() === 'oric' ? 0.7 : 0.85, delay: 0.15, gain: 0.9, gap: 0.5 });
     else if (what === 'inspect') voices.play('sangle', { delay: 0.1, gain: 0.7, gap: 0.5 });
   }));
-  off.push(bus.on('player:exhausted', () => { say('expire', 1.6); inhale = true; breath = 0.55; }));
+  off.push(bus.on('player:exhausted', () => { say('expire', 1.6); }));
+  // Au repos on ne l'entend pas : seul l'effort se paie d'un souffle.
+  off.push(bus.on('player:breath', ({ out, force }) => { if (force > 0.5) say(out ? 'expire' : 'inspire', force * (out ? 1.25 : 1)); }));
 
   off.push(bus.on('player:hurt', (e) => {
     const p = playerOrNull(ctx), pan = p ? side(p, e.from) * 0.7 : 0;
@@ -100,7 +105,10 @@ export function heroCues(k: Kit): { update(dt: number): void; dispose(): void } 
   }));
 
   off.push(bus.on('player:step', (e) => {
-    voices.play(`pas_${e.surface}`, { gap: 0.12, gain: (e.run ? 1.35 : 1) * (hero() === 'oric' ? 1.2 : hero() === 'sifa' ? 0.75 : 1), rate: hero() === 'oric' ? 0.88 : 1, spread: 0.1, pan: (inhale ? 1 : -1) * 0.06, prio: 1, send: 0.22 });
+    left = !left; strides++;
+    voices.play(`pas_${e.surface}`, { gap: 0.12, gain: (e.run ? 1.35 : 1) * (hero() === 'oric' ? 1.2 : hero() === 'sifa' ? 0.75 : 1), rate: (hero() === 'oric' ? 0.88 : 1) * (left ? 1.03 : 0.97), spread: 0.07, pan: left ? -0.09 : 0.09, prio: 1, send: ECHO[e.surface] });
+    // À la course, les courroies battent une foulée sur deux.
+    if (e.run && strides % 2 === 0) voices.play('sangle', { gap: 0.3, gain: 0.14, spread: 0.12, prio: 0, send: 0.1 });
   }));
   off.push(bus.on('player:skill', () => {
     const h = hero();
@@ -119,13 +127,6 @@ export function heroCues(k: Kit): { update(dt: number): void; dispose(): void } 
       // Corde relâchée sans tir : garde, esquive, coup reçu.
       if (drawing && !(p.draw > 0) && (taut -= dt) <= 0) { voices.stop(drawing, 0.08); drawing = null; }
 
-      // Souffle court : cadence et force suivent l'épuisement.
-      const low = p.exhausted ? 1 : p.stamina < 25 ? 0.55 : 0;
-      breath -= dt;
-      if (low > 0 && breath <= 0) {
-        say(inhale ? 'inspire' : 'expire', low * (inhale ? 1 : 1.25)); inhale = !inhale;
-        breath = (inhale ? 0.62 : 0.5) / (0.75 + low * 0.35);
-      } else if (low === 0) breath = Math.max(breath, 0);
       let max = 100; try { max = ctx.stats().maxHp || 100; } catch { /* idem */ }
       const ratio = p.hp / max;
       heart -= dt;

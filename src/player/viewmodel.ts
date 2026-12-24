@@ -115,6 +115,7 @@ export class ViewModel {
     this.hero = id;
     const { assets } = this.ctx;
     const arms = this.arms = assets.spawn('fps_arms');
+    arms.root.name = 'hero_arms';
     this.rig.add(arms.root);
     this.boneR = arms.bone('weapon_r') ?? this.socket(0.3, arms.root);
     this.boneL = arms.bone('shield_l') ?? this.socket(-0.3, arms.root);

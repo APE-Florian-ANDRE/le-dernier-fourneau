@@ -4,6 +4,7 @@ import type { GameEvents } from '../core/events';
 import type { Ctx, Foe, Fx } from '../core/types';
 import { clamp } from '../core/math';
 import { Blood } from './blood';
+import { BodyFx } from './body';
 import { Burrows } from './burrows';
 import { Fires } from './fire';
 import { Impacts } from './impacts';
@@ -15,7 +16,7 @@ import { WeaponFx } from './weapon';
 /** Variante d'une pièce unique, posée par l'arsenal à côté du contrat. */
 
 export function createFx(ctx: Ctx): Fx & { dispose(): void } {
-  const kit = new FxKit(ctx), blood = new Blood(kit), impacts = new Impacts(kit), fires = new Fires(kit), burrows = new Burrows(kit);
+  const kit = new FxKit(ctx), blood = new Blood(kit), impacts = new Impacts(kit), fires = new Fires(kit), burrows = new Burrows(kit), body = new BodyFx(kit);
   const weapon = new WeaponFx(kit, blood), edges = new ScreenEdges(kit);
   const tele = new Telegraphs(kit, (e) => impacts.landed(e));
   const { bus } = ctx;
@@ -81,10 +82,11 @@ export function createFx(ctx: Ctx): Fx & { dispose(): void } {
       if (e.foe.kind !== 'fouisseur') impacts.sparks(e.point, kit.forward.x * 0.5, 0.4, kit.forward.z * 0.5, 12, 4);
     }),
     bus.on('player:combo', (e) => { if (!e.lost && e.tier > 0) weapon.kindle(e.tier); }),
-    bus.on('elite:burst', (e) => { spent(e.at); fires.burst(e.at, e.radius); }),
-    bus.on('player:swing', () => weapon.swung()),
+    bus.on('elite:burst', (e) => { spent(e.at); fires.burst(e.at, e.radius); body.scorch(e.at, e.radius); }),
+    bus.on('player:breath', (e) => body.breath(e)), bus.on('player:exhausted', () => body.breath({ out: true, force: 1 })),
+    bus.on('player:swing', () => { weapon.swung(); body.shake(0.05); }),
     bus.on('player:step', (e) => impacts.step(e)),
-    bus.on('player:dodge', () => impacts.dodge()),
+    bus.on('player:dodge', () => { impacts.dodge(); body.shake(0.2); }),
     bus.on('player:skill', (e) => impacts.skill(e)),
     bus.on('world:clang', (e) => impacts.clang(e)),
     bus.on('foe:spawn', (e) => e.foe.kind === 'fouisseur' ? burrows.open(e.foe) : impacts.puff(e.foe.position, kit.surface(e.foe.position.x, e.foe.position.z), 5, 1)),
@@ -95,7 +97,7 @@ export function createFx(ctx: Ctx): Fx & { dispose(): void } {
     bus.on('telegraph:cancel', (e) => { tele.cancel(e.ownerId); disarm(e.ownerId); }),
     bus.on('projectile', (e) => fires.track(e)),
     bus.on('arsenal:fire', (e) => {
-      if (e.id === 'braseros') fires.open(e.at, e.radius, e.duration);
+      if (e.id === 'braseros') { fires.open(e.at, e.radius, e.duration); body.scorch(e.at, e.radius); }
       else if (e.id === 'chaines') { fires.chains(e.radius, e.duration); if (e.mode === 'forge') impacts.ring(e.at, e.radius); }
       else if (e.id === 'cor_de_brume') { if (e.mode === 'aspire') impacts.inhale(e.at, e.radius, e.duration); else impacts.horn(e.at, e.radius); }
     }),
@@ -120,14 +122,14 @@ export function createFx(ctx: Ctx): Fx & { dispose(): void } {
         over.copy(chief.position); over.y += chief.height * 0.72;
         fires.burn(over, chief.radius * 0.8, 0.7);
       }
-      tele.update(); impacts.update(dt); fires.update(dt); burrows.update(dt); blood.update(dt); weapon.update(dt); edges.update(dt);
+      tele.update(); impacts.update(dt); fires.update(dt); burrows.update(dt); body.update(dt); blood.update(dt); weapon.update(dt); edges.update(dt);
       kit.end();
     },
-    dress() { weapon.dress(); burrows.dress(); },
-    clear() { chief = fallen = null; armed.length = 0; kit.clear(); tele.clear(); impacts.clear(); fires.clear(); burrows.clear(); blood.clear(); weapon.clear(); edges.clear(); },
+    dress() { weapon.dress(); body.dress(); burrows.dress(); },
+    clear() { chief = fallen = null; armed.length = 0; kit.clear(); tele.clear(); impacts.clear(); fires.clear(); burrows.clear(); body.clear(); blood.clear(); weapon.clear(); edges.clear(); },
     dispose() {
       for (const f of off) f();
-      burrows.clear(); kit.dispose(); tele.dispose(); weapon.dispose(); edges.dispose();
+      burrows.clear(); body.dispose(); kit.dispose(); tele.dispose(); weapon.dispose(); edges.dispose();
     },
   };
 }

@@ -160,6 +160,8 @@ export interface Level {
   interactables: Interactable[];
   heightAt(x: number, z: number): number;
   surfaceAt(x: number, z: number): Surface;
+  /** Sous une voûte : ni neige ni ciel. */
+  covered?(x: number, z: number): boolean;
   /** Pousse pos hors des murs et le garde dans les limites (XZ). */
   resolve(pos: THREE.Vector3, radius: number): void;
   /** Direction XZ normalisée à suivre pour aller de `from` à `to` en contournant les murs. */

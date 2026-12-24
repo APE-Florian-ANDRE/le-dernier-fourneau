@@ -145,9 +145,19 @@ describe('le combat s’entend', () => {
     expect(g.during(() => g.bus.emit('foe:spawn', { foe: g.foe() }), 1.3)).toContain('sourd_alerte');
   });
   it('en duel, l’adversaire a une voix humaine', () => { const g = game(), f = Object.assign(g.foe(), { duelist: 'ilse' as const }); expect(g.during(() => g.bus.emit('foe:voice', { foe: f, what: 'pain' }))).toEqual(['douleur']); expect(g.during(() => g.bus.emit('foe:windup', { foe: f, kind: 'light', dir: 'left', time: 0.1 }), 0.2)).toContain('whoosh_lance'); });
-  it('un Sourd qui marche tout près fait des pas ; immobile ou téléporté, non', () => {
-    const g = game(), f = g.foe('rodeur', 0, -4); g.run(0.2);
-    expect(g.during(() => { for (let i = 0; i < 60; i++) { f.position.x += 0.05; g.run(1 / 30); } })).toContain('pas_dirt'); expect(g.during(() => undefined, 1)).not.toContain('pas_dirt'); expect(g.during(() => { f.position.x += 9; }, 0.3)).not.toContain('pas_dirt');
+  it('un Sourd qui marche tout près fait des pas, selon le sol ; immobile ou téléporté, non', () => {
+    for (const ground of ['stone', 'snow', 'wood', 'metal', 'dirt'] as const) {
+      const g = game('brenna', { ...flatLevel(), surfaceAt: () => ground }), f = g.foe('rodeur', 0, -4), step = `pas_${ground}` as SoundName; g.run(0.2);
+      expect(g.during(() => { for (let i = 0; i < 60; i++) { f.position.x += 0.05; g.run(1 / 30); } }), ground).toContain(step);
+      expect(g.during(() => undefined, 1)).not.toContain(step); expect(g.during(() => { f.position.x += 9; }, 0.3)).not.toContain(step); vi.restoreAllMocks();
+    }
+    const g = game('brenna', { ...flatLevel(), surfaceAt: () => 'snow' }), f = g.foe('enclume', 0, -4); g.run(0.2);
+    expect(g.during(() => { for (let i = 0; i < 60; i++) { f.position.x += 0.05; g.run(1 / 30); } })).toContain('pas_lourd');
+  });
+  it('le héros pose un pied puis l’autre ; la neige boit l’écho, la pierre le renvoie', () => {
+    const g = game(), step = (surface: 'stone' | 'snow', run = false): PlayOptions => { g.run(0.4); g.during(() => g.bus.emit('player:step', { surface, run })); return g.heard[0]!.o; };
+    const a = step('stone'), b = step('stone'); expect(a.pan! * b.pan!).toBeLessThan(0); expect(step('snow').send!).toBeLessThan(a.send!);
+    step('stone', true); const one = g.heard.map((h) => h.n); step('stone', true); expect([one, g.heard.map((h) => h.n)].filter((l) => l.includes('sangle'))).toHaveLength(1);
   });
   it('les gestes de maîtrise et le Halage ont leur bruit', () => {
     for (const id of ['fracas', 'ronde', 'renvoi', 'moulinet', 'herisson', 'talon', 'repli', 'percee'] as const) { const g = game('ilse'); expect(g.during(() => g.bus.emit('player:art', { id, at, radius: 1 })), id).toHaveLength(1); vi.restoreAllMocks(); }
@@ -155,9 +165,10 @@ describe('le combat s’entend', () => {
     for (const hero of ['brenna', 'oric', 'ilse'] as const) { vi.restoreAllMocks(); const x = game(hero); expect(x.during(() => x.bus.emit('player:skill', { name: '', duration: 1 })), hero).toContain('ralliement'); }
   });
   it('à bout de souffle il halète ; blessé, son cœur bat ; mort, plus rien', () => {
-    const g = game(), p = g.w.ctx.player() as unknown as { stamina: number; hp: number; alive: boolean };
-    expect(g.during(() => undefined, 2)).not.toContain('inspire'); p.stamina = 5; expect(g.during(() => undefined, 3)).toEqual(expect.arrayContaining(['inspire', 'expire']));
-    p.stamina = 100; p.hp = 12; expect(g.during(() => undefined, 2)).toContain('coeur'); p.alive = false; expect(g.during(() => undefined, 2)).not.toContain('coeur');
+    const g = game(), p = g.w.ctx.player() as unknown as { hp: number; alive: boolean };
+    expect(g.during(() => undefined, 2)).not.toContain('inspire'); expect(g.during(() => { g.bus.emit('player:breath', { out: false, force: 0.2 }); g.bus.emit('player:breath', { out: true, force: 0.35 }); })).toEqual([]);
+    expect(g.during(() => { g.bus.emit('player:breath', { out: false, force: 1 }); g.bus.emit('player:breath', { out: true, force: 0.55 }); })).toEqual(['inspire', 'expire']);
+    p.hp = 12; expect(g.during(() => undefined, 2)).toContain('coeur'); p.alive = false; expect(g.during(() => undefined, 2)).not.toContain('coeur');
   });
   it('gestes du héros : garde, bourrade, esquive parfaite, mise à mort, élan, corde, mort', () => {
     const g = game('sifa'), { bus } = g, foe = g.foe();

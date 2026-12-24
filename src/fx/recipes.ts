@@ -26,6 +26,8 @@ export const M = {
   /** Terre remuée : mottes lourdes, et poussière brune qui retombe vite. */
   clod: make(MODE.sprite, TILE.chip, 0.095, 0.085, 0.35, 9.8, 0.95, 8, 0, [0.075, 0.052, 0.036], 1),
   earth: make(MODE.sprite, TILE.puffA, 0.38, 1.3, 2.2, 0.5, 1.2, 0.5, 0, [0.25, 0.19, 0.14], 0.62),
+  /** Buée : pâle et vite dissoute, elle ne cache jamais un Sourd. */
+  breath: make(MODE.sprite, TILE.puffB, 0.07, 0.42, 1.7, -0.12, 1.15, 0.35, 0, [0.74, 0.75, 0.77], 0.16),
   splinter: make(MODE.sprite, TILE.chip, 0.05, 0.045, 0.7, 9.8, 0.8, 13, 0, [0.34, 0.2, 0.1], 1),
   dust: make(MODE.sprite, TILE.puffA, 0.22, 1.05, 2.6, -0.12, 1.25, 0.4, 0, [0.42, 0.37, 0.32], 0.3),
   snow: make(MODE.sprite, TILE.puffB, 0.16, 0.75, 2.6, 1.1, 0.85, 0.5, 0, [0.85, 0.9, 0.97], 0.46),

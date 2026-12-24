@@ -1,5 +1,5 @@
 /** Sons des Sourds : voix sous le masque, armes, pas, contacts, mort. */
-import type { Foe, FoeKind, HeroId } from '../../core/types';
+import type { Foe, FoeKind, HeroId, Surface } from '../../core/types';
 import type { SoundName } from '../bank';
 import { playerOrNull, type Kit } from './kit';
 
@@ -122,7 +122,9 @@ export function foeCues(k: Kit): { update(dt: number): void; dispose(): void } {
         g.run = 0;
         const reach = b.step === 'pas_lourd' ? 26 : 11;
         if (voices.distance(f.position) > reach) continue;
-        voices.play(b.step, { at: at(f, 0.03), gain: b.stepGain, prio: b.step === 'pas_lourd' ? 2 : 0, gap: 0.045, max: 4, spread: 0.12, rate: f.kind === 'sonneur' ? 0.8 : 1, send: 0.3 });
+        // Une botte sonne selon le sol ; masses et griffes gardent leur bruit à elles.
+        let ground: Surface = 'dirt'; if (b.step === 'pas_dirt') try { ground = ctx.level().surfaceAt(f.position.x, f.position.z); } catch { /* aucun lieu */ }
+        voices.play(b.step === 'pas_dirt' ? `pas_${ground}` : b.step, { at: at(f, 0.03), gain: b.stepGain, prio: b.step === 'pas_lourd' ? 2 : 0, gap: 0.045, max: 4, spread: 0.12, rate: f.kind === 'sonneur' ? 0.8 : 1, send: 0.3 });
       }
     },
     dispose() { for (const f of off) f(); },

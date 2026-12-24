@@ -29,6 +29,8 @@ Allure : un feu couve derrière chaque masque (`tools/blender/lib/sourd.py`), pl
 
 Squelette : pieds sous les hanches, genoux dans l'axe, cheville bornée (`Human.ankle`), bassin porté par la jambe d'appui (`Moves.gait`), semelles toujours au sol (`Human.settle`). `tests/squelette.test.ts` mesure ces règles sur les treize corps humains du jeu.
 
+**Souffle et manches.** Le héros respire : 0,2 de force au repos, 1 à bout de souffle ; en dessous de 0,5 on le voit sans l’entendre. La neige gagne les manches en trois quarts de minute selon le temps qu’il fait, fond sous la voûte, tombe à l’esquive ; un feu tout proche laisse de la suie. Rien ne bouge la vue, rien ne change les règles.
+
 **Terrier.** Le Fouisseur ne sort plus d’un sol intact : la terre se soulève en 0,3 s, mottes et poussière jaillissent (avec de la neige s’il y en a), un éboulis se fait entendre, puis le terrier s’affaisse au bout de onze secondes. Cinq terriers au plus, déjà prêts au chargement. Aucun effet sur les règles, ni sur la caméra.
 
 Démarche : le pas joué suit la direction réelle du déplacement (Walk, Back, Side_L, Side_R ; choix dans `FoeBody.walk`, vitesses `clip*` dans `specs.ts`). Chute : `falls` (`specs.ts`) choisit Death, Death_B ou Death_C selon le côté et la force du coup ; Executed pour une mise à mort au contact, Entrance pour le chef et les élites. Vorgar n'a qu'une chute.

@@ -17,6 +17,7 @@ import { Movement, type MoveIntent } from './movement';
 import { Shove } from './shove';
 import { Haul } from './haul';
 import { THROW_TIME } from './spear';
+import { Lungs } from './lungs';
 import { Stamina } from './stamina';
 import { Striker } from './strike';
 import { SwingMachine, type SwingKind } from './swing';
@@ -52,6 +53,7 @@ export class Hero implements PlayerSystem {
   private fill = true;
   private clock = 0;
   private readonly breath = new Stamina();
+  private readonly lungs: Lungs;
   private readonly input: PlayerInput;
   private readonly move: Movement;
   private readonly swing = new SwingMachine();
@@ -121,6 +123,7 @@ export class Hero implements PlayerSystem {
   private greet = 0;
 
   constructor(private readonly ctx: Ctx, dom: HTMLElement) {
+    this.lungs = new Lungs(ctx.bus);
     this.input = new PlayerInput(dom, () => ctx.settings.swapMouse, () => ctx.settings.keys);
     this.input.setEnabled(true);
     this.move = new Movement(ctx, this.position, this.velocity);
@@ -218,7 +221,7 @@ export class Hero implements PlayerSystem {
     this.sitting = false; this.seat = 0;
     this.placeEye();
   }
-  private refill(st: HeroStats): void { this.hp = st.maxHp; this.breath.reset(st.maxStamina); }
+  private refill(st: HeroStats): void { this.hp = st.maxHp; this.breath.reset(st.maxStamina); this.lungs.reset(); }
   /** Lâche tout sans rien déclencher. */
   private release(): void {
     this.queued = null; this.holding = false; this.guardPress = this.dodgePress = this.skillPress = this.shovePress = 0;
@@ -288,6 +291,7 @@ export class Hero implements PlayerSystem {
     this.arrows.update(dt);
     const busy = this.guard.up || this.swing.busy || this.bow.drawing || (this.combat && this.move.running);
     this.breath.update(dt, st.staminaRegen * this.combo.regen, busy);
+    if (this.alive) this.lungs.update(dt, this.breath.value, this.breath.exhausted, this.move.running);
     this.interactor.update(active && !this.combat, this.position, active && !this.combat && this.input.take('use'));
     this.present(dt, st);
   }

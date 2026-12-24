@@ -9,13 +9,15 @@ import { M } from './recipes';
 const VERT = /* glsl */`
 #include <begin_vertex>
 vFxP = (uFxM * vec4(position, 1.0)).xyz;`;
-const HEAD = /* glsl */`
-#include <common>
-varying vec3 vFxP; uniform float uFxBlood; uniform float uFxDry; uniform float uFxHeat; uniform float uFxTime; uniform vec2 uFxSpan;
+/** Bruit fin commun aux matières habillées. */
+export const NOISE = /* glsl */`
 float fxH(vec3 p) { return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453); }
 float fxN(vec3 p) { vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
   return mix(mix(mix(fxH(i), fxH(i + vec3(1,0,0)), f.x), mix(fxH(i + vec3(0,1,0)), fxH(i + vec3(1,1,0)), f.x), f.y),
     mix(mix(fxH(i + vec3(0,0,1)), fxH(i + vec3(1,0,1)), f.x), mix(fxH(i + vec3(0,1,1)), fxH(i + vec3(1,1,1)), f.x), f.y), f.z); }`;
+const HEAD = /* glsl */`
+#include <common>
+varying vec3 vFxP; uniform float uFxBlood; uniform float uFxDry; uniform float uFxHeat; uniform float uFxTime; uniform vec2 uFxSpan;${NOISE}`;
 const COLOR = /* glsl */`
 #include <color_fragment>
 float fxW = mix(0.45, 1.0, smoothstep(uFxSpan.x, uFxSpan.y, vFxP.y));

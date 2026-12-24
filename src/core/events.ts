@@ -12,6 +12,8 @@ export interface GameEvents {
   'player:exhausted': Record<string, never>;
   'player:refused': Record<string, never>;
   'player:dodge': Record<string, never>;
+  /** Une respiration commence ; `force` : 0,2 au repos, 1 à bout de souffle. */
+  'player:breath': { out: boolean; force: number };
   'player:step': { surface: Surface; run: boolean };
   'player:skill': { name: string; duration: number };
   'player:death': { by: FoeKind | null };

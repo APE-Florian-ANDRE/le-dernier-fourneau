@@ -65,7 +65,7 @@ export class Stage {
     group.updateMatrixWorld(true);
     return {
       id: plan.id, group, spawn: { position: plan.spawn.clone(), yaw: plan.yaw }, gates, interactables,
-      heightAt: plan.heightAt, surfaceAt: plan.surfaceAt,
+      heightAt: plan.heightAt, surfaceAt: plan.surfaceAt, covered: (x, z) => x > plan.roof.x && z > plan.roof.y && x < plan.roof.z && z < plan.roof.w,
       resolve: (pos, radius) => {
         const lost = solids.push(pos, radius), c = nav.cell(pos.x, pos.z), near = nav.nearest[c];
         if (near < 0 || near === c) return;
