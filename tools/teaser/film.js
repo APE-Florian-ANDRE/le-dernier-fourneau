@@ -92,7 +92,7 @@ export async function tourner({ nom = 'essai', final = false, plans = null, deco
       if (p.until) for (let i = 0; i < 60 * FPS && !p.until(ctx, game); i++) step(1 / FPS);
       base = p.follow ? p.follow(ctx, game).clone() : null; look = null; soft = null; clock = 0; p.start?.(ctx, game);
     };
-    let soft = null, hidden = [], base = null, look = null;
+    let soft = null, hidden = [], base = null, look = null, seen = null;
     const aim = (p, u) => {
       const c = ctx.camera, k = ease(u), mix = (a, b) => V(a).lerp(V(b ?? a), k); c.position.copy(mix(p.cam[0], p.cam[2]));
       // `follow` : la position est donnée par rapport au sujet au début du plan, le regard l'accompagne.
@@ -107,6 +107,8 @@ export async function tourner({ nom = 'essai', final = false, plans = null, deco
       else { // Le regard du robot est adouci : rien ne doit secouer celui qui regarde.
         const q = c.quaternion.clone(); soft = soft ? soft.slerp(q, 1 - Math.exp(-(p.calm ?? 6) / FPS)) : q.clone(); back = q; c.quaternion.copy(soft); c.updateMatrixWorld(true);
       }
+      // Vitesse du regard, en degrés par seconde : à garder basse, elle donne la nausée.
+      const turn = inside && seen ? seen.angleTo(c.quaternion) * 57.3 * FPS : 0; seen = c.quaternion.clone(); const m = (say.regard ??= {})[p.id] ??= { max: 0, total: 0 }; m.max = Math.max(m.max, turn); m.total += turn / FPS;
       if (inside % pas === 0) {
         draw(ctx.scene, c, 1 / FPS); const e = game.gfx.renderer.domElement; if (Math.abs(e.width - w) > 1 || Math.abs(e.height - h) > 1) throw new Error(`image de ${e.width} × ${e.height}`);
         g.globalAlpha = 1; g.drawImage(game.gfx.renderer.domElement, 0, 0, canvas.width, canvas.height);
@@ -126,6 +128,7 @@ export async function tourner({ nom = 'essai', final = false, plans = null, deco
     });
     say.etat = 'montage'; await net.cut();
     const b = say.son, mixd = new Float32Array(b.length * 2); let peak = 0; for (let c = 0; c < 2; c++) { const d = b.getChannelData(c); for (let n = 0; n < d.length; n++) { mixd[n * 2 + c] = d[n]; peak = Math.max(peak, Math.abs(d[n])); } }
+    for (const [plan, m] of Object.entries(say.regard)) say.notes.push({ plan, what: 'regard', max: Math.round(m.max), total: Math.round(m.total) });
     await net.order({ do: 'notes', notes: say.notes }); await net.order({ do: 'son' }); await net.send(mixd.buffer); say.crete = peak; say.etat = 'fini';
   } catch (e) { say.etat = `erreur : ${e?.stack ?? e}`; } finally { performance.now = real.now; Date.now = real.date; Math.random = real.rnd; }
   return say.etat;

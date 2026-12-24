@@ -11,5 +11,9 @@ Tout est filmé dans le vrai moteur, avec le son du jeu. Rien n'est ajouté au m
 Le découpage est dans `plans.js`. Les durées suivent les mesures de la musique. L'avancement se lit dans `__teaser`.
 Recharger la page entre deux tournages : le jeu y perd son horloge. La sauvegarde n'est pas touchée.
 
-Sans navigateur, pour essayer un découpage à part (un tableau `[ { plan }, ... ]`) :
-`desktop/node_modules/.bin/electron tools/teaser/camera.cjs <découpage.js> <nom> [--final] [--plans a,b]`. Deux tournages à la fois au plus.
+Sans navigateur, plus simple (`plans.js`, ou un tableau `[ { plan }, ... ]` à part) :
+`desktop/node_modules/.bin/electron tools/teaser/camera.cjs tools/teaser/plans.js final [--final] [--plans a,b] [--pas 2]`. Deux tournages à la fois au plus.
+
+Après chaque tournage, `<nom>-notes.json` donne les coups, les morts et la vitesse du regard de chaque plan. Rester sous 100 degrés par seconde : au-delà, la vue donne la nausée. `calm` plus bas adoucit le regard.
+Le joueur automatique garde son horloge d'un plan à l'autre : après tout changement, retourner le film entier et revoir la Fosse et Vorgar.
+Si le montage change, ajuster ON, IN et BACK dans `monter.sh` : ce sont les moments où le son des passages calmes monte et redescend.
