@@ -49,10 +49,17 @@ export function frontArm(hand: THREE.Vector3, elbow: THREE.Vector3, upper: THREE
   elbow.copy(ELBOW.at).lerp(e.copy(ELBOW.low).setX(hand.x - 0.16), k); upper.copy(SHOULDER.at).lerp(SHOULDER.low, k).normalize();
 }
 
+const palmAt = new THREE.Vector3(), elbowAt = new THREE.Vector3(), upperDir = new THREE.Vector3(), up = new THREE.Vector3();
+/** Poing fermé dans le prolongement de l'avant-bras, pouce vers `thumb` : la chaîne en sort, le poignet ne se casse pas. */
+function fistAt(p: V, thumb: V): Pose {
+  frontArm(palmAt.set(...p), elbowAt, upperDir); palmAt.sub(elbowAt).normalize();
+  up.set(...thumb).addScaledVector(palmAt, -up.dot(palmAt)).normalize();
+  return blade(p, [up.x, up.y, up.z], [palmAt.x, palmAt.y, palmAt.z]);
+}
 /** Main gauche pendant le Halage, en secondes depuis l'appui : elle arme, jette, tient la chaîne, puis tire. */
-const out = haft([-0.13, -0.2, -0.8], [0.12, 0.12, -0.98]), pulled = haft([-0.34, -0.36, -0.36], [0.24, 0.3, -0.92]);
+const THUMB: V = [0.45, 0.85, 0.1], out = fistAt([-0.13, -0.2, -0.8], THUMB), pulled = fistAt([-0.34, -0.36, -0.36], THUMB);
 export const THROW: readonly (readonly [number, Pose])[] = [
-  [0, haft([-0.3, -0.34, -0.5], [0.1, 0.3, -0.94])], [0.17, haft([-0.36, -0.2, -0.3], [0.1, 0.7, -0.7])], [0.3, out], [0.52, out], [0.74, pulled], [0.86, pulled],
+  [0, fistAt([-0.3, -0.34, -0.5], THUMB)], [0.17, fistAt([-0.36, -0.2, -0.3], THUMB)], [0.3, out], [0.52, out], [0.74, pulled], [0.86, pulled],
 ];
 /** Temps du geste, et moment où la main avant revient sur la hampe. */
 export const THROW_TIME = 0.95, THROW_BACK = 0.82;

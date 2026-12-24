@@ -8,6 +8,7 @@ import { Foes } from '../src/foes/system';
 import type { FoeUnit } from '../src/foes/unit';
 import { NPC_AT } from '../src/world/village/plan';
 import { Villagers } from '../src/world/village/npcs';
+import { THROW, frontArm } from '../src/player/spear';
 import { fakeWorld } from './aide';
 import { realModels } from './modeles';
 
@@ -122,5 +123,16 @@ describe('habitants', () => {
   });
   it('partis, ils n’écoutent plus', async () => {
     const { v, ctx, clip } = await folk(); v.dispose(); ctx.bus.emit('quest:claimed', { id: 'lise_1', title: '', reward: '' }); expect(clip('lise')).toBe('Work');
+  });
+});
+
+describe('le Halage d’Ilse', () => {
+  it('le poing prolonge l’avant-bras à chaque pose : jamais de poignet cassé', () => {
+    const elbow = new THREE.Vector3(), upper = new THREE.Vector3(), fore = new THREE.Vector3(), palm = new THREE.Vector3(), shaft = new THREE.Vector3();
+    for (const [t, pose] of THROW) {
+      frontArm(pose.p, elbow, upper); fore.copy(pose.p).sub(elbow).normalize();
+      shaft.set(0, 1, 0).applyQuaternion(pose.q); palm.copy(fore).addScaledVector(shaft, -fore.dot(shaft)).normalize();
+      expect(palm.angleTo(fore), `${t} s`).toBeLessThan(0.35);
+    }
   });
 });
