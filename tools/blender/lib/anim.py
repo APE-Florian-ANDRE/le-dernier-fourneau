@@ -207,7 +207,7 @@ class Human:
         fwd = (D['hips'][:3, :3] @ fwd) * 0.5 + fwd * 0.5
         if up:
             fwd = fwd + np.array([0, 0, up])
-        T, S, E = limb(D['hips'], a, b, c, tgt, fwd, 0.995)
+        T, S, E = limb(D['hips'], a, b, c, tgt, fwd, 0.995, float(c['ease'][0]) if 'ease' in c else .06)
         D['thigh_' + n], D['shin_' + n] = T, S
         F[:3, 3] = E - Rf @ c
         D['foot_' + n] = F

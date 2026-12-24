@@ -68,6 +68,13 @@ export const RISEN_LINES: readonly string[] = [
   'Un étal est monté près du chemin du portail. On y vend du pain.', 'Les fanions sont de nouveau tendus au-dessus de la place.',
   'Des lanternes pendent sur la place, et la maison vide a retrouvé du feu.',
 ];
+/** Suie, le chien du village, quand on le caresse. */
+export const DOG_LINES: readonly string[] = [
+  'Le chien de tout le monde, et surtout de Tobin. Son poil sent la fumée.',
+  'Il pose la tête contre votre main et ferme les yeux.',
+  'Il renifle vos gants, éternue, puis vous pardonne.',
+  'Son grelot tinte. Au bout du chemin, Tobin a levé la tête.',
+];
 export const STALL_LINES: readonly string[] = [
   'Du pain d’Odile, trois fromages, un sac de seigle. La veille encore, on les cachait.', 'Une ardoise dit : « Servez-vous, payez quand la cloche se taira. »', 'Le pain est tiède. Quelqu’un vient de passer, et repassera.',
 ];

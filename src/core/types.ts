@@ -29,6 +29,8 @@ export type ModelId =
   | 'd_brenna' | 'd_oric' | 'd_sifa' | 'd_ilse'
   | 'p_gradin' | 'p_banniere' | 'p_gong'
   | 'n_maud' | 'n_anselin' | 'n_lise' | 'n_tobin'
+  /** Bêtes du village ; le corbeau a un corps posé et un corps en vol. */
+  | 'a_chien' | 'a_corbeau' | 'a_corbeau_vol'
   /** Attributs d'élite, attachés à l'os « chest » (repère de l'os, mètres). */
   | 'e_plaque' | 'e_fers' | 'e_hotte' | 'e_fanion'
   | 'p_mannequin' | 'p_enclume' | 'p_coffre' | 'p_brasero' | 'p_soufflet' | 'p_tonneau' | 'p_charrette' | 'p_ratelier' | 'p_etal'
@@ -48,8 +50,8 @@ export type FoeClip = 'Idle' | 'Walk' | 'Back' | 'Side_L' | 'Side_R' | 'Run' | '
 export type HeroGesture = 'reach' | 'warm' | 'drink' | 'forge' | 'strike' | 'rest';
 /** Gestes arme en main, sans effet sur les règles ; tout ordre du joueur les coupe aussitôt. */
 export type HeroEmote = 'unsheathe' | 'inspect' | 'salute' | 'victory' | 'defeat';
-/** Work : métier. Greet : salue au retour. Give : remet une récompense. Cheer : public de l'arène. */
-export type NpcClip = 'Idle' | 'Talk' | 'Work' | 'Greet' | 'Give' | 'Cheer';
+/** Work : métier. Greet : salue au retour. Give : remet une récompense. Cheer : public de l'arène. Walk : en chemin. */
+export type NpcClip = 'Idle' | 'Walk' | 'Talk' | 'Work' | 'Greet' | 'Give' | 'Cheer';
 
 export interface ModelInstance {
   root: THREE.Object3D;
@@ -171,7 +173,7 @@ export interface Level {
   dispose(): void;
 }
 /** Choses du village avec lesquelles on interagit ; les suffixes numérotent les maisons, bancs et billes du plan. */
-export type VillageSpot = 'portail' | 'puits' | 'foyer' | 'tableau' | 'enclume' | 'mannequin' | 'arene' | 'etal' | `banc:${number}` | `porte:${number}` | `bille:${number}` | `oeuvre:${string}`;
+export type VillageSpot = 'portail' | 'puits' | 'foyer' | 'tableau' | 'enclume' | 'mannequin' | 'arene' | 'etal' | 'chien' | `banc:${number}` | `porte:${number}` | `bille:${number}` | `oeuvre:${string}`;
 /** `prop` : objet à cacher une fois ramassé. */
 export interface Interactable { id: NpcId | VillageSpot; label: string; position: THREE.Vector3; radius: number; prop?: THREE.Object3D; /** Place assise : où se poser et vers où regarder. */ seat?: { at: THREE.Vector3; yaw: number } }
 

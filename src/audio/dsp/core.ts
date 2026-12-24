@@ -149,5 +149,8 @@ export function makeLoop(out: Float32Array, sr: number, start: number, end: numb
     const k = i / n * Math.PI / 2;
     out[e - n + i] = out[e - n + i]! * Math.cos(k) + out[s - n + i]! * Math.sin(k);
   }
+  // Deux passages forts peuvent s'ajouter dans le fondu : on redescend sous la crête, sans rien changer d'autre.
+  let top = 0; for (let i = 0; i < out.length; i++) top = Math.max(top, Math.abs(out[i]!));
+  if (top > 0.98) for (let i = 0; i < out.length; i++) out[i]! *= 0.98 / top;
   return out;
 }

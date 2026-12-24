@@ -26,14 +26,15 @@ void main(){ float life = 2.4 + aSeed.x * 2.6, k = fract(uTime / life + aSeed.y)
   vC = mix(vec3(4.2,1.7,.45), vec3(1.6,.2,.03), k) * fl * smoothstep(1., .7, k);
   gl_Position = projectionMatrix * v; gl_PointSize = clamp(.034 * uPx / max(-v.z, .4), 1., 9.); }`;
 const EMBER_F = 'varying vec3 vC; void main(){ float r = length(gl_PointCoord - .5) * 2.; gl_FragColor = vec4(vC * smoothstep(1., .2, r), 1.); }';
-const SMOKE_V = `attribute vec4 aAt; attribute vec3 aSeed; uniform float uTime; varying vec2 vUv; varying float vK, vS, vW, vF;
-void main(){ float k = fract(uTime * .07 + aSeed.x); vec3 p = aAt.xyz; float s = aAt.w * (.7 + k * 3.4);
-  p += vec3(k * k * aSeed.y * .75 + sin(k * 7. + aSeed.x * 9.) * .25, k * aSeed.y, k * k * aSeed.y * .28);
+const SMOKE_V = `attribute vec4 aAt; attribute vec3 aSeed; uniform float uTime, uWind, uPuff; varying vec2 vUv; varying float vK, vS, vW, vF;
+void main(){ float k = fract(uTime * .07 + aSeed.x); vec3 p = aAt.xyz; float s = aAt.w * (.7 + k * 3.4) * (.7 + .3 * uPuff);
+  // Le vent couche la fumée : elle file plus loin et monte moins haut.
+  p += vec3(k * k * aSeed.y * .75 * uWind + sin(k * 7. + aSeed.x * 9.) * .25, k * aSeed.y / (.6 + .4 * uWind), k * k * aSeed.y * .28 * uWind);
   vec4 v = viewMatrix * vec4(p, 1.); float a = aSeed.x * 6.28 + k * .9; mat2 m = mat2(cos(a), -sin(a), sin(a), cos(a)); v.xy += m * position.xy * s;
   vUv = uv; vK = k; vS = aSeed.x; vW = aSeed.z; vF = smoothstep(.8, 3.5, -v.z); gl_Position = projectionMatrix * v; }`;
-const SMOKE_F = `uniform vec3 uCol; uniform sampler2D uNoise; varying vec2 vUv; varying float vK, vS, vW, vF;
+const SMOKE_F = `uniform vec3 uCol; uniform float uPuff; uniform sampler2D uNoise; varying vec2 vUv; varying float vK, vS, vW, vF;
 void main(){ float r = length(vUv - .5) * 2.; float n = texture2D(uNoise, vUv * .5 + vS * 5.).r;
-  float a = smoothstep(1., .2, r + (n - .5) * .9) * smoothstep(0., .08, vK) * pow(1. - vK, 1.4) * .38 * vF; if (a < .004) discard;
+  float a = smoothstep(1., .2, r + (n - .5) * .9) * smoothstep(0., .08, vK) * pow(1. - vK, 1.4) * .38 * uPuff * vF; if (a < .004) discard;
   gl_FragColor = vec4(uCol * (.75 + n * .5) + vec3(1.1,.34,.08) * vW * pow(1. - vK, 5.), a); }`;
 
 function quads(): THREE.InstancedBufferGeometry {
@@ -41,7 +42,7 @@ function quads(): THREE.InstancedBufferGeometry {
   g.setAttribute('position', q.attributes.position); g.setAttribute('uv', q.attributes.uv); return g;
 }
 export class Fires {
-  readonly group = new THREE.Group(); private mats: THREE.ShaderMaterial[] = []; private smokeCol = new THREE.Color();
+  readonly group = new THREE.Group(); private mats: THREE.ShaderMaterial[] = []; private smokeCol = new THREE.Color(); /** Vent et abondance des fumées ; 1 : comme dessinées. */ private wind = { value: 1 }; private puff = { value: 1 };
   constructor(flames: readonly Flame[], smokes: readonly Smoke[], noise: THREE.Texture, embers = 9) {
     const r = mulberry32(5150), t = { value: 0 }, nz = { value: noise };
     if (flames.length) {
@@ -61,11 +62,11 @@ export class Fires {
       const per = 9, n = smokes.length * per, at = new Float32Array(n * 4), s = new Float32Array(n * 3);
       smokes.forEach((k, i) => { for (let j = 0; j < per; j++) { at.set([k.x, k.y, k.z, k.size], (i * per + j) * 4); s.set([(j + r() * 0.5) / per, k.rise, k.warm ?? 0], (i * per + j) * 3); } });
       const g = quads(); g.setAttribute('aAt', new THREE.InstancedBufferAttribute(at, 4)); g.setAttribute('aSeed', new THREE.InstancedBufferAttribute(s, 3)); g.instanceCount = n;
-      this.put(new THREE.Mesh(g, new THREE.ShaderMaterial({ vertexShader: SMOKE_V, fragmentShader: SMOKE_F, transparent: true, depthWrite: false, uniforms: { uTime: t, uNoise: nz, uCol: { value: this.smokeCol } } })), 3);
+      this.put(new THREE.Mesh(g, new THREE.ShaderMaterial({ vertexShader: SMOKE_V, fragmentShader: SMOKE_F, transparent: true, depthWrite: false, uniforms: { uTime: t, uNoise: nz, uCol: { value: this.smokeCol }, uWind: this.wind, uPuff: this.puff } })), 3);
     }
   }
   private put(o: THREE.Mesh | THREE.Points, order: number): void { o.frustumCulled = false; o.renderOrder = order; this.group.add(o); this.mats.push(o.material as THREE.ShaderMaterial); }
-  update(time: number, smoke: THREE.Color): void { for (const m of this.mats) m.uniforms.uTime.value = time; this.smokeCol.copy(smoke); }
+  update(time: number, smoke: THREE.Color, wind = 1, puff = 1): void { this.wind.value = wind; this.puff.value = puff; for (const m of this.mats) m.uniforms.uTime.value = time; this.smokeCol.copy(smoke); }
 }
 const size = new THREE.Vector2();
 

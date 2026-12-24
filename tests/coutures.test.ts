@@ -97,7 +97,7 @@ describe('événements', () => {
   const src = import.meta.glob('../src/**/*.ts', { query: '?raw', import: 'default', eager: true }) as Record<string, string>;
   it('chaque événement du contrat est émis, et chacun a au moins un auditeur', () => {
     const contract = src['../src/core/events.ts']!, rest = Object.entries(src).filter(([f]) => !f.endsWith('core/events.ts')).map(([, t]) => t).join('\n');
-    const names = [...contract.matchAll(/^ {2}'?([a-z]+(?::[a-z]+)?)'?: /gm)].map((m) => m[1]!); expect(names.length).toBe(73);
+    const names = [...contract.matchAll(/^ {2}'?([a-z]+(?::[a-z]+)?)'?: /gm)].map((m) => m[1]!); expect(names.length).toBe(74);
     for (const k of names) { expect(new RegExp(`emit\\(\\s*'${k}'`).test(rest), `${k} : jamais émis`).toBe(true); expect(new RegExp(`\\.on\\(\\s*'${k}'`).test(rest), `${k} : jamais écouté`).toBe(true); }
   });
   it('les gains annoncés au registre sont ceux que verse la progression', async () => {

@@ -82,7 +82,6 @@ export function solids(stall = true, works: readonly { x: number; z: number; r: 
   s.box(PORTAL.x - 3.1, PORTAL.z, 1.8, 1.8, 0, 6); s.box(PORTAL.x + 3.1, PORTAL.z, 1.8, 1.8, 0, 6);
   for (const [x, z, k] of INNER_TREES) s.circle(x, z, 0.45 * k + 0.15, 5);
   for (const [x, z] of BARRELS) s.circle(x, z, 0.42, 1);
-  for (const [x, z] of Object.values(NPC_AT)) s.circle(x, z, 0.36, 1.7);
   for (const [x, z] of BENCHES) s.box(x, z, 1.8, 0.45, benchTurn(x, z), 0.5);
   return s;
 }

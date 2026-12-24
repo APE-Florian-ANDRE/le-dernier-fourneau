@@ -17,6 +17,7 @@ if (( ! ${#ids} )); then
        w_marteau w_arc w_fleche w_dague w_javelot w_lance w_grappin w_maillon n_maud n_anselin n_lise n_tobin
        p_enclume p_coffre p_brasero p_soufflet p_tonneau p_charrette p_mannequin p_scorie p_miche
        p_gradin p_banniere p_gong p_ratelier p_etal p_aieule p_memorial p_cairn p_lanterne p_ruban p_wagonnet
+       a_chien a_corbeau a_corbeau_vol
        e_plaque e_fers e_hotte e_fanion)
 fi
 for m in "${ids[@]}"; do
@@ -24,7 +25,10 @@ for m in "${ids[@]}"; do
   frames=()
   case $m in
     f_*) frames=(--frames "Walk:.25;Attack_A:.3,.5;Attack_B:.5;Death:1") ;;
-    n_*) frames=(--frames "Talk:.3") ;;
+    n_*) frames=(--frames "Talk:.3;Walk:0,.25,.5,.75") ;;
+    a_chien) frames=(--frames "Walk:0,.25,.5,.75;Sit:0;Lie:0") ;;
+    a_corbeau) frames=(--frames "Peck:.22") ;;
+    a_corbeau_vol) frames=(--frames "Fly:.25,.75") ;;
     d_*) frames=(--frames "Walk:.25;Swing_Left:.32,.47;Guard_Up:0;Death:1") ;;
     fps_arms) frames=(--frames "Swing_Left:.3,.5;Block:.5;Bow_Draw:1" --fps --r w_epee --l w_bouclier) ;;
     p_soufflet) frames=(--frames "Souffle:.5") ;;

@@ -165,4 +165,6 @@ def clips(S, F):
             ks[c] += [(t, o_[j]), (t + .19, f_[j]), (t + .25, f_[j])]
     out['Cheer'] = act(m, 2.0, {**ks, 'hip': [(t + d, (0, 0, z)) for t in (0, .8 + .2) for d, z in ((0, -.014), (.3, 0), (.7, -.014))],
         'chest': [(0, (-2, 0, -4)), (1.0, (-2, 0, 4))], 'head': [(0, (-5, 4, -5)), (1.0, (-5, -4, 5))]}, blinks=(.9,), jaw=[(0, (4,)), (.4, (12,)), (.9, (5,)), (1.4, (12,)), (1.8, (4,))], look=1)
+    # Marche : allure vive et droite de guetteuse.
+    out['Walk'] = m.gait(1.15, 1.00, .61, .060, bob=.013, sway=.010, twist=6, lean=3, arm=.036, roll=2.0, nod=1.1, pitch=(-17, 36), drop=.026, ease=.004)
     return out

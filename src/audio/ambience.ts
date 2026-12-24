@@ -16,6 +16,8 @@ const PLACE = {
   none: { wind: 0.2, windTone: 380, whistle: 0.02, rumble: 0.12, fire: 0 },
 };
 
+/** Le marteau vient d'un peu plus loin que l'enclume, et il faut quelqu'un à côté pour frapper. */
+const FAR = 1.35, BESIDE = 5;
 /** Heures où l'on forge au village. */
 const WORK = [7, 19] as const;
 /** Le foyer de la place s'entend jusqu'à cette distance. */
@@ -26,7 +28,7 @@ export class Ambience {
   private gust = 0.4; private gustTo = 0.5; private gustIn = 0; private tick = 0; private bellows = 3; private hammer = 5; private strokes = 0;
   private forge = { x: 0, y: 2, z: -22 }; private anvil = { x: 30, y: 1, z: -12 }; private level: Level | null = null;
 
-  private hearth: { x: number; y: number; z: number } | null = null; private readonly place: PlaceSounds;
+  private smith: { x: number; y: number; z: number } | null = null; private hearth: { x: number; y: number; z: number } | null = null; private readonly place: PlaceSounds;
   constructor(private mix: Mixer, private bank: Bank, private voices: Voices) { this.place = new PlaceSounds(voices); }
   private layer(n: SoundName, type: BiquadFilterType, f: number, q: number, rate = 1): Layer | null {
     const b = this.bank.variant(n, 0), z = this.bank.loop(n);
@@ -43,10 +45,10 @@ export class Ambience {
     this.mix.enter(level.id); if (level.id === 'arene') { this.anvil.x = -46; this.anvil.y = 3; this.anvil.z = 30; }
     const g = level.gates.galerie?.[0];
     if (level.id === 'forge' && g) { this.forge.x = g.x; this.forge.y = g.y + 2; this.forge.z = g.z; }
-    // Le marteau du village sonne derrière l'armurière, un peu plus loin qu'elle.
-    const m = level.interactables.find((i) => i.id === 'maud');
+    // Le marteau du village sonne derrière la forge, et seulement quand Maud y est.
+    this.smith = level.interactables.find((i) => i.id === 'maud')?.position ?? null; const m = level.interactables.find((i) => i.id === 'enclume');
     this.hearth = level.interactables.find((i) => i.id === 'foyer')?.position ?? null;
-    if (m) { this.anvil.x = m.position.x * 1.6; this.anvil.y = m.position.y + 1; this.anvil.z = m.position.z * 1.6; }
+    if (m) { this.anvil.x = m.position.x * FAR; this.anvil.y = m.position.y + 1; this.anvil.z = m.position.z * FAR; }
   }
   update(dt: number, level: Level | null, inside: number, dawn: boolean, hour: number, busy: boolean, weather: WeatherId): void {
     const air = WEATHER[level?.id === 'arene' ? 'calme' : weather];
@@ -73,7 +75,7 @@ export class Ambience {
     if (level.id === 'forge') {
       this.bellows -= dt;
       if (this.bellows <= 0) { this.bellows = this.voices.range(5.4, 6.4); this.voices.play('soufflet', { at: this.forge, bus: 'ambience', reach: 6, gain: 1.3, prio: 1, gap: 2, spread: 0.04, send: 0.8 }); }
-    } else if (level.id !== 'village' || this.strokes > 0 || (hour >= WORK[0] && hour <= WORK[1])) {
+    } else if (level.id !== 'village' || this.strokes > 0 || (hour >= WORK[0] && hour <= WORK[1] && (!this.smith || Math.hypot(this.smith.x - this.anvil.x / FAR, this.smith.z - this.anvil.z / FAR) < BESIDE))) {
       this.hammer -= dt;
       if (this.hammer <= 0) {
         // Une série de coups réguliers, puis le forgeron remet la pièce au feu.

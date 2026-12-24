@@ -16,7 +16,7 @@ export const LEVEL: Partial<Record<SoundName, number>> = {
   instant: 0.5, elan: 0.34, plume: 0.4, bourrade: 0.7, acheve: 0.75, sangle: 0.45,
   gong: 0.85, clameur: 0.42, soupir: 0.36, rumeur: 0.16, victoire: 0.75, defaite: 0.6, serment: 0.5, rideau: 0.16,
   embrasement: 0.6, feu: 0.4, vent: 0.3, grondement: 0.3, soufflet: 0.5, marteau_enclume: 0.4,
-  corbeau: 0.3, chien: 0.34, loup: 0.34, chouette: 0.3, volet: 0.34, craquement: 0.32, glace: 0.3, goutte: 0.26, eboulis: 0.5, heure: 0.42, chuintement: 0.2,
+  corbeau: 0.3, chien: 0.34, loup: 0.34, chouette: 0.3, volet: 0.34, craquement: 0.32, glace: 0.3, goutte: 0.26, eboulis: 0.5, heure: 0.42, chuintement: 0.2, murmure: 0.2, rire: 0.2, fredon: 0.16, envol: 0.32,
 };
 export const levelOf = (n: SoundName): number => LEVEL[n] ?? 0.5;
 

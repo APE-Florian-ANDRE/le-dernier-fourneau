@@ -1,6 +1,6 @@
 /** Sons du monde : impacts, projectiles, arsenal, annonces, récompenses, interface. */
 import type * as THREE from 'three';
-import type { Surface } from '../../core/types';
+import type { NpcId, Surface } from '../../core/types';
 import type { SoundName } from '../bank';
 import type { Voice } from '../mix/voices';
 import type { Kit } from './kit';
@@ -11,6 +11,8 @@ const MATTER: Record<Surface, { n: SoundName; steel: number }> = {
 interface Flight { object: THREE.Object3D; alive: () => boolean; voice: Voice; dist: number }
 const FLIGHTS = 6;
 
+/** Hauteur de voix de chacun. */
+const TIMBRE: Readonly<Record<NpcId, number>> = { maud: 1.3, anselin: 0.86, lise: 1.42, tobin: 1.72 };
 export function worldCues(k: Kit): { update(dt: number): void; dispose(): void } {
   const { ctx, voices, mix, later } = k, { bus } = ctx, off: (() => void)[] = [];
   const flights: Flight[] = [];
@@ -123,8 +125,13 @@ export function worldCues(k: Kit): { update(dt: number): void; dispose(): void }
       case 'board': flat('bois', 0.6, 0, 1.4); break;
       case 'sit': flat('bois', 0.35, 0.15, 0.6); break;
       case 'ring': flat('marteau_enclume', 0.9, 0.16, 1.2); flat('grelot', 0.45, 0.18, 0.5); break;
+      case 'pat': flat('grelot', 0.4, 0.25, 0.8); flat('flaire', 0.6, 0.5, 1.5); break;
       case 'gift': flat('or', 0.8, 0.9); break;
     }
+  }));
+  // Bribes de voix sans paroles : on reconnaît chacun à son timbre, jamais à ses mots.
+  off.push(bus.on('village:life', ({ what, who, at }) => {
+    voices.play(what, { at: { x: at.x, y: at.y + (what === 'envol' ? 0.4 : 1.5), z: at.z }, bus: 'ambience', reach: what === 'envol' ? 6 : 4, prio: 0, max: 2, gap: 0.4, spread: 0.03, send: 0.5, rate: who ? TIMBRE[who] : 1 });
   }));
   off.push(bus.on('anvil:strike', ({ good }) => { flat('marteau_enclume', good ? 1.1 : 0.7, 0.16, good ? 1 : 0.78); }));
   off.push(bus.on('interact:use', () => { ui('ui_clic', 1, 0.8); }));

@@ -153,4 +153,6 @@ def clips(S, F):
     up_ = at(Wm, (0, 0, .075))
     out['Cheer'] = act(m, 2.0, {'s': [(0, p0), (.35, p1), (.8, p0), (1.0, p0), (1.35, p1), (1.8, p0)], 'w': [(0, Wm, True), (.30, up_), (.55, Wm, True), (1.0, Wm, True), (1.30, up_), (1.55, Wm, True)],
         'chest': [(0, (2, 0, 0)), (.35, (-5, 0, 0)), (.8, (2, 0, 0)), (1.35, (-5, 0, 0)), (1.8, (2, 0, 0))], 'head': [(0, (3, 0, -3)), (.4, (-8, 0, 0)), (1.0, (3, 0, 3)), (1.4, (-8, 0, 0))]}, blinks=(.9,), jaw=[(0, (2,)), (.35, (10,)), (.8, (3,)), (1.35, (10,)), (1.8, (2,))], look=1, sway=.6, monde='w')
+    # Marche : pas courts, le bâton porté juste au-dessus du sol.
+    out['Walk'] = m.gait(.70, 1.20, .66, .042, bob=.008, sway=.016, twist=4, lean=6, arm=.014, roll=2.4, nod=1.6, pitch=(-10, 26), W=at(W, (0, 0, .035 * H)), drop=.024, ease=.004)
     return out

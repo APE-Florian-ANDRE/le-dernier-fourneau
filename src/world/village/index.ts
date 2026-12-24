@@ -5,15 +5,16 @@ import { moltenMaterial } from '../fire/flames';
 import { commonMaterials, Stage } from '../stage';
 import { noiseTexture } from '../tex/surfaces';
 import { buildVillage, chimney, treeGeometry } from './houses';
-import { Villagers } from './npcs';
+import { Beasts } from './beasts';
+import { NOON, Villagers } from './npcs';
+import { chimneysAt } from './routine';
+import { shove } from './walker';
 import { deedsOf, groundOf, obstacles, RIDGE, type DeedSpot } from './deeds';
 import { DAY, GOLDEN, momentsAt } from './hours';
 import { revival } from './revival';
 import { BARRELS, behindPorch, BENCHES, benchTurn, BOARD, CHEST, doorstep, HALF, heightAt, HEARTH, HOUSES, INNER_TREES, local, MANNEQUIN, MARBLES_AT, PORCH, PORCH_BANNERS, PORTAL, RACK, SMITHY, snowAt, solids, STALL, spawn, stairwell, surfaceAt, TREES, WAGON, WELL } from './plan';
 
 
-/** Heure d'un village dont personne ne donne l'heure. */
-const NOON = 9.5;
 /** Maille du sol proche. */
 const STEP = 0.68;
 /** Rebouche ce que les mailles retirées sous le porche découvrent derrière son mur. */
@@ -45,7 +46,7 @@ export async function createVillage(ctx: Ctx): Promise<Level> {
   let shown = -1;
   const follow = (): void => {
     const h = ctx.hour?.() ?? NOON; if (Math.abs(h - shown) < 1e-4) return;
-    shown = h; const t = momentsAt(h); st.sky(t.a.sky, t.b.sky, t.k, t.fires, true);
+    shown = h; const t = momentsAt(h); st.sky(t.a.sky, t.b.sky, t.k, t.fires, true); st.puff = chimneysAt(h);
     for (const l of lamps) l.color.copy(l.day).multiplyScalar(0.75 + (t.fires - 1) * 1.6);
   };
   follow(); st.ticks.push(follow);
@@ -69,7 +70,8 @@ export async function createVillage(ctx: Ctx): Promise<Level> {
   st.props.put('p_tonneau', BARRELS.map(([x, z]) => ({ x, y: heightAt(x, z), z, ry: x * 3 })));
   for (const { deed } of deeds) st.props.put(deed.works[0]!.prop, deed.works.map((w) => ({ x: w.x, y: groundOf(w), z: w.z, ry: w.ry, scale: w.scale })));
   if (now.stall) st.props.put('p_etal', [{ x: STALL.x, y: heightAt(STALL.x, STALL.z), z: STALL.z, ry: STALL.ry }]);
-  const folk = new Villagers(ctx); st.group.add(folk.group); st.ticks.push((dt) => folk.update(dt));
+  const steer = st.nav.steer.bind(st.nav), folk = new Villagers(ctx, steer), beasts = new Beasts(ctx, folk.where('tobin'), steer), bodies = [...folk.bodies, ...beasts.bodies];
+  st.group.add(folk.group, beasts.group); st.ticks.push((dt) => { folk.update(dt); beasts.update(dt, bodies); });
   // Billes de Tobin : petites, mais elles accrochent la lumière.
   const glass = st.own(new THREE.MeshStandardMaterial({ color: 0x3fb7c9, emissive: 0x1b8fa8, emissiveIntensity: 1.5, roughness: 0.08, metalness: 0.1 })), ball = new THREE.SphereGeometry(0.075, 18, 12);
   const marbles = MARBLES_AT.map(([x, z], i): Interactable => {
@@ -83,8 +85,10 @@ export async function createVillage(ctx: Ctx): Promise<Level> {
     ...BENCHES.map((b, i): Interactable => { const [x, z] = local({ x: b[0], z: b[1], ry: benchTurn(b[0], b[1]) }, 0, 0.64); return { ...spot(`banc:${i}`, 'S’asseoir', b, 1.15), seat: { at: new THREE.Vector3(x, heightAt(x, z), z), yaw: benchTurn(b[0], b[1]) + Math.PI } }; }), ...HOUSES.map((_h, i) => spot(`porte:${i}`, 'Frapper à la porte', doorstep(i), 1.5)), ...marbles, ...(now.stall ? [spot('etal', 'Regarder l’étal', local(STALL, 0, 0.7), STALL.reach)] : []),
     ...deeds.flatMap(({ id, deed }) => (deed.look ? [spot(`oeuvre:${id}` as DeedSpot, deed.look.label, [deed.look.x, deed.look.z], deed.look.radius)] : [])),
   ];
-  const level = st.finish({}, [...folk.interactables, ...spots, spot('arene', 'Descendre à la Fosse aux étincelles', arena, PORCH.reach), { id: 'portail', label: 'Monter vers la terrasse des Soufflets', position: new THREE.Vector3(PORTAL.x, heightAt(0, PORTAL.z + 1.4), PORTAL.z + 1.4), radius: 3 }], ['lampe', 'fenetre', 'braise', 'glace']);
-  const base = level.dispose; level.dispose = () => { folk.dispose(); base(); };
+  const level = st.finish({}, [...folk.interactables, ...beasts.interactables, ...spots, spot('arene', 'Descendre à la Fosse aux étincelles', arena, PORCH.reach), { id: 'portail', label: 'Monter vers la terrasse des Soufflets', position: new THREE.Vector3(PORTAL.x, heightAt(0, PORTAL.z + 1.4), PORTAL.z + 1.4), radius: 3 }], ['lampe', 'fenetre', 'braise', 'glace']);
+  // Les habitants bougent : ils ne sont pas dans les murs, mais on ne leur passe pas au travers.
+  const walls = level.resolve; level.resolve = (pos, radius) => { walls(pos, radius); if (shove(bodies, pos, radius)) walls(pos, radius); };
+  const base = level.dispose; level.dispose = () => { folk.dispose(); beasts.dispose(); base(); };
   level.stale = () => (ctx.won?.() ?? 5) !== won || JSON.stringify(ctx.chosen?.() ?? {}) !== told;
   return level;
 }

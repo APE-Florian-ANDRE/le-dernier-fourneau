@@ -1,28 +1,43 @@
-/** Habitants : au travail quand on est loin, ils saluent, se tournent vers le héros, parlent et remettent leur dû. */
+/** Habitants : ils suivent leur journée (routine.ts), saluent le héros, se tournent vers lui, parlent et remettent leur dû. Le soir, ils causent autour du feu. */
 import * as THREE from 'three';
+import { mulberry32 } from '../../core/math';
 import type { Ctx, Interactable, ModelInstance, NpcClip, NpcId } from '../../core/types';
-import { BOARD, CHEST, heightAt, HEARTH, NPC_AT, SMITHY } from './plan';
+import { stopAt, type Stop } from './routine';
+import { straight, Walker, type Body, type Steer } from './walker';
 
 const LABELS: Record<NpcId, string> = { maud: 'Parler à Maud, l’armurière', anselin: 'Ouvrir les coffres du père Anselin', lise: 'Consulter le tableau de guet de Lise', tobin: 'Écouter Tobin' };
-/** Regard au travail, en radians (rotation.y ; le modèle regarde +Z). Anselin fait face à son coffre. */
-const HOME: Record<NpcId, number> = { maud: SMITHY.ry + 0.35, anselin: Math.atan2(CHEST.x - NPC_AT.anselin[0], CHEST.z - NPC_AT.anselin[1]), lise: BOARD.ry - 0.3, tobin: Math.atan2(HEARTH.x - NPC_AT.tobin[0], HEARTH.z - NPC_AT.tobin[1]) };
+/** Loin de leur poste : ils ont toujours leurs clés et leur registre sur eux. */
+const ABROAD: Partial<Record<NpcId, string>> = { anselin: 'Demander un coffre au père Anselin', lise: 'Demander le registre à Lise' };
+/** Vitesse du clip Walk de chacun (tools/blender/models/n_*.py). */
+export const PACES: Readonly<Record<NpcId, number>> = { maud: 1.05, anselin: 0.7, lise: 1.15, tobin: 1.1 };
 /** Distances : il remarque le héros, lui parle, retourne à l'ouvrage, l'aura oublié et le saluera de nouveau. */
 const NOTICE = 6.5, CHAT = 3.1, LEAVE = 8, FORGET = 24;
+/** Un saut d'heure (retour de nuit, réglage) : chacun est déjà à sa place. */
+const JUMP = 0.4;
+/** Au-delà de ce temps de marche, il est gêné : on le pose à destination, hors de vue. */
+const LOST = 80;
+/** Heure d'un village dont personne ne donne l'heure. */
+export const NOON = 9.5;
 /** `left` : temps restant d'un geste unique, qui prime sur tout le reste. */
-interface Npc { id: NpcId; m: ModelInstance; yaw: number; clip: NpcClip; near: boolean; met: boolean; left: number }
+interface Npc { id: NpcId; m: ModelInstance; w: Walker; clip: NpcClip; near: boolean; met: boolean; left: number; /** Tours de parole. */ said: number; stop: Stop; there: boolean; late: number; spot: Interactable }
 const eye = new THREE.Vector3();
 export class Villagers {
-  readonly group = new THREE.Group(); readonly interactables: Interactable[] = []; private all: Npc[] = []; private off: () => void;
-  constructor(private ctx: Ctx) {
-    this.group.userData.shared = true;
+  readonly group = new THREE.Group(); readonly interactables: Interactable[] = []; /** Obstacles mouvants. */ readonly bodies: Body[] = [];
+  private all: Npc[] = []; private off: () => void; private hour: number; private rnd = mulberry32(904);
+  /** Causerie : qui parle, temps avant le suivant. */ private speaker: Npc | null = null; private pause = 1.5; private hum = 12;
+  constructor(private ctx: Ctx, steer: Steer = straight) {
+    this.group.userData.shared = true; this.hour = ctx.hour?.() ?? NOON;
     for (const id of ['maud', 'anselin', 'lise', 'tobin'] as const) {
-      const [x, z] = NPC_AT[id], m = ctx.assets.spawn(`n_${id}`), y = heightAt(x, z); m.root.position.set(x, y, z); m.root.rotation.y = HOME[id];
-      const n: Npc = { id, m, yaw: HOME[id], clip: 'Talk', near: false, met: false, left: 0 }; this.loop(n, 'Work', 0); m.mixer.update(this.all.length * 0.9);
-      this.group.add(m.root); this.all.push(n); this.interactables.push({ id, label: LABELS[id], position: new THREE.Vector3(x, y, z), radius: id === 'tobin' ? 2.2 : 2.6 });
+      const m = ctx.assets.spawn(`n_${id}`), stop = stopAt(id, this.hour), w = new Walker(m.root, PACES[id], 0.36, steer);
+      const spot: Interactable = { id, label: LABELS[id], position: new THREE.Vector3(), radius: id === 'tobin' ? 2.2 : 2.6 };
+      const n: Npc = { id, m, w, clip: 'Talk', near: false, met: false, left: 0, said: 0, stop, there: true, late: 0, spot }; this.settle(n);
+      this.loop(n, this.rest(n), 0); m.mixer.update(this.all.length * 0.9); this.group.add(m.root); this.all.push(n); this.bodies.push(w); this.interactables.push(spot);
     }
     // « maud_2 » : la quête porte le nom de qui la donne.
     this.off = ctx.bus.on('quest:claimed', (e) => { const n = this.all.find((k) => e.id.startsWith(`${k.id}_`)); if (n) this.once(n, 'Give'); });
   }
+  /** Où est quelqu'un en ce moment. */
+  where(id: NpcId): Walker { return this.all.find((n) => n.id === id)!.w; }
   private has(n: Npc, clip: NpcClip): number { return n.m.clips.find((c) => c.name === clip)?.duration ?? 0; }
   /** Un clip absent se rabat sur le repos. */
   private loop(n: Npc, clip: NpcClip, fade = 0.35): void {
@@ -33,16 +48,49 @@ export class Villagers {
     const d = this.has(n, clip); if (!d) return;
     n.left = d - 0.25; n.clip = clip; n.m.play(clip, { fade: 0.25, loop: false, restart: true });
   }
-  update(dt: number): void {
-    this.ctx.camera.getWorldPosition(eye);
+  private rest(n: Npc): NpcClip { return !n.there ? 'Walk' : n.stop.post ? 'Work' : n === this.speaker ? 'Talk' : 'Idle'; }
+  /** À sa place, tout de suite. */
+  private settle(n: Npc): void { n.w.put(n.stop.at[0], n.stop.at[1], n.stop.yaw); n.there = true; n.late = 0; this.tag(n); }
+  private tag(n: Npc): void { n.spot.position.copy(n.w.at); n.spot.label = (n.there && n.stop.post ? null : ABROAD[n.id]) ?? LABELS[n.id]; }
+  /** L'heure a tourné : qui doit partir se met en route. */
+  private follow(): void {
+    const h = this.ctx.hour?.() ?? NOON, d = Math.abs(h - this.hour), jump = Math.min(d, 24 - d) > JUMP; this.hour = h;
     for (const n of this.all) {
-      const p = n.m.root.position, dx = eye.x - p.x, dz = eye.z - p.z, d = Math.hypot(dx, dz);
-      n.near = d < (n.near ? LEAVE : NOTICE); if (d > FORGET) n.met = false;
-      const want = n.near ? Math.atan2(dx, dz) : HOME[n.id], gap = Math.atan2(Math.sin(want - n.yaw), Math.cos(want - n.yaw)); n.yaw += gap * (1 - Math.exp(-4.2 * dt)); n.m.root.rotation.y = n.yaw;
+      const s = stopAt(n.id, h); if (s === n.stop && !(jump && !n.there)) continue;
+      n.stop = s; n.there = false; n.late = 0; if (n === this.speaker) this.speaker = null;
+      if (jump) this.settle(n); else this.tag(n);
+    }
+  }
+  /** À la veillée, chacun parle à son tour ; seul en chemin, Tobin fredonne. */
+  private chatter(dt: number): void {
+    const { rnd, ctx } = this, round = this.all.filter((n) => n.there && n.stop.fire && n.left <= 0);
+    if ((this.pause -= dt) <= 0) {
+      // La parole va à qui a le moins parlé.
+      const was = this.speaker, wait = round.filter((n) => n !== was), least = Math.min(...wait.map((n) => n.said)), next = wait.filter((n) => n.said === least); this.speaker = round.length > 1 ? next[Math.floor(rnd() * next.length)]! : null; this.pause = 3.4 + rnd() * 3;
+      if (this.speaker) this.speaker.said++;
+      if (this.speaker) ctx.bus.emit('village:life', { what: was && rnd() < 0.18 ? 'rire' : 'murmure', who: this.speaker.id, at: this.speaker.w.at });
+    }
+    if ((this.hum -= dt) <= 0) {
+      this.hum = 24 + rnd() * 30; const n = this.all[3]!; if (!n.stop.fire && !n.near) ctx.bus.emit('village:life', { what: 'fredon', who: n.id, at: n.w.at });
+    }
+  }
+  update(dt: number): void {
+    this.ctx.camera.getWorldPosition(eye); this.follow(); this.chatter(dt);
+    for (const n of this.all) {
+      const { w } = n, p = w.at, dx = eye.x - p.x, dz = eye.z - p.z, d = Math.hypot(dx, dz), chat = d < (n.clip === 'Talk' && !n.stop.fire ? CHAT + 0.6 : CHAT);
+      // Autour du feu, on ne se retourne que si le héros vient vraiment vous parler.
+      const social = n.there && !!n.stop.fire; n.near = d < (n.near ? (social ? CHAT + 0.6 : LEAVE) : social ? CHAT : NOTICE); if (d > FORGET) n.met = false;
       if (n.left > 0) n.left -= dt;
-      else if (n.near && !n.met) { n.met = true; this.once(n, 'Greet'); }
-      if (n.left <= 0) this.loop(n, d < (n.clip === 'Talk' ? CHAT + 0.6 : CHAT) ? 'Talk' : n.near ? 'Idle' : 'Work');
-      if (d < 40) n.m.mixer.update(dt);
+      if (!n.there && n.left <= 0 && !chat) {
+        n.late += dt;
+        if (n.late > LOST && d > 14) this.settle(n); else if (w.go(n.stop.at[0], n.stop.at[1], dt, this.bodies)) n.there = true;
+        this.loop(n, this.rest(n), 0.25); this.tag(n);
+      } else {
+        w.pace = 0; w.face(n.near ? Math.atan2(dx, dz) : n.there ? n.stop.yaw : w.yaw, dt);
+        if (n.left <= 0 && n.near && !n.met) { n.met = true; if (!social || !this.all.some((k) => k !== n && k.left > 0)) this.once(n, 'Greet'); }
+        if (n.left <= 0) this.loop(n, n.near && chat ? 'Talk' : n.near ? 'Idle' : this.rest(n));
+      }
+      if (d < 40) n.m.mixer.update(n.clip === 'Walk' ? dt * w.pace : dt);
     }
   }
   dispose(): void { this.off(); for (const n of this.all) n.m.mixer.stopAllAction(); }

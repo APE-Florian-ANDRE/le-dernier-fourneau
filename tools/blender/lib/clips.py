@@ -61,7 +61,7 @@ class Moves:
             return s.p(c)
         return T, f, True
 
-    def gait(s, v, T, duty, lift, run=False, bob=.018, sway=.016, twist=7, lean=None, arm=.06, limp=0.0, width=.75, pitch=(-16, 38), W=None, Sl=None, drop=None, nod=2.0, roll=3.0, way='f', laps=1, over=None):
+    def gait(s, v, T, duty, lift, run=False, bob=.018, sway=.016, twist=7, lean=None, arm=.06, limp=0.0, width=.75, pitch=(-16, 38), W=None, Sl=None, drop=None, nod=2.0, roll=3.0, way='f', laps=1, over=None, ease=None):
         """way : f avant, b arrière (marche avant lue à rebours), l / r pas chassés vers sa gauche / sa droite.
         laps : nombre de foulées du clip ; over(c, k) : geste du buste et des bras posé par-dessus, k de 0 à 1."""
         lean = s.lean if lean is None else lean
@@ -71,6 +71,8 @@ class Moves:
         def f(t):
             ph = (1 - t / T) % 1 if way == 'b' else t / T
             c = s.base()
+            if ease is not None:   # jambe d'appui presque tendue : le pied reste au sol
+                c['ease'] = A([ease])
             c['wp'], c['wq'] = A(W[0], float), m2q(basis(W[1], W[2]))
             c['sp'], c['sq'] = A(Sl[0], float), m2q(basis(Sl[1], Sl[2]))
             for n, o, sx in (('l', 0.0, 1), ('r', .5, -1)):

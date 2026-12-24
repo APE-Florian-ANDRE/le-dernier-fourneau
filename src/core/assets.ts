@@ -5,7 +5,7 @@ import type { Assets, Look, ModelId, ModelInstance } from './types';
 
 const SIZE: Partial<Record<ModelId, [number, number, number]>> = {
   f_rodeur: [0.6, 1.75, 0.4], f_piocheur: [0.7, 1.85, 0.45], f_arbaletrier: [0.65, 1.8, 0.4], f_fouisseur: [0.7, 0.9, 1.6],
-  f_enclume: [1.2, 2.4, 0.9], f_sonneur: [1.3, 2.9, 1], n_tobin: [0.4, 1.3, 0.3],
+  f_enclume: [1.2, 2.4, 0.9], f_sonneur: [1.3, 2.9, 1], n_tobin: [0.4, 1.3, 0.3], a_chien: [0.3, 0.75, 1], a_corbeau: [0.14, 0.32, 0.4], a_corbeau_vol: [0.9, 0.08, 0.5],
   w_epee: [0.06, 1.05, 0.02], w_marteau: [0.2, 1.1, 0.14], w_arc: [0.04, 1.4, 0.1], w_bouclier: [0.6, 0.75, 0.08],
   w_fleche: [0.02, 0.8, 0.02], w_dague: [0.04, 0.4, 0.02], w_javelot: [0.03, 1.6, 0.03], w_lance: [0.04, 1.76, 0.04], w_grappin: [0.1, 0.2, 0.1], w_maillon: [0.03, 0.088, 0.01], fps_arms: [0.01, 0.01, 0.01],
 };

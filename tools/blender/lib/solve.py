@@ -68,7 +68,7 @@ def q2m(q):
                      [2 * (x * z - w * y), 2 * (y * z + w * x), 1 - 2 * (x * x + y * y)]])
 
 
-def limb(Dp, a, b, c, target, pole, soft=0.985):
+def limb(Dp, a, b, c, target, pole, soft=0.985, ease=.06):
     """IK à deux os. a, b, c : repos ; Dp : parent ; pole : direction du pli. Renvoie (D_haut, D_bas, atteint)."""
     A = ap(Dp, a)
     l1, l2 = np.linalg.norm(b - a), np.linalg.norm(c - b)
@@ -76,8 +76,8 @@ def limb(Dp, a, b, c, target, pole, soft=0.985):
     d = np.linalg.norm(v)
     m = (l1 + l2)
     k = d / m
-    if k > soft - 0.06:  # approche douce de l'extension complète
-        x0 = soft - 0.06
+    if k > soft - ease:  # approche douce de l'extension complète
+        x0 = soft - ease
         k = x0 + (soft - x0) * (1 - math.exp(-(k - x0) / (soft - x0)))
     d2 = max(k * m, abs(l1 - l2) * 1.02 + 1e-4)
     u = unit(v)

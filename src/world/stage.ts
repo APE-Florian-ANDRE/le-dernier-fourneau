@@ -27,7 +27,7 @@ const FAR = 520, AIR = Object.keys(WEATHER.calme) as (keyof Air)[];
 export class Stage {
   readonly group = new THREE.Group(); readonly kit = new Kit(); readonly mats: Materials; readonly props: Props; readonly nav: Nav; readonly q: WorldQuality;
   readonly atmosphere: Atmosphere; private weather: Weather; private fires: Fires; private lights: LightPool; private glow: THREE.DataTexture;
-  private extra: THREE.Material[] = []; private smoke = new THREE.Color(); private flicker = 1; private warmth = 1;
+  private extra: THREE.Material[] = []; private smoke = new THREE.Color(); private flicker = 1; private warmth = 1; /** Abondance des fumées ; 1 : comme dessinées. */ puff = 1;
   private air: Air = { ...WEATHER.calme }; private seen = -1;
   /** Animations propres au lieu. */ readonly ticks: ((dt: number, time: number) => void)[] = [];
   private constructor(readonly ctx: Ctx, readonly plan: StagePlan, mats: Materials, glow: THREE.DataTexture, q: WorldQuality) {
@@ -80,7 +80,7 @@ export class Stage {
         nav.tick(); this.breathe(time); this.atmosphere.update(time); this.weather.update(time, ctx.scene, this.air); this.lights.update(dt, time, ctx.camera);
         this.flicker = 0.95 + 0.035 * Math.sin(time * 7.3) + 0.03 * Math.sin(time * 12.9 + 1); this.mats.shared.uGlowK.value = this.flicker * this.warmth;
         const fog = ctx.scene.fog; if (fog) this.smoke.copy(fog.color).multiplyScalar(0.75);
-        this.fires.update(time, this.smoke); this.props.update(dt);
+        this.fires.update(time, this.smoke, plan.open === 2 ? this.air.wind : 1, this.puff); this.props.update(dt);
         for (let i = 0; i < this.ticks.length; i++) this.ticks[i](dt, time);
       },
       dispose: () => this.dispose(),

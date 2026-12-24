@@ -4,7 +4,7 @@ import type { Ctx, NpcId, QuestView, Ui } from '../core/types';
 import { NIGHTS, VIGIL_SPEC } from '../foes/nights';
 import { bonusText, CHEST_GEAR, gearById } from './economy';
 import { CHOICES, isChoice } from './choices';
-import { BENCH_LINES, RISEN_LINES, STALL_LINES, BOONS, CONTRACTS, MARBLES } from './errands';
+import { BENCH_LINES, DOG_LINES, RISEN_LINES, STALL_LINES, BOONS, CONTRACTS, MARBLES } from './errands';
 import type { GameProgress } from './progress';
 import { questGear, questTitle } from './quests';
 import { anselinLine, DOOR_TELLERS, liseLine, liseTopics, MARBLES_DONE, marblesLost, maudLine, NEWS_LINES, NPC_NAME, OPENED_LINES, QUEST_YES, askAgain, questAsk, tobinLine, WELCOME, type Teller } from './villagers';
@@ -14,7 +14,7 @@ type Reply = [label: string, then?: () => void];
 
 export class VillageTalk {
   private greeted = false;
-  private visits = { anselin: 0, tobin: 0, bench: 0, stall: 0 };
+  private visits = { anselin: 0, tobin: 0, bench: 0, stall: 0, dog: 0 };
   /** Qui a déjà parlé de la dernière nuit, à ce retour. */
   private readonly told = new Set<Teller>();
   private turn = -1;
@@ -79,6 +79,7 @@ export class VillageTalk {
       case 'tableau': this.board(); break;
       case 'enclume': this.anvil(); break;
       case 'etal': this.note('L’étal', STALL_LINES[this.visits.stall++ % STALL_LINES.length]!, 5); break;
+      case 'chien': this.ctx.bus.emit('hero:gesture', { what: 'reach' }); this.ctx.bus.emit('village:act', { what: 'pat' }); this.note('Suie', DOG_LINES[this.visits.dog++ % DOG_LINES.length]!, 4); break;
       case 'mannequin': this.ctx.bus.emit('hero:gesture', { what: 'reach' }); this.open('gear', {}); break;
       default: this.spot(id);
     }

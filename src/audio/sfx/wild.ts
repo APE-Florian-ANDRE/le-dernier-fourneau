@@ -1,6 +1,6 @@
 /** Bruits des lieux : bêtes, bois, glace, eau et pierre. Rien ici n'annonce un danger. */
 import { buf, burst, finish, grains, modes, resonate, span, TAU, thump, type Rnd } from '../dsp/core';
-import { A, cry, E, U } from '../dsp/voice';
+import { A, cry, E, N, O, U, type Vowel } from '../dsp/voice';
 import { recipes } from './recipe';
 
 const lay = (o: Float32Array, v: Float32Array, at: number, g = 1): void => { for (let i = 0; i < v.length && at + i < o.length; i++) o[at + i]! += v[i]! * g; };
@@ -103,6 +103,46 @@ export const WILD = recipes({
       const o = buf(sr, 3.2), f = 698.5;
       modes(o, sr, 0, [[0.5, 0.35, 2.6], [1, 1, 2.2], [1.2, 0.45, 1.5], [1.5, 0.3, 1.2], [2, 0.5, 1], [2.75, 0.25, 0.6], [4.1, 0.15, 0.3]].map(([k, a, t]) => ({ f: f * k! * span(r, 0.999, 1.001), a: a!, t: t! })), 0.5);
       return finish(o, sr, 0.75, 0.3);
+    },
+  },
+  /** Phrase murmurée, sans un mot : cinq à neuf syllabes qui montent puis retombent. */
+  murmure: {
+    n: 8, sr: 22050, make: (sr, r) => {
+      const o = buf(sr, 2.6), n = 5 + Math.floor(r() * 5), f = span(r, 118, 138), v: readonly Vowel[] = [A, O, E, U, N], ask = r() < 0.3;
+      for (let i = 0, t = 0; i < n && t < 2.2; i++) {
+        const k = i / (n - 1), h = f * (1.12 - 0.26 * k + (ask && i > n - 3 ? 0.35 : 0)) * span(r, 0.94, 1.08), d = span(r, 0.11, 0.2) * (i === n - 1 ? 1.5 : 1);
+        lay(o, cry(sr, r, { dur: d, f0: [h, h * span(r, 1, 1.1), h * 0.94], from: v[Math.floor(r() * 5)]!, to: v[Math.floor(r() * 4)]!, breath: 0.35, rough: 0.12, attack: 0.03, release: 0.06, mask: false }), Math.round(t * sr), span(r, 0.55, 1) * (1 - 0.3 * k));
+        t += d * 0.86 + (r() < 0.15 ? 0.16 : 0.015);
+      }
+      return finish(o, sr, 0.75, 0.05);
+    },
+  },
+  /** Rire bref, en descendant. */
+  rire: {
+    n: 4, sr: 22050, make: (sr, r) => {
+      const o = buf(sr, 1.4), n = 4 + Math.floor(r() * 3), f = span(r, 165, 190);
+      for (let i = 0, t = 0; i < n; i++, t += span(r, 0.15, 0.19)) lay(o, cry(sr, r, { dur: 0.12, f0: [f * (1.15 - i * 0.07), f * (1.2 - i * 0.07), f * (0.95 - i * 0.06)], from: A, to: E, breath: 0.6, rough: 0.1, attack: 0.02, release: 0.06, mask: false }), Math.round(t * sr), 1 - i * 0.13);
+      return finish(o, sr, 0.75, 0.04);
+    },
+  },
+  /** Air fredonné bouche fermée : la gamme de la musique du village. */
+  fredon: {
+    n: 4, sr: 22050, make: (sr, r) => {
+      const o = buf(sr, 4.4), scale = [0, 2, 3, 7, 5, 3, 2, 0], from = Math.floor(r() * 3), f = 146.8; let t = 0;
+      for (let i = 0; i < 6; i++) {
+        const h = f * 2 ** (scale[(from + i) % 8]! / 12), d = i % 3 === 2 ? 0.95 : 0.5;
+        lay(o, cry(sr, r, { dur: d, f0: [h * 0.98, h, h * 0.99], from: N, to: N, breath: 0.15, rough: 0, attack: 0.07, release: 0.14, mask: false }), Math.round(t * sr), span(r, 0.75, 1)); t += d * 0.94;
+      }
+      return finish(o, sr, 0.7, 0.1);
+    },
+  },
+  /** Corbeaux qui s'envolent : battements d'ailes de plus en plus loin. */
+  envol: {
+    n: 3, sr: 22050, make: (sr, r) => {
+      const o = buf(sr, 1.9);
+      for (let i = 0, t = 0; i < 11; i++, t += span(r, 0.12, 0.155)) burst(o, sr, r, { at: t, dur: 0.085, type: 'bp', f: [900, 520, 330], q: 0.9, gain: Math.exp(-i * 0.24), env: 'swell', peak: 0.4 });
+      lay(o, cry(sr, r, { dur: 0.26, f0: [330, 410, 300], from: A, to: E, breath: 0.5, rough: 1, attack: 0.02, release: 0.1, mask: false, tract: 1.5, drive: 2.4 }), Math.round(0.35 * sr), 0.45);
+      return finish(o, sr, 0.8, 0.1);
     },
   },
   /** Vapeur ou scorie qui siffle au contact du froid. */
