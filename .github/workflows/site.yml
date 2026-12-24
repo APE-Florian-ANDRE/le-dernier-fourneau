@@ -1,0 +1,28 @@
+name: Site
+# Met le jeu en ligne sur GitHub Pages quand « Essai » a réussi sur main. À la main : Run workflow.
+on:
+  workflow_run: { workflows: [Essai], types: [completed], branches: [main] }
+  workflow_dispatch:
+permissions: { contents: read, pages: write, id-token: write }
+# Une mise en ligne commencée va au bout ; seule la plus récente attend derrière.
+concurrency: { group: site, cancel-in-progress: false }
+jobs:
+  publier:
+    # Jamais le code d'une demande de fusion : seulement un envoi sur main, essais réussis.
+    if: github.event_name == 'workflow_dispatch' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push')
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: { name: github-pages, url: "${{ steps.mise.outputs.page_url }}" }
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: "${{ github.event.workflow_run.head_sha || github.sha }}" }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      # Le site vit dans un sous-dossier qui porte le nom du dépôt.
+      - run: npm run build -- --base="/${GITHUB_REPOSITORY#*/}/"
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with: { path: dist }
+      - id: mise
+        uses: actions/deploy-pages@v4
