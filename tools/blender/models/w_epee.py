@@ -60,7 +60,7 @@ def guard_arm(sx, L=.105, z=.083, drop=.026):
 
 def build():
     k = Kit('w_epee', 2048, maxtri=14900)
-    st = mats3.blade('lame', stain=.0, rust=.05)
+    st = mats3.blade('lame', (.31, .32, .335), stain=.0, rust=.05)
     ir = mats.iron('garde', (.16, .15, .145), rust=.28, wear=1.0, soot=.45, edge=.0015, rough=.42)
     br = mats.bronze('laiton', (.45, .27, .11), patina=.35, soot=.45, edge=.0012)
     le = mats.leather('fusee', (.075, .034, .018), wear=.7, soot=.45, mud=0, crack=.5, edge=.0015, rough=.5, grain=.5)

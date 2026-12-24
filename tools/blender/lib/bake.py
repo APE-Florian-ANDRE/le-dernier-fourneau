@@ -3,6 +3,7 @@ import os
 import sys
 import time
 import numpy as np
+import bmesh
 import bpy
 from . import nodes
 from .sdf import tris
@@ -35,6 +36,18 @@ def gpu():
     sc.cycles.device = 'GPU'
 
 
+def inside_out(ob):
+    """Pièce fermée dont les faces regardent dedans (lame fine et creusée, révolution prise à rebours) : l'occlusion cuite y serait noire. La remet à l'endroit."""
+    bm = bmesh.new()
+    bm.from_mesh(ob.data)
+    bad = len(bm.faces) > 0 and all(e.is_manifold for e in bm.edges) and bm.calc_volume(signed=True) < 0
+    if bad:
+        bmesh.ops.reverse_faces(bm, faces=bm.faces)
+        bm.to_mesh(ob.data)
+    bm.free()
+    return bad
+
+
 class Kit:
     """Accumule les pièces d'un modèle : maillage, matière, liaison au squelette, densité de texture."""
     def __init__(self, name, size=1024, skel=None, maxtri=None):
@@ -60,6 +73,8 @@ class Kit:
         if tri:
             decimate(ob, tri)
         me = ob.data
+        if inside_out(ob):
+            log(self.name, ob.name, 'était retournée : faces remises vers dehors')
         me.materials.clear()
         me.materials.append(mat)
         me.polygons.foreach_set('material_index', np.zeros(len(me.polygons), np.int32))
