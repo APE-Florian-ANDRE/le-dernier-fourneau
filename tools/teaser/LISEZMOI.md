@@ -17,3 +17,6 @@ Sans navigateur, plus simple (`plans.js`, ou un tableau `[ { plan }, ... ]` à p
 Après chaque tournage, `<nom>-notes.json` donne les coups, les morts et la vitesse du regard de chaque plan. Rester sous 100 degrés par seconde : au-delà, la vue donne la nausée. `calm` plus bas adoucit le regard.
 Le joueur automatique garde son horloge d'un plan à l'autre : après tout changement, retourner le film entier et revoir la Fosse et Vorgar.
 Si le montage change, ajuster ON, IN et BACK dans `monter.sh` : ce sont les moments où le son des passages calmes monte et redescend.
+
+Fluidité : le film se tourne en quatre pas par image, dont trois se fondent (flou de mouvement). L'arrêt sur image des coups y est presque retiré et les Sourds lointains sont animés à chaque image ; le jeu, lui, ne change pas.
+Dans un plan, `fondu` enchaîne avec le précédent, qui continue de vivre dessous, et `axe` garde le regard dans un couloir de tant de degrés.
