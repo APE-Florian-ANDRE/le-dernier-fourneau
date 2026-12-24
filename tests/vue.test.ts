@@ -15,7 +15,7 @@ import { ViewModel, type ViewState } from '../src/player/viewmodel';
 import { fakeWorld } from './aide';
 import { realModels } from './modeles';
 
-const HEROES: HeroId[] = ['brenna', 'oric', 'sifa'], win = new EventTarget();
+const HEROES: HeroId[] = ['brenna', 'oric', 'sifa', 'ilse'], win = new EventTarget();
 beforeAll(() => { vi.stubGlobal('window', win); });
 afterAll(() => { vi.unstubAllGlobals(); vi.restoreAllMocks(); });
 

@@ -4,7 +4,8 @@ import * as THREE from 'three';
 import { DUEL, type DuelHit, type DuelPose, type DuelVerdict, type ToServer } from '../core/duel';
 import type { AttackKind, Ctx, Foe, FoeSystem, HeroId, HeroStats, OutgoingHit } from '../core/types';
 import { wrap } from '../player/guard';
-import { BOW, SKILL, WEAPONS } from '../player/tuning';
+import { Chain } from '../player/chain';
+import { BOW, HAUL, SKILL, WEAPONS } from '../player/tuning';
 import type { DuelBody } from './body';
 import { Quiver } from './quiver';
 import { copyPose, facing, newPose, RULES, toBlow } from './rules';
@@ -20,6 +21,8 @@ export interface RivalHooks { send(m: ToServer): void; /** Un coup d'en face arr
 /** `delay` : retard d'affichage ; `tell` : temps qu'il laisse encore voir avant d'armer pour de bon, nul pour un humain. */
 export interface RivalSetup { hero: HeroId; stats: HeroStats; body: DuelBody; delay: number; tell(): number }
 
+const fist = new THREE.Vector3(), hook = new THREE.Vector3();
+
 export class Rival implements Foe {
   readonly id = nextId++; readonly kind = 'rodeur'; readonly radius = RULES.radius; readonly height = RULES.height;
   readonly position = new THREE.Vector3(); readonly maxHp: number; hp: number; alive = true;
@@ -31,9 +34,10 @@ export class Rival implements Foe {
   private readonly due: { at: number; h: DuelHit }[] = [];
   private readonly sent: { n: number; h: OutgoingHit }[] = [];
   private hits = 0; private dealt = 0; private warned = false; private readonly quiver: Quiver;
+  /** Halage : temps depuis le geste (−1 : aucun), armement, chemin du fer, et temps tendu. */ private readonly chain: Chain; private cast = -1; private arm = 0; private run = 0; private taut = 0;
 
   constructor(private readonly ctx: Ctx, private readonly o: RivalSetup, private readonly hooks: RivalHooks) {
-    this.duelist = o.hero; this.maxHp = this.hp = o.stats.maxHp; this.quiver = new Quiver(ctx); ctx.scene.add(o.body.root);
+    this.duelist = o.hero; this.maxHp = this.hp = o.stats.maxHp; this.quiver = new Quiver(ctx); this.chain = new Chain(ctx); ctx.scene.add(o.body.root);
   }
   /** Son pas d'esquive ne laisse aucun corps à toucher. En ligne, on le voit en retard : lui seul en juge, chez lui. */
   get evading(): boolean { return this.o.delay <= 0 && this.pose.anim === 'dodge'; }
@@ -42,10 +46,10 @@ export class Rival implements Foe {
   reset(x: number, z: number, yaw: number): void {
     this.calm(); this.count = 0; this.due.length = this.sent.length = 0; this.hp = this.maxHp; this.alive = true; this.open = false;
     const p = this.pose; p.x = x; p.z = z; p.y = this.ctx.level().heightAt(x, z); p.yaw = yaw; p.pitch = p.vx = p.vz = p.draw = 0; p.anim = 'idle'; p.guard = false; p.hp = p.maxHp = this.maxHp;
-    copyPose(this.last, p); this.position.set(p.x, p.y, p.z); this.quiver.clear(); this.o.body.reset(); this.o.body.update(0, p, 0);
+    copyPose(this.last, p); this.position.set(p.x, p.y, p.z); this.quiver.clear(); this.unchain(); this.o.body.reset(); this.o.body.update(0, p, 0);
   }
   /** Rend tout, sauf le corps, qui appartient au mode. */
-  dispose(): void { this.calm(); this.quiver.dispose(); this.o.body.root.removeFromParent(); }
+  dispose(): void { this.calm(); this.quiver.dispose(); this.chain.dispose(); this.o.body.root.removeFromParent(); }
 
   /* ---------- ce qui arrive du lien ---------- */
   push(p: DuelPose): void {
@@ -101,6 +105,10 @@ export class Rival implements Foe {
       else if (p.anim === 'skill' && fresh && this.o.hero === 'oric') {
         this.ctx.bus.emit('telegraph', { shape: 'ring', at: new THREE.Vector3(p.x, p.y, p.z), radius: SKILL.anvilRadius, time: SKILL.anvilWindup + this.o.delay, ownerId: this.id });
         this.warn('slam', p, SKILL.anvilWindup);
+      } else if (p.anim === 'skill' && fresh && this.o.hero === 'ilse') {
+        const time = HAUL.windup + tell;
+        this.ctx.bus.emit('telegraph', { shape: 'line', at: new THREE.Vector3(p.x, p.y, p.z), dir: new THREE.Vector3(-Math.sin(p.yaw), 0, -Math.cos(p.yaw)), length: HAUL.range, width: HAUL.lane * 2, time: time + this.o.delay, ownerId: this.id });
+        this.warn('slam', p, time);
       } else if (this.warned && fresh && p.anim !== 'swing' && p.anim !== 'loose' && p.anim !== 'recover') this.calm();
     }
     copyPose(was, p);
@@ -112,7 +120,21 @@ export class Rival implements Foe {
   update(dt: number): void {
     this.age += dt; if (this.count) this.follow(dt);
     while (this.due.length && this.due[0]!.at <= this.head + 1e-4) this.hooks.blow(this.due.shift()!.h);
-    this.o.body.update(dt, this.pose, this.o.tell()); this.quiver.update(dt);
+    this.o.body.update(dt, this.pose, this.o.tell()); this.quiver.update(dt); this.tow(dt);
+  }
+  private unchain(): void { this.cast = -1; this.chain.hide(); }
+  /** La chaîne, à l'image seulement : le coup, lui, arrive par le lien. */
+  private tow(dt: number): void {
+    if (this.cast < 0) return;
+    const p = this.pose; this.cast += dt;
+    if (this.cast < this.arm) { if (p.anim !== 'skill') this.unchain(); return; }
+    const me = this.ctx.player().position, dx = -Math.sin(p.yaw), dz = -Math.cos(p.yaw), x = me.x - p.x, z = me.z - p.z, along = x * dx + z * dz, d = Math.hypot(x, z);
+    const met = along > 0 && Math.abs(x * dz - z * dx) < HAUL.lane + RULES.radius && this.run >= d - RULES.radius && this.taut < HAUL.pull;
+    if (met) { this.taut += dt; this.run = d; } else if (this.taut > 0 || this.run >= HAUL.range) { this.taut = 9; this.run -= HAUL.speed * dt; } else this.run = Math.min(HAUL.range, this.run + HAUL.speed * dt);
+    if (this.run < 0.4 && this.taut > 0) { this.unchain(); return; }
+    if (!this.o.body.fist(fist)) return;
+    if (met) hook.set(me.x - x / d * RULES.radius, me.y + 1, me.z - z / d * RULES.radius); else hook.set(p.x + dx * this.run, p.y + 1.1, p.z + dz * this.run);
+    this.chain.show(fist, hook, met ? 0.03 : 0.03 * this.run);
   }
   private follow(dt: number): void {
     const newest = this.at(0), goal = newest.t - this.o.delay, p = this.pose;
@@ -130,6 +152,7 @@ export class Rival implements Foe {
     } else if (!b) { const t = Math.max(0, this.head - a.t); p.x += a.vx * t; p.z += a.vz * t; }
     this.position.set(p.x, p.y, p.z);
     if (this.alive) this.hp = Math.min(this.hp, Math.max(p.hp, 0.01)); else p.anim = 'dead';
+    if (was !== p.anim && p.anim === 'skill' && this.o.hero === 'ilse') { this.cast = this.run = this.taut = 0; this.arm = HAUL.windup + this.o.tell(); }
     if (was !== p.anim && this.o.hero === 'sifa') {
       if (p.anim === 'loose') this.quiver.loose(p, p.draw || power);
       else if (p.anim === 'skill') { const half = (BOW.volleyCount - 1) / 2; for (let n = 0; n < BOW.volleyCount; n++) this.quiver.loose(p, BOW.volleyDraw, (n - half) * BOW.volleyStep); }

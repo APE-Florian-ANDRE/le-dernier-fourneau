@@ -82,5 +82,5 @@ export class Loading {
 const kept: HTMLImageElement[] = [];
 export function warmScenery(): void {
   if (kept.length || typeof Image === 'undefined') return;
-  for (const p of ['nuit', 'village', 'arene', 'brenna', 'oric', 'sifa'] as const) { const i = new Image(); i.src = scenery(p); kept.push(i); i.decode().catch(() => undefined); }
+  for (const p of ['nuit', 'village', 'arene', 'brenna', 'oric', 'sifa', 'ilse'] as const) { const i = new Image(); i.src = scenery(p); kept.push(i); i.decode().catch(() => undefined); }
 }

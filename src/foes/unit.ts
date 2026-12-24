@@ -27,6 +27,7 @@ export class FoeUnit implements Foe {
   heading = 0;
   readonly vel = new THREE.Vector3();
   readonly knock = new THREE.Vector3();
+  /** Traîné par une chaîne : où, et temps qu'il reste pour y être. */ private readonly tug = { x: 0, z: 0, left: 0 };
   /** Intention de déplacement (XZ normalisé) et allure, écrites par le cerveau. */
   readonly wish = new THREE.Vector3();
   wishSpeed = 0; faceHero = true;
@@ -106,6 +107,14 @@ export class FoeUnit implements Foe {
     if (!this.alive || this.state === 'rout') return;
     this.crack(this.position);
     this.reel(this.elite === 'enrage' ? seconds * ELITE.frail : seconds, 'parry');
+  }
+  /** La chaîne l'emporte : les lourds ne font que la moitié du chemin, le chef ne bouge pas. */
+  haul(x: number, z: number, seconds: number): boolean {
+    if (!this.alive || this.state === 'rout' || this.state === 'leap' || this.kind === 'sonneur') return false;
+    const k = this.kind === 'enclume' ? 0.5 : 1, p = this.position;
+    this.tug.x = p.x + (x - p.x) * k; this.tug.z = p.z + (z - p.z) * k; this.tug.left = seconds;
+    this.knock.set(0, 0, 0);
+    return true;
   }
   private reel(seconds: number, why: 'parry' | 'bell' | 'slam'): void {
     if (!this.alive || this.state === 'rout') return;
@@ -262,6 +271,10 @@ export class FoeUnit implements Foe {
       this.vel.z = damp(this.vel.z, this.wish.z * w, rate, dt);
       p.x += (this.vel.x + this.knock.x) * dt; p.z += (this.vel.z + this.knock.z) * dt;
       const f = Math.exp(-6 * dt); this.knock.x *= f; this.knock.z *= f;
+      if (this.tug.left > 0 && this.alive) {
+        const k = Math.min(1, dt / this.tug.left); this.tug.left -= dt;
+        p.x += (this.tug.x - p.x) * k; p.z += (this.tug.z - p.z) * k;
+      }
       if (go) this.turn(dt);
     }
     level.resolve(p, this.radius);

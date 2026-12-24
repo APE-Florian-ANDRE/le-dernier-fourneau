@@ -4,7 +4,7 @@ import type { DuelPose } from '../core/duel';
 import type { Dir, HeroId, Level } from '../core/types';
 import { clamp } from '../core/math';
 import { bearing, wrap } from '../player/guard';
-import { BOW, MOVE, SKILL, WEAPONS } from '../player/tuning';
+import { BOW, HAUL, MOVE, SKILL, WEAPONS } from '../player/tuning';
 import type { Fighter } from './fighter';
 import { copyPose, facing, newPose, RULES } from './rules';
 
@@ -85,7 +85,7 @@ export class Brain {
 
   /* ---------- défendre ---------- */
   private notice(p: DuelPose, d: number, reach: number): void {
-    const { f, s } = this, blade = p.anim === 'windup' || p.anim === 'thrust', slam = p.anim === 'skill' && d < SKILL.anvilRadius + 0.6;
+    const { f, s } = this, blade = p.anim === 'windup' || p.anim === 'thrust', slam = p.anim === 'skill' && d < (this.against === 'ilse' ? HAUL.range : SKILL.anvilRadius) + 0.6;
     if (this.reply?.sure) return;
     if (blade) this.habit[DIRS.indexOf(facing(p.dir))]! += 1;
     if (p.anim !== 'draw' && p.anim !== 'loose' && !slam && !(blade && d < reach + 1.5)) return;
@@ -166,7 +166,7 @@ export class Brain {
     // Dos au mur : il glisse de l'autre côté.
     if ((f.strafe || f.forward) && !f.dodging && Math.hypot(f.velocity.x, f.velocity.z) < 0.25 && this.orbitFor < 1.6 && !f.swing.busy) { this.orbit = -this.orbit; this.orbitFor = 2; }
     if (f.dodging || f.stun > 0) return;
-    const pinned = away && f.st.hero === 'sifa' && d < 2.8 && !this.fled;
+    const pinned = away && !this.fled && (f.st.hero === 'sifa' ? d < 2.8 : f.st.hero === 'ilse' && d < 1.9);
     if (this.chase && d > 2.6 && d < 5 && this.saw.anim === 'draw' && f.breath.value > CHASE.dash && this.chance(this.s.dodge * dt * 2.5)) f.dodge(this.orbit, 1);
     if (pinned && this.chance(this.s.dodge * dt * 2.5) && f.dodge(this.orbit, -0.8)) this.fled = 0.8;
   }
@@ -187,7 +187,8 @@ export class Brain {
     if (!f.free || !close || (this.spent && !(p.anim === 'stagger' && s.poise > 0.5)) || this.clock < 0.25) return;
     if (open && this.next > this.clock && this.chance(s.punish)) this.next = this.clock; else if (open && this.next > this.clock) this.next += 0.12;
     if (this.next > this.clock) return;
-    if (p.guard && f.shoveReady && d < 1.6 && this.chance(s.shove)) { f.raise(DIRS[this.dread()]!, false); this.bash = 0.45; return; }
+    // Collé à elle, la lance ne blesse plus : elle repousse d'abord.
+    if ((p.guard || f.st.hero === 'ilse') && f.shoveReady && d < 1.6 && this.chance(s.shove)) { f.raise(DIRS[this.dread()]!, false); this.bash = 0.45; return; }
     const { kind, dir } = this.pick(p), tell = Math.max(0.06, s.tell * this.between(0.85, 1.2) * (this.links ? 0.6 : 1));
     if (!f.threaten(kind, dir, tell, this.links > 0)) return;
     this.twist = kind === 'cut' && this.chance(s.feint) ? tell * 0.5 : -1;
@@ -214,6 +215,6 @@ export class Brain {
   private power(d: number, p: DuelPose): void {
     const { f, s } = this, id = f.st.hero;
     if (f.skill.cooldown > 0 || this.careIn > 0.05 || !this.chance(s.skill)) return;
-    if (id === 'brenna' ? d < 4.5 && f.breath.value < 70 : id === 'oric' ? d < 3.6 && p.anim !== 'dodge' : d > 3 && d < 9 && p.anim !== 'dodge') f.cast();
+    if (id === 'brenna' ? d < 4.5 && f.breath.value < 70 : id === 'oric' ? d < 3.6 && p.anim !== 'dodge' : id === 'ilse' ? d > 2.8 && d < 7.5 && p.anim !== 'dodge' && p.anim !== 'guard' : d > 3 && d < 9 && p.anim !== 'dodge') f.cast();
   }
 }

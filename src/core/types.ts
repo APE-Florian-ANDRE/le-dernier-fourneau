@@ -6,7 +6,7 @@ import type { DuelReport, DuelMode, NetState, RivalView, CupDoor } from './duel'
 import type { EventBus } from './events';
 
 export type Dir = 'up' | 'down' | 'left' | 'right';
-export type HeroId = 'brenna' | 'oric' | 'sifa';
+export type HeroId = 'brenna' | 'oric' | 'sifa' | 'ilse';
 /** Parure d'arène : les mêmes armes dans une autre matière. public/models/parures/<arme>_<parure>_{color,orm,emit}.webp */
 export type Look = 'bleui' | 'airain' | 'braise';
 export type FoeKind = 'rodeur' | 'piocheur' | 'arbaletrier' | 'fouisseur' | 'enclume' | 'sonneur';
@@ -22,10 +22,10 @@ export type Surface = 'stone' | 'snow' | 'wood' | 'metal' | 'dirt';
 /** public/models/<id>.glb. Repère GLB : personnages debout, pieds à l'origine, regard vers +Z.
  * Armes : poignée à l'origine, lame vers +Y, tranchant vers +X. Arc : corde vers +Z. Bouclier : face vers +Z, poignée à l'origine. */
 export type ModelId =
-  | 'fps_arms' | 'w_epee' | 'w_bouclier' | 'w_marteau' | 'w_arc' | 'w_fleche' | 'w_dague' | 'w_javelot'
+  | 'fps_arms' | 'w_epee' | 'w_bouclier' | 'w_marteau' | 'w_arc' | 'w_fleche' | 'w_dague' | 'w_javelot' | 'w_lance' | 'w_grappin' | 'w_maillon'
   | 'f_rodeur' | 'f_piocheur' | 'f_arbaletrier' | 'f_fouisseur' | 'f_enclume' | 'f_sonneur'
   /** Héros vus de l'extérieur, pour l'arène : mêmes armes w_*, tenues par les os 'weapon_r' et 'shield_l'. */
-  | 'd_brenna' | 'd_oric' | 'd_sifa'
+  | 'd_brenna' | 'd_oric' | 'd_sifa' | 'd_ilse'
   | 'p_gradin' | 'p_banniere' | 'p_gong'
   | 'n_maud' | 'n_anselin' | 'n_lise' | 'n_tobin'
   /** Attributs d'élite, attachés à l'os « chest » (repère de l'os, mètres). */
@@ -179,7 +179,8 @@ export interface HeroStats {
 /** Maîtrises : deux gestes par palier et par héros, un seul des deux à la fois. */
 export type ArtId = 'renvoi' | 'percee' | 'ronde' | 'fente' | 'defi' | 'serment'
   | 'contrecoup' | 'belier' | 'fracas' | 'crochet' | 'faille' | 'appel'
-  | 'bond' | 'encoche' | 'cloue' | 'ricochet' | 'faisceau' | 'couronne';
+  | 'bond' | 'encoche' | 'cloue' | 'ricochet' | 'faisceau' | 'couronne'
+  | 'moulinet' | 'herisson' | 'repli' | 'talon' | 'rafle' | 'treuil';
 
 export type AttackKind = 'light' | 'heavy' | 'thrust' | 'arrow' | 'slam' | 'spin' | 'leap' | 'area';
 export interface IncomingHit { amount: number; dir: Dir; kind: AttackKind; from: THREE.Vector3; sourceId: number; unblockable?: boolean }
@@ -222,6 +223,8 @@ export interface Foe {
   takeHit(h: OutgoingHit): number;
   /** Appelé après une parade réussie. */
   stagger(seconds: number): void;
+  /** Pris par une chaîne : traîné jusqu'à ce point du sol en tant de secondes, moins loin s'il est lourd. Faux si rien ne le bouge. */
+  haul?(x: number, z: number, seconds: number): boolean;
   readonly elite?: EliteId | null;
   /** Chancelant et assez affaibli : une attaque du héros l'achève (mise à mort). Jamais vrai pour le chef. */
   readonly finishable?: boolean;

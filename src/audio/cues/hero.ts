@@ -9,6 +9,7 @@ const HERO: Record<HeroId, Timbre> = {
   brenna: { whoosh: 'whoosh_epee', block: 'bouclier', voice: 1.24, lead: 0.11, swing: 0.55 },
   oric: { whoosh: 'whoosh_marteau', block: 'manche', voice: 0.82, lead: 0.2, swing: 0.85 },
   sifa: { whoosh: 'whoosh_dague', block: 'acier', voice: 1.36, lead: 0.18, swing: 0.5 },
+  ilse: { whoosh: 'whoosh_lance', block: 'manche', voice: 1.12, lead: 0.2, swing: 0.68 },
 };
 /** Chaque direction a son geste sonore : hauteur de départ, glissement, trajet dans l'espace. */
 const GESTURE: Record<Dir, { rate: number; to: number; pan: number; panTo: number }> = {
@@ -54,8 +55,13 @@ export function heroCues(k: Kit): { update(dt: number): void; dispose(): void } 
     if (id === 'fracas') voices.play('bourrade', { at, prio: 3, rate: 0.6, gain: 1.2, send: 0.35 });
     else if (id === 'ronde') voices.play('whoosh_marteau', { prio: 3, rate: 1.5, rateTo: 1.1, gain: 0.7 });
     else if (id === 'renvoi' || id === 'ricochet' || id === 'cloue') voices.play('instant', { at, prio: 2, gap: 0.08, rate: 1.4, gain: 0.45 });
+    else if (id === 'moulinet') voices.play('whoosh_lance', { prio: 3, rate: 0.9, rateTo: 1.15 });
+    else if (id === 'herisson') voices.play('chair_pointe', { at, prio: 3, gap: 0.08, gain: 0.7 });
+    else if (id === 'talon') voices.play('manche', { at, prio: 3, gap: 0.08, gain: 0.8 });
+    else if (id === 'repli') voices.play('esquive', { prio: 2, gain: 0.6 });
     else if (id === 'percee' || id === 'bond') voices.play('esquive', { prio: 3 });
   }));
+  off.push(bus.on('player:chain', ({ at }) => { voices.play('chaine', { at, rate: 0.8, gain: 1.7, prio: 4, send: 0.3 }); voices.play('acier', { at, rate: 0.75, gain: 0.7, prio: 3 }); }));
   // Le choc fatal est déjà joué au contact ; on n'ajoute que ce qui distingue la mise à mort.
   off.push(bus.on('player:execute', ({ point }) => { voices.play('acheve', { at: point, prio: 4, delay: 0.03, send: 0.3 }); say('inspire', 1.5, 0.35); }));
   off.push(bus.on('player:combo', ({ tier, lost }) => {
@@ -100,6 +106,7 @@ export function heroCues(k: Kit): { update(dt: number): void; dispose(): void } 
     const h = hero();
     if (h === 'brenna') { say('ralliement', 1.3); voices.play('corne', { rate: 1.5, gain: 0.45, delay: 0.06, prio: 3, send: 0.6 }); mix.duck(0.5, 0.6, 0.8); }
     else if (h === 'oric') { say('ralliement', 1); voices.play('whoosh_marteau', { rate: 0.8, rateTo: 0.7, gain: 1.3, delay: 0.12, prio: 3 }); }
+    else if (h === 'ilse') { say('ralliement', 0.9); voices.play('whoosh_lance', { rate: 0.85, delay: 0.24, gain: 1.1, prio: 3 }); voices.play('chaine', { rate: 1.35, delay: 0.28, gain: 1.5, prio: 3, pan: -0.15 }); }
     // Volée de Sifa : ses flèches sonnent déjà au départ, la corde ne grince pas après elles.
   }));
   off.push(bus.on('player:draw', () => { taut = 0.05; drawing = voices.play('arc_bande', { prio: 3, spread: 0.04, pan: 0.2, send: 0.05 }); }));

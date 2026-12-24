@@ -1,11 +1,11 @@
 # Le Dernier Fourneau
 
-Mêlée 3D à la première personne, en application Mac et Windows ou dans le navigateur. Tranche jouable : 3 héros, 5 types d’ennemis et un chef, 5 nuits, un village, une arène à un contre un (six champions, entraînement, duels en ligne).
+Mêlée 3D à la première personne, en application Mac et Windows ou dans le navigateur. Tranche jouable : 4 héros, 5 types d’ennemis et un chef, 5 nuits, un village, une arène à un contre un (huit champions, entraînement, duels en ligne).
 
 - Jouer : `npm install`, puis `npm run dev`, et ouvrir http://localhost:5183
 - Duels en ligne : ils passent par le petit serveur de `server/` (`server/README.md`) ; son adresse se donne dans les réglages
 - Application de bureau : `desktop/`
-- Tests : `npm test`, après `npm install` dans `server/` · Version finale : `npm run build` (dossier `dist`)
+- Tests : `npm test`, après `npm install` dans `server/` · Couverture (80 % au moins) : `npm run couverture` · Version finale : `npm run build` (dossier `dist`)
 - Conception : `docs/DESIGN.md` · Modules : `docs/MODULES.md` · Suite du projet : `docs/EVOLUTION.md` · Séances de jeu : `docs/SEANCES.md`
 - Publier : pousser une étiquette `v1.1.0` ; GitHub construit, ouvre le jeu sur Mac et Windows, puis prépare la publication en brouillon
 - Régénérer les modèles : `tools/blender/build_all.sh` (Blender 4.5)

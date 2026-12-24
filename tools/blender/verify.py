@@ -176,6 +176,14 @@ def snap():
 
 os.makedirs(bake.TMP, exist_ok=True)
 fps = '--fps' in av
+held = []
+# --tenir w_lance : l'arme dans la main droite, vue de l'extérieur, accessoires de champion masqués.
+if opt('--tenir', ''):
+    old = set(sc.objects)
+    for o in old:
+        o.hide_render = o.hide_render or o.name.startswith('acc_')
+    bpy.ops.import_scene.gltf(filepath=os.path.join(bake.OUT, opt('--tenir') + '.glb'))
+    held = [(o, 'weapon_r', o.matrix_world.copy()) for o in set(sc.objects) - old if o.parent is None]
 if fps:
     # Repère du jeu : œil à l'origine, regard -Z three = +Y Blender.
     cam.location = (0, 0, 0)
@@ -183,7 +191,6 @@ if fps:
     cam.data.sensor_fit = 'VERTICAL'
     cam.data.angle = math.radians(75)
     cam.data.clip_start = .05
-    held = []
     for b, m in (('weapon_r', opt('--r', 'w_epee')), ('shield_l', opt('--l', 'w_bouclier'))):
         if m == 'none' or not os.path.exists(os.path.join(bake.OUT, m + '.glb')):
             continue
@@ -203,12 +210,13 @@ if fr:
         yaw = opt('--yaw', '38')
         for k in ks.split(','):
             pose(clip, float(k))
-            if fps:
+            if held:
                 bpy.context.view_layer.update()
                 for o, b, m0 in held:
                     pb = arm.pose.bones[b]
                     # Un enfant glTF d'os : repère Y haut du modèle = repère de l'os.
                     o.matrix_world = arm.matrix_world @ pb.matrix @ Matrix(((1, 0, 0, 0), (0, 0, 1, 0), (0, -1, 0, 0), (0, 0, 0, 1))) @ m0
+            if fps:
                 snap()
             else:
                 shoot(float(yaw), lo, hi, k=float(opt('--fdist', '1.25')), focus=focus)

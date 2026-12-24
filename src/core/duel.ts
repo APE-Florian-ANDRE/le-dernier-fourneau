@@ -2,7 +2,7 @@
 import type { AttackKind, Dir, HeroId, HitResult, Look } from './types';
 
 /** Version du protocole : deux joueurs de versions différentes ne se rencontrent pas. */
-export const PROTOCOL = 1;
+export const PROTOCOL = 2;
 export const DUEL = {
   /** Manches gagnantes, durée d'une manche, compte à rebours, pause entre deux manches (secondes). */
   wins: 2, roundTime: 90, countdown: 3, pause: 4,

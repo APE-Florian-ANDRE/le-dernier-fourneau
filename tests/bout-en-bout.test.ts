@@ -230,11 +230,11 @@ describe('de bout en bout', () => {
       s.key('Escape'); await still(s); expect(s.game.phase).toBe('village'); s.only('village');
       if (i === 0) weight = s.weight; else expect(s.weight, c.name).toEqual(weight);
     }
-    expect(s.game.progress.profile.arena).toMatchObject({ beaten: CHAMPIONS.map((c) => c.id), won: 6, lost: 0 });
+    expect(s.game.progress.profile.arena).toMatchObject({ beaten: CHAMPIONS.map((c) => c.id), won: CHAMPIONS.length, lost: 0 });
     // Sans repasser par le village : présentation passée d'une touche, puis le rang suivant depuis le bilan.
     s.game.progress.profile.arena.beaten = ['perrine']; s.as(() => { s.actions.arena.fight('perrine'); }); await still(s); await play(s, () => s.screen === 'versus', 'la présentation', 5); s.key('Space'); s.step(DT); s.step(DT); expect(s.screen).toBe('play');
     await play(s, () => s.game.phase === 'report', 'le bilan', 400, () => { s.smite(); }); s.key('KeyN'); await still(s); await play(s, () => s.screen === 'versus', 'le suivant', 5); expect(s.text()).toContain(CHAMPIONS[1]!.name); s.only('arene'); s.key('Enter'); s.step(DT); s.step(DT); expect(s.screen).toBe('play');
-    s.as(() => { s.actions.arena.leave(); }); await still(s); Object.assign(s.game.progress.profile.arena, { beaten: CHAMPIONS.map((c) => c.id), won: 6, lost: 0 });
+    s.as(() => { s.actions.arena.leave(); }); await still(s); Object.assign(s.game.progress.profile.arena, { beaten: CHAMPIONS.map((c) => c.id), won: CHAMPIONS.length, lost: 0 });
     // Un champion déjà battu ne paie plus.
     s.as(() => { s.actions.arena.fight('perrine'); }); await still(s); await play(s, () => s.game.phase === 'report', 'le bilan', 400, () => { s.smite(); }); expect(s.report.mode).toBe('entrainement'); expect(s.report.reward).toBeUndefined(); expect(s.game.progress.profile.gold).toBe(gold);
     s.key('Escape'); await still(s);

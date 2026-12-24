@@ -1,5 +1,6 @@
 /** Gestes arme en main : dégainer, inspecter, saluer, victoire, défaite, mises à mort. Poses seules, sans effet sur les règles. */
 import type { HeroEmote, HeroId } from '../core/types';
+import { haft } from './spear';
 import { BOW_IDLE, IDLE, SHIELD_IDLE, blade, copyPose, facing, mixPose, newPose, type Pose } from './poses';
 
 /** [instant, pose], du plus tôt au plus tard. */
@@ -13,7 +14,7 @@ export interface Motion {
   /** Corde pincée : début, lâcher, tension. */
   pluck?: readonly [number, number, number];
 }
-export type Finish = 'epee' | 'marteau' | 'dague' | 'arc';
+export type Finish = 'epee' | 'marteau' | 'dague' | 'arc' | 'lance';
 
 const S = SHIELD_IDLE, B = BOW_IDLE;
 const low = facing([-0.6, -0.72, -0.6], [-0.9, 0.16, -0.4], [0.16, 1, 0.12]), wide = facing([-0.64, -0.42, -0.6], [-0.95, 0.12, -0.3], [0.1, 1, 0.1]);
@@ -92,9 +93,33 @@ export const EMOTES: Record<HeroId, Record<HeroEmote, Motion>> = {
     },
     defeat: { time: 1.5, hold: true, l: [[0, B], [0.6, facing([-0.38, -0.46, -0.58], [0.3, 0.2, 0.9], [-0.7, 0.7, -0.15])], [1.5, facing([-0.42, -0.62, -0.56], [0.35, 0.25, 0.9], [-0.85, 0.5, -0.15])]] },
   },
+  ilse: {
+    unsheathe: {
+      time: 1.1,
+      r: [[0, haft([0.4, -0.95, -0.5], [0.1, 0.98, -0.15])], [0.36, haft([0.42, -0.42, -0.54], [0.12, 0.97, -0.2])], [0.62, haft([0.42, -0.4, -0.54], [0.14, 0.95, -0.26])], [0.86, haft([0.36, -0.36, -0.5], [0.16, 0.5, -0.85])], [1.1, IDLE.ilse]],
+    },
+    inspect: {
+      time: 3.2, free: true,
+      r: [[0, IDLE.ilse], [0.35, haft([0.36, -0.42, -0.5], [0.14, 0.5, -0.86])], [0.75, haft([0.32, -0.5, -0.5], [0.05, 0.96, -0.28])], [1.5, haft([0.31, -0.48, -0.5], [0.03, 0.96, -0.28])], [2.3, haft([0.32, -0.5, -0.5], [0.07, 0.96, -0.28])], [2.75, haft([0.36, -0.42, -0.5], [0.14, 0.5, -0.86])], [3.2, IDLE.ilse]],
+      l: [[0, haft([-0.24, -0.42, -0.6], [0.2, 0.4, -0.9])], [0.8, haft([-0.2, -0.34, -0.56], [0.3, 0.9, -0.3])], [1.5, haft([-0.18, -0.28, -0.56], [0.2, 0.95, -0.25])], [2.3, haft([-0.2, -0.34, -0.56], [0.35, 0.88, -0.3])], [3, haft([-0.1, -0.36, -0.7], [0.1, 0.3, -0.95])]],
+    },
+    salute: {
+      time: 1.6, free: true,
+      r: [[0, IDLE.ilse], [0.42, haft([0.36, -0.4, -0.52], [0.05, 0.98, -0.16])], [0.6, haft([0.36, -0.46, -0.52], [0.05, 0.98, -0.16])], [1.05, haft([0.36, -0.44, -0.52], [0.05, 0.98, -0.16])], [1.6, IDLE.ilse]],
+      l: [[0, haft([-0.22, -0.42, -0.6], [0.2, 0.4, -0.9])], [0.5, haft([-0.14, -0.36, -0.44], [0.8, 0.5, -0.2])], [1.05, haft([-0.14, -0.36, -0.44], [0.8, 0.5, -0.2])], [1.5, haft([-0.06, -0.38, -0.7], [0.1, 0.3, -0.95])]],
+    },
+    victory: {
+      time: 2.6, free: true,
+      r: [[0, IDLE.ilse], [0.35, haft([0.38, -0.46, -0.5], [0.14, 0.8, -0.58])], [0.8, haft([0.4, -0.04, -0.58], [0.1, 0.98, -0.12])], [1.1, haft([0.4, -0.14, -0.58], [0.13, 0.97, -0.16])], [1.45, haft([0.4, -0.02, -0.58], [0.1, 0.98, -0.1])], [1.95, haft([0.4, -0.04, -0.58], [0.1, 0.98, -0.12])], [2.6, IDLE.ilse]],
+      l: [[0, haft([-0.24, -0.44, -0.58], [0.2, 0.4, -0.9])], [0.8, haft([-0.32, -0.4, -0.52], [0.2, 0.8, -0.5])], [1.95, haft([-0.32, -0.4, -0.52], [0.2, 0.8, -0.5])], [2.5, haft([-0.06, -0.38, -0.7], [0.1, 0.3, -0.95])]],
+    },
+    defeat: { time: 1.6, hold: true, r: [[0, IDLE.ilse], [0.5, haft([0.32, -0.44, -0.48], [0.1, -0.12, -0.98])], [1.6, haft([0.32, -0.58, -0.46], [0.1, -0.3, -0.95])]] },
+  },
 };
 /** Partent quand la lame a fini sa course, dans le retour du coup : ils ne le prolongent pas et le coup suivant les efface. */
 export const FINISHES: Record<Finish, Motion> = {
+  // Fer retiré d'un coup sec vers la hanche, puis remis en ligne.
+  lance: { time: 0.5, r: [[0.08, haft([0.18, -0.32, -0.74], [-0.04, 0.05, -1])], [0.2, haft([0.34, -0.36, -0.26], [-0.04, 0.02, -1])], [0.32, haft([0.34, -0.38, -0.34], [0.12, 0, -0.99])], [0.5, IDLE.ilse]] },
   // Lame arrachée vers la hanche, puis secouée d'un coup sec.
   epee: { time: 0.46, r: [[0.09, blade([0.24, -0.38, -0.46], [-0.1, -0.12, -0.98], [0.3, 0.9, -0.2])], [0.18, blade([0.4, -0.3, -0.58], [0.93, 0.02, -0.36], [0, 0.95, -0.3])], [0.27, blade([0.4, -0.32, -0.56], [0.75, 0.15, -0.64], [0, 0.95, -0.2])], [0.46, IDLE.brenna]] },
   // Tête du marteau enfoncée de tout le poids, puis dégagée lourdement.

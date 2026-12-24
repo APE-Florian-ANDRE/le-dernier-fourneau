@@ -120,11 +120,13 @@ export class Impacts {
     const s = this.kit.surface(e.at.x, e.at.z);
     if (e.id === 'fracas') this.slam(e.at, e.radius * 0.8, false);
     else if (e.id === 'defi') this.slam(e.at, e.radius);
-    else if (e.id === 'ronde' || e.id === 'couronne') this.ring(e.at, e.radius);
+    else if (e.id === 'ronde' || e.id === 'couronne' || e.id === 'moulinet') this.ring(e.at, e.radius);
     else if (e.id === 'serment') this.motes(e.at, 12, 0.8);
-    else if (e.id === 'percee' || e.id === 'bond' || e.id === 'belier') this.puff(e.at, s, 10, 1.4);
+    else if (e.id === 'percee' || e.id === 'bond' || e.id === 'belier' || e.id === 'repli') this.puff(e.at, s, 10, 1.4);
     else this.sparks(e.at, 0, 0.6, 0, 8, 3);
   }
+  /** La chaîne se tend : la prise décolle du sol. */
+  chain(e: GameEvents['player:chain']): void { this.puff(e.at, this.kit.surface(e.at.x, e.at.z), 9, 1.3); }
   skill(e: GameEvents['player:skill']): void {
     const k = this.kit, q = k.ctx.player().position, hero = k.ctx.stats().hero;
     if (hero === 'oric') { this.anvilIn = 0.42; return; }

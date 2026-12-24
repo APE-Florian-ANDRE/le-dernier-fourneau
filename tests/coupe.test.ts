@@ -14,7 +14,7 @@ describe('Coupe des Braises', () => {
       const { field } = newCup(IDS, mulberry32(s)), ranks = field.map((id) => IDS.indexOf(id));
       expect(field).toHaveLength(CUP.bouts); expect(ranks).toEqual([...new Set(ranks)].sort((a, b) => a - b)); all.add(field.join());
     }
-    expect(all.size).toBe(15);
+    expect(all.size).toBeGreaterThan(55);
   });
   it('deux trempes à chaque pause, jamais les mêmes ; seule une trempe proposée se prend', () => {
     const rng = mulberry32(4), c = newCup(IDS, rng), seen: string[] = [];

@@ -7,7 +7,7 @@ export const MAX_SIZE = 2048, MAX_RATE = 60;
 
 /** Une table par type : le compilateur refuse un nom oublié. */
 const set = <T extends string>(o: Record<T, 1>): ReadonlySet<string> => new Set(Object.keys(o));
-const HEROES = set<HeroId>({ brenna: 1, oric: 1, sifa: 1 });
+const HEROES = set<HeroId>({ brenna: 1, oric: 1, sifa: 1, ilse: 1 });
 const LOOKS = set<Look>({ bleui: 1, airain: 1, braise: 1 });
 const DIRS = set<Dir>({ up: 1, down: 1, left: 1, right: 1 });
 const KINDS = set<AttackKind>({ light: 1, heavy: 1, thrust: 1, arrow: 1, slam: 1, spin: 1, leap: 1, area: 1 });

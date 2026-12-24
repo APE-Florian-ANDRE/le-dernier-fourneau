@@ -60,6 +60,8 @@ export const IDLE: Record<HeroId, Pose> = {
   brenna: blade([0.31, -0.3, -0.6], [-0.26, 0.7, -0.66], [-0.4, -0.5, -0.7]),
   oric: blade([0.27, -0.36, -0.56], [-0.42, 0.72, -0.55], [-0.5, -0.4, -0.7]),
   sifa: blade([0.2, -0.32, -0.5], [-0.2, 0.55, -0.8], [0, -0.8, -0.6]),
+  // La même que SPEAR_IDLE (spear.ts), où vivent toutes les poses de la lance.
+  ilse: blade([0.3, -0.36, -0.46], [-0.06, 0.1, -0.99], [-0.06, 0.2, -0.38]),
 };
 /** Garde à l'arme seule : la lame barre le côté menacé. */
 export const GUARDS: Record<Dir, Pose> = {

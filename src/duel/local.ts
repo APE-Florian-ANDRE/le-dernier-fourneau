@@ -28,7 +28,7 @@ export class LocalLink implements DuelLink {
   private go(s: NetState): void { if (this.state === s) return; this.state = s; for (const f of [...this.watchers]) f(s); }
   close(): void { if (this.state === 'ferme') return; this.phase = 'attente'; this.fighter.dispose(); this.go('ferme'); this.ears.clear(); this.watchers.clear(); }
   /** Ce qu'il laisse encore voir avant d'armer pour de bon. */
-  get telling(): number { return this.fighter.tell?.left ?? 0; }
+  get telling(): number { return this.fighter.tell?.left ?? this.fighter.hauling; }
   /** Secondes de combat restantes. */ get time(): number { return this.phase === 'combat' ? this.left : 0; }
   /** Outils de développement : amène la manche à sa fin. */ hurry(left: number): void { if (this.phase === 'combat') this.left = left; }
 

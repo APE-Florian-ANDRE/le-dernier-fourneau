@@ -1,5 +1,5 @@
 """Images des écrans de chargement et de l'arène, rendues depuis les GLB du jeu (lecture seule) vers public/images/ecrans/*.webp.
-blender -b --python rendus.py -- [nuit] [village] [arene] [brenna] [oric] [sifa] [rodeur] [piocheur] [arbaletrier] [fouisseur] [enclume] [sonneur] [--fast] [--out=DOSSIER]"""
+blender -b --python rendus.py -- [nuit] [village] [arene] [brenna] [oric] [sifa] [ilse] [rodeur] [piocheur] [arbaletrier] [fouisseur] [enclume] [sonneur] [--fast] [--out=DOSSIER]"""
 import math
 import os
 import random
@@ -12,7 +12,7 @@ from lib import bake
 av = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []
 fast = '--fast' in av
 OUT = next((a[6:] for a in av if a.startswith('--out=')), os.path.join(bake.ROOT, 'public', 'images', 'ecrans'))
-want = [a for a in av if not a.startswith('--')] or ['nuit', 'village', 'arene', 'brenna', 'oric', 'sifa']
+want = [a for a in av if not a.startswith('--')] or ['nuit', 'village', 'arene', 'brenna', 'oric', 'sifa', 'ilse']
 rnd = random.Random(7)
 
 
@@ -348,6 +348,11 @@ def oric(look=None):
 
 def sifa(look=None):
     kit('sifa', [('w_arc', (.16, 0, .56), (0, math.radians(-14), 1.25)), ('w_dague', (-.20, -.16, .32), (0, math.radians(24), .3)), ('w_fleche', (-.02, -.08, .16), (0, math.radians(24), .2))], look)
+
+
+def ilse(look=None):
+    # La lance fait près de deux mètres : couchée en travers, le grappin pend devant elle.
+    kit('ilse', [('w_lance', (-.30, 0, .12), (0, math.radians(38), .35)), ('w_grappin', (.30, -.22, .10), (math.pi, math.radians(12), .5))], look)
 
 
 def sourd(kind, clip, k, turn=.45, fill=.94):

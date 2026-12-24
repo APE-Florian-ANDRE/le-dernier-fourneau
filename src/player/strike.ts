@@ -22,6 +22,7 @@ export class Striker {
   private readonly marked: number[] = [];
   private clanged = false;
   private riposte = false;
+  /** Le premier touché ne l'a été que par la hampe. */ shafted = false;
   /** Ronde : le coup de côté fait tout le tour du héros. */ private round = false;
   private yaw = 0;
   private readonly sweep: Sweep = { kind: 'cut', dir: 'left', from: 0, to: 0, yawDelta: 0, pitch: 0, reach: 0, sideArc: 0, verticalArc: 0 };
@@ -70,17 +71,20 @@ export class Striker {
     const nx = d > 0.01 ? (f.position.x - eye.x) / d : -Math.sin(yaw), nz = d > 0.01 ? (f.position.z - eye.z) / d : -Math.cos(yaw);
     // La poussée suit la lame : vers l'avant, et du côté où elle passe.
     const side = thrust || vertical ? 0 : m.dir === 'left' ? -0.55 : 0.55;
-    const force = w.push * (thrust ? 1.2 : 1);
+    // Trop près pour le fer : la hampe repousse sans vraiment blesser.
+    const near = w.shaft && !(f.finishable === true) && d - f.radius < w.shaft.within ? w.shaft : null, daze = near !== null && st.arts?.includes('talon') === true;
+    const force = w.push * (thrust ? 1.2 : 1) * (near ? near.push : 1);
     const hook = thrust && st.arts?.includes('crochet');
     const push = hook ? new THREE.Vector3(-nx * ART.crochet.pull, 0, -nz * ART.crochet.pull) : new THREE.Vector3((nx + Math.cos(yaw) * side) * force, vertical ? (m.dir === 'up' ? 1.2 : -0.8) : 0, (nz - Math.sin(yaw) * side) * force);
     const low = f.position.y + Math.min(0.3, f.height * 0.4), high = f.position.y + f.height - 0.08;
     const point = new THREE.Vector3(f.position.x - nx * f.radius * 0.75, clamp(eye.y - 0.2 + Math.tan(pitch) * d, low, high), f.position.z - nz * f.radius * 0.75);
     const finish = f.finishable === true || (f.hp < f.maxHp * EXECUTE.below && this.marked.includes(f.id));
     f.takeHit({
-      amount: blow(f, st.damage * power * (thrust ? w.thrustFactor : vertical ? w.verticalFactor : 1) * (this.riposte ? GUARD.riposteBonus : 1), finish),
-      dir: m.dir, kind: thrust ? 'thrust' : w.heavy ? 'heavy' : 'light', point, push, source: 'hero',
-      stagger: hook ? ART.crochet.stagger : w.stagger > 0 && !thrust ? w.stagger : undefined, burn: st.flaming ? BURN : undefined, crit: this.riposte,
+      amount: daze && !finish ? 0 : blow(f, (near ? near.damage : 1) * st.damage * power * (thrust ? w.thrustFactor : vertical ? w.verticalFactor : 1) * (this.riposte ? GUARD.riposteBonus : 1), finish),
+      dir: m.dir, kind: near ? 'light' : thrust ? 'thrust' : w.heavy ? 'heavy' : 'light', point, push, source: 'hero',
+      stagger: hook ? ART.crochet.stagger : daze ? ART.talon : w.stagger > 0 && !thrust ? w.stagger : undefined, burn: st.flaming ? BURN : undefined, crit: this.riposte,
     });
+    if (first) this.shafted = near !== null; if (daze && first) this.ctx.bus.emit('player:art', { id: 'talon', at: point.clone(), radius: 0.5 });
     this.hooks.contact(first, !f.alive, this.riposte, f, finish && !f.alive, point);
   }
   /** La pointe rencontre la pierre. */

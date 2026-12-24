@@ -21,7 +21,7 @@ describe('parures', () => {
     for (const g of GIFTS) { claim(p, g.champion); expect(ownsLook(p, g.hero, g.look)).toBe(true); expect(giftText(g.champion)).toContain(LOOK_NAMES[g.look]); }
     for (const h of HERO_IDS) expect(lookViews(p, h).filter((v) => !v.owned).map((v) => v.look)).toEqual(['braise']);
     p.arena.cups = 1; for (const h of HERO_IDS) expect(lookViews(p, h).every((v) => v.owned)).toBe(true);
-    expect(giftText('coupe')).toContain('trois héros');
+    expect(giftText('coupe')).toContain('tous vos héros');
   });
   it('une vieille sauvegarde retrouve ce qu’elle a gagné ; un choix sans victoire ne se porte pas', () => {
     const old = fresh({ arena: { beaten: ['perrine'], won: 1, lost: 0 } }); expect(old.looks).toEqual({}); expect(ownsLook(old, 'brenna', 'bleui')).toBe(true); expect(wornLook(old, 'brenna')).toBeNull();

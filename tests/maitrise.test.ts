@@ -124,8 +124,8 @@ describe('Sifa', () => {
 
 describe('règles', () => {
   const setup = () => { const { ctx } = fakeWorld(), store = new MemoryStore(), p = createGameProgress(ctx, store), open = vi.fn(); ctx.bus.on('art:open', open); return { ctx, store, p, open, hold: (h: HeroId, n: number) => { p.startRun(h); for (let i = 0; i < n; i++) ctx.bus.emit('wave:end', { index: i }); p.endRun(false, 1); } }; };
-  it('trois paliers de deux, dix-huit gestes distincts, une contrepartie chacun, aucun chiffre', () => {
-    const all = HERO_IDS.flatMap((h) => ARTS[h].flatMap((t) => t.arts)); expect(new Set(all.map((a) => a.id)).size).toBe(18);
+  it('trois paliers de deux, vingt-quatre gestes distincts, une contrepartie chacun, aucun chiffre', () => {
+    const all = HERO_IDS.flatMap((h) => ARTS[h].flatMap((t) => t.arts)); expect(new Set(all.map((a) => a.id)).size).toBe(24);
     for (const a of all) { expect(a.cost.length).toBeGreaterThan(10); expect(a.name + a.text + a.cost).not.toMatch(/[\d%—–']/); }
   });
   it('les vagues tenues ouvrent les paliers du seul héros qui les tient', () => {

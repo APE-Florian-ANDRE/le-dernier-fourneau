@@ -11,7 +11,7 @@ export interface Feat {
 export const FEAT_NIGHT = 3;
 export const FEATS: readonly Feat[] = [
   { id: 'pied_ferme', name: 'Pied ferme', text: 'Tenir une nuit sans une esquive.', nuit: true, done: (l) => l.dodged === 0 },
-  { id: 'sans_rempart', name: 'Sans rempart', text: 'Tenir une nuit avec Brenna ou Oric sans arrêter un seul coup à la garde.', nuit: true, done: (l, _, hero) => hero !== 'sifa' && l.parried + l.blocked + l.wrongSide === 0 },
+  { id: 'sans_rempart', name: 'Sans rempart', text: 'Tenir une nuit avec Brenna, Oric ou Ilse sans arrêter un seul coup à la garde.', nuit: true, done: (l, _, hero) => hero !== 'sifa' && l.parried + l.blocked + l.wrongSide === 0 },
   { id: 'voix_basse', name: 'À voix basse', text: 'Tenir une nuit sans employer sa compétence.', nuit: true, done: (l) => l.skills === 0 },
   { id: 'long_souffle', name: 'Long souffle', text: 'Tenir une nuit sans tomber à bout de souffle.', nuit: true, done: (l) => l.exhausted === 0 },
   { id: 'seul_outil', name: 'Un seul outil', text: 'Tenir une nuit avec une seule arme automatique au plus.', nuit: true, done: (_, r) => r.weapons.length <= 2 },

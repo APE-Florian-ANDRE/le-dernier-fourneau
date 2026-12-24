@@ -13,7 +13,7 @@ const BODY: Record<FoeKind, Body> = {
   sonneur: { voice: 0.58, gain: 1.45, step: 'pas_lourd', stride: 1.4, stepGain: 1.25, whoosh: 'whoosh_marteau', whooshRate: 0.7 },
 };
 /** Hauteur de voix des duellistes. */
-const THROAT: Record<HeroId, number> = { brenna: 1.22, oric: 0.84, sifa: 1.36 };
+const THROAT: Record<HeroId, number> = { brenna: 1.22, oric: 0.84, sifa: 1.36, ilse: 1.12 };
 interface Gait { x: number; z: number; run: number }
 
 export function foeCues(k: Kit): { update(dt: number): void; dispose(): void } {
@@ -55,7 +55,7 @@ export function foeCues(k: Kit): { update(dt: number): void; dispose(): void } {
     // Le sifflement précède l'impact : c'est lui qui donne le tempo de la parade.
     const wide = kind === 'spin' || kind === 'slam';
     later.add(Math.max(0, time - (wide ? 0.3 : 0.17)), foe.id, () => {
-      if (foe.alive) voices.play(human(foe) === 'oric' ? 'whoosh_marteau' : b.whoosh, { at: at(foe, 0.7), rate: b.whooshRate * (wide ? 0.8 : 1), gain: wide ? 2 : 1.5, prio: 3, max: 5, send: 0.3 });
+      if (foe.alive) voices.play(human(foe) === 'oric' ? 'whoosh_marteau' : human(foe) === 'ilse' ? 'whoosh_lance' : b.whoosh, { at: at(foe, 0.7), rate: b.whooshRate * (wide ? 0.8 : 1), gain: wide ? 2 : 1.5, prio: 3, max: 5, send: 0.3 });
     });
   }));
   off.push(bus.on('telegraph:cancel', ({ ownerId }) => later.cancel(ownerId)));

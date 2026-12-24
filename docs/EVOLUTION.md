@@ -16,13 +16,13 @@ Le jeu a un combat validé, un village, une arène et une version Mac et Windows
 
 | Domaine | Présent | Manque |
 |---|---|---|
-| Combat | 3 héros, 4 directions, parade, bourrade, élan, mises à mort | Un quatrième style de jeu |
+| Combat | 4 héros, 4 directions, parade, bourrade, élan, mises à mort | L'avis de joueurs sur Ilse |
 | Nuits | 5 nuits, serments, élites, veille sans fin | Un deuxième lieu, un deuxième chef |
 | Ennemis | 5 Sourds et Vorgar | Des ennemis qui obligent à jouer autrement |
 | Village | 4 personnages, quêtes, coffres, équipement | Un village qui change avec les victoires |
-| Arène | 6 champions, Coupe à quatre combats, entraînement, duel par code, serveur hébergé | Classement |
+| Arène | 8 champions, Coupe à quatre combats, entraînement, duel par code, serveur hébergé | Classement |
 | Accès | Couleurs contrastées, sang, secousses, balancement, manette, touches au choix, anglais | Relecture de l’anglais |
-| Technique | 746 tests, bancs de mesure, applications, essai automatique | Signature, mises à jour |
+| Technique | 801 tests, couverture tenue au-dessus de 80 % par GitHub, bancs de mesure, applications | Signature, mises à jour |
 
 ## Ce qui ne change pas
 
@@ -71,7 +71,26 @@ Après Vorgar, la cloche sonne encore, plus bas. On descend dans les galeries de
 | Village qui se reconstruit : toits, étals, habitants de retour | M | **Fait** pour le décor : chaque nuit tenue rend quelque chose (feux et volets, toits, étal, fanions, lanternes). De nouveaux habitants visibles restent à modeler |
 | Choix de quête avec une conséquence visible | M | **Fait** : un choix par personnage, sans gain chiffré, dont le village garde la trace. À voir avec des joueurs : hésitent-ils, et remarquent-ils le résultat ? |
 | Arbre de maîtrise par héros, 6 à 8 nœuds qui changent un geste | M | **Fait** : trois paliers de deux gestes exclusifs par héros, chacun avec sa contrepartie. À voir avec des joueurs : quels gestes ne sont jamais choisis ? |
-| Quatrième héros : **Ilse Morvane**, lance et chaîne, qui attire et tient à distance | G | Un style absent aujourd'hui |
+| Quatrième héros : **Ilse Morvane**, lance et chaîne, qui attire et tient à distance | G | **Fait** : modèle, armes, parures, six gestes de maîtrise et deux championnes d'arène. À voir avec des joueurs : la distance se comprend-elle sans explication ? |
+
+### 1.3 bis « Le souffle de la montagne » : ambiance et immersion
+
+Demandé le 24 décembre 2026, **à faire juste après Ilse et l'essai automatique**. Déjà là : vent en rafales, foyer, grondement, marteau lointain, neige, et une musique de village qui s'étoffe.
+
+| Chantier | Taille | Ce que ça change |
+|---|---|---|
+| Le temps qui passe au village : matin, plein jour, soir, nuit ; ombres, ciel, fenêtres et lanternes suivent | M | Revenir au village n'est plus toujours le même instant |
+| Le temps qui passe pendant la nuit : la lune avance, le ciel pâlit à mesure que les vagues tombent | M | On sent l'aube approcher sans lire un compteur |
+| Bruits du lieu : corbeaux, chien, volets, bois qui craque, glace, gouttes, éboulis lointains, cloche d'en bas | M | Chaque endroit se reconnaît les yeux fermés |
+| Pas selon le sol (neige, pavé, bois, fer) et écho selon le lieu | P | Le poids du héros se sent. Vérifier d'abord ce qui existe |
+| La vie du village : gens qui changent de place selon l'heure, bribes de voix, fumées, bêtes | G | Le village vit sans le joueur |
+| Météo : chute de neige, brume, vent fort, ciel clair ; elle s'entend autant qu'elle se voit | M | Deux nuits ne se ressemblent plus |
+| Corps et souffle : buée, respiration courte quand l'endurance manque, neige et suie sur les gants | P | On habite le héros |
+| Silences avant une vague ou Vorgar | P | La tension vient aussi de ce qui s'arrête |
+
+Limites : la caméra ne bouge pas d'elle-même, les annonces de coups restent lisibles et audibles à toute heure, les sons sont synthétisés, et chaque effet se coupe ou se baisse dans les réglages. Les images par seconde se mesurent avant et après.
+
+**Terminé quand** : une personne qui écoute sans regarder dit où elle est et si la nuit avance.
 
 ### 1.4 « La Fosse ouverte » : l'arène en société
 
@@ -126,7 +145,7 @@ Chacune est de taille P et peut se glisser entre deux chantiers.
 
 ## Équilibre : ce que l'on sait et ce que l'on ignore
 
-- Un robot **qui défend** gagne au moins 7 duels sur 10 contre les six champions, sauf Sifa contre Nielle, environ un sur deux.
+- Un robot **qui défend** gagne au moins 7 duels sur 10 contre les six premiers champions écrits (avant Solenne et Yselt), sauf Sifa contre Nielle, environ un sur deux.
 - Un robot **qui ne défend pas** perd toujours contre Gaspard et Hersande avec Brenna et Oric, et gagne environ un duel sur deux avec Sifa contre les trois derniers. L'arc reste donc l'arme la plus indulgente.
 - Pour Oric, Mahaut (17 victoires sur 20) est redevenue plus facile que Hersande (14 sur 20).
 - Le duel entre deux humains n'a jamais été mesuré. C'est la première chose à observer.

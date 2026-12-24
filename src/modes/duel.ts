@@ -7,7 +7,7 @@ import { DuelBody } from '../duel/body';
 import { LocalLink, type Spot } from '../duel/local';
 import { Mirror } from '../duel/mirror';
 import { Face, Rival } from '../duel/rival';
-import { facing, isShove, reel, RULES } from '../duel/rules';
+import { drawn, facing, isShove, reel, RULES } from '../duel/rules';
 import { ArenaDesk, championById, claim, duelSheet, settleCup, sparring, type DuelOrder } from '../game/arena';
 import { tempered } from '../game/cup';
 import { giftText, wornLook } from '../game/looks';
@@ -235,6 +235,8 @@ export class DuelMode implements GameMode<DuelOrder> {
     const shove = isShove(h), from = new THREE.Vector3(...h.from), result = p.receiveHit({ amount: h.amount, dir: facing(h.dir), kind: h.kind, from, sourceId: rival.id, unblockable: shove });
     if (result === 'parried') this.parries++;
     if (shove && result === 'hit') { const x = p.position.x - from.x, z = p.position.z - from.z, l = Math.max(0.1, Math.hypot(x, z)); p.velocity.x += x / l * SHOVE.push; p.velocity.z += z / l * SHOVE.push; }
+    const tow = result === 'hit' ? drawn(h, p.position.x, p.position.z) : 0;
+    if (tow) { const x = from.x - p.position.x, z = from.z - p.position.z, l = Math.max(0.1, Math.hypot(x, z)); p.velocity.x += x / l * tow; p.velocity.z += z / l * tow; }
     // Le contrat laisse TypeScript croire que rien n'a bougé : le coup a pu l'abattre.
     const alive = this.host.ctx.player().alive, span = alive ? reel(h, result, this.since) : 0; if (span > 0) this.stun(span);
     link.send({ k: 'verdict', r: { n: h.n, result, damage: Math.max(0, before - p.hp), hp: alive ? Math.max(0.01, p.hp) : 0 } });

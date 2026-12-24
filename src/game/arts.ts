@@ -42,6 +42,17 @@ export const ARTS: Readonly<Record<HeroId, readonly [Tier, Tier, Tier]>> = {
       { id: 'faisceau', name: 'Faisceau', text: 'Les cinq flèches partent serrées, sur une seule cible.', cost: 'Le groupe autour n’est plus touché.' },
       { id: 'couronne', name: 'Couronne', text: 'Dix flèches partent tout autour de vous.', cost: 'Chacune frappe moins fort.' }] },
   ],
+  ilse: [
+    { name: 'La hampe', arts: [
+      { id: 'moulinet', name: 'Moulinet', text: 'La bourrade tourne tout autour de vous et repousse aussi dans votre dos.', cost: 'Elle les repousse moins loin.' },
+      { id: 'herisson', name: 'Hérisson', text: 'Un coup gardé du bon côté laisse la pointe en avant : qui frappe s’y blesse.', cost: 'Garder prend plus de souffle.' }] },
+    { name: 'Le fer', arts: [
+      { id: 'repli', name: 'Repli', text: 'Un estoc qui touche vous ramène d’un pas en arrière. Avancez pour rester sur place.', cost: 'Regardez derrière vous d’abord.' },
+      { id: 'talon', name: 'Talon', text: 'Trop près pour la pointe, la hampe fait chanceler.', cost: 'De si près, elle ne blesse plus.' }] },
+    { name: 'La chaîne', arts: [
+      { id: 'rafle', name: 'Rafle', text: 'La chaîne balaie devant vous et ramène tout un groupe.', cost: 'Elle porte presque deux fois moins loin.' },
+      { id: 'treuil', name: 'Treuil', text: 'La chaîne vous emporte jusqu’au Sourd qu’elle accroche.', cost: 'C’est vous qui allez à eux.' }] },
+  ],
 };
 
 type Book = Pick<Profile, 'held' | 'arts'>;

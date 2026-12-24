@@ -18,16 +18,20 @@ export const CHAMPIONS: readonly Champion[] = [
     look: 'bleui', style: { react: 0.36, tell: 0.3, guard: 0.25, read: 0.65, parry: 0.12, dodge: 0.3, caution: 0.15, poise: 0.2, rest: 20, pace: [1.6, 2.6], chain: 0.3, taste: [3, 3, 1, 1, 3], cunning: 0.35, feint: 0.05, punish: 0.4, shove: 0.2, skill: 0.25, ring: 1.6, wobble: 0.19 } },
   { id: 'come', name: 'Côme Brandevin', title: 'le Portefaix', hero: 'oric', line: 'Un seul coup me suffit. J’ai tout mon temps pour le placer.', gold: 120, shards: 1,
     look: 'bleui', style: { react: 0.38, tell: 0.42, guard: 0.4, read: 0.6, parry: 0.08, dodge: 0.05, caution: 0.25, poise: 0.3, rest: 28, pace: [1.1, 1.9], chain: 0.15, taste: [2, 2, 1, 5, 0], cunning: 0.2, feint: 0, punish: 0.35, shove: 0.2, skill: 0.4, ring: 1.2, wobble: 0.05 } },
+  { id: 'solenne', name: 'Solenne Ravier', title: 'la Haleuse', hero: 'ilse', line: 'J’ai sorti des bêtes plus lourdes que vous du torrent. Venez donc par ici.', gold: 140, shards: 1,
+    look: 'bleui', style: { react: 0.33, tell: 0.34, guard: 0.45, read: 0.65, parry: 0.1, dodge: 0.15, caution: 0.3, poise: 0.35, rest: 25, pace: [0.8, 1.5], chain: 0.2, taste: [2, 2, 1, 1, 7], cunning: 0.4, feint: 0.1, punish: 0.5, shove: 0.35, skill: 0.45, ring: 0.9, wobble: 0.045 } },
   { id: 'mahaut', name: 'Mahaut Ferrecroix', title: 'la Riposte', hero: 'brenna', line: 'Frappez. J’apprends toujours beaucoup de la première erreur.', gold: 160, shards: 1,
     look: 'airain', style: { react: 0.27, tell: 0.24, guard: 0.85, read: 0.85, parry: 0.3, dodge: 0.2, caution: 0.3, poise: 0.52, rest: 22, pace: [0.45, 0.95], chain: 0.3, taste: [3, 3, 2, 3, 2], cunning: 0.75, feint: 0.4, punish: 0.95, shove: 0.3, skill: 0.15, ring: 0.7, wobble: 0.03 } },
   { id: 'gaspard', name: 'Gaspard Lorme', title: 'Double-Trempe', hero: 'oric', line: 'On m’a forgé deux fois. La première ne m’avait pas assez énervé.', gold: 210, shards: 2,
     look: 'airain', style: { react: 0.26, tell: 0.24, guard: 0.62, read: 0.75, parry: 0.22, dodge: 0.2, caution: 0.2, poise: 0.75, rest: 18, pace: [0.35, 0.85], chain: 0.5, taste: [4, 4, 2, 4, 1], cunning: 0.6, feint: 0.25, punish: 0.75, shove: 0.55, skill: 0.7, ring: 0.6, wobble: 0.03 } },
+  { id: 'yselt', name: 'Yselt Crampon', title: 'la Cordée', hero: 'ilse', line: 'Je vous laisse choisir la distance. Une fois.', gold: 250, shards: 2,
+    look: 'airain', style: { react: 0.24, tell: 0.18, guard: 0.8, read: 0.86, parry: 0.42, dodge: 0.35, caution: 0.35, poise: 0.95, rest: 20, pace: [0.28, 0.72], chain: 0.55, taste: [2, 2, 1, 2, 6], cunning: 0.75, feint: 0.25, punish: 0.92, shove: 0.75, skill: 0.75, ring: 0.7, wobble: 0.025 } },
   { id: 'hersande', name: 'Hersande Tisonnier', title: 'Maîtresse de la Fosse', hero: 'oric', line: 'Cette fosse a bu le nom de tous les autres. Donnez-lui le vôtre.', gold: 300, shards: 3, relic: true,
     look: 'braise', style: { react: 0.22, tell: 0.17, guard: 0.82, read: 0.88, parry: 0.5, dodge: 0.3, caution: 0.45, poise: 1, rest: 20, pace: [0.25, 0.7], chain: 0.6, taste: [3, 3, 2, 3, 2], cunning: 0.85, feint: 0.4, punish: 0.95, shove: 0.65, skill: 0.8, ring: 0.6, wobble: 0.02 } },
 ];
 /** Partenaire d'entraînement : lisible, patient, sans récompense. */
 const SPARRING: Style = { react: 0.36, tell: 0.42, guard: 0.45, read: 0.65, parry: 0.1, dodge: 0.12, caution: 0.25, poise: 0.15, rest: 26, pace: [1, 1.8], chain: 0.25, taste: [3, 3, 2, 2, 1], cunning: 0.3, feint: 0.05, punish: 0.3, shove: 0.25, skill: 0.4, ring: 1.1, wobble: 0.045 };
-const PARTNERS: Readonly<Record<HeroId, string>> = { brenna: 'Apprentie au bouclier', oric: 'Apprenti au marteau', sifa: 'Apprentie à l’arc' };
+const PARTNERS: Readonly<Record<HeroId, string>> = { brenna: 'Apprentie au bouclier', oric: 'Apprenti au marteau', sifa: 'Apprentie à l’arc', ilse: 'Apprentie à la lance' };
 export type Opponent = Omit<Champion, 'gold' | 'shards' | 'relic' | 'look'>;
 export const sparring = (hero: HeroId): Opponent => ({ id: `entrainement:${hero}`, name: PARTNERS[hero], title: 'Partenaire d’entraînement', hero, line: 'Rien à gagner, rien à perdre. On y va doucement.', style: SPARRING });
 export const championById = (id: string): Champion | null => CHAMPIONS.find((c) => c.id === id) ?? null;
@@ -76,7 +80,7 @@ export interface DeskHooks {
   /** Le salon se tient au village : y revenir si l'on en est loin. Tenu une fois le salon ouvert. */ lounge(): Promise<void>;
   /** La demande n'a pas abouti. */ fault(why: NetFault | 'serveur'): void;
 }
-const HEROES: readonly HeroId[] = ['brenna', 'oric', 'sifa'];
+const HEROES: readonly HeroId[] = ['brenna', 'oric', 'sifa', 'ilse'];
 
 /** Champions, salon et liaison, tels que l'interface les voit. Garde le lien en ligne de la première demande à l'adieu. */
 export class ArenaDesk {

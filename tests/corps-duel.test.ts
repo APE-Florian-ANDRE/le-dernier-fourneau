@@ -56,7 +56,7 @@ describe('accessoires des champions', () => {
       const o = b.root.getObjectByName(`acc_${c.id}`); if (o) expect((o.parent as THREE.Bone).isBone).toBe(true);
       b.dispose();
     }
-    for (const who of [undefined, null, 'entrainement:oric', 'inconnu']) for (const h of ['brenna', 'oric', 'sifa'] as const) { const b = new DuelBody(h, assets, duelSheet(h), who); expect(shown(b)).toEqual([]); b.dispose(); }
+    for (const who of [undefined, null, 'entrainement:oric', 'inconnu']) for (const h of ['brenna', 'oric', 'sifa', 'ilse'] as const) { const b = new DuelBody(h, assets, duelSheet(h), who); expect(shown(b)).toEqual([]); b.dispose(); }
   });
   it('un modèle sans accessoire ne provoque rien', () => {
     const quiet = vi.spyOn(console, 'warn').mockImplementation(() => undefined), b = new DuelBody('oric', new AssetLibrary(), duelSheet('oric'), 'come');
