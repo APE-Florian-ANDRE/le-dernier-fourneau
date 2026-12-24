@@ -52,9 +52,17 @@ export class Director implements NightDirector {
     this.stop();
     this.ctx.foes().clear();
     this.night = n; this.wave = 0; this.won = false;
-    this.ctx.level().setDawn(0);
+    this.ctx.level().setWatch?.(0); this.ctx.level().setDawn(0);
     this.ctx.bus.emit('night:start', { name: n.name, intro: n.intro });
     this.rest(n, PACE.opening);
+  }
+
+  /** Part de la nuit déjà passée, de 0 à 1. Une veille n'en finit pas : elle s'approche de l'aube sans l'atteindre. */
+  get progress(): number {
+    const n = this.night; if (!n) return 0;
+    if (this.state === 'dawn' || this.state === 'done') return 1;
+    const wave = this.wave + (this.state === 'wave' ? 0.7 * this.head / Math.max(1, this.queue.length) : 0);
+    return n.next ? 0.6 * (1 - Math.exp(-wave / 10)) : Math.min(1, wave / (n.waves.length + (n.boss ? 1 : 0)));
   }
 
   stop(): void {

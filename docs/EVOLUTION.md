@@ -22,7 +22,7 @@ Le jeu a un combat validé, un village, une arène et une version Mac et Windows
 | Village | 4 personnages, quêtes, coffres, équipement | Un village qui change avec les victoires |
 | Arène | 8 champions, Coupe à quatre combats, entraînement, duel par code, serveur hébergé | Classement |
 | Accès | Couleurs contrastées, sang, secousses, balancement, manette, touches au choix, anglais | Relecture de l’anglais |
-| Technique | 801 tests, couverture tenue au-dessus de 80 % par GitHub, bancs de mesure, applications | Signature, mises à jour |
+| Technique | 813 tests, couverture tenue au-dessus de 80 % par GitHub, bancs de mesure, applications | Signature, mises à jour |
 
 ## Ce qui ne change pas
 
@@ -79,9 +79,9 @@ Demandé le 24 décembre 2026, **à faire juste après Ilse et l'essai automatiq
 
 | Chantier | Taille | Ce que ça change |
 |---|---|---|
-| Le temps qui passe au village : matin, plein jour, soir, nuit ; ombres, ciel, fenêtres et lanternes suivent | M | Revenir au village n'est plus toujours le même instant |
-| Le temps qui passe pendant la nuit : la lune avance, le ciel pâlit à mesure que les vagues tombent | M | On sent l'aube approcher sans lire un compteur |
-| Bruits du lieu : corbeaux, chien, volets, bois qui craque, glace, gouttes, éboulis lointains, cloche d'en bas | M | Chaque endroit se reconnaît les yeux fermés |
+| Le temps qui passe au village : matin, plein jour, soir, nuit ; ombres, ciel, fenêtres et lanternes suivent | M | **Fait** : une journée dure 14 minutes, dix fois moins sur un banc ; retour à 7 h après une nuit tenue, avant le jour après une nuit perdue. Le village a maintenant une nuit |
+| Le temps qui passe pendant la nuit : la lune avance, le ciel pâlit à mesure que les vagues tombent | M | **Fait** : la lumière sur la terrasse ne baisse jamais. La veille sans fin pâlit sans atteindre l'aube |
+| Bruits du lieu : corbeaux, chien, volets, bois qui craque, glace, gouttes, éboulis lointains, cloche d'en bas | M | **Fait**, à écouter par des joueurs : `src/audio/place.ts`. Le lieu se tait pendant une vague ; la chapelle sonne 7 h, midi et 18 h avec un timbre à elle |
 | Pas selon le sol (neige, pavé, bois, fer) et écho selon le lieu | P | Le poids du héros se sent. Vérifier d'abord ce qui existe |
 | La vie du village : gens qui changent de place selon l'heure, bribes de voix, fumées, bêtes | G | Le village vit sans le joueur |
 | Météo : chute de neige, brume, vent fort, ciel clair ; elle s'entend autant qu'elle se voit | M | Deux nuits ne se ressemblent plus |

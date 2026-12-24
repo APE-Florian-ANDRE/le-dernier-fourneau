@@ -63,6 +63,7 @@ export class Mixer {
   applySettings(): void {
     const t = this.ac.currentTime, v = (x: number) => Math.pow(clamp(Number.isFinite(x) ? x : 1, 0, 1), MIX.curve);
     glide(this.master.gain, v(this.ctx.settings.volume), t);
+    glide(this.ambience.gain, MIX.ambience * v(this.ctx.settings.ambience), t);
     glide(this.musicVolume.gain, v(this.ctx.settings.music), t);
   }
   /** L'arène a son propre écho, calculé la première fois qu'on y descend. */

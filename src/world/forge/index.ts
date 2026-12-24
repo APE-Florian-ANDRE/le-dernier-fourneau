@@ -3,7 +3,7 @@ import type { Ctx, Level } from '../../core/types';
 import { Mountains } from '../build/terrain';
 import { moltenMaterial } from '../fire/flames';
 import type { Hearth } from '../fire/lights';
-import type { SkyState } from '../sky/atmosphere';
+import { mixSky, type SkyState } from '../sky/atmosphere';
 import { commonMaterials, Stage } from '../stage';
 import { noiseTexture } from '../tex/surfaces';
 import { buildHall, GreatBellows } from './hall';
@@ -14,6 +14,10 @@ import { buildGrounds, buildTerrace, on } from './terrace';
 export const NIGHT: SkyState = {
   zenith: 0x0b1428, horizon: 0x33476a, glow: 0x6684b4, stars: 1, clouds: 0.55, sun: [-0.45, 0.62, 0.6], disc: 2.4, sunColor: 0xa9c4f0, sunPower: 2.4,
   hemiSky: 0x7f9bd0, hemiGround: 0x5d6472, hemiPower: 1.6, env: 0.62, fog: 0x33476a, density: 0.0115, rim: 0xa8c8ff, rimPower: 1.5, haze: 0x2f4263,
+};
+/** Fin de nuit : la lune a baissé, l'est pâlit. La lumière sur la terrasse ne baisse jamais, les coups se lisent à toute heure. */
+export const LATE: SkyState = {
+  ...NIGHT, zenith: 0x35507f, horizon: 0xa59fb4, glow: 0xa9a4bc, stars: 0.12, clouds: 0.75, sun: [-0.74, 0.42, 0.36], hemiSky: 0x9db0d8, hemiGround: 0x6c6a76, hemiPower: 1.8, fog: 0x7c84a0, density: 0.0105, haze: 0x7a809c,
 };
 export const DAWN: SkyState = {
   zenith: 0x4f78b0, horizon: 0xf0b890, glow: 0xffa860, stars: 0, clouds: 0.75, sun: [0.85, 0.3, 0.38], disc: 3, sunColor: 0xffc890, sunPower: 3.3,
@@ -55,5 +59,9 @@ export async function createForge(ctx: Ctx): Promise<Level> {
   st.props.put('p_enclume', ANVILS.map(([x, z, r]) => on(x, z, r)));
   st.props.put('p_soufflet', [on(-13.4, -26.8, 0.4), on(13.4, -26.8, -0.4)]);
   st.props.put('p_charrette', [on(-14.8, 15.6, 0.7)]);
-  return st.finish(GATES, [], ['metal_coule', 'metal_chute', 'metal_calme', 'braise', 'lampe', 'glace']);
+  const level = st.finish(GATES, [], ['metal_coule', 'metal_chute', 'metal_calme', 'braise', 'lampe', 'glace']), sky: SkyState = { ...NIGHT, sun: [...NIGHT.sun] };
+  let night = 0, dawn = 0; const show = (): void => { st.sky(mixSky(NIGHT, LATE, night, sky), DAWN, dawn, 1 - 0.55 * dawn); };
+  level.setWatch = (k) => { k = Math.min(1, Math.max(0, k)); if (Math.abs(k - night) < 5e-4 && k !== 0) return; night = k; show(); };
+  level.setDawn = (k) => { dawn = Math.min(1, Math.max(0, k)); show(); };
+  return level;
 }

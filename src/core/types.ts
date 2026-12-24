@@ -71,7 +71,8 @@ export interface Assets {
 }
 
 export interface Settings {
-  volume: number; music: number; sensitivity: number; fov: number;
+  volume: number; music: number; /** Vent, feux et bruits du lieu. */ ambience: number; sensitivity: number;
+  /** Le temps passe au village et pendant la nuit ; coupé : toujours la même lumière. */ hours: boolean; fov: number;
   /** Balancement de la vue à la marche et à la course ; coupé par défaut, il donne la nausée à certains. */
   sway: boolean;
   shake: 0 | 0.5 | 1; blood: 'full' | 'reduced' | 'off'; quality: 'low' | 'medium' | 'high';
@@ -92,6 +93,7 @@ export interface Ctx {
   mods?: () => NightMods;
   /** Nuits tenues : le village s'en ressent. Absent, il est entièrement relevé. */
   won?: () => number;
+  /** Heure du village, de 0 à 24. */ hour?: () => number;
   /** Réponses données aux personnages (game/choices.ts) : le village en garde la trace. */
   chosen?: () => Readonly<Record<string, number | undefined>>;
 }
@@ -159,6 +161,8 @@ export interface Level {
   lineOfSight(a: THREE.Vector3, b: THREE.Vector3): boolean;
   /** 0 = nuit noire, 1 = aube. */
   setDawn(k: number): void;
+  /** Avancée de la nuit avant l'aube, de 0 à 1 : la lune baisse et le ciel pâlit. */
+  setWatch?(k: number): void;
   update(dt: number, time: number): void;
   /** Le lieu ne ressemble plus à la partie en cours : à reconstruire au prochain chargement. */
   stale?(): boolean;

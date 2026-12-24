@@ -9,8 +9,8 @@ import { KeyTable, padList } from '../keys';
 import { commands } from '../names';
 import { saveBox } from '../savebox';
 
-type NumKey = 'volume' | 'music' | 'sensitivity' | 'fov' | 'padLook';
-type BoolKey = 'damageNumbers' | 'safeColors' | 'swapMouse' | 'sway' | 'padInvert' | 'rumble';
+type NumKey = 'volume' | 'music' | 'ambience' | 'sensitivity' | 'fov' | 'padLook';
+type BoolKey = 'damageNumbers' | 'safeColors' | 'swapMouse' | 'sway' | 'padInvert' | 'rumble' | 'hours';
 
 export function settingsScreen(env: ScreenEnv): ScreenView {
   const s = env.ctx.settings;
@@ -68,12 +68,14 @@ export function settingsScreen(env: ScreenEnv): ScreenView {
       h('h2', null, 'Souris et image'),
       slider('Sensibilité de la souris', 'sensitivity', 0.2, 3, 0.05, (v) => `× ${v.toFixed(2).replace('.', ',')}`),
       toggle('Inverser les boutons', 'Frapper à droite, garder à gauche', 'swapMouse', fillCmds),
+      toggle('Le temps passe', 'Le jour tourne au village, la nuit pâlit vers l’aube', 'hours'),
       slider('Champ de vision', 'fov', 60, 110, 1, (v) => `${Math.round(v)}°`),
       choice('Qualité', 'Baissez-la si l’image saccade', 'quality', [['low', 'Basse'], ['medium', 'Moyenne'], ['high', 'Haute']]),
       full,
       h('h2', null, 'Son'),
       slider('Volume général', 'volume', 0, 1, 0.05, pct),
       slider('Musique', 'music', 0, 1, 0.05, pct),
+      slider('Bruits du lieu', 'ambience', 0, 1, 0.05, pct),
       h('h2', null, 'Confort'),
       toggle('Balancement de la marche', 'Laissez coupé si la vue vous donne la nausée', 'sway'),
       choice('Secousses', 'La vue tressaille aux impacts', 'shake', [[0, 'Aucune'], [0.5, 'Réduites'], [1, 'Pleines']]),

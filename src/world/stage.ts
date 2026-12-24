@@ -44,6 +44,8 @@ export class Stage {
     const mats = new Materials(tex, glow, new THREE.Vector3(-plan.half, -plan.half, 1 / (plan.half * 2)), plan.roof, plan.roofTop);
     return new Stage(ctx, plan, mats, glow, q);
   }
+  /** Ciel entre deux états, et force des feux. */
+  sky(a: SkyState, b: SkyState, k: number, fires: number, even = false): void { this.atmosphere.between(a, b, k, even); this.warmth = this.lights.level = fires; }
   /** Matériau supplémentaire libéré avec le lieu. */
   own<T extends THREE.Material>(m: T): T { this.extra.push(m); return m; }
   finish(gates: Level['gates'], interactables: Interactable[], noCast: string[] = []): Level {

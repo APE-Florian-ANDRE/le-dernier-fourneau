@@ -1,3 +1,4 @@
+import { HOURS } from './hours';
 import { stream } from '../core/math';
 import { NEUTRAL } from '../core/mods';
 import type { ArtId, NpcId, Card, ChestLoot, Ctx, DailyPlan, DailyView, Foe, GearSetId, GearState, HeroId, HeroStats, Look, NightMods, NightReport, OathId, OathView, Profile, Progress, QuestView, RunState, ShopItem, VillageEvent } from '../core/types';
@@ -32,6 +33,7 @@ export interface GameProgress extends Progress {
   /** Oublie cartes et butin de la dernière nuit : le héros tel qu'il part. Sans effet pendant une nuit. */
   bare(): void;
   readonly village: Readonly<VillageMemory>;
+  /** Heure qu'il est au village, écrite avec la prochaine sauvegarde. */ setHour(h: number): void;
   readonly inRun: boolean;
   addXp(n: number): void;
   addGold(n: number): void;
@@ -198,7 +200,7 @@ export class ProgressImpl implements GameProgress {
       this.lost = died && !vigil && (this.boons.length > 0 || this.blessed) ? { boons: this.boons, blessed: this.blessed } : null;
       if (this.lost) report.prepared = true;
       this.counted = won || r.kills >= REAL_NIGHT_KILLS;
-      const v = this.village;
+      const v = this.village; if (this.counted || kept) v.hour = won ? HOURS.won : HOURS.lost;
       // Repartir vivant d'une nuit qui n'a pas eu lieu ne coûte rien : ni la cotte, ni le rabais. Une mort garde ses propres règles.
       if (this.counted || kept || died) v.discount = false; else if (this.lent) v.blessed = true;
       if (v.contract) {
@@ -362,6 +364,7 @@ export class ProgressImpl implements GameProgress {
     return true;
   }
 
+  setHour(h: number): void { this.village.hour = h; }
   chestPrice(): number { return this.village.freeChests > 0 ? 0 : reforgeable(this.profile).length ? Math.round((REFORGE_COST * (1 - this.discount())) / 5) * 5 : chestCost(this.profile.gear.length, this.discount()); }
 
   openChest(): ChestLoot | null {

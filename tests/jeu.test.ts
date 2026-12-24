@@ -101,9 +101,14 @@ describe('nuit tenue, nuit gagnée', () => {
     act().pause(); act()[way](); await paid(before, 5);
   });
   it('avant l’aube, sortir perd toujours la nuit, et la suivante ne garde rien de la précédente', async () => {
-    await toDawn(); act().pause(); act().toVillage(); act().toVillage(); await vi.waitFor(() => expect(game.phase).toBe('village'));
+    await toDawn(); act().pause(); act().toVillage(); act().toVillage(); await vi.waitFor(() => expect(game.phase).toBe('village')); const { hour } = game.progress.village;
     const { gold } = game.progress.profile; await game.startNight(2); run(9); act().pause(); act().toVillage(); await vi.waitFor(() => expect(game.phase).toBe('village'));
     expect(game.progress.profile.nightsWon).toBe(1); expect(game.progress.profile.gold).toBe(gold + game.progress.run.gold);
+    // Nuit tenue : retour au matin. Nuit quittée sans se battre : l'heure n'a pas bougé. Puis elle avance.
+    expect(hour).toBeCloseTo(7, 1); const h0 = game.progress.village.hour; expect(h0).toBeCloseTo(7, 1); run(10); const slow = game.progress.village.hour - h0; expect(slow).toBeGreaterThan(0.2);
+    game.ctx.level().interactables.push({ id: 'banc:0', label: '', position: new THREE.Vector3(5, 0, 5), radius: 1, seat: { at: new THREE.Vector3(5, 0, 5), yaw: 0 } });
+    act().closePanel(); expect(h.screen).toBe('play'); game.ctx.bus.emit('interact:use', { id: 'banc:0' }); run(1); const h1 = game.progress.village.hour; run(10); expect(game.progress.village.hour - h1).toBeGreaterThan(slow * 8);
+    game.ctx.settings.hours = false; expect(game.ctx.hour!()).toBe(9.5); game.ctx.settings.hours = true; expect(game.ctx.hour!()).toBe(game.progress.village.hour);
   });
   it('page fermée à l’aube : gagnée ; en veille : vagues tenues payées ; sinon, simple sauvegarde', async () => {
     const leave = (): void => { window.dispatchEvent(new Event('pagehide')); }, save = vi.spyOn(game.progress, 'save');

@@ -43,6 +43,15 @@ void main(){
   gl_FragColor = vec4(c, 1.);
 }`;
 const cA = new THREE.Color(), cB = new THREE.Color(), tmp = new THREE.Vector3(), eye = new THREE.Vector3(), fwd = new THREE.Vector3(), right = new THREE.Vector3(), up = new THREE.Vector3();
+const HEX = ['zenith', 'horizon', 'glow', 'sunColor', 'hemiSky', 'hemiGround', 'fog', 'rim', 'haze'] as const;
+const NUM = ['stars', 'clouds', 'disc', 'sunPower', 'hemiPower', 'env', 'density', 'rimPower'] as const;
+/** Ciel intermédiaire entre deux états qui ont le même astre, écrit dans `out`. */
+export function mixSky(a: SkyState, b: SkyState, k: number, out: SkyState): SkyState {
+  for (const h of HEX) out[h] = cA.setHex(a[h]).lerp(cB.setHex(b[h]), k).getHex();
+  for (const n of NUM) out[n] = a[n] + (b[n] - a[n]) * k;
+  for (let i = 0; i < 3; i++) out.sun[i] = a.sun[i]! + (b.sun[i]! - a.sun[i]!) * k;
+  return out;
+}
 const blend = (out: THREE.Color, a: number, b: number, k: number) => out.copy(cA.setHex(a)).lerp(cB.setHex(b), k);
 
 export class Atmosphere {
@@ -80,17 +89,22 @@ export class Atmosphere {
     t.mapping = THREE.EquirectangularReflectionMapping; t.magFilter = t.minFilter = THREE.LinearFilter; t.wrapS = THREE.RepeatWrapping; t.needsUpdate = true;
     return t;
   }
-  set(k: number): void {
+  /** Change les deux états entre lesquels passe le ciel. `even` : passage à vitesse égale, pour une horloge qui ne s'arrête pas aux étapes. */
+  between(a: SkyState, b: SkyState, k: number, even = false): void {
+    this.a = a; this.b = b; this.sunDirs[0].set(...a.sun).normalize(); this.sunDirs[1].set(...b.sun).normalize();
+    this.k = -1; this.set(k, even);
+  }
+  set(k: number, even = false): void {
     k = Math.min(1, Math.max(0, k)); if (k === this.k) return; this.k = k;
-    const { a, b } = this, e = k * k * (3 - 2 * k), l = (p: number, r: number) => p + (r - p) * e, u = this.sky.uniforms;
+    const { a, b } = this, e = even ? k : k * k * (3 - 2 * k), l = (p: number, r: number) => p + (r - p) * e, u = this.sky.uniforms;
     blend(u.uZen.value as THREE.Color, a.zenith, b.zenith, e); blend(u.uHor.value as THREE.Color, a.horizon, b.horizon, e);
     u.uStars.value = l(a.stars, b.stars); u.uCloud.value = l(a.clouds, b.clouds);
     // Un seul astre porte l'ombre : la lune s'éteint avant que le soleil ne se lève.
-    const same = this.sunDirs[0].distanceToSquared(this.sunDirs[1]) < 0.04, first = k < 0.42, w = same ? 1 : first ? 1 - k / 0.42 : (k - 0.42) / 0.58, s = first ? a : b;
+    const same = this.sunDirs[0].distanceToSquared(this.sunDirs[1]) < 0.04 || a.stars > 0 === b.stars > 0, first = k < 0.42, w = same ? 1 : first ? 1 - k / 0.42 : (k - 0.42) / 0.58, s = first ? a : b;
     this.dir.copy(same ? tmp.copy(this.sunDirs[0]).lerp(this.sunDirs[1], e).normalize() : this.sunDirs[first ? 0 : 1]);
     if (same) blend(this.sun.color, a.sunColor, b.sunColor, e); else this.sun.color.setHex(s.sunColor);
     this.sun.intensity = same ? l(a.sunPower, b.sunPower) : s.sunPower * w * w * (3 - 2 * w);
-    (u.uDisc.value as THREE.Color).setHex(s.sunColor).multiplyScalar(s.disc * w); u.uMoon.value = s.stars > 0 ? 1 : 0;
+    (u.uDisc.value as THREE.Color).copy(this.sun.color).multiplyScalar((same ? l(a.disc, b.disc) : s.disc) * w); u.uMoon.value = s.stars > 0 ? 1 : 0;
     blend(u.uGlow.value as THREE.Color, a.glow, b.glow, e).multiplyScalar(same ? 1 : first ? w : 0.3 + 0.7 * w);
     blend(this.hemi.color, a.hemiSky, b.hemiSky, e); blend(this.hemi.groundColor, a.hemiGround, b.hemiGround, e); this.hemi.intensity = l(a.hemiPower, b.hemiPower);
     blend(this.rim.color, a.rim, b.rim, e); this.rim.intensity = l(a.rimPower, b.rimPower);

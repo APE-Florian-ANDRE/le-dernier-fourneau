@@ -1,5 +1,6 @@
 /** Une nuit à la Porte des Soufflets : vagues, cartes, mort, relève et bilan. Chargé quand on part se battre. */
 import * as THREE from 'three';
+import { damp } from '../core/math';
 import type { Card, FoeKind, ModelId, NightSpec } from '../core/types';
 import { createDirector, createFoes, FoeBody, PACE, VIGIL_SPEC, type Foes } from '../foes';
 import { Arsenal } from '../game/arsenal';
@@ -22,6 +23,7 @@ export class NightMode implements GameMode<NightSpec> {
   private extras: THREE.Group | null = null;
 
   private night: NightSpec | null = null;
+  /** Avancée du ciel vers l'aube : elle glisse, elle ne saute pas d'une vague à l'autre. */ private watch = 0;
   private levelUps = 0;
   private cardDelay = 0;
   /** Relève de la toute première nuit : encore offerte, puis en cours. */
@@ -64,7 +66,7 @@ export class NightMode implements GameMode<NightSpec> {
   enter(spec: NightSpec): void {
     const { host } = this, { progress } = host;
     progress.startRun(progress.profile.hero, spec.daily);
-    this.rescue = spec.index === 1 && progress.profile.nightsWon === 0; this.won = false;
+    this.rescue = spec.index === 1 && progress.profile.nightsWon === 0; this.won = false; this.watch = 0;
     host.place(true);
     host.phase = 'night'; this.night = spec;
     // L'écran d'abord : l'interface se remet à zéro avant d'entendre night:start.
@@ -84,6 +86,7 @@ export class NightMode implements GameMode<NightSpec> {
 
   step(dt: number, time: number): void {
     this.director.update(dt, time);
+    if (this.host.ctx.settings.hours) this.host.ctx.level().setWatch?.(this.watch = damp(this.watch, this.director.progress, 0.12, dt));
     this.foes.update(dt, time);
     if (this.host.ctx.player().alive && !this.settled) this.host.progress.update(dt, time);
     this.pickups?.update(dt, time);

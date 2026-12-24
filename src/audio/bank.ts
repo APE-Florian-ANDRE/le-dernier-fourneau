@@ -6,8 +6,9 @@ import { PIT } from './sfx/pit';
 import type { Recipe } from './sfx/recipe';
 import { STEEL } from './sfx/steel';
 import { TONES } from './sfx/tones';
+import { WILD } from './sfx/wild';
 
-const ALL = { ...STEEL, ...BODY, ...BELLS, ...PIT, ...TONES };
+const ALL = { ...STEEL, ...BODY, ...BELLS, ...PIT, ...TONES, ...WILD };
 export type SoundName = keyof typeof ALL;
 const NAMES = Object.keys(ALL) as SoundName[];
 const recipe = (n: SoundName): Recipe => ALL[n];

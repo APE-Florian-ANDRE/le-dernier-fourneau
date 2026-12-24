@@ -2,22 +2,18 @@ import * as THREE from 'three';
 import type { Ctx, Interactable, Level } from '../../core/types';
 import { groundMesh, Mountains } from '../build/terrain';
 import { moltenMaterial } from '../fire/flames';
-import type { SkyState } from '../sky/atmosphere';
 import { commonMaterials, Stage } from '../stage';
 import { noiseTexture } from '../tex/surfaces';
 import { buildVillage, chimney, treeGeometry } from './houses';
 import { Villagers } from './npcs';
 import { deedsOf, groundOf, obstacles, RIDGE, type DeedSpot } from './deeds';
+import { DAY, GOLDEN, momentsAt } from './hours';
 import { revival } from './revival';
 import { BARRELS, behindPorch, BENCHES, benchTurn, BOARD, CHEST, doorstep, HALF, heightAt, HEARTH, HOUSES, INNER_TREES, local, MANNEQUIN, MARBLES_AT, PORCH, PORCH_BANNERS, PORTAL, RACK, SMITHY, snowAt, solids, STALL, spawn, stairwell, surfaceAt, TREES, WAGON, WELL } from './plan';
 
-/** Matin d'hiver clair ; setDawn(1) le dore. Le village n'a pas de nuit. */
-export const DAY: SkyState = {
-  zenith: 0x4679b8, horizon: 0xc3d5e6, glow: 0xfff0d8, stars: 0, clouds: 0.8, sun: [0.55, 0.52, 0.5], disc: 4, sunColor: 0xfff0dc, sunPower: 2.8,
-  hemiSky: 0xbcd4f2, hemiGround: 0xa8a29c, hemiPower: 0.95, env: 0.5, fog: 0xbfd0e0, density: 0.0062, rim: 0xffffff, rimPower: 0.25, haze: 0xb9cde2,
-};
-export const GOLDEN: SkyState = { ...DAY, zenith: 0x5a80b4, horizon: 0xf0cba4, glow: 0xffb468, sun: [0.6, 0.42, 0.5], sunColor: 0xffd2a0, sunPower: 2.9, hemiSky: 0xb8c6e0, fog: 0xd6c2b0, haze: 0xd8bfae };
 
+/** Heure d'un village dont personne ne donne l'heure. */
+const NOON = 9.5;
 /** Maille du sol proche. */
 const STEP = 0.68;
 /** Rebouche ce que les mailles retirées sous le porche découvrent derrière son mur. */
@@ -44,6 +40,15 @@ export async function createVillage(ctx: Ctx): Promise<Level> {
   m.make('volet', 'bois', { color: 0x9db0b4, snow: 0.3 }); m.make('papier', 'crepi', { color: 0xfff2d8, bump: 0.3 }); m.make('toile_ocre', 'crepi', { color: 0xd29a4a, side: THREE.DoubleSide, bump: 0.5, snow: 0.35 });
   m.make('laiton', 'fer', { mixTile: true, metalness: 0.6, color: 0xf0b45c }); m.make('aiguilles', 'rondins', { color: 0x6f8f6c, snow: 0.95, side: THREE.DoubleSide, bump: 1.6 });
   m.add('lampe', new THREE.MeshBasicMaterial({ color: new THREE.Color(2.6, 1.3, 0.45) })); m.add('fenetre', new THREE.MeshBasicMaterial({ color: new THREE.Color(0.95, 0.5, 0.17) })); m.add('ombre', new THREE.MeshBasicMaterial({ color: 0x0b0908 }));
+  // L'heure du village : elle vient de la partie, le décor la suit. Lampes et fenêtres brillent davantage à la nuit.
+  const lamps = [m.get('lampe'), m.get('fenetre')].map((x) => ({ color: (x as THREE.MeshBasicMaterial).color, day: (x as THREE.MeshBasicMaterial).color.clone() }));
+  let shown = -1;
+  const follow = (): void => {
+    const h = ctx.hour?.() ?? NOON; if (Math.abs(h - shown) < 1e-4) return;
+    shown = h; const t = momentsAt(h); st.sky(t.a.sky, t.b.sky, t.k, t.fires, true);
+    for (const l of lamps) l.color.copy(l.day).multiplyScalar(0.75 + (t.fires - 1) * 1.6);
+  };
+  follow(); st.ticks.push(follow);
   const coals = m.add('braise', moltenMaterial(nz, [0.05, 0.04])); st.ticks.push((_dt, time) => { coals.uniforms.uTime.value = time; });
   // Sol : fin au centre, large au-delà ; il remonte en talus derrière la clôture.
   const out = (x: number, z: number) => { const r = Math.hypot(x, z); return heightAt(x, z) + Math.max(0, r - 30) * 0.13; };

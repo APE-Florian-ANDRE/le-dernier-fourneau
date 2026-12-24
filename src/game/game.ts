@@ -8,6 +8,7 @@ import type { Audio, Card, Ctx, FoeKind, Fx, GameActions, HeroId, PlayerSystem, 
 import { createAudio } from '../audio';
 import type { Director } from '../foes';
 import { NIGHTS, VIGIL_SPEC } from '../foes/nights';
+import { HOURS } from './hours';
 import { DAILY, dailyPlan, dailySpec, today } from './daily';
 import { createFx } from '../fx';
 import { createPlayer } from '../player';
@@ -77,6 +78,7 @@ export class Game implements GameHost {
       stats: () => this.mode?.stats?.() ?? this.progress.stats(),
       rng: () => this.random(),
       mods: () => this.progress.mods(), won: () => this.progress.profile.nightsWon, chosen: () => this.progress.village.chosen,
+      hour: () => (this.ctx.settings.hours ? this.progress.village.hour : HOURS.still),
     };
     this.ctx = ctx;
     // La progression d'abord : elle recopie les réglages sauvegardés dans ctx.settings.

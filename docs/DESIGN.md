@@ -167,6 +167,13 @@ Une suite de 4 ou 5 quêtes par personnage : Maud, Père Anselin, Lise, Tobin. U
 - En duel, la chaîne s'annonce au sol, 0,28 s plus longtemps chez un champion, et tire au lieu de téléporter.
 - Nuits tenues par le robot, sur 40 (nuits 1 à 5) : Ilse 40, 40, 40, 28, 20 ; Brenna 40, 37, 38, 26, 22 ; Oric 40, 37, 36, 26, 25.
 
+### Le temps qui passe et les bruits du lieu
+
+- **Village** (`src/world/village/hours.ts`, `src/game/hours.ts`) : neuf étapes de ciel entre 0 h et 24 h, une journée en 14 minutes, dix fois plus vite sur un banc. L'heure est gardée dans la sauvegarde. Nuit tenue : retour à 7 h ; nuit perdue : 4 h 36 ; nuit quittée sans se battre : l'heure ne bouge pas.
+- **Terrasse** : `Director.progress` va de 0 à 1 ; le ciel passe de `NIGHT` à `LATE`, puis `DAWN` après la dernière vague. Règle tenue par un essai : la lumière reçue ne baisse jamais, les coups restent lisibles.
+- **Bruits** (`src/audio/place.ts`, `src/audio/sfx/wild.ts`) : corbeaux et chien le jour, chouette et loup la nuit, volets aux portes, gouttes et bois sous la voûte, glace et éboulis dehors. Tout se tait pendant une vague. La chapelle a son propre timbre, pour ne pas être prise pour la cloche qui annonce les Sourds.
+- **Réglages** : « Le temps passe » et « Bruits du lieu ».
+
 ### Couverture des essais
 - `npm run couverture` ; page détaillée dans `couverture/index.html`. Seuil : 80 % des lignes, instructions, fonctions et branches, sur `src` et `server/source`, sans rien exclure. GitHub refuse l'envoi en dessous.
 - Mesure par Istanbul : V8 comptait 96 fichiers sur 234 comme une seule ligne, donc couverts d'office.
