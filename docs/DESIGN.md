@@ -7,12 +7,13 @@ Mêlée 3D à la première personne, sur ordinateur : application Mac et Windows
 La montagne d'Orvane abrite **Haute-Fonte**, ville de forges bâtie autour de la Mère-Fonte, un fourneau allumé depuis neuf siècles. Sous les galeries, une cloche s'est mise à sonner. Les mineurs des profondeurs qui l'ont entendue sont devenus **les Sourds** : ils se sont crevé les tympans, scellé le visage sous des masques de fonte, et remontent chaque nuit éteindre les feux. Ce sont des êtres de chair : ils saignent.
 Au pied du col, le village de **Val-Tison** vit de la chaleur que la montagne lui envoie.
 
-## Héros (3)
+## Héros (4)
 | id | Nom | Arme | PV | Compétence E | Passif |
 |---|---|---|---|---|---|
 | brenna | Brenna Valdrec, capitaine de la garde des feux | épée longue et bouclier | 110 | Cri de ralliement : 6 s, dégâts +30 %, endurance gratuite | parade : fenêtre 0,24 s au lieu de 0,20 |
 | oric | Oric Tannefer, maître de forge | marteau à deux mains | 135 | Coup d’enclume : onde de 5 m qui renverse | garde encaisse 25 % de mieux |
 | sifa | Sifa Corneval, éclaireuse du col | arc (clic maintenu = bander) ; dague en estoc | 90 | Volée : 5 flèches en éventail | courir coûte moitié moins |
+| ilse | Ilse Morvane, haleuse du torrent | lance et chaîne ; un clic sans mouvement pique, un mouvement balaie | 100 | Halage : la chaîne ramène jusqu'à trois Sourds au bout du fer | plus longue allonge ; à moins de 1,2 m, la hampe ne fait que la moitié des dégâts et repousse |
 
 ## Ennemis : les Sourds
 | kind | Nom | PV | Rôle | Annonce |
@@ -161,8 +162,19 @@ Une suite de 4 ou 5 quêtes par personnage : Maud, Père Anselin, Lise, Tobin. U
 - **Fluidité** : un appui pendant la fin d'un geste est retenu ; l'esquive annule l'armement et le retour, la garde annule le retour ; une cible déjà visée et à portée juste au-delà de l'allonge attire légèrement le pas du héros, jamais sa vue.
 - Confort : ni roulis, ni zoom, ni balancement, ni rotation forcée. Le poids des coups (arrêts, morsure, secousses) reste celui déjà validé.
 
+### Halage d'Ilse
+- `src/player/haul.ts` décide (armement 0,3 s, 9 m, trois prises), `chain.ts` dessine, `spear.ts` tient les poses. Une masse de fonte (enclume, sonneur) arrête la chaîne ; un mur aussi. Le geste ne tourne ni ne déplace la caméra ; seul Treuil emporte l'héroïne, moins vite qu'une esquive.
+- En duel, la chaîne s'annonce au sol, 0,28 s plus longtemps chez un champion, et tire au lieu de téléporter.
+- Nuits tenues par le robot, sur 40 (nuits 1 à 5) : Ilse 40, 40, 40, 28, 20 ; Brenna 40, 37, 38, 26, 22 ; Oric 40, 37, 36, 26, 25.
+
+### Couverture des essais
+- `npm run couverture` ; page détaillée dans `couverture/index.html`. Seuil : 80 % des lignes, instructions, fonctions et branches, sur `src` et `server/source`, sans rien exclure. GitHub refuse l'envoi en dessous.
+- Mesure par Istanbul : V8 comptait 96 fichiers sur 234 comme une seule ligne, donc couverts d'office.
+- Peu couverts, et c'est attendu : le rendu WebGL (`renderer.ts`), qui demande une carte graphique. Il se vérifie à l'écran.
+- Une couverture dit ce qui a tourné, pas ce qui est juste : elle ne remplace ni l'oreille, ni l'œil, ni les séances de jeu.
+
 ### Mesurer l'équilibre
-`BILAN=1 npx vitest run tests/nuit.test.ts` fait jouer un robot ; `BILAN=brenna|oric|sifa` un seul héros. `GRAINES=40` nuits par case (5 par défaut, trop peu pour juger une case seule), `FERVEUR=fonte:2,meute:1` des serments, `TENUE=3` une tenue complète au niveau donné, `VEILLE=1` la veille, `DEFI=1` (ou un héros) seize défis du jour. Une case sur 20 nuits varie de trois ou quatre victoires sans qu'aucun chiffre ait bougé : comparer deux versions sur `GRAINES=100`.
+`BILAN=1 npx vitest run tests/nuit.test.ts` fait jouer un robot ; `BILAN=brenna|oric|sifa|ilse` un seul héros. `GRAINES=40` nuits par case (5 par défaut, trop peu pour juger une case seule), `FERVEUR=fonte:2,meute:1` des serments, `TENUE=3` une tenue complète au niveau donné, `VEILLE=1` la veille, `DEFI=1` (ou un héros) seize défis du jour. Une case sur 20 nuits varie de trois ou quatre victoires sans qu'aucun chiffre ait bougé : comparer deux versions sur `GRAINES=100`.
 Champions : `DUELS=20 HEROS=sifa npx vitest run tests/bout-en-bout.test.ts -t banc` ; `DISTRAIT=0.5` cache au robot la moitié des annonces, sans quoi il pare tout.
 Les coutures entre systèmes sont vérifiées par `tests/coutures.test.ts`. `tests/bout-en-bout.test.ts` lance le vrai serveur et deux jeux complets : salon, duel, revanche, coupure, abandon, six défis, retour et nuit ; modèles non préchargés, clips absents et écouteurs oubliés l'arrêtent. `REGLES=vraies` y garde les durées réelles. Il faut `npm install` dans `server/`.
 
@@ -175,10 +187,10 @@ Les coutures entre systèmes sont vérifiées par `tests/coutures.test.ts`. `tes
 - Duel à un contre un, deux manches gagnantes, 90 s par manche ; à la fin du temps, la plus grande part de PV l'emporte.
 - Au plus cinq manches, nulles comprises : deux chutes à moins de 0,25 s l'une de l'autre font une manche nulle. Un départ avant la fin est une défaite ; une liaison perdue pour les deux ne condamne personne.
 - Lieu (`src/world/arena`) : sol libre de 11,35 m de rayon, margelle, rigole de métal en fusion, quatorze gradins, portes closes au nord et au sud, départs face à face à 11 m. Le public (6, 10 ou 14 silhouettes selon la qualité, dont les quatre du village) réagit aux manches. Le gong sonne le départ et la fin de chaque manche.
-- Forces égales : valeurs de base du héros, ni équipement, ni améliorations, ni cartes, ni préparatifs. PV ×2 et compétences actives, pour que le duel dure ; `fit` (`src/duel/rules.ts`) rapproche les trois héros, 10 % au plus par valeur, en duel seulement (Sifa : 5 % de vie et de dégâts en moins). Mêmes gestes que la nuit : quatre directions, garde orientée, parade, esquive, bourrade, élan. Pas de mise à mort.
+- Forces égales : valeurs de base du héros, ni équipement, ni améliorations, ni cartes, ni préparatifs. PV ×2 et compétences actives, pour que le duel dure ; `fit` (`src/duel/rules.ts`) rapproche les quatre héros, 10 % au plus par valeur, en duel seulement (Sifa : 5 % de vie et de dégâts en moins ; Ilse : 10 % de vie, de dégâts et de souffle en plus). Mêmes gestes que la nuit : quatre directions, garde orientée, parade, esquive, bourrade, élan. Pas de mise à mort.
 - Étourdissement (`Player.daze`) : le geste en cours est perdu, aucun ordre ne passe ni n'est gardé, même sous le Cri ; regard libre, marche freinée, souffle intact. Un coup d'arme ordinaire n'étourdit que 0,25 s, avec un répit de 1,3 s. Jamais appelé la nuit.
 - Accès : le point `arene` du village et le portail, qui demande « Monter en nuit » ou « Descendre à l'arène ». Tout marche sans réseau.
-- `entrainement` : adversaire au choix, sans gain. `defi` : six champions originaux de rang croissant, joués par l'ordinateur ; chacun paie une seule fois (or, éclats, une pièce au dernier) et ouvre le rang suivant. `ligne` : salon à code ou premier venu, sans gain.
+- `entrainement` : adversaire au choix, sans gain. `defi` : huit champions originaux de rang croissant, joués par l'ordinateur ; chacun paie une seule fois (or, éclats, une pièce au dernier) et ouvre le rang suivant. `ligne` : salon à code ou premier venu, sans gain.
 - L'IA et l'adversaire en ligne passent par le même `DuelLink` et le même corps `d_*`. L'IA obéit aux mêmes règles, coûts et délais que le joueur, avec un temps de réaction humain (0,2 s au moins) et un geste montré avant chaque coup.
 
 | Rang | Champion | Héros joué | Gain | Manière |
@@ -186,20 +198,22 @@ Les coutures entre systèmes sont vérifiées par `tests/coutures.test.ts`. `tes
 | 1 | Perrine Lagoutte, la Souffletière | brenna | 60 or | lente, lisible |
 | 2 | Nielle Corvaz, l'Œil du col | sifa | 90 or | tient la distance, visée flottante |
 | 3 | Côme Brandevin, le Portefaix | oric | 120 or, 1 éclat | peu de coups, lourds |
-| 4 | Mahaut Ferrecroix, la Riposte | brenna | 160 or, 1 éclat | pare en cadence, feinte, punit |
-| 5 | Gaspard Lorme, Double-Trempe | oric | 210 or, 2 éclats | presse sans relâche |
-| 6 | Hersande Tisonnier, Maîtresse de la Fosse | oric | 300 or, 3 éclats, une pièce précieuse | tout cela à la fois |
+| 4 | Solenne Ravier, la Haleuse | ilse | 140 or, 1 éclat | ramène à elle dès qu'on s'éloigne |
+| 5 | Mahaut Ferrecroix, la Riposte | brenna | 160 or, 1 éclat | pare en cadence, feinte, punit |
+| 6 | Gaspard Lorme, Double-Trempe | oric | 210 or, 2 éclats | presse sans relâche |
+| 7 | Yselt Crampon, la Cordée | ilse | 250 or, 2 éclats | tient au bout du fer, punit l'approche |
+| 8 | Hersande Tisonnier, Maîtresse de la Fosse | oric | 300 or, 3 éclats, une pièce précieuse | tout cela à la fois |
 
-Réglages dans `CHAMPIONS` (`src/game/arena.ts`), sens de chaque nombre dans `Style` (`src/duel/brain.ts`). `poise` : une fois touché, le champion se couvre, pare en cadence ou répond au lieu de subir la série ; au-dessus de 0,5 (rangs 4 à 6), deux coups au même rythme annoncent le troisième, qu'il pare ou esquive avant d'en rendre deux.
+Réglages dans `CHAMPIONS` (`src/game/arena.ts`), sens de chaque nombre dans `Style` (`src/duel/brain.ts`). `poise` : une fois touché, le champion se couvre, pare en cadence ou répond au lieu de subir la série ; au-dessus de 0,5 (les derniers rangs), deux coups au même rythme annoncent le troisième, qu'il pare ou esquive avant d'en rendre deux.
 
 Chaque champion qui partage un corps porte son accessoire : nœud `acc_<id>` du modèle `d_*`, montré par `DuelBody` pour lui seul, masqué en ligne et face à un simple partenaire d'entraînement.
 
 Coupe des Braises (`tournoi`, `src/game/cup.ts`) : ouverte après trois champions battus. Quatre champions tirés au sort, du plus indulgent au plus rude ; entre deux combats, une trempe à choisir parmi deux, qui donne et qui prend, sans jamais toucher au rythme des coups. Une défaite ou un départ y met fin, une égalité se rejoue. 20 or par combat gagné, 80 or et 1 éclat de plus pour la Coupe, à chaque fois.
 
-Parures (`src/game/looks.ts`, `src/core/looks.ts`) : les armes d'un héros dans une autre matière, sans aucun chiffre. Perrine, Nielle et Côme donnent l'acier bleui, Mahaut, Gaspard et Hersande l'airain (Hersande : celui de Sifa), la première Coupe donne la scorie vive aux trois héros. Chaque champion porte la sienne. La possession se lit dans `arena.beaten` et `arena.cups`, jamais enregistrée ; seul le choix l'est (`profile.looks`), à lire par `wornLook`.
+Parures (`src/game/looks.ts`, `src/core/looks.ts`) : les armes d'un héros dans une autre matière, sans aucun chiffre. Perrine, Nielle et Côme donnent l'acier bleui, Mahaut, Gaspard et Hersande l'airain (Hersande : celui de Sifa), Solenne et Yselt l'acier bleui et l'airain d'Ilse, la première Coupe donne la scorie vive à tous les héros. Chaque champion porte la sienne. La possession se lit dans `arena.beaten` et `arena.cups`, jamais enregistrée ; seul le choix l'est (`profile.looks`), à lire par `wornLook`.
 - Images : `public/models/parures/<arme>_<parure>_{color,orm,emit}.webp`, posées sur le modèle livré, dont forme et relief ne changent pas. Refaire : `blender -b --python tools/blender/parures.py -- [arme] [parure]`, qui refuse d'écrire si le dépliage a bougé ; **à relancer après toute retouche d'une arme**. Portraits : `ecrans/rendus.py -- brenna_bleui …`.
 - Chargées seulement si on les porte (`Assets.wear`, `coat`), rendues en changeant de lieu (`strip`).
-- En ligne : champ facultatif `look` de `bonjour` et `face`. Absent ou inconnu, il s'ignore : `PROTOCOL` reste à 1.
+- En ligne : champ facultatif `look` de `bonjour` et `face`. Absent ou inconnu, il s'ignore : seul, il ne change pas `PROTOCOL`. L'arrivée d'Ilse l'a passé à 2 : une version plus ancienne ne sait pas la dessiner.
 
 Parcours : la présentation se passe d'une touche hors ligne ; un champion battu propose le suivant, sa revanche est un entraînement. En ligne, on peut renoncer jusqu'à l'entrée dans la Fosse, une panne relance la même demande (`ArenaData.ask`), la souris n'est reprise qu'à la nouvelle manche et aucun ralenti ne joue (`GameMode.shared`) ; l'arrêt sur image reste. Tout voyage passe par `GameHost.go`, qui rend faux si le jeu est occupé ; `idle()` attend la fin du voyage en cours.
 
@@ -251,6 +265,7 @@ Trois paliers par héros, deux gestes par palier, un seul porté (`src/game/arts
 | Brenna | Renvoi ou Percée | Ronde ou Fente | Cri de défi ou Serment |
 | Oric | Contrecoup ou Bélier | Fracas ou Crochet | Faille ou Appel |
 | Sifa | Bond ou Encoche vive | Trait clouant ou Ricochet | Faisceau ou Couronne |
+| Ilse | Moulinet ou Hérisson | Repli ou Talon | Rafle ou Treuil |
 
 - Le combat de base n'est pas touché : sans maîtrise, `HeroStats.arts` est absent et chaque geste suit son chemin d'origine. Les réglages sont à part, dans `ART` (`src/player/tuning.ts`).
 - La fiche de l'arène (`duelSheet`) n'a jamais de maîtrise : les duels restent à armes égales. L'exercice, lui, les garde.

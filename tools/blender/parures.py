@@ -10,7 +10,7 @@ import bpy
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from lib import bake, parures
 
-ARMS = ('w_epee', 'w_bouclier', 'w_marteau', 'w_arc', 'w_dague')
+ARMS = ('w_epee', 'w_bouclier', 'w_marteau', 'w_arc', 'w_dague', 'w_lance')
 args = [a for a in sys.argv[sys.argv.index('--') + 1:] if not a.startswith('--')]
 arms = [a for a in args if a in ARMS] or ARMS
 sets = [a for a in args if a in parures.ALL] or list(parures.ALL)

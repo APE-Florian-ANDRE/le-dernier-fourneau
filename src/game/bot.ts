@@ -3,7 +3,7 @@ import type { AttackKind, Card, Dir, Foe } from '../core/types';
 import type { Game } from './game';
 
 interface Threat { foe: Foe; kind: AttackKind; dir: Dir; left: number; /** Reste à courir au moment d'esquiver ; 0 : il gardera. */ hop: number }
-type Key = 'KeyW' | 'KeyS' | 'KeyA' | 'KeyD' | 'Space' | 'KeyE' | 'ShiftLeft';
+type Key = 'KeyW' | 'KeyS' | 'KeyA' | 'KeyD' | 'Space' | 'KeyE' | 'KeyF' | 'ShiftLeft';
 const PUSH: Record<Dir, readonly [number, number]> = { up: [0, -40], down: [0, 40], left: [-40, 0], right: [40, 0] };
 const DIRS: readonly Dir[] = ['left', 'right', 'up', 'down'];
 const SIDED: ReadonlySet<AttackKind> = new Set(['light', 'heavy', 'thrust']);
@@ -57,9 +57,10 @@ export class Bot {
       if ((t.left -= dt) < -0.1 || !t.foe.alive) this.threats.splice(i, 1);
     }
     const foe = this.wounded(dt) ?? this.nearest();
-    this.tap('KeyE', !!foe && this.dist(foe) < 3.5 && p.skill.cooldown <= 0);
+    const hero = this.game.ctx.stats().hero, lance = hero === 'ilse';
+    this.tap('KeyE', !!foe && (lance ? this.dist(foe) > 2.6 && this.dist(foe) < 8 : this.dist(foe) < 3.5) && p.skill.cooldown <= 0);
     if (!foe) { this.walk(0, 0); this.button(0, false); this.button(2, false); return; }
-    const d = this.dist(foe); const sifa = this.game.ctx.stats().hero === 'sifa';
+    const d = this.dist(foe); const sifa = hero === 'sifa';
     const danger = this.danger();
     this.face(danger && SIDED.has(danger.kind) ? danger.foe : foe, dt, danger ? 14 : 8, sifa);
     if (danger && danger.hop > 0 && p.stamina > 30) {
@@ -93,6 +94,12 @@ export class Bot {
     }
     const reach = this.game.ctx.stats().reach;
     this.walk(d > reach * 0.75 ? 1 : d < 1 ? -1 : 0, Math.sin(this.clock * 0.9) > 0.6 ? 1 : 0, d > 7 && p.stamina > 50);
+    if (lance) {
+      // Il tient sa distance : la pointe d'abord, un pas en arrière dès qu'on l'approche.
+      this.walk(d > reach * 0.85 ? 1 : d < 2 ? -1 : 0, Math.sin(this.clock * 0.9) > 0.6 ? 1 : 0, d > 7 && p.stamina > 50);
+      this.button(0, false); this.tap('KeyF', d < reach + foe.radius && p.stamina > 24 && Math.floor(this.clock * 10) % 2 === 0);
+      return;
+    }
     const hit = d < reach + foe.radius && p.stamina > (this.mouse.has(0) ? 14 : 34);
     if (hit && !this.mouse.has(0)) { const v = PUSH[DIRS[Math.floor(this.clock * 3) % 4] ?? 'left']; this.nudge(v[0], v[1]); }
     this.button(0, hit);

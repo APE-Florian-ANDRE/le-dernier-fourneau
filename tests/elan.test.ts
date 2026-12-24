@@ -256,7 +256,7 @@ describe('bourrade', () => {
     a.run(0.5); button(0); a.run(0.2); expect(a.of('player:shove')).toHaveLength(2); expect(a.of('player:swing')).toEqual([]); a.end();
   });
   it('le clic tenu enchaîne quand la garde se baisse, arc compris', () => {
-    for (const id of ['brenna', 'oric', 'sifa'] as const) {
+    for (const id of ['brenna', 'oric', 'sifa', 'ilse'] as const) {
       const a = arena(id), acts = (): number => a.of('player:swing').length + a.of('player:draw').length;
       button(2); a.run(0.1); button(0); a.run(1); expect(a.of('player:shove'), id).toHaveLength(1); expect(acts(), id).toBe(0);
       button(2, false); a.run(0.2); expect(acts(), id).toBe(1); a.end();
@@ -291,7 +291,7 @@ describe('fluidité', () => {
 describe('vue de la bourrade', () => {
   it('rien de plus devant le point de visée, pour les trois héros et les quatre gardes', async () => {
     const bad: string[] = [];
-    for (const id of ['brenna', 'oric', 'sifa'] as const) for (const dir of ['up', 'down', 'left', 'right'] as const) {
+    for (const id of ['brenna', 'oric', 'sifa', 'ilse'] as const) for (const dir of ['up', 'down', 'left', 'right'] as const) {
       const { ctx } = fakeWorld(); await realModels(ctx, ['fps_arms', 'w_epee', 'w_bouclier', 'w_marteau', 'w_dague', 'w_arc', 'w_fleche']);
       const cam = ctx.camera; cam.fov = 80; cam.aspect = 16 / 9; cam.updateProjectionMatrix();
       const view = new ViewModel(ctx); view.setHero(id);

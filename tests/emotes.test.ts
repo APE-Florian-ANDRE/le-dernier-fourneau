@@ -12,7 +12,7 @@ import { ViewModel, type ViewState } from '../src/player/viewmodel';
 import { FakeFoe, fakeWorld } from './aide';
 import { realModels } from './modeles';
 
-const HEROES: HeroId[] = ['brenna', 'oric', 'sifa'], WHAT: HeroEmote[] = ['unsheathe', 'inspect', 'salute', 'victory', 'defeat'], FRAME = 1 / 60, win = new EventTarget();
+const HEROES: HeroId[] = ['brenna', 'oric', 'sifa', 'ilse'], WHAT: HeroEmote[] = ['unsheathe', 'inspect', 'salute', 'victory', 'defeat'], FRAME = 1 / 60, win = new EventTarget();
 const MODELS = ['fps_arms', 'w_epee', 'w_bouclier', 'w_marteau', 'w_dague', 'w_arc', 'w_fleche'] as const;
 beforeAll(() => { vi.stubGlobal('window', win); });
 afterAll(() => { vi.unstubAllGlobals(); vi.restoreAllMocks(); });
@@ -153,7 +153,7 @@ describe('héros', () => {
         key('KeyF', 'keyup'); h.hero.dispose(); return { frames, stops, shown };
       };
       const plain = measure(false), kill = measure(true);
-      expect(kill.frames, id).toBe(plain.frames); expect(kill.shown).toBe({ brenna: 'epee', oric: 'marteau', sifa: 'dague' }[id]); expect(plain.shown).toBeNull(); expect(kill.stops.at(-1)).toBe(105);
+      expect(kill.frames, id).toBe(plain.frames); expect(kill.shown).toBe({ brenna: 'epee', oric: 'marteau', sifa: 'dague', ilse: 'lance' }[id]); expect(plain.shown).toBeNull(); expect(kill.stops.at(-1)).toBe(105);
     }
   });
   it('la posture parle la langue de l’arène, sans allouer', () => {

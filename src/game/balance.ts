@@ -1,7 +1,7 @@
 /** Tous les chiffres de la progression sont ici : c'est le fichier à ouvrir pour régler l'équilibre. */
 import type { FoeKind, HeroId, HeroStats } from '../core/types';
 
-export const HERO_IDS: readonly HeroId[] = ['brenna', 'oric', 'sifa'];
+export const HERO_IDS: readonly HeroId[] = ['brenna', 'oric', 'sifa', 'ilse'];
 
 /** Valeurs de départ, avant dons, améliorations et équipement. */
 export const HERO_BASE: Readonly<Record<HeroId, Readonly<HeroStats>>> = {
@@ -19,6 +19,11 @@ export const HERO_BASE: Readonly<Record<HeroId, Readonly<HeroStats>>> = {
     hero: 'sifa', maxHp: 90, maxStamina: 100, staminaRegen: 12, armor: 0, speed: 4.7,
     damage: 24, reach: 1.9, swingTime: 0.5, parryWindow: 0.2, guardEfficiency: 0.85,
     runCost: 4.5, flaming: false, skillCooldown: 15,
+  },
+  ilse: {
+    hero: 'ilse', maxHp: 100, maxStamina: 100, staminaRegen: 12, armor: 0.03, speed: 4.3,
+    damage: 21, reach: 3, swingTime: 0.68, parryWindow: 0.2, guardEfficiency: 0.95,
+    runCost: 9, flaming: false, skillCooldown: 14,
   },
 };
 

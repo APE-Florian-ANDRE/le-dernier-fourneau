@@ -10,18 +10,19 @@ import { arrowDamage, arrowReach, arrowSpeed, BowMachine } from '../player/bow';
 import { Arrows } from '../player/arrows';
 import { Momentum } from '../player/combo';
 import { bearing, resolveDefense, wrap, type Defense, type DefenseState } from '../player/guard';
+import { Haul } from '../player/haul';
 import { Movement, type MoveIntent } from '../player/movement';
 import { Shove } from '../player/shove';
 import { Stamina } from '../player/stamina';
 import { Striker } from '../player/strike';
 import { SwingMachine, type SwingKind } from '../player/swing';
-import { BOW, COMBO, GUARD, MOVE, SHOVE, SKILL, STAMINA, WEAPONS, type WeaponTuning } from '../player/tuning';
-import { facing, isShove, newPose, reel, RULES, toBlow } from './rules';
+import { BOW, COMBO, GUARD, HAUL, MOVE, SHOVE, SKILL, STAMINA, WEAPONS, type WeaponTuning } from '../player/tuning';
+import { drawn, facing, isShove, newPose, reel, RULES, toBlow } from './rules';
 
 export interface Ground { level(): Level; rng(): number }
 /** Celui d'en face, vu comme une cible par les machines du héros. */
 class Mark implements Foe {
-  readonly id = 1; readonly kind = 'rodeur'; readonly radius = RULES.radius; readonly height = RULES.height; readonly maxHp = 1; hp = 1; alive = true;
+  readonly id = 1; readonly kind = 'rodeur'; readonly duelist = 'brenna' as const; readonly radius = RULES.radius; readonly height = RULES.height; readonly maxHp = 1; hp = 1; alive = true;
   readonly position = new THREE.Vector3();
   constructor(private readonly land: (h: OutgoingHit) => void) {}
   takeHit(h: OutgoingHit): number { this.land(h); return 0; }
@@ -41,7 +42,7 @@ export class Fighter {
   /** Ce que veulent les jambes et le regard. */ strafe = 0; forward = 0; run = false; lookYaw = 0; lookPitch = 0;
   /** La corde est tenue ; la lâcher tire. */ pull = false;
   /** Geste montré avant d'armer : le joueur le lit, et le champion y perd du temps. */ tell: { kind: SwingKind; dir: Dir; left: number; chained: boolean } | null = null;
-  private readonly move: Movement; private readonly striker: Striker; private readonly arrows: Arrows; private readonly anvil: AnvilStrike; private readonly bash: Shove;
+  private readonly move: Movement; private readonly striker: Striker; private readonly arrows: Arrows; private readonly anvil: AnvilStrike; private readonly haul: Haul; private readonly bash: Shove;
   private readonly combo = new Momentum(() => undefined);
   private guardAge = Infinity; private lowered = 9; private mercy = 0; private reeled = 9; private hits = 0; private pose = newPose(); private show: { anim: DuelAnim; left: number } | null = null; private power = 0;
   private readonly intent: MoveIntent = { strafe: 0, forward: 0, run: false, factor: 1, speed: 4 };
@@ -64,19 +65,22 @@ export class Fighter {
       return false;
     });
     this.anvil = new AnvilStrike(ctx, () => undefined, () => this.combo.gain(COMBO.hit));
+    this.haul = new Haul(ctx, { thrown: () => undefined, caught: () => this.combo.gain(COMBO.hit), touched: () => undefined, hand: () => false });
     this.bash = new Shove(ctx, () => undefined);
   }
 
   reset(x: number, z: number, yaw: number): void {
     this.position.set(x, this.ground.level().heightAt(x, z), z); this.yaw = this.lookYaw = yaw; this.pitch = this.lookPitch = 0;
-    this.hp = this.st.maxHp; this.alive = true; this.foe.alive = true; this.drop(); this.breath.reset(this.st.maxStamina); this.combo.reset(); this.move.reset(); this.bash.reset(); this.arrows.clear(); this.anvil.clear();
+    this.hp = this.st.maxHp; this.alive = true; this.foe.alive = true; this.drop(); this.breath.reset(this.st.maxStamina); this.combo.reset(); this.move.reset(); this.bash.reset(); this.arrows.clear(); this.anvil.clear(); this.haul.clear();
     this.skill.cooldown = this.skill.active = this.stun = this.riposte = this.mercy = 0; this.reeled = this.lowered = 9; this.show = null;
   }
-  dispose(): void { this.arrows.dispose(); this.anvil.dispose(); }
+  dispose(): void { this.arrows.dispose(); this.anvil.dispose(); this.haul.dispose(); }
 
   /* ---------- ce que l'esprit peut demander ---------- */
+  private get casting(): boolean { return this.anvil.busy || this.haul.busy; }
+  /** Temps qu'il laisse voir en plus avant de jeter la chaîne. */ get hauling(): number { return this.haul.arming ? HAUL.warn : 0; }
   /** Libre de lancer un geste. */
-  get free(): boolean { return this.alive && this.stun <= 0 && this.breath.canAct && !this.swing.busy && !this.bash.busy && !this.anvil.busy && !this.bow.drawing && !this.tell && this.move.dodge <= 0; }
+  get free(): boolean { return this.alive && this.stun <= 0 && this.breath.canAct && !this.swing.busy && !this.bash.busy && !this.casting && !this.bow.drawing && !this.tell && this.move.dodge <= 0; }
   get dodging(): boolean { return this.move.dodge > 0; }
   get shoveReady(): boolean { return this.bash.wait <= 0; }
   /** Montre le coup pendant `left` secondes, puis le lance. */
@@ -88,13 +92,13 @@ export class Fighter {
   /** Lève la garde, ou la tourne. `sharp` : appui franc, qui peut parer. */
   raise(dir: Dir, sharp: boolean): void {
     if (this.guard.up) { this.guard.dir = dir; return; }
-    if (!this.alive || this.stun > 0 || !this.breath.canAct || this.swing.phase === 'active' || this.anvil.busy || this.bash.busy || this.dodging) return;
+    if (!this.alive || this.stun > 0 || !this.breath.canAct || this.swing.phase === 'active' || this.casting || this.bash.busy || this.dodging) return;
     this.tell = null; this.swing.cancel(); this.bow.cancel(); this.pull = false;
     this.guard.up = true; this.guard.dir = dir; this.guardAge = sharp && this.lowered >= GUARD.rearm ? 0 : Infinity;
   }
   lower(): void { if (this.guard.up) { this.guard.up = false; this.guardAge = Infinity; this.lowered = 0; } }
   dodge(strafe: number, forward: number): boolean {
-    if (!this.alive || this.stun > 0 || !this.breath.canAct || !this.move.canDodge() || this.swing.phase === 'active' || this.anvil.busy) return false;
+    if (!this.alive || this.stun > 0 || !this.breath.canAct || !this.move.canDodge() || this.swing.phase === 'active' || this.casting) return false;
     this.breath.spend(STAMINA.dodge); this.tell = null; this.swing.cancel(); this.bow.cancel(); this.pull = false; this.bash.cancel(); this.lower();
     this.move.startDodge(strafe, forward, this.yaw);
     return true;
@@ -109,6 +113,7 @@ export class Fighter {
     const id = this.st.hero; this.skill.cooldown = this.st.skillCooldown; this.lower();
     if (id === 'brenna') { this.skill.active = SKILL.rallyTime; this.breath.free = true; this.breath.exhausted = false; this.show = { anim: 'skill', left: 0.6 }; }
     else if (id === 'oric') { this.anvil.begin(); this.show = { anim: 'skill', left: SKILL.anvilWindup + 0.3 }; }
+    else if (id === 'ilse') { this.haul.begin('droit', HAUL.windup + HAUL.warn); this.show = { anim: 'skill', left: HAUL.windup + HAUL.warn + 0.6 }; }
     else { const half = (BOW.volleyCount - 1) / 2; for (let n = 0; n < BOW.volleyCount; n++) this.loose(BOW.volleyDraw, (n - half) * BOW.volleyStep, false); this.show = { anim: 'skill', left: 0.4 }; }
     return true;
   }
@@ -130,7 +135,7 @@ export class Fighter {
     if (d.result === 'hit' && this.mercy > 0) return no('ignored');
     if (d.result === 'parried' || d.result === 'blocked') this.stops++;
     if (d.result === 'parried') { this.spend(STAMINA.parry); this.riposte = GUARD.riposteWindow; this.combo.gain(COMBO.parry); this.show = { anim: 'parry', left: 0.3 }; return no('parried'); }
-    const heavy = clamp(h.amount / 30, 0.35, 1.3), px = this.position.x - h.from[0], pz = this.position.z - h.from[2], l = Math.max(0.1, Math.hypot(px, pz)), push = shove ? SHOVE.push : (d.result === 'blocked' ? 2.2 : 3.4) * heavy;
+    const heavy = clamp(h.amount / 30, 0.35, 1.3), px = this.position.x - h.from[0], pz = this.position.z - h.from[2], l = Math.max(0.1, Math.hypot(px, pz)), tow = d.result === 'hit' ? drawn(h, this.position.x, this.position.z) : 0, push = tow ? -tow : shove ? SHOVE.push : (d.result === 'blocked' ? 2.2 : 3.4) * heavy;
     this.move.shove(px / l * push, pz / l * push);
     if (d.damage > 0) { this.hp -= d.damage; this.mercy = GUARD.mercy; this.combo.wound(); }
     if (d.result === 'blocked') this.spend(d.stamina);
@@ -141,7 +146,7 @@ export class Fighter {
   /** Son propre coup vient d'être tranché en face : une lame parée le laisse ouvert. */
   judged(r: DuelVerdict, kind: DuelHit['kind']): void { if (this.alive && r.result === 'parried' && kind !== 'arrow' && kind !== 'area') this.stagger(GUARD.parryStagger); }
   private stagger(seconds: number): void { this.drop(); this.stun = Math.max(this.stun, seconds); this.reeled = 0; }
-  private drop(): void { this.tell = null; this.swing.cancel(); this.bow.cancel(); this.pull = false; this.anvil.clear(); this.bash.cancel(); this.lower(); }
+  private drop(): void { this.tell = null; this.swing.cancel(); this.bow.cancel(); this.pull = false; this.anvil.clear(); this.haul.clear(); this.bash.cancel(); this.lower(); }
   private spend(n: number): void { if (this.breath.spend(n)) this.lower(); }
   private get might(): number { return (this.breath.free ? SKILL.rallyDamage : 1) * this.combo.damage; }
 
@@ -153,17 +158,18 @@ export class Fighter {
     if (this.show && (this.show.left -= dt) <= 0) this.show = null;
     if (this.skill.active > 0) { if ((this.skill.active -= dt) <= 0) { this.skill.active = 0; this.breath.free = false; } } else this.skill.cooldown = Math.max(0, this.skill.cooldown - dt);
     this.combo.update(dt);
-    const turn = TURN.rate * (swing.busy && swing.phase !== 'recover' ? TURN.strike : 1) * dt;
+    // La chaîne part dans la direction annoncée au sol : il ne la corrige plus.
+    const turn = this.haul.busy ? 0 : TURN.rate * (swing.busy && swing.phase !== 'recover' ? TURN.strike : 1) * dt;
     if (hot && this.stun <= 0) { this.yaw = wrap(this.yaw + clamp(wrap(this.lookYaw - this.yaw), -turn, turn)); this.pitch += clamp(this.lookPitch - this.pitch, -turn, turn); }
     if (this.guard.up) { this.spend(STAMINA.guardPerSecond * dt / Math.max(0.5, st.guardEfficiency)); if (!this.breath.canAct) this.lower(); }
     this.launch(dt); this.blade(dt); this.string(dt);
-    const i = this.intent, still = !hot || this.stun > 0, held = this.guard.up || swing.busy || this.bow.drawing || this.anvil.busy || !!this.tell;
+    const i = this.intent, still = !hot || this.stun > 0, held = this.guard.up || swing.busy || this.bow.drawing || this.casting || !!this.tell;
     i.strafe = still ? 0 : this.strafe; i.forward = still ? 0 : this.forward; i.speed = st.speed; i.run = !still && this.run && !held && !this.breath.exhausted;
-    i.factor = this.anvil.busy ? 0.3 : this.guard.up ? MOVE.guardFactor : this.bow.drawing ? MOVE.drawFactor : swing.busy || this.tell ? MOVE.swingFactor : this.breath.exhausted ? MOVE.exhaustedFactor : 1;
+    i.factor = this.casting ? 0.3 : this.guard.up ? MOVE.guardFactor : this.bow.drawing ? MOVE.drawFactor : swing.busy || this.tell ? MOVE.swingFactor : this.breath.exhausted ? MOVE.exhaustedFactor : 1;
     this.move.update(dt, i, this.yaw); if (this.move.running) this.spend(st.runCost * dt);
     this.eye.set(this.position.x, this.position.y + MOVE.eyeHeight, this.position.z);
     if (hot) this.striker.update(swing, w, st, this.might, this.eye, this.yaw, this.pitch);
-    this.bash.update(dt, this.eye, this.yaw); this.anvil.update(dt, this.position, this.yaw, st.damage * this.might); this.arrows.update(dt);
+    this.bash.update(dt, this.eye, this.yaw); this.anvil.update(dt, this.position, this.yaw, st.damage * this.might); this.haul.update(dt, this.position, this.yaw, st.damage * this.might); this.arrows.update(dt);
     this.breath.update(dt, st.staminaRegen * this.combo.regen, held || this.move.running);
   }
   /** Le geste montré arrive à son terme : le vrai coup part, avec sa durée d'armement entière. */

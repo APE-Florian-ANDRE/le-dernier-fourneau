@@ -105,7 +105,7 @@ describe('nuit simulée', () => {
     for (const k of ['heavy', 'spin', 'area', 'leap', 'slam']) expect(seen[k] ?? 0, k).toBeGreaterThan(0);
   }, 60_000);
   if (ENV['DEFI']) it('défi du jour', () => {
-    for (const h of (['brenna', 'oric', 'sifa'] as const).filter((x) => ENV['DEFI'] === '1' || ENV['DEFI'] === x)) for (let n = 1; n <= 4; n++) {
+    for (const h of (['brenna', 'oric', 'sifa', 'ilse'] as const).filter((x) => ENV['DEFI'] === '1' || ENV['DEFI'] === x)) for (let n = 1; n <= 4; n++) {
       const plans = Array.from({ length: 16 }, (_, i) => dailyPlan(20_812 + i)).filter((p) => p.night === n), shop = { trempe: 2, plastron: 2, rivets: 1 };
       const runs = (on: boolean): string => { const l = plans.flatMap((p) => [7, 14].map((s) => play(h, n, s, false, shop, 0, [], on ? p : undefined))); return `${l.filter((r) => r.won).length}/${l.length} ${l.map((r) => `${r.won ? 'G' : 'm'}v${r.wave + 1}`).join(' ')}`; };
       console.log('DEFI', h, n, 'défi', runs(true), '| nue', runs(false), plans.map((p) => JSON.stringify(p.oaths)).join(' '));
@@ -121,13 +121,13 @@ describe('nuit simulée', () => {
     }
   }, 3_000_000);
   if (VEILLE) it('veille', () => {
-    for (const h of (['brenna', 'oric', 'sifa'] as const).filter((x) => ONLY === '1' || ONLY === x)) {
+    for (const h of (['brenna', 'oric', 'sifa', 'ilse'] as const).filter((x) => ONLY === '1' || ONLY === x)) {
       const l = SEEDS.map((s) => play(h, VIGIL_SPEC.index, s * 7, false, LAST, 0, OATHS));
       console.log('VEILLE', h, l.map((r) => `${r.dead ? 'mort' : 'debout'} v${r.wave + 1} ${Math.round(r.t)}s niv${r.levels + 1} ${JSON.stringify(r.acts)} ${r.report.gold} or ${r.report.shards ?? 0} éclats`).join(' | '));
     }
   }, 3_000_000);
   if (BILAN && !VEILLE) it('duel', () => {
-    for (const h of (['brenna', 'oric', 'sifa'] as const).filter((x) => ONLY === '1' || ONLY === x)) {
+    for (const h of (['brenna', 'oric', 'sifa', 'ilse'] as const).filter((x) => ONLY === '1' || ONLY === x)) {
       const l = Array.from({ length: 12 }, (_, i) => play(h, 5, 100 + i * 7, false, LAST, 220, OATHS));
       console.log('DUEL', h, `${l.filter((r) => r.won).length}/12`, l.map((r) => `${r.won ? 'G' : `m${Math.round(r.fight.hp * 100)}%`} ${Math.round(r.fight.time)}s ouv${r.fight.open.toFixed(1)}`).join(' | '), JSON.stringify(l[0]!.fight.windups), 'niv', l[0]!.levels + 1);
     }
@@ -135,7 +135,7 @@ describe('nuit simulée', () => {
   if (BILAN && !VEILLE) it('équilibre', () => {
     // Achats plausibles avec l'or des nuits précédentes.
     const shop: Record<string, number>[] = [{}, { trempe: 1 }, { trempe: 2, plastron: 1 }, { trempe: 2, plastron: 2, rivets: 1 }, LAST];
-    for (const h of (['brenna', 'oric', 'sifa'] as const).filter((x) => ONLY === '1' || ONLY === x)) for (let n = 1; n <= 5; n++) {
+    for (const h of (['brenna', 'oric', 'sifa', 'ilse'] as const).filter((x) => ONLY === '1' || ONLY === x)) for (let n = 1; n <= 5; n++) {
       const l = SEEDS.map((s) => play(h, n, s * 7, false, shop[n - 1], 0, OATHS));
       console.log('TOTAL', h, n, `${l.filter((r) => r.won).length}/${l.length}`);
       console.log(h, n, l.map((r) => `${r.won ? 'GAGNE' : 'mort'} v${r.wave + 1} ${Math.round(r.t)}s niv${r.levels + 1} élan${r.tier} ${JSON.stringify({ ...r.results, ...r.acts })}`).join(' | '));

@@ -46,6 +46,7 @@ function flesh(sr: number, r: Rnd, o: { low: number; cloth: number; wet: number;
 export const STEEL = recipes({
   whoosh_dague: { n: 4, make: (sr, r) => whoosh(sr, r, span(r, 0.17, 0.21), 1900, 0.55, 0.15) },
   whoosh_epee: { n: 5, make: (sr, r) => whoosh(sr, r, span(r, 0.27, 0.33), 1150, 0.6, 0.5) },
+  whoosh_lance: { n: 5, make: (sr, r) => whoosh(sr, r, span(r, 0.24, 0.3), 1450, 0.4, 0.8) },
   whoosh_marteau: { n: 5, make: (sr, r) => whoosh(sr, r, span(r, 0.42, 0.52), 480, 0.16, 1.5) },
   acier: { n: 6, make: (sr, r) => clash(sr, r, span(r, 560, 760), span(r, 0.55, 0.8), 0.9, 0.35) },
   parade: {

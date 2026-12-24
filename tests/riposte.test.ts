@@ -14,7 +14,7 @@ import { arrowReach, arrowSpeed } from '../src/player/bow';
 import { BOW, CHASE, EXECUTE, GUARD, MOVE, SHOVE } from '../src/player/tuning';
 import { FakeFoe, fakeWorld } from './aide';
 
-const win = new EventTarget(), FRAME = 1 / 60, HEROES = ['brenna', 'oric', 'sifa'] as const;
+const win = new EventTarget(), FRAME = 1 / 60, HEROES = ['brenna', 'oric', 'sifa', 'ilse'] as const;
 const close: (() => void)[] = [];
 beforeAll(() => { vi.stubGlobal('window', win); });
 afterEach(() => { for (const f of close.splice(0)) f(); });
@@ -53,7 +53,7 @@ const perfect = (a: Arena): void => { button(2); a.run(0.05); key('Space'); a.ru
 const home = (a: Arena): void => { a.hero.position.set(0, 0, 0); a.hero.velocity.set(0, 0, 0); };
 
 describe('riposte garde tenue', () => {
-  const dist = (id: HeroId): number => id === 'sifa' ? 5 : 1.6;
+  const dist = (id: HeroId): number => id === 'sifa' ? 5 : id === 'ilse' ? 2.4 : 1.6;
   /** Un coup ordinaire, garde baissée : la référence. */
   const plain = (id: HeroId): number => { const a = arena(id); a.hero.pitch = id === 'sifa' ? -0.1 : 0; const f = a.dummy(dist(id)); a.run(0.3); tap(a); a.run(1.2); return f.hits[0]!.amount; };
   it.each(HEROES)('%s : parade ou esquive parfaite, clic 0,2 s après, garde tenue : un seul coup, à ×1,5', (id) => {

@@ -57,7 +57,7 @@ describe('tirage', () => {
     const run = makeRun({ weapons: [w('arme_heros', 1), w('javelots', 1), w('chaines', 1)] });
     expect(makeCard(run, 'braseros', 'brenna').lastSlot).toBe(true); expect(makeCard(run, 'javelots', 'brenna').lastSlot).toBe(false);
   });
-  it('nomme l’arme selon le héros', () => { expect(new Set((['brenna', 'oric', 'sifa'] as const).map((h) => makeCard(makeRun(), 'arme_heros', h).name)).size).toBe(3); });
+  it('nomme l’arme selon le héros', () => { expect(new Set((['brenna', 'oric', 'sifa', 'ilse'] as const).map((h) => makeCard(makeRun(), 'arme_heros', h).name)).size).toBe(4); });
 });
 
 describe('textes selon le héros', () => {

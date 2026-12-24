@@ -48,7 +48,7 @@ const STEP = 1 / 60;
 describe('règles communes', () => {
   it('garde les côtés et retourne les coups verticaux', () => { expect((['left', 'right', 'up', 'down'] as const).map(facing)).toEqual(['left', 'right', 'down', 'up']); });
   it('la vie double, à une retouche de 10 % près ; ni le rythme ni la parade ne changent', () => {
-    for (const id of ['brenna', 'oric', 'sifa'] as HeroId[]) {
+    for (const id of ['brenna', 'oric', 'sifa', 'ilse'] as HeroId[]) {
       const base = HERO_BASE[id], st = fit(base), near = (a: number, b: number): void => { expect(Math.abs(a / b - 1)).toBeLessThan(0.1 + 1e-9); };
       near(st.maxHp, base.maxHp * RULES.hp); near(st.damage, base.damage); near(st.reach, base.reach); near(st.staminaRegen, base.staminaRegen); expect(Number.isInteger(st.maxHp)).toBe(true);
       expect({ ...st, maxHp: 0, damage: 0, reach: 0, staminaRegen: 0 }).toEqual({ ...base, maxHp: 0, damage: 0, reach: 0, staminaRegen: 0 }); near(duelSheet(id).maxHp, base.maxHp * RULES.hp);
@@ -164,7 +164,7 @@ describe('en ligne, avec le retard d’affichage convenu', () => {
     return out;
   };
   it('à 150 ms d’aller-retour, une taille s’annonce assez tôt pour être gardée', () => {
-    for (const hero of ['brenna', 'oric', 'sifa'] as const) { const n = notice(hero, 'cut', 75); expect(n.seen, hero).toBeGreaterThan(0.395); expect(Math.abs(n.said - n.seen), hero).toBeLessThan(POSE); expect(notice(hero, 'thrust', 75).seen, hero).toBeGreaterThan(0.36); }
+    for (const hero of ['brenna', 'oric', 'sifa', 'ilse'] as const) { const n = notice(hero, 'cut', 75); expect(n.seen, hero).toBeGreaterThan(0.395); expect(Math.abs(n.said - n.seen), hero).toBeLessThan(POSE); expect(notice(hero, 'thrust', 75).seen, hero).toBeGreaterThan(0.36); }
   });
 });
 
@@ -179,7 +179,7 @@ describe('l’étourdissement du héros', () => {
     return { hero, acts, run, end: () => { for (const c of ['KeyE', 'Space', 'KeyC', 'KeyF', 'KeyW']) key(c, false); button(0, false); button(2, false); hero.dispose(); } };
   };
   const press = (...a: string[]): void => { for (const k of a) { key(k); key(k, false); } };
-  for (const id of ['brenna', 'oric', 'sifa'] as HeroId[]) for (const rally of id === 'brenna' ? [false, true] : [false]) it(`${id}${rally ? ', sous le Cri' : ''} : aucun ordre ne passe, aucun n’est gardé`, () => {
+  for (const id of ['brenna', 'oric', 'sifa', 'ilse'] as HeroId[]) for (const rally of id === 'brenna' ? [false, true] : [false]) it(`${id}${rally ? ', sous le Cri' : ''} : aucun ordre ne passe, aucun n’est gardé`, () => {
     const { hero, acts, run, end } = arm(id); if (rally) { press('KeyE'); run(0.7); expect(hero.skill.active).toBeGreaterThan(SKILL.rallyTime - 1); } acts.length = 0;
     hero.daze!(0.6); const y = hero.position.y; expect(hero.posture!.anim).toBe('stagger');
     for (let i = 0; i < 11; i++) { press('KeyE', 'Space', 'KeyC', 'KeyF'); button(2); button(0); button(0, false); button(2, false); run(0.05); expect(hero.posture!.anim).toBe('stagger'); expect(hero.position.y).toBe(y); }
@@ -187,7 +187,7 @@ describe('l’étourdissement du héros', () => {
     button(0); run(0.4); button(0, false); run(0.3); expect(acts.length).toBeGreaterThan(0); end();
   });
   it('coupe le coup armé, la corde tendue, l’enclume levée et la garde', () => {
-    for (const id of ['brenna', 'oric', 'sifa'] as HeroId[]) { const { hero, acts, run, end } = arm(id); button(0); run(0.1); expect(['windup', 'draw']).toContain(hero.posture!.anim); acts.length = 0; hero.daze!(RULES.jolt); run(1); expect(acts).toEqual([]); expect(hero.draw).toBe(0); end(); }
+    for (const id of ['brenna', 'oric', 'sifa', 'ilse'] as HeroId[]) { const { hero, acts, run, end } = arm(id); button(0); run(0.1); expect(['windup', 'draw', 'thrust']).toContain(hero.posture!.anim); acts.length = 0; hero.daze!(RULES.jolt); run(1); expect(acts).toEqual([]); expect(hero.draw).toBe(0); end(); }
     const o = arm('oric'); press('KeyE'); o.run(0.1); expect(o.hero.posture!.anim).toBe('skill'); o.hero.daze!(0.3); o.run(0.35); expect(o.hero.posture!.anim).toBe('idle'); o.end();
     const g = arm('brenna'); button(2); g.run(0.1); expect(g.hero.guard.up).toBe(true); g.hero.daze!(0.3); expect(g.hero.guard.up).toBe(false); g.end();
   });
@@ -218,18 +218,18 @@ describe('l’arc de Sifa, vu d’en face', () => {
 });
 describe('les champions', () => {
   it('sont six, tous différents, au temps de réaction humain', () => {
-    expect(new Set(CHAMPIONS.map((c) => c.id)).size).toBe(6); expect(new Set(CHAMPIONS.map((c) => c.line)).size).toBe(6);
+    expect(new Set(CHAMPIONS.map((c) => c.id)).size).toBe(8); expect(new Set(CHAMPIONS.map((c) => c.line)).size).toBe(8);
     for (const c of CHAMPIONS) { expect(c.id).toMatch(/^\w{1,32}$/); expect(c.style.react).toBeGreaterThanOrEqual(HUMAN); expect(c.style.tell).toBeGreaterThan(0.1); expect(`${c.name}${c.title}${c.line}`).not.toMatch(/[—–']/); }
     for (let i = 1; i < 6; i++) { expect(CHAMPIONS[i]!.gold).toBeGreaterThan(CHAMPIONS[i - 1]!.gold); expect(CHAMPIONS[i]!.style.react).toBeLessThanOrEqual(CHAMPIONS[i - 1]!.style.react + 0.061); }
   });
   it('ne voient pas un geste avant leur temps de réaction', () => {
     const g = GROUND(3), f = new Fighter(g, duelSheet('brenna'), () => undefined); f.reset(0, 0, 0);
-    const mind = new Brain(f, { ...CHAMPIONS[5]!.style, react: 0, guard: 1, read: 1, parry: 0, dodge: 0, caution: 0, skill: 0 }, g.level, g.rng); mind.reset();
+    const mind = new Brain(f, { ...CHAMPIONS[7]!.style, react: 0, guard: 1, read: 1, parry: 0, dodge: 0, caution: 0, skill: 0 }, g.level, g.rng); mind.reset();
     let seen = -1; for (let i = 0; i < 60 && seen < 0; i++) { const t = i * STEP; mind.watch({ ...newPose(), z: -2, hp: 1, maxHp: 1, anim: t < 0.2 ? 'idle' : 'windup', dir: 'left' }); mind.think(STEP); if (f.guard.up) seen = t - 0.2; f.update(STEP, { ...newPose(), z: -2, hp: 1 }); }
     expect(seen).toBeGreaterThanOrEqual(HUMAN - STEP * 1.5); expect(seen).toBeLessThan(0.3);
   });
-  it('au contact d’une archère, les trois derniers frappent au lieu d’attendre la flèche', () => {
-    let blows = 0; for (const c of CHAMPIONS.slice(3)) for (let seed = 1; seed <= 6; seed++) {
+  it('au contact d’une archère, les quatre derniers frappent au lieu d’attendre la flèche', () => {
+    let blows = 0; for (const c of CHAMPIONS.slice(4)) for (let seed = 1; seed <= 6; seed++) {
       const level = flatLevel(60), rng = mulberry32(seed), g = { level: () => level, rng }; const f = new Fighter(g, duelSheet(c.hero), (h) => { if (h.kind !== 'area') blows++; }), mind = new Brain(f, c.style, g.level, g.rng); f.reset(0, 0, 0); mind.reset(); mind.against = 'sifa';
       // Elle recule en tirant une flèche par seconde.
       const p = { ...newPose(), z: -4, vz: -2.2, hp: 1, maxHp: 1 };
@@ -240,9 +240,9 @@ describe('les champions', () => {
   });
   it('à forces d’esprit égales, le bouclier vaut le marteau', () => {
     const mid: Style = { ...sparring('brenna').style, tell: 0.06, react: 0.28, chain: 0.4, punish: 0.6, cunning: 0.5, pace: [0.5, 1.1], ring: 0.8, wobble: 0.08 }, sheet = (id: HeroId): HeroStats => fit(HERO_BASE[id]);
-    for (const s of [mid, CHAMPIONS[5]!.style]) { let n = 0; for (let i = 1; i <= 200; i++) n += i % 2 ? bout('brenna', s, 'oric', s, i, sheet) : 1 - bout('oric', s, 'brenna', s, i, sheet); expect(n).toBeGreaterThanOrEqual(80); expect(n).toBeLessThanOrEqual(120); }
+    for (const s of [mid, CHAMPIONS[7]!.style]) { let n = 0; for (let i = 1; i <= 200; i++) n += i % 2 ? bout('brenna', s, 'oric', s, i, sheet) : 1 - bout('oric', s, 'brenna', s, i, sheet); expect(n).toBeGreaterThanOrEqual(80); expect(n).toBeLessThanOrEqual(120); }
   }, 60_000);
-  it('les trois derniers punissent la frappe continue, les premiers la subissent', () => {
+  it('les quatre derniers punissent la frappe continue, les premiers la subissent', () => {
     const answers = (c: (typeof CHAMPIONS)[number]): number => {
       let n = 0; for (let seed = 1; seed <= 30; seed++) {
         const g = GROUND(seed); let struck = false; const f = new Fighter(g, duelSheet(c.hero), () => { struck = true; }); f.reset(0, 0, 0); const mind = new Brain(f, c.style, g.level, g.rng); mind.reset(); let safe = false; const beat = Math.round(HERO_BASE.brenna.swingTime * 60);
@@ -251,14 +251,14 @@ describe('les champions', () => {
         if (safe && struck) n++;
       } return n;
     };
-    const n = CHAMPIONS.map(answers); expect(Math.min(n[3]!, n[4]!, n[5]!)).toBeGreaterThan(Math.max(n[0]!, n[1]!, n[2]!));
+    const n = CHAMPIONS.map(answers); expect(Math.min(...n.slice(4)), String(n)).toBeGreaterThan(Math.max(...n.slice(0, 4)));
   });
-  it('montent en force : les trois derniers rangs dominent les trois premiers', () => {
-    const s: Style = { ...sparring('brenna').style, tell: 0.06, react: 0.28, chain: 0.4, punish: 0.6, cunning: 0.5, pace: [0.5, 1.1], ring: 0.8, wobble: 0.08 }, wins = CHAMPIONS.map((c) => { let n = 0; for (const id of ['brenna', 'oric', 'sifa'] as HeroId[]) for (let i = 1; i <= 8; i++) n += bout(c.hero, c.style, id, s, i); return n; });
-    const low = wins[0]! + wins[1]! + wins[2]!, high = wins[3]! + wins[4]! + wins[5]!; expect(high).toBeGreaterThan(low * 1.3); expect(wins[0]).toBe(Math.min(...wins)); expect(wins[5]).toBeGreaterThan(wins[1]!);
+  it('montent en force : les quatre derniers rangs dominent les quatre premiers', () => {
+    const s: Style = { ...sparring('brenna').style, tell: 0.06, react: 0.28, chain: 0.4, punish: 0.6, cunning: 0.5, pace: [0.5, 1.1], ring: 0.8, wobble: 0.08 }, wins = CHAMPIONS.map((c) => { let n = 0; for (const id of ['brenna', 'oric', 'sifa', 'ilse'] as HeroId[]) for (let i = 1; i <= 8; i++) n += bout(c.hero, c.style, id, s, i); return n; });
+    const low = wins[0]! + wins[1]! + wins[2]! + wins[3]!, high = wins[4]! + wins[5]! + wins[6]! + wins[7]!; expect(high, String(wins)).toBeGreaterThan(low * 1.3); expect(wins[0]).toBe(Math.min(...wins)); expect(wins[7]).toBeGreaterThan(wins[1]!);
   }, 30_000);
   it('ne paient qu’une fois, dans l’ordre', () => {
-    const p = defaultProfile(), gold = p.gold; expect(rivalViews(p).map((r) => r.open)).toEqual([true, false, false, false, false, false]);
+    const p = defaultProfile(), gold = p.gold; expect(rivalViews(p).map((r) => r.open)).toEqual(CHAMPIONS.map((_, i) => i === 0));
     expect(claim(p, 'perrine')).toBe('60 or'); expect(p.gold).toBe(gold + 60); expect(claim(p, 'perrine')).toBeNull(); expect(p.gold).toBe(gold + 60); expect(rivalViews(p)[1]!.open).toBe(true);
     const worn = p.gear.length; expect(claim(p, 'hersande')).toContain('Éclat de la Mère-Fonte'); expect(p.gear).toHaveLength(worn + 1); expect(claim(p, 'inconnu')).toBeNull();
   });
@@ -345,7 +345,7 @@ describe('le mode, de l’entrée au bilan', () => {
     arena.enterCup(); await flush(); const r = await next(); arena.leave(); await flush(); arena.temper(r.cup!.offer[0]!.id); expect(game.busy).toBe(false); expect(profile.gold).toBe(gold + 180);
     await start('perrine'); expect(game.ctx.stats()).toEqual(duelSheet('brenna')); arena.leave(); await flush();
   });
-  it('le point « arene » ouvre le salon', async () => { game.ctx.bus.emit('interact:use', { id: 'arene' }); await vi.waitFor(() => expect(h.screen).toBe('arena')); expect(act().arena.rivals()).toHaveLength(6); });
+  it('le point « arene » ouvre le salon', async () => { game.ctx.bus.emit('interact:use', { id: 'arene' }); await vi.waitFor(() => expect(h.screen).toBe('arena')); expect(act().arena.rivals()).toHaveLength(8); });
   it('présente, tient en place, lance, paie une fois et propose la revanche', async () => {
     const gold = game.progress.profile.gold, seen: string[] = []; for (const k of ['duel:start', 'duel:round', 'duel:go', 'duel:end'] as const) game.ctx.bus.on(k, (e) => seen.push(k === 'duel:end' ? `fin ${(e as { final: boolean }).final}` : k.slice(5)));
     await start('perrine'); expect(h.screen).toBe('versus'); expect(game.ctx.stats().maxHp).toBe(duelSheet('brenna').maxHp); expect(game.ctx.player().hp).toBe(duelSheet('brenna').maxHp);

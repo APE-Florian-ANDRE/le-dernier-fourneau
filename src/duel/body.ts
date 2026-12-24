@@ -1,5 +1,6 @@
 /** Corps visible d'un duelliste : modèle d_*, armes en main, geste du moment. Tout clip absent se rabat sur un autre, puis sur une pose calculée. */
 import * as THREE from 'three';
+import { THROW_TIME } from '../player/spear';
 import { dropSkeletons } from '../core/assets';
 import type { DuelAnim, DuelPose } from '../core/duel';
 import { ARMS, armsOf } from '../core/looks';
@@ -66,6 +67,9 @@ export class DuelBody {
   private gone = false;
   dispose(): void { this.gone = true; this.model.mixer.stopAllAction(); dropSkeletons(this.root); this.root.removeFromParent(); }
 
+  /** Poing gauche, d'où part la chaîne d'Ilse. */
+  fist(out: THREE.Vector3): boolean { const b = this.model.bone('shield_l'); if (b) b.getWorldPosition(out); return !!b; }
+
   reset(): void {
     this.model.mixer.stopAllAction(); this.anim = this.clip = ''; this.rate = 1; this.age = this.fall = this.veer = this.veerTo = this.stride = 0;
     this.rx = this.rz = this.ry = this.vx = this.vz = this.vy = 0; this.root.visible = true; this.pull = 0; this.flex?.(0);
@@ -104,7 +108,7 @@ export class DuelBody {
       case 'dodge': this.play('Dodge', false, MOVE.dodgeTime + 0.06, 0.05); return;
       case 'draw': this.play('Bow_Draw', false, BOW.drawTime); return;
       case 'loose': this.play('Bow_Release', false, 0.3, 0.03); return;
-      case 'skill': this.play('Skill', false, 0, 0.06); return;
+      case 'skill': this.play('Skill', false, this.hero === 'ilse' ? THROW_TIME + tell : 0, 0.06); return;
       case 'salute': this.play('Salute', false); return;
       case 'victory': this.play('Victory', false); return;
       case 'defeat': this.play('Defeat', false); return;

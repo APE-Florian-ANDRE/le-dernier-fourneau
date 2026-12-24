@@ -16,7 +16,7 @@ export const RECIPES: readonly Recipe[] = [
   { id: 'tir_de_barrage', name: 'Tir de barrage', weapon: 'carreaux', gift: 'allonge', text: 'Les tireurs lâchent cinq carreaux d’un coup sur le Sourd que vous frappez.' },
 ];
 
-const HERO_WEAPON_NAME: Record<HeroId, string> = { brenna: 'Épée de la garde', oric: 'Marteau de forge', sifa: 'Arc du col' };
+const HERO_WEAPON_NAME: Record<HeroId, string> = { brenna: 'Épée de la garde', oric: 'Marteau de forge', sifa: 'Arc du col', ilse: 'Lance du torrent' };
 export const WEAPON_NAME: Record<Exclude<WeaponId, 'arme_heros'>, string> = {
   javelots: 'Javelots', braseros: 'Braseros', cor_de_brume: 'Cor de brume', chaines: 'Chaînes ardentes', carreaux: 'Tireurs du rempart',
 };

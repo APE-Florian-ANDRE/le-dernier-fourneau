@@ -1,7 +1,7 @@
 /** Ce que les deux duellistes ont en commun, joueur, champion ou visiteur en ligne. Pur. */
 import type { DuelHit, DuelPose } from '../core/duel';
 import type { Dir, HeroId, HeroStats, HitResult, OutgoingHit } from '../core/types';
-import { SHOVE } from '../player/tuning';
+import { HAUL, SHOVE } from '../player/tuning';
 
 export const RULES = {
   /** PV de base multipliés, pour que le duel dure. */ hp: 2,
@@ -12,8 +12,8 @@ export const RULES = {
 } as const;
 
 type Lean = Readonly<Partial<Record<'maxHp' | 'damage' | 'reach' | 'staminaRegen', number>>>;
-/** Forces égales entre les trois armes : facteurs, 10 % au plus chacun, en duel seulement. Aucun ne touche au rythme ni au poids des coups. */
-const FIT: Readonly<Record<HeroId, Lean>> = { brenna: { maxHp: 1.1, damage: 1.1, reach: 1.05, staminaRegen: 1.1 }, oric: { maxHp: 0.9, damage: 0.9, reach: 0.95, staminaRegen: 0.9 }, sifa: { maxHp: 0.95, damage: 0.95 } };
+/** Forces égales entre les quatre armes : facteurs, 10 % au plus chacun, en duel seulement. Aucun ne touche au rythme ni au poids des coups. */
+const FIT: Readonly<Record<HeroId, Lean>> = { brenna: { maxHp: 1.1, damage: 1.1, reach: 1.05, staminaRegen: 1.1 }, oric: { maxHp: 0.9, damage: 0.9, reach: 0.95, staminaRegen: 0.9 }, sifa: { maxHp: 0.95, damage: 0.95 }, ilse: { maxHp: 1.1, damage: 1.1, staminaRegen: 1.1 } };
 /** Fiche de duel tirée des valeurs de base d'un héros. */
 export const fit = (st: HeroStats): HeroStats => {
   const k = FIT[st.hero];
@@ -24,6 +24,11 @@ export const fit = (st: HeroStats): HeroStats => {
 export const facing = (d: Dir): Dir => (d === 'up' ? 'down' : d === 'down' ? 'up' : d);
 /** La bourrade du héros ne blesse pas et n'a pas de tranchant : elle ne se pare pas, elle s'esquive. */
 export const isShove = (h: Pick<DuelHit, 'kind' | 'amount'>): boolean => h.kind === 'area' && h.amount === 0;
+/** Halage : l'élan qui ramène vers celui qui a lancé la chaîne, 0 si ce coup n'en est pas un. De près, elle ne tire plus. */
+export function drawn(h: Pick<DuelHit, 'kind' | 'push' | 'from'>, x: number, z: number): number {
+  const dx = x - h.from[0], dz = z - h.from[2];
+  return h.kind === 'slam' && h.push[0] * dx + h.push[2] * dz < 0 ? HAUL.duel * Math.min(1, Math.max(0, (Math.hypot(dx, dz) - 1.8) / 1.5)) : 0;
+}
 const armed = (h: DuelHit): boolean => h.kind === 'light' || h.kind === 'heavy' || h.kind === 'thrust';
 /** Secondes de déséquilibre. `since` : temps écoulé depuis le précédent. */
 export const reel = (h: DuelHit, result: HitResult, since: number): number => (result !== 'hit' || !h.stagger || since < RULES.steady ? 0 : Math.min(armed(h) ? RULES.jolt : RULES.stun, h.stagger));

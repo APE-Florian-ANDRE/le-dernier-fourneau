@@ -19,6 +19,11 @@ export const HEROES: HeroText[] = [
     skill: 'Volée', skillText: 'Cinq flèches partent en éventail.',
     passive: 'Courir lui coûte moitié moins.', note: 'Fragile et mobile. Garde ses distances, finit à la dague.',
   },
+  {
+    id: 'ilse', name: 'Ilse Morvane', role: 'Haleuse du torrent', weapon: 'Lance et chaîne', hp: 100,
+    skill: 'Halage', skillText: 'La chaîne ramène jusqu’à trois Sourds au bout du fer.',
+    passive: 'Longue portée, mais peu de mal de tout près.', note: 'Tient à distance. Un clic pique, un mouvement de souris balaie.',
+  },
 ];
 export const heroOf = (id: HeroId): HeroText => HEROES.find((x) => x.id === id) ?? HEROES[0]!;
 

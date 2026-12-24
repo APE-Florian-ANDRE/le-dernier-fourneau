@@ -10,6 +10,7 @@ import { bowFlex, NOCK, REST } from './bowflex';
 import { FallbackArms } from './fallbackArms';
 import { ArmHold } from './hold';
 import { Spring3 } from './spring';
+import { SPEAR_CUTS, SPEAR_GUARDS, SPEAR_PLANTED, SPEAR_THRUST, THROW, THROW_BACK, frontArm, frontGrip } from './spear';
 import { BOW } from './tuning';
 import type { SwingMachine } from './swing';
 import {
@@ -96,7 +97,8 @@ export class ViewModel {
   /** Mains nues à l'écran ; au village, inspecter son arme la sort un instant. */
   private bare = false;
   private armed = false;
-  /** Oric : part de la main gauche hors du manche. */
+  /** Lance : main avant le long de la hampe, et ce que tient cette main. */ private slide = 0.44; private readonly palm = new THREE.Object3D();
+  /** Oric et Ilse : part de la main gauche hors du manche. */
   private freed = 0;
   private ring = 9;
   private fallen = false;
@@ -131,7 +133,7 @@ export class ViewModel {
       // L'arc seul, avant d'y poser la flèche : sa géométrie est partagée avec celles qui volent.
       this.flex = bowFlex(this.off!.root); this.off!.root.add(this.nocked.root, this.nock); }
     this.tool = assets.spawn('w_marteau'); this.tool.root.scale.setScalar(0.62); this.tool.root.visible = false;
-    this.held.add(...this.fists, this.prop, this.tool.root);
+    this.held.add(...this.fists, this.prop, this.palm, this.tool.root); this.slide = 0.44;
     copyPose(this.right, IDLE[id]);
     copyPose(this.left, id === 'sifa' ? BOW_IDLE : SHIELD_IDLE);
     this.upperL.copy(SHIELD_UPPER.idle);
@@ -165,7 +167,8 @@ export class ViewModel {
       item.scale.setScalar(1 / Math.max(1e-3, tip.x));
       if (qa.angleTo(pose.q) > tolerance) item.quaternion.copy(qa.invert().multiply(pose.q));
     };
-    align(r, this.weapon!.root, IDLE[this.hero], 0.9);
+    // La lance suit ses propres poses : la main se ferme sur elle, rien à redresser.
+    align(r, this.weapon!.root, IDLE[this.hero], this.hero === 'ilse' ? Infinity : 0.9);
     v.setFromMatrixPosition(local(r));
     this.offset.set(clamp(v.x, 0.12, 0.42) - v.x, clamp(v.y, -0.42, -0.18) - v.y, clamp(v.z, -0.9, -0.42) - v.z);
   }
@@ -229,7 +232,7 @@ export class ViewModel {
   emote(what: HeroEmote): void { this.emotes.ask(what, EMOTES[this.hero][what], what === 'inspect' ? 0.5 : PATIENCE); }
   /** Achevé : l'arme se dégage à sa façon, dans le retour du coup. `shot` : d'un trait. */
   finish(shot: boolean): void {
-    const what = this.hero === 'brenna' ? 'epee' : this.hero === 'oric' ? 'marteau' : shot ? 'arc' : 'dague';
+    const what = this.hero === 'brenna' ? 'epee' : this.hero === 'oric' ? 'marteau' : this.hero === 'ilse' ? 'lance' : shot ? 'arc' : 'dague';
     this.emotes.ask(what, FINISHES[what], shot ? 0 : PATIENCE);
   }
   /** Geste en cours, mise à mort comprise. */
@@ -254,19 +257,24 @@ export class ViewModel {
     if (e.update(dt, start)) {
       // Bras hors du cadre : le geste part de sa première pose, sinon de là où ils sont.
       const m = e.now!, hidden = this.lower > 0.5;
-      if (hidden && m.r && e.what === 'unsheathe') { copyPose(this.grip, m.r[0]![1]); e.k = 1; } else this.fresh = true;
+      if (hidden && m.r && e.what === 'unsheathe') { copyPose(this.grip, m.r[0]![1]); if (this.hero === 'ilse') copyPose(this.right, m.r[0]![1]); e.k = 1; } else this.fresh = true;
       if (hidden && m.l && e.what === 'unsheathe') copyPose(this.left, m.l[0]![1]);
       if (e.what === 'unsheathe') this.lower = 0;
     }
     if (was > 0 && e.pull === 0) this.ring = 0;
-    this.freed = damp(this.freed, e.now?.free ? 1 : 0, e.now ? 9 : 30, dt);
+    const thrown = this.throwing; this.freed = damp(this.freed, e.now?.free || thrown ? 1 : 0, thrown ? 26 : e.now || this.hero === 'ilse' ? 9 : 30, dt);
     const leaving = this.armed ? !e.now : s.bare && e.pending === 'inspect';
     if (this.armed && leaving && this.lower > 0.9) { this.armed = false; this.lower = 1; return false; }
     return leaving;
   }
+  /** Halage : la main gauche a quitté la hampe. */
+  private get throwing(): boolean { return this.hero === 'ilse' && this.skillFor > 0 && this.skill < THROW_BACK; }
+  /** Poing d'où part la chaîne, repère du monde. */
+  fist(out: THREE.Vector3): boolean { if (this.hero !== 'ilse' || !this.held.visible) return false; this.palm.getWorldPosition(out); return true; }
   /** Amène la main droite où le geste la veut. */
   private guide(dt: number, cam: THREE.Camera): void {
     const e = this.emotes, track = e.now?.r;
+    if (this.hero === 'ilse') { this.prop.position.copy(this.right.p); this.prop.quaternion.copy(this.right.q); return; }
     if (e.k <= 0) return;
     this.held.updateWorldMatrix(true, false); this.boneR!.updateWorldMatrix(true, false);
     rel.multiplyMatrices(inv.copy(this.held.matrixWorld).invert(), this.boneR!.matrixWorld).decompose(home.p, home.q, tip);
@@ -294,7 +302,9 @@ export class ViewModel {
     weapon.root.visible = !this.bare && (this.hero !== 'sifa' || s.swing.busy || s.guardUp || this.emotes.what === 'dague');
     if (this.off) this.off.root.visible = !this.bare;
 
-    const rateR = this.targetRight(s), rateL = this.targetLeft(s);
+    const rateR = this.targetRight(s);
+    if (this.hero === 'ilse') this.slide = damp(this.slide, frontGrip(s.swing, s.guardUp ? s.guardDir : null, s.running), s.swing.phase === 'active' ? 60 : 14, dt);
+    const rateL = this.targetLeft(s);
     this.follow(this.right, goalR, rateR, dt); this.follow(this.left, goalL, rateL, dt);
     if (this.off) { this.off.root.position.copy(this.left.p); this.off.root.quaternion.copy(this.left.q); }
     this.bend(dt, s);
@@ -321,11 +331,17 @@ export class ViewModel {
     if (this.armR) {
       if (this.bare) this.armR.take(this.fists[1], 0, this.from(this.fists[1], FIST_ELBOW[0], FIST_ELBOW[1], FIST_ELBOW[2]), UPPER.r, cam);
       else if (this.hero === 'sifa') this.armR.take(this.nock, 0, this.from(this.nock, STRING_ELBOW[0], STRING_ELBOW[1], STRING_ELBOW[2]), UPPER.r, cam, this.takeR);
-      if (!this.bare && e.right && e.k > 0) this.armR.take(this.prop, 0, this.from(this.prop, FIST_ELBOW[0], FIST_ELBOW[1], FIST_ELBOW[2]), UPPER.r, cam, e.k, true);
+      else if (this.hero === 'ilse') this.armR.take(this.prop, 0, this.from(this.prop, FIST_ELBOW[0], FIST_ELBOW[1], FIST_ELBOW[2]), UPPER.r, cam, 1, true);
+      if (this.hero !== 'ilse' && !this.bare && e.right && e.k > 0) this.armR.take(this.prop, 0, this.from(this.prop, FIST_ELBOW[0], FIST_ELBOW[1], FIST_ELBOW[2]), UPPER.r, cam, e.k, true);
     }
     if (!this.armL) return;
     if (this.bare) { this.armL.take(this.fists[0], 0, this.from(this.fists[0], -FIST_ELBOW[0], FIST_ELBOW[1], FIST_ELBOW[2]), UPPER.l, cam); return; }
     if (this.hero === 'oric') { this.armL.take(this.weapon!.root, HAFT_GRIP, HAFT_FORE, UPPER.haft, cam, 1 - this.freed); return; }
+    if (this.hero === 'ilse') {
+      this.palm.position.copy(this.frontHand(v)).lerp(this.left.p, this.freed); this.palm.quaternion.copy(this.right.q).slerp(this.left.q, this.freed);
+      frontArm(this.palm.position, v, this.upperL); this.armL.take(this.palm, 0, this.from(this.palm, v.x, v.y, v.z), this.upperL, cam);
+      return;
+    }
     if (this.hero === 'brenna') {
       // Le bras suit le bouclier : c'est la sangle qui décide de l'avant-bras, jamais l'inverse.
       this.upperL.lerp(SHIELD_UPPER[s.guardUp ? s.guardDir : 'idle'], 1 - Math.exp(-20 * dt));
@@ -336,6 +352,8 @@ export class ViewModel {
     }
     this.armL.take(this.off!.root, 0, this.from(this.off!.root, BOW_ELBOW[0], BOW_ELBOW[1], BOW_ELBOW[2]), UPPER.l, cam);
   }
+  /** Prise avant sur la hampe, même repère que les poses. */
+  private frontHand(out: THREE.Vector3): THREE.Vector3 { return out.set(0, this.slide, 0).applyQuaternion(this.right.q).add(this.right.p); }
   /** Direction coude → main, repère caméra. */
   private from(item: THREE.Object3D, x: number, y: number, z: number): THREE.Vector3 {
     item.getWorldPosition(foreDir); this.ctx.camera.worldToLocal(foreDir);
@@ -390,6 +408,7 @@ export class ViewModel {
   /** Choisit la pose visée et la vitesse à laquelle la main la rejoint. */
   private targetRight(s: ViewState): number {
     const w = s.swing;
+    if (this.hero === 'ilse') return this.targetSpear(s);
     if (this.skillFor > 0 && this.hero !== 'sifa') {
       const low = this.hero === 'oric' && this.skill > 0.36;
       copyPose(goalR, low ? SLAMMED : RAISED);
@@ -411,8 +430,26 @@ export class ViewModel {
     if (s.guardUp) { goalR.p.x += 0.05; goalR.p.z += 0.08; }
     return 11;
   }
+  private targetSpear(s: ViewState): number {
+    const w = s.swing, e = this.emotes;
+    if (this.skillFor > 0) { copyPose(goalR, this.skill < THROW_BACK ? SPEAR_PLANTED : IDLE.ilse); return 13; }
+    if (e.now?.r) { sampleTrack(e.now.r, e.age, goalR); return 18; }
+    if (w.busy) {
+      const p = w.kind === 'thrust' ? SPEAR_THRUST : SPEAR_CUTS[w.dir];
+      if (w.phase === 'windup') { copyPose(goalR, p.windup); return 4.6 / w.windupTime; }
+      if (w.phase === 'active') { if (w.to < 0.5) mixPose(goalR, p.windup, p.mid, w.to * 2); else mixPose(goalR, p.mid, p.end, w.to * 2 - 1); return Infinity; }
+      copyPose(goalR, w.k < 0.3 ? p.end : IDLE.ilse); return 12;
+    }
+    if (s.guardUp) { copyPose(goalR, SPEAR_GUARDS[s.guardDir]); goalR.p.z -= 0.2 * this.thrustOut; return 20; }
+    copyPose(goalR, IDLE.ilse); return 10;
+  }
   private targetLeft(s: ViewState): number {
     const e = this.emotes;
+    if (this.hero === 'ilse') {
+      if (this.throwing) { sampleTrack(THROW, this.skill, goalL); return 30; }
+      if (e.now?.l) { sampleTrack(e.now.l, e.age, goalL); return 16; }
+      this.frontHand(goalL.p); goalL.q.copy(this.right.q); return this.freed > 0.02 ? 12 : Infinity;
+    }
     if (e.now?.l) { sampleTrack(e.now.l, e.age, goalL); return 16; }
     if (this.hero === 'sifa') {
       // Entre deux tirs rapprochés, l'arc reste en visée au lieu de balayer le centre.
@@ -448,7 +485,7 @@ export class ViewModel {
     const f = this.fallback!;
     f.place(0, this.bare ? this.fists[1].position : this.right.p);
     if (this.bare) hand.copy(this.fists[0].position);
-    else if (this.hero === 'oric') hand.set(0, HAFT_GRIP, 0).applyQuaternion(this.right.q).add(this.right.p); else hand.copy(this.left.p);
+    else if (this.hero === 'oric') hand.set(0, HAFT_GRIP, 0).applyQuaternion(this.right.q).add(this.right.p); else if (this.hero === 'ilse') this.frontHand(hand).lerp(this.left.p, this.freed); else hand.copy(this.left.p);
     f.place(1, hand);
   }
 
@@ -490,7 +527,7 @@ export class ViewModel {
     this.weapon.root.updateWorldMatrix(true, false);
     cam.updateWorldMatrix(true, false);
     rel.multiplyMatrices(inv.copy(cam.matrixWorld).invert(), this.weapon.root.matrixWorld);
-    this.trail.add(tip.set(0, this.length * 0.98, 0).applyMatrix4(rel), base.set(0, this.length * 0.45, 0).applyMatrix4(rel));
+    this.trail.add(tip.set(0, this.length * 0.98, 0).applyMatrix4(rel), base.set(0, this.length * (this.hero === 'ilse' ? 0.78 : 0.45), 0).applyMatrix4(rel));
   }
 
   private unload(): void {

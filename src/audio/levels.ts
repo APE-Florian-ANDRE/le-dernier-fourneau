@@ -2,7 +2,7 @@
 import type { SoundName } from './bank';
 
 export const LEVEL: Partial<Record<SoundName, number>> = {
-  whoosh_dague: 0.26, whoosh_epee: 0.34, whoosh_marteau: 0.5,
+  whoosh_dague: 0.26, whoosh_epee: 0.34, whoosh_marteau: 0.5, whoosh_lance: 0.36,
   acier: 0.62, parade: 1, bouclier: 0.85, manche: 0.85, fonte: 0.5, pierre: 0.6, bois: 0.6, mou: 0.4,
   choc: 0.5, chair_lame: 0.8, chair_masse: 0.92, chair_pointe: 0.7, fatal: 0.8, masse: 1.15,
   arc_bande: 0.34, arc_lache: 0.7, arbalete: 0.8, cliquet: 0.42, trait: 0.35, chaine: 0.42,

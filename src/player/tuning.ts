@@ -68,6 +68,8 @@ export interface WeaponTuning {
   hitstop: number; shake: number; heavy: boolean;
   /** Morsure : au contact, la lame ne garde que `biteRate` de sa vitesse pendant `bite` secondes. */
   bite: number; biteRate: number;
+  /** Lance : touché plus près que `within`, le Sourd ne prend que la hampe. Moins de mal, mais il recule davantage. */
+  shaft?: { within: number; damage: number; push: number };
 }
 export const WEAPONS: Record<HeroId, WeaponTuning> = {
   brenna: { time: 0.55, thrustTime: 0.5, reach: 2.4, windup: 0.32, active: 0.3, sideCost: 8, verticalCost: 10, thrustCost: 7,
@@ -76,6 +78,9 @@ export const WEAPONS: Record<HeroId, WeaponTuning> = {
     sideArc: 1.25, verticalArc: 1.1, push: 5, stagger: 0.45, thrustFactor: 0.7, verticalFactor: 1.2, hitstop: 72, shake: 0.55, heavy: true, bite: 0.12, biteRate: 0.08 },
   sifa: { time: 0.5, thrustTime: 0.42, reach: 2.0, windup: 0.3, active: 0.32, sideCost: 8, verticalCost: 8, thrustCost: 6,
     sideArc: 1.1, verticalArc: 1, push: 1.8, stagger: 0, thrustFactor: 1, verticalFactor: 1.1, hitstop: 34, shake: 0.22, heavy: false, bite: 0.05, biteRate: 0.28 },
+  ilse: { time: 0.68, thrustTime: 0.58, reach: 3, windup: 0.34, active: 0.26, sideCost: 10, verticalCost: 11, thrustCost: 8,
+    sideArc: 1.3, verticalArc: 1, push: 2.6, stagger: 0, thrustFactor: 1.3, verticalFactor: 1.1, hitstop: 46, shake: 0.3, heavy: false, bite: 0.085, biteRate: 0.18,
+    shaft: { within: 1.2, damage: 0.5, push: 2 } },
 };
 /** Donner la direction d'un coup ou d'une garde passe par la souris : la vue ne suit alors qu'en partie. */
 export const STEADY = { strike: 0.5, guard: 0.7, blend: 18 };
@@ -95,7 +100,17 @@ export const BOW = {
 export const SKILL = {
   rallyTime: 6, rallyDamage: 1.3,
   anvilWindup: 0.42, anvilRadius: 5, anvilSpeed: 15, anvilDamage: 1.25, anvilPush: 7, anvilStagger: 1.8,
-  names: { brenna: 'Cri de ralliement', oric: 'Coup d’enclume', sifa: 'Volée' } satisfies Record<HeroId, string>,
+  names: { brenna: 'Cri de ralliement', oric: 'Coup d’enclume', sifa: 'Volée', ilse: 'Halage' } satisfies Record<HeroId, string>,
+};
+/** Halage : la chaîne part, prend ceux qu'elle croise, et les ramène au bout du fer. */
+export const HAUL = {
+  windup: 0.3, speed: 34, range: 9, lane: 0.5, most: 3,
+  /** Durée de la traction, distance où ils finissent, écart entre deux prises côte à côte. */
+  pull: 0.34, near: 2.3, apart: 0.85,
+  damage: 0.5, stagger: 1.5,
+  /** Rafle : demi-angle, portée, temps du passage, prises. Treuil : allure du héros, sous celle de l'esquive, et où il s'arrête. */
+  sweep: { half: 0.8, range: 5.2, time: 0.24, most: 6 }, winch: { speed: 8.2, near: 2.1 },
+  /** En duel : élan donné à celui qui est pris, et temps d'armement en plus d'un champion, pour qu'on ait celui de s'écarter. */ duel: 15, warn: 0.28,
 };
 /** Gestes de maîtrise. Aucun ne touche aux réglages ci-dessus : sans maîtrise, rien ne change. */
 export const ART = {
@@ -116,4 +131,7 @@ export const ART = {
   ricochet: { range: 8, damage: 0.6, power: 0.4 },
   faisceau: 0.018,
   couronne: { count: 10, damage: 0.7 },
+  /** Bourrade tout autour : part de la poussée gardée. */ moulinet: 0.6,
+  /** Part de la force rendue par la pointe, part de souffle en plus, et distance à laquelle elle atteint encore. */ herisson: { damage: 0.6, cost: 1.6, beyond: 0.9 },
+  repli: 11, talon: 0.9,
 };

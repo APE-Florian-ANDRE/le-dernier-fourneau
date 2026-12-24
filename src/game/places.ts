@@ -8,7 +8,7 @@ import { createLevel } from '../world';
 import { LOAF_MODEL, SLAG_MODEL } from './balance';
 
 /** Le héros et ses armes, gardés d'un lieu à l'autre. */
-const HERO: readonly ModelId[] = ['fps_arms', 'w_epee', 'w_bouclier', 'w_marteau', 'w_arc', 'w_fleche', 'w_dague'];
+const HERO: readonly ModelId[] = ['fps_arms', 'w_epee', 'w_bouclier', 'w_marteau', 'w_arc', 'w_fleche', 'w_dague', 'w_lance', 'w_grappin', 'w_maillon'];
 /** Ce que chaque lieu montre, en plus : chargé en y allant, libéré en le quittant. Un modèle oublié ici s'affiche en volume de remplacement. */
 export const MODELS: Readonly<Record<LevelId, readonly ModelId[]>> = {
   village: ['n_maud', 'n_anselin', 'n_lise', 'n_tobin', 'p_enclume', 'p_coffre', 'p_soufflet', 'p_tonneau', 'p_charrette', 'p_mannequin', 'p_ratelier', 'p_banniere', 'p_etal', 'p_brasero',
@@ -17,7 +17,7 @@ export const MODELS: Readonly<Record<LevelId, readonly ModelId[]>> = {
     'f_rodeur', 'f_piocheur', 'f_arbaletrier', 'f_fouisseur', 'f_enclume', 'f_sonneur', 'e_plaque', 'e_fers', 'e_hotte', 'e_fanion',
     'w_javelot', 'p_enclume', 'p_brasero', 'p_soufflet', 'p_tonneau', 'p_charrette', SLAG_MODEL, LOAF_MODEL,
   ],
-  arene: ['d_brenna', 'd_oric', 'd_sifa', 'p_gradin', 'p_banniere', 'p_gong', 'p_brasero', 'n_maud', 'n_anselin', 'n_lise', 'n_tobin'],
+  arene: ['d_brenna', 'd_oric', 'd_sifa', 'd_ilse', 'p_gradin', 'p_banniere', 'p_gong', 'p_brasero', 'n_maud', 'n_anselin', 'n_lise', 'n_tobin'],
 };
 
 /** Ce que la première image doit déjà montrer. `dress` : le héros et son arme ; `draw` : une image complète, ombres et effets compris. */
