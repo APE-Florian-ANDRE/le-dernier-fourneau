@@ -3,7 +3,7 @@ import type * as THREE from 'three';
 import type { Ctx, NpcId, QuestView, Ui } from '../core/types';
 import { NIGHTS, VIGIL_SPEC } from '../foes/nights';
 import { bonusText, CHEST_GEAR, gearById } from './economy';
-import { BENCH_LINES, BOONS, CONTRACTS, MARBLES } from './errands';
+import { BENCH_LINES, RISEN_LINES, STALL_LINES, BOONS, CONTRACTS, MARBLES } from './errands';
 import type { GameProgress } from './progress';
 import { questGear } from './quests';
 import { anselinLine, DOOR_TELLERS, liseLine, liseTopics, MARBLES_DONE, marblesLost, maudLine, NEWS_LINES, NPC_NAME, OPENED_LINES, QUEST_YES, questAsk, tobinLine, WELCOME, type Teller } from './villagers';
@@ -13,7 +13,7 @@ type Reply = [label: string, then?: () => void];
 
 export class VillageTalk {
   private greeted = false;
-  private visits = { anselin: 0, tobin: 0, bench: 0 };
+  private visits = { anselin: 0, tobin: 0, bench: 0, stall: 0 };
   /** Qui a déjà parlé de la dernière nuit, à ce retour. */
   private readonly told = new Set<Teller>();
   private turn = -1;
@@ -53,6 +53,11 @@ export class VillageTalk {
     // Tobin attend que Lise ait fini.
     if (opened) this.open('dialog', { speaker: NPC_NAME.lise, text: opened, onChoice: () => this.event() }); else this.event();
   }
+  /** Une nuit tenue de plus : on dit ce que le village y a gagné, dès que rien d'autre ne parle. */
+  rise(): void {
+    const n = this.progress.takeRisen();
+    if (n) this.note('Val-Tison se relève', RISEN_LINES[Math.min(n, RISEN_LINES.length) - 1]!, 6);
+  }
   /** Ce qui vient de s'ouvrir au registre ; null si Lise l'a déjà dit. */
   private unveil(): string | null { return this.progress.takeOpened().map((w) => OPENED_LINES[w]).join('\n') || null; }
 
@@ -72,6 +77,7 @@ export class VillageTalk {
       case 'foyer': this.prepare('foyer', 'warm', 'hearth', 'Vous remettez une bûche. La chaleur vous suit jusque dans les os.', 'Vous avez déjà chaud. Le feu, lui, se porte bien.'); break;
       case 'tableau': this.board(); break;
       case 'enclume': this.anvil(); break;
+      case 'etal': this.note('L’étal', STALL_LINES[this.visits.stall++ % STALL_LINES.length]!, 5); break;
       case 'mannequin': this.ctx.bus.emit('hero:gesture', { what: 'reach' }); this.open('gear', {}); break;
       default: this.spot(id);
     }

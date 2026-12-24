@@ -1,0 +1,17 @@
+/** Val-Tison se relève : ce que chaque nuit tenue rend au village. Décor seul, aucun chiffre ne change. */
+
+/** Nuit à partir de laquelle la maison a de nouveau du feu, dans l'ordre du plan. La sixième attend la cloche tue, comme le disent les voix derrière les portes. */
+const LIT: readonly number[] = [0, 2, 0, 1, 1, 5, 0];
+/** Toits crevés au premier jour. */
+const HOLED: readonly number[] = [1, 4];
+export interface Revival {
+  /** Du feu, des volets ouverts, une lampe à la porte. */ lit(house: number): boolean;
+  /** Le toit laisse voir ses chevrons. */ holed(house: number): boolean;
+  /** Une bougie posée sur le seuil de la maison vide. */ candle: boolean;
+  stall: boolean; flags: boolean; lanterns: boolean;
+}
+/** `won` : nuits tenues, de 0 à 5. */
+export const revival = (won: number): Revival => ({
+  lit: (i) => won >= (LIT[i] ?? 0), holed: (i) => won < 2 && HOLED.includes(i), candle: won >= 2 && won < 5,
+  stall: won >= 3, flags: won >= 4, lanterns: won >= 5,
+});

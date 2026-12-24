@@ -76,7 +76,7 @@ export class Game implements GameHost {
       level: () => this.places.current(), player: () => this.player, foes: () => this.mode?.foes ?? NOBODY,
       stats: () => this.mode?.stats?.() ?? this.progress.stats(),
       rng: () => this.random(),
-      mods: () => this.progress.mods(),
+      mods: () => this.progress.mods(), won: () => this.progress.profile.nightsWon,
     };
     this.ctx = ctx;
     // La progression d'abord : elle recopie les réglages sauvegardés dans ctx.settings.
@@ -199,7 +199,7 @@ export class Game implements GameHost {
     let mode: GameMode<never>;
     for (;;) try {
       mode = await this.need(id);
-      if (this.places.id !== mode.place) {
+      if (!this.places.holds(mode.place)) {
         this.ui.setLoading(0.05);
         // Une image de plus pour que l'écran de chargement s'affiche avant le travail lourd.
         await new Promise((r) => { setTimeout(r, 60); });

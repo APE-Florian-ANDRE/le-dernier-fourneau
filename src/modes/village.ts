@@ -36,7 +36,7 @@ export class VillageMode implements GameMode<boolean> {
   leave(): void { /* rien à ranger */ }
   /** L'accueil attend que le joueur ait la main : rien ne se perd derrière un écran. */
   step(dt: number): void {
-    if (this.due < 0) return;
+    if (this.due < 0) { if (this.host.ui.screen === 'play') this.talk.rise(); return; }
     if (this.host.ui.screen !== 'play') { this.due = Math.min(this.due, GREET); return; }
     if ((this.due -= dt) < 0) this.talk.arrive();
   }

@@ -7,7 +7,8 @@ import { commonMaterials, Stage } from '../stage';
 import { noiseTexture } from '../tex/surfaces';
 import { buildVillage, chimney, treeGeometry } from './houses';
 import { Villagers } from './npcs';
-import { BARRELS, behindPorch, BENCHES, benchTurn, BOARD, CHEST, doorstep, HALF, heightAt, HEARTH, HOUSES, INNER_TREES, local, MANNEQUIN, MARBLES_AT, PORCH, PORCH_BANNERS, PORTAL, RACK, SMITHY, snowAt, solids, spawn, stairwell, surfaceAt, TREES, WAGON, WELL } from './plan';
+import { revival } from './revival';
+import { BARRELS, behindPorch, BENCHES, benchTurn, BOARD, CHEST, doorstep, HALF, heightAt, HEARTH, HOUSES, INNER_TREES, local, MANNEQUIN, MARBLES_AT, PORCH, PORCH_BANNERS, PORTAL, RACK, SMITHY, snowAt, solids, STALL, spawn, stairwell, surfaceAt, TREES, WAGON, WELL } from './plan';
 
 /** Matin d'hiver clair ; setDawn(1) le dore. Le village n'a pas de nuit. */
 export const DAY: SkyState = {
@@ -26,12 +27,13 @@ export function porchPatch(height: (x: number, z: number) => number, mat: THREE.
 }
 
 export async function createVillage(ctx: Ctx): Promise<Level> {
+  const won = ctx.won?.() ?? 5, now = revival(won);
   const [fx, fz] = local(SMITHY, 1.7, -1.3), py = heightAt(PORTAL.x, PORTAL.z) + 5.75, [hx, hz] = local(PORCH, 0, 0.7), [gx, gz] = local(PORCH, 0, -2.4), arena = local(PORCH, 0, PORCH.mouth);
   const st = await Stage.open(ctx, {
     id: 'village', half: HALF, surfaces: ['roche', 'neige', 'paves', 'dalles', 'moellons', 'bois', 'rondins', 'fer', 'crepi', 'tavaillons'],
-    roof: new THREE.Vector4(1e4, 1e4, -1e4, -1e4), roofTop: 0, states: [DAY, GOLDEN], mountains: new Mountains(17, 1.05), solids: solids(), spawn, yaw: 0,
+    roof: new THREE.Vector4(1e4, 1e4, -1e4, -1e4), roofTop: 0, states: [DAY, GOLDEN], mountains: new Mountains(17, 1.05), solids: solids(now.stall), spawn, yaw: 0,
     flames: [{ x: HEARTH.x, y: 0.55, z: HEARTH.z, size: 1.9 }, { x: fx, y: 0.98, z: fz, size: 0.6 }, { x: PORTAL.x - 3.1, y: py, z: PORTAL.z, size: 0.7 }, { x: PORTAL.x + 3.1, y: py, z: PORTAL.z, size: 0.7 }],
-    smokes: [...HOUSES.map((h, i) => { const [x, y, z] = chimney(h, i); return { x, y, z, size: 0.75, rise: 7.5 }; }).filter((_s, i) => HOUSES[i].smoke), { x: fx, y: 7.2, z: fz, size: 0.95, rise: 9 }, { x: HEARTH.x, y: 3.2, z: HEARTH.z, size: 0.6, rise: 6 }],
+    smokes: [...HOUSES.map((h, i) => { const [x, y, z] = chimney(h, i); return { x, y, z, size: 0.75, rise: 7.5 }; }).filter((_s, i) => HOUSES[i].smoke && now.lit(i)), { x: fx, y: 7.2, z: fz, size: 0.95, rise: 9 }, { x: HEARTH.x, y: 3.2, z: HEARTH.z, size: 0.6, rise: 6 }],
     hearths: [{ x: HEARTH.x, y: 1.9, z: HEARTH.z, power: 26, reach: 13 }, { x: fx, y: 1.9, z: fz, power: 15, reach: 9 }, { x: PORTAL.x - 3.1, y: py + 0.5, z: PORTAL.z + 1, power: 7, reach: 8 }, { x: PORTAL.x + 3.1, y: py + 0.5, z: PORTAL.z + 1, power: 7, reach: 8 }, { x: gx, y: 0.5, z: gz, power: 16, reach: 6, color: 0xff7a2a }, { x: hx, y: 2, z: hz, power: 5, reach: 6 }],
     glow: [{ x: HEARTH.x, z: HEARTH.z, radius: 9, power: 0.22 }, { x: fx, z: fz, radius: 6, power: 0.35 }, { x: hx, z: hz, radius: 4, power: 0.2 }],
     snowTint: 0.35, mist: 0.1, heightAt, surfaceAt,
@@ -40,12 +42,12 @@ export async function createVillage(ctx: Ctx): Promise<Level> {
   m.make('dalles', 'dalles', { snow: 0.7 }); m.make('sol', 'paves', { ground: true, bump: 1.1 }); m.make('glace', 'neige', { color: 0xc8e0f4, roughness: 0.3 });
   m.make('volet', 'bois', { color: 0x9db0b4, snow: 0.3 }); m.make('papier', 'crepi', { color: 0xfff2d8, bump: 0.3 }); m.make('toile_ocre', 'crepi', { color: 0xd29a4a, side: THREE.DoubleSide, bump: 0.5, snow: 0.35 });
   m.make('laiton', 'fer', { mixTile: true, metalness: 0.6, color: 0xf0b45c }); m.make('aiguilles', 'rondins', { color: 0x6f8f6c, snow: 0.95, side: THREE.DoubleSide, bump: 1.6 });
-  m.add('lampe', new THREE.MeshBasicMaterial({ color: new THREE.Color(2.6, 1.3, 0.45) })); m.add('fenetre', new THREE.MeshBasicMaterial({ color: new THREE.Color(0.95, 0.5, 0.17) }));
+  m.add('lampe', new THREE.MeshBasicMaterial({ color: new THREE.Color(2.6, 1.3, 0.45) })); m.add('fenetre', new THREE.MeshBasicMaterial({ color: new THREE.Color(0.95, 0.5, 0.17) })); m.add('ombre', new THREE.MeshBasicMaterial({ color: 0x0b0908 }));
   const coals = m.add('braise', moltenMaterial(nz, [0.05, 0.04])); st.ticks.push((_dt, time) => { coals.uniforms.uTime.value = time; });
   // Sol : fin au centre, large au-delà ; il remonte en talus derrière la clôture.
   const out = (x: number, z: number) => { const r = Math.hypot(x, z); return heightAt(x, z) + Math.max(0, r - 30) * 0.13; };
   st.group.add(groundMesh(-34, 34, -34, 34, STEP, out, snowAt, m.get('sol'), stairwell), porchPatch(out, m.get('sol')), groundMesh(-85, 85, -85, 85, 3.4, (x, z) => out(x, z) - 0.05, () => 1, m.get('sol'), (x, z) => Math.abs(x) < 33.9 && Math.abs(z) < 33.9));
-  buildVillage(st.kit);
+  buildVillage(st.kit, now);
   // Sapins : deux silhouettes instanciées
   const all = [...TREES, ...INNER_TREES], q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), p = new THREE.Vector3(), s = new THREE.Vector3(), mt = new THREE.Matrix4();
   for (let v = 0; v < 2; v++) {
@@ -59,6 +61,7 @@ export async function createVillage(ctx: Ctx): Promise<Level> {
   st.props.put('p_ratelier', [{ x: RACK.x, y: heightAt(RACK.x, RACK.z), z: RACK.z, ry: RACK.ry }]); st.props.put('p_banniere', PORCH_BANNERS.map(([x, z]) => ({ x, y: heightAt(x, z), z, ry: PORCH.ry })));
   st.props.put('p_charrette', [{ x: WAGON.x, y: 0, z: WAGON.z, ry: WAGON.ry }]); st.props.put('p_coffre', [{ x: CHEST.x, y: 0, z: CHEST.z, ry: CHEST.ry }]);
   st.props.put('p_tonneau', BARRELS.map(([x, z]) => ({ x, y: heightAt(x, z), z, ry: x * 3 })));
+  if (now.stall) st.props.put('p_etal', [{ x: STALL.x, y: heightAt(STALL.x, STALL.z), z: STALL.z, ry: STALL.ry }]);
   const folk = new Villagers(ctx); st.group.add(folk.group); st.ticks.push((dt) => folk.update(dt));
   // Billes de Tobin : petites, mais elles accrochent la lumière.
   const glass = st.own(new THREE.MeshStandardMaterial({ color: 0x3fb7c9, emissive: 0x1b8fa8, emissiveIntensity: 1.5, roughness: 0.08, metalness: 0.1 })), ball = new THREE.SphereGeometry(0.075, 18, 12);
@@ -70,9 +73,10 @@ export async function createVillage(ctx: Ctx): Promise<Level> {
   const spot = (id: Interactable['id'], label: string, [x, z]: readonly [number, number], radius: number): Interactable => ({ id, label, position: new THREE.Vector3(x, heightAt(x, z), z), radius });
   const spots = [
     spot('puits', 'Boire au puits', [WELL.x, WELL.z], 2.5), spot('foyer', 'Se réchauffer et nourrir le feu', [HEARTH.x, HEARTH.z], 3.35), spot('enclume', 'Affûter son arme à l’enclume', [ax, az], 1.5), spot('mannequin', 'Ouvrir l’espace d’équipement', [MANNEQUIN.x, MANNEQUIN.z], MANNEQUIN.reach), spot('tableau', 'Lire les avis du tableau', local(BOARD, -0.7, 0.6), 1.7),
-    ...BENCHES.map((b, i): Interactable => { const [x, z] = local({ x: b[0], z: b[1], ry: benchTurn(b[0], b[1]) }, 0, 0.64); return { ...spot(`banc:${i}`, 'S’asseoir', b, 1.15), seat: { at: new THREE.Vector3(x, heightAt(x, z), z), yaw: benchTurn(b[0], b[1]) + Math.PI } }; }), ...HOUSES.map((_h, i) => spot(`porte:${i}`, 'Frapper à la porte', doorstep(i), 1.5)), ...marbles,
+    ...BENCHES.map((b, i): Interactable => { const [x, z] = local({ x: b[0], z: b[1], ry: benchTurn(b[0], b[1]) }, 0, 0.64); return { ...spot(`banc:${i}`, 'S’asseoir', b, 1.15), seat: { at: new THREE.Vector3(x, heightAt(x, z), z), yaw: benchTurn(b[0], b[1]) + Math.PI } }; }), ...HOUSES.map((_h, i) => spot(`porte:${i}`, 'Frapper à la porte', doorstep(i), 1.5)), ...marbles, ...(now.stall ? [spot('etal', 'Regarder l’étal', local(STALL, 0, 0.7), STALL.reach)] : []),
   ];
   const level = st.finish({}, [...folk.interactables, ...spots, spot('arene', 'Descendre à la Fosse aux étincelles', arena, PORCH.reach), { id: 'portail', label: 'Monter vers la terrasse des Soufflets', position: new THREE.Vector3(PORTAL.x, heightAt(0, PORTAL.z + 1.4), PORTAL.z + 1.4), radius: 3 }], ['lampe', 'fenetre', 'braise', 'glace']);
   const base = level.dispose; level.dispose = () => { folk.dispose(); base(); };
+  level.stale = () => (ctx.won?.() ?? 5) !== won;
   return level;
 }
