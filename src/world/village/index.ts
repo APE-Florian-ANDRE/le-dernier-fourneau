@@ -7,6 +7,7 @@ import { commonMaterials, Stage } from '../stage';
 import { noiseTexture } from '../tex/surfaces';
 import { buildVillage, chimney, treeGeometry } from './houses';
 import { Villagers } from './npcs';
+import { deedsOf, groundOf, obstacles, RIDGE, type DeedSpot } from './deeds';
 import { revival } from './revival';
 import { BARRELS, behindPorch, BENCHES, benchTurn, BOARD, CHEST, doorstep, HALF, heightAt, HEARTH, HOUSES, INNER_TREES, local, MANNEQUIN, MARBLES_AT, PORCH, PORCH_BANNERS, PORTAL, RACK, SMITHY, snowAt, solids, STALL, spawn, stairwell, surfaceAt, TREES, WAGON, WELL } from './plan';
 
@@ -27,12 +28,12 @@ export function porchPatch(height: (x: number, z: number) => number, mat: THREE.
 }
 
 export async function createVillage(ctx: Ctx): Promise<Level> {
-  const won = ctx.won?.() ?? 5, now = revival(won);
+  const won = ctx.won?.() ?? 5, now = revival(won), told = JSON.stringify(ctx.chosen?.() ?? {}), deeds = deedsOf(ctx.chosen?.() ?? {}), beacon = deeds.some((d) => d.deed.beacon);
   const [fx, fz] = local(SMITHY, 1.7, -1.3), py = heightAt(PORTAL.x, PORTAL.z) + 5.75, [hx, hz] = local(PORCH, 0, 0.7), [gx, gz] = local(PORCH, 0, -2.4), arena = local(PORCH, 0, PORCH.mouth);
   const st = await Stage.open(ctx, {
     id: 'village', half: HALF, surfaces: ['roche', 'neige', 'paves', 'dalles', 'moellons', 'bois', 'rondins', 'fer', 'crepi', 'tavaillons'],
-    roof: new THREE.Vector4(1e4, 1e4, -1e4, -1e4), roofTop: 0, states: [DAY, GOLDEN], mountains: new Mountains(17, 1.05), solids: solids(now.stall), spawn, yaw: 0,
-    flames: [{ x: HEARTH.x, y: 0.55, z: HEARTH.z, size: 1.9 }, { x: fx, y: 0.98, z: fz, size: 0.6 }, { x: PORTAL.x - 3.1, y: py, z: PORTAL.z, size: 0.7 }, { x: PORTAL.x + 3.1, y: py, z: PORTAL.z, size: 0.7 }],
+    roof: new THREE.Vector4(1e4, 1e4, -1e4, -1e4), roofTop: 0, states: [DAY, GOLDEN], mountains: new Mountains(17, 1.05), solids: solids(now.stall, obstacles(deeds)), spawn, yaw: 0,
+    flames: [...(beacon ? [{ x: RIDGE.x, y: RIDGE.y + 1.55, z: RIDGE.z, size: 1.9 }] : []), { x: HEARTH.x, y: 0.55, z: HEARTH.z, size: 1.9 }, { x: fx, y: 0.98, z: fz, size: 0.6 }, { x: PORTAL.x - 3.1, y: py, z: PORTAL.z, size: 0.7 }, { x: PORTAL.x + 3.1, y: py, z: PORTAL.z, size: 0.7 }],
     smokes: [...HOUSES.map((h, i) => { const [x, y, z] = chimney(h, i); return { x, y, z, size: 0.75, rise: 7.5 }; }).filter((_s, i) => HOUSES[i].smoke && now.lit(i)), { x: fx, y: 7.2, z: fz, size: 0.95, rise: 9 }, { x: HEARTH.x, y: 3.2, z: HEARTH.z, size: 0.6, rise: 6 }],
     hearths: [{ x: HEARTH.x, y: 1.9, z: HEARTH.z, power: 26, reach: 13 }, { x: fx, y: 1.9, z: fz, power: 15, reach: 9 }, { x: PORTAL.x - 3.1, y: py + 0.5, z: PORTAL.z + 1, power: 7, reach: 8 }, { x: PORTAL.x + 3.1, y: py + 0.5, z: PORTAL.z + 1, power: 7, reach: 8 }, { x: gx, y: 0.5, z: gz, power: 16, reach: 6, color: 0xff7a2a }, { x: hx, y: 2, z: hz, power: 5, reach: 6 }],
     glow: [{ x: HEARTH.x, z: HEARTH.z, radius: 9, power: 0.22 }, { x: fx, z: fz, radius: 6, power: 0.35 }, { x: hx, z: hz, radius: 4, power: 0.2 }],
@@ -61,6 +62,7 @@ export async function createVillage(ctx: Ctx): Promise<Level> {
   st.props.put('p_ratelier', [{ x: RACK.x, y: heightAt(RACK.x, RACK.z), z: RACK.z, ry: RACK.ry }]); st.props.put('p_banniere', PORCH_BANNERS.map(([x, z]) => ({ x, y: heightAt(x, z), z, ry: PORCH.ry })));
   st.props.put('p_charrette', [{ x: WAGON.x, y: 0, z: WAGON.z, ry: WAGON.ry }]); st.props.put('p_coffre', [{ x: CHEST.x, y: 0, z: CHEST.z, ry: CHEST.ry }]);
   st.props.put('p_tonneau', BARRELS.map(([x, z]) => ({ x, y: heightAt(x, z), z, ry: x * 3 })));
+  for (const { deed } of deeds) st.props.put(deed.works[0]!.prop, deed.works.map((w) => ({ x: w.x, y: groundOf(w), z: w.z, ry: w.ry, scale: w.scale })));
   if (now.stall) st.props.put('p_etal', [{ x: STALL.x, y: heightAt(STALL.x, STALL.z), z: STALL.z, ry: STALL.ry }]);
   const folk = new Villagers(ctx); st.group.add(folk.group); st.ticks.push((dt) => folk.update(dt));
   // Billes de Tobin : petites, mais elles accrochent la lumière.
@@ -74,9 +76,10 @@ export async function createVillage(ctx: Ctx): Promise<Level> {
   const spots = [
     spot('puits', 'Boire au puits', [WELL.x, WELL.z], 2.5), spot('foyer', 'Se réchauffer et nourrir le feu', [HEARTH.x, HEARTH.z], 3.35), spot('enclume', 'Affûter son arme à l’enclume', [ax, az], 1.5), spot('mannequin', 'Ouvrir l’espace d’équipement', [MANNEQUIN.x, MANNEQUIN.z], MANNEQUIN.reach), spot('tableau', 'Lire les avis du tableau', local(BOARD, -0.7, 0.6), 1.7),
     ...BENCHES.map((b, i): Interactable => { const [x, z] = local({ x: b[0], z: b[1], ry: benchTurn(b[0], b[1]) }, 0, 0.64); return { ...spot(`banc:${i}`, 'S’asseoir', b, 1.15), seat: { at: new THREE.Vector3(x, heightAt(x, z), z), yaw: benchTurn(b[0], b[1]) + Math.PI } }; }), ...HOUSES.map((_h, i) => spot(`porte:${i}`, 'Frapper à la porte', doorstep(i), 1.5)), ...marbles, ...(now.stall ? [spot('etal', 'Regarder l’étal', local(STALL, 0, 0.7), STALL.reach)] : []),
+    ...deeds.flatMap(({ id, deed }) => (deed.look ? [spot(`oeuvre:${id}` as DeedSpot, deed.look.label, [deed.look.x, deed.look.z], deed.look.radius)] : [])),
   ];
   const level = st.finish({}, [...folk.interactables, ...spots, spot('arene', 'Descendre à la Fosse aux étincelles', arena, PORCH.reach), { id: 'portail', label: 'Monter vers la terrasse des Soufflets', position: new THREE.Vector3(PORTAL.x, heightAt(0, PORTAL.z + 1.4), PORTAL.z + 1.4), radius: 3 }], ['lampe', 'fenetre', 'braise', 'glace']);
   const base = level.dispose; level.dispose = () => { folk.dispose(); base(); };
-  level.stale = () => (ctx.won?.() ?? 5) !== won;
+  level.stale = () => (ctx.won?.() ?? 5) !== won || JSON.stringify(ctx.chosen?.() ?? {}) !== told;
   return level;
 }

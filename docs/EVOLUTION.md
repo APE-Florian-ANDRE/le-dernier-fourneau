@@ -22,7 +22,7 @@ Le jeu a un combat validé, un village, une arène et une version Mac et Windows
 | Village | 4 personnages, quêtes, coffres, équipement | Un village qui change avec les victoires |
 | Arène | 6 champions, Coupe à quatre combats, entraînement, duel par code, serveur hébergé | Classement |
 | Accès | Couleurs contrastées, sang, secousses, balancement, manette, touches au choix, anglais | Relecture de l’anglais |
-| Technique | 719 tests, bancs de mesure, applications, essai automatique | Signature, mises à jour |
+| Technique | 726 tests, bancs de mesure, applications, essai automatique | Signature, mises à jour |
 
 ## Ce qui ne change pas
 
@@ -69,7 +69,7 @@ Après Vorgar, la cloche sonne encore, plus bas. On descend dans les galeries de
 | Chantier | Taille | Ce que ça change |
 |---|---|---|
 | Village qui se reconstruit : toits, étals, habitants de retour | M | **Fait** pour le décor : chaque nuit tenue rend quelque chose (feux et volets, toits, étal, fanions, lanternes). De nouveaux habitants visibles restent à modeler |
-| Choix de quête avec une conséquence visible | M | Donne du poids aux personnages |
+| Choix de quête avec une conséquence visible | M | **Fait** : un choix par personnage, sans gain chiffré, dont le village garde la trace. À voir avec des joueurs : hésitent-ils, et remarquent-ils le résultat ? |
 | Arbre de maîtrise par héros, 6 à 8 nœuds qui changent un geste | M | Deux Brenna ne se jouent plus pareil |
 | Quatrième héros : **Ilse Morvane**, lance et chaîne, qui attire et tient à distance | G | Un style absent aujourd'hui |
 

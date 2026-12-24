@@ -1,10 +1,11 @@
 import { stream } from '../core/math';
 import { NEUTRAL } from '../core/mods';
-import type { Card, ChestLoot, Ctx, DailyPlan, DailyView, Foe, GearSetId, GearState, HeroId, HeroStats, Look, NightMods, NightReport, OathId, OathView, Profile, Progress, QuestView, RunState, ShopItem, VillageEvent } from '../core/types';
+import type { NpcId, Card, ChestLoot, Ctx, DailyPlan, DailyView, Foe, GearSetId, GearState, HeroId, HeroStats, Look, NightMods, NightReport, OathId, OathView, Profile, Progress, QuestView, RunState, ShopItem, VillageEvent } from '../core/types';
 import type { Arsenal } from './arsenal';
 import { BANISHES, ELITE_GOLD, GOLD_BY_KIND, HERO_BASE, NIGHT_COUNT, REROLLS, nightBonus, xpToNext } from './balance';
 import { computeMods, isOath, nightShards, oathRank, oathViews, VIGIL, VIGIL_PAYS, vigilGold, vigilShards } from './challenge';
 import { DAILY, dailyEnd, dailyView } from './daily';
+import { CHOICES, isChoice, type ChoiceId } from './choices';
 import { FeatWatch, FEATS } from './feats';
 import { pen } from './foebook';
 import { ownsLook } from './looks';
@@ -58,6 +59,10 @@ export interface GameProgress extends Progress {
   knock(i: number): { name: string; line: string; gold: number };
   /** Ce qui attend la prochaine nuit, en clair. */
   ready(): string[];
+  /** Quête rendue dont la question attend encore sa réponse. */
+  asking(npc: NpcId): ChoiceId | null;
+  /** Répond une fois pour toutes ; false si la question n'est pas posée. */
+  choose(id: ChoiceId, answer: 0 | 1): boolean;
   resetProfile(): void;
   /** Armes automatiques de la nuit, construites par elle une fois ses modèles chargés ; null les rend. */
   arm(a: Arsenal | null): void;
@@ -535,7 +540,10 @@ export class ProgressImpl implements GameProgress {
   }
 
   /* ---------- quêtes : elles se prennent et se rendent de vive voix, jamais en pleine nuit ---------- */
-  quests(): QuestView[] { return this.book.views(); }
+  quests(): QuestView[] {
+    const { chosen } = this.village;
+    return this.book.views().map((q) => { const a = isChoice(q.id) ? chosen[q.id] : undefined; return isChoice(q.id) && a !== undefined && q.state === 'faite' ? { ...q, chosen: CHOICES[q.id].answers[a].say } : q; });
+  }
   aim(id: string | null): void { if (this.inRun) return; this.profile.aim = FEATS.some((f) => f.id === id && !this.profile.feats[f.id]) ? id : null; this.save(); }
   acceptQuest(id: string): boolean {
     if (this.inRun || !this.book.accept(id)) return false;
@@ -550,6 +558,17 @@ export class ProgressImpl implements GameProgress {
     if (g) this.receive(g);
     this.recompute(); this.save();
     return c.thanks;
+  }
+
+  asking(npc: NpcId): ChoiceId | null {
+    const { chosen } = this.village;
+    for (const { id, npc: who, state } of this.quests()) if (who === npc && state === 'faite' && isChoice(id) && chosen[id] === undefined) return id;
+    return null;
+  }
+  choose(id: ChoiceId, answer: 0 | 1): boolean {
+    if (this.inRun || this.asking(CHOICES[id].npc) !== id) return false;
+    this.village.chosen[id] = answer; this.save();
+    return true;
   }
 
   resetProfile(): void {

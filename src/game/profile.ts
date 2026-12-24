@@ -1,4 +1,5 @@
 /** Sauvegarde `fourneau.v1` : chaque champ est vérifié, une donnée abîmée retombe sur sa valeur par défaut. */
+import { CHOICE_IDS, type Chosen } from './choices';
 import { emptyRecord } from './daily';
 import { FEATS } from './feats';
 import { FOE_KINDS, foesOf } from './foebook';
@@ -23,7 +24,8 @@ export interface VillageMemory { event: VillageEventId | null; last: VillageEven
   boons: BoonId[]; contract: ContractId | null;
   /** Billes de Tobin retrouvées. */ marbles: number[]; marblesPaid: boolean;
   /** Issue de la dernière nuit qui a compté : le village en parle. */ news: News | null;
-  /** Dernière étape du relèvement déjà annoncée, en nuits tenues. */ risen: number }
+  /** Dernière étape du relèvement déjà annoncée, en nuits tenues. */ risen: number;
+  /** Réponses données aux personnages. */ chosen: Chosen }
 const NPCS: readonly NpcId[] = ['maud', 'anselin', 'lise', 'tobin'];
 export const USABLE = ['puits', 'foyer', 'enclume', 'cadeau'] as const;
 export interface SaveData { profile: Profile; village: VillageMemory }
@@ -36,7 +38,7 @@ export const defaultProfile = (settings: Settings = defaultSettings()): Profile 
   version: 1, gold: 0, hero: 'brenna', nightsWon: 0, best: {}, upgrades: {}, gear: [], seenGuide: false, settings,
   equipped: {}, gearLevels: {}, shards: 0, oaths: {}, heatBest: {}, bestVigil: 0, daily: emptyRecord(), foes: {}, feats: {}, aim: null, arena: { beaten: [], won: 0, lost: 0, cups: 0 }, looks: {}, quests: {},
 });
-export const defaultVillage = (): VillageMemory => ({ event: null, last: null, discount: false, blessed: false, freeChests: 0, turn: 0, used: [], boons: [], contract: null, marbles: [], marblesPaid: false, news: null, risen: 0 });
+export const defaultVillage = (): VillageMemory => ({ event: null, last: null, discount: false, blessed: false, freeChests: 0, turn: 0, used: [], boons: [], contract: null, marbles: [], marblesPaid: false, news: null, risen: 0, chosen: {} });
 
 type Raw = Record<string, unknown>;
 const isObj = (v: unknown): v is Raw => typeof v === 'object' && v !== null && !Array.isArray(v);
@@ -142,6 +144,7 @@ export function cleanSave(v: unknown): SaveData {
     village.marblesPaid = bool(m.marblesPaid, false);
     village.news = oneOf<News | null>(m.news, NEWS_IDS, null);
     village.risen = int(m.risen, profile.nightsWon, 0, profile.nightsWon);
+    if (isObj(m.chosen)) for (const id of CHOICE_IDS) { const a = m.chosen[id]; if (a === 0 || a === 1) village.chosen[id] = a; }
   }
   return { profile, village };
 }

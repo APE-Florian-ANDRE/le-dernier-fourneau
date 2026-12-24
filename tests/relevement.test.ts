@@ -45,7 +45,7 @@ describe('relèvement', () => {
       const goals: (readonly [number, number])[] = [local(STALL, 0, 1.3), local(PORCH, 0, PORCH.mouth + 0.6), [PORTAL.x, PORTAL.z + 2.2], ...HOUSES.map((h, i) => { const [x, z] = doorstep(i); return [x + Math.sin(h.ry) * 0.8, z + Math.cos(h.ry) * 0.8] as const; })];
       for (const [x, z] of goals) {
         const at = spawn.clone().setY(0), to = new THREE.Vector3(x, 0, z); let n = 0;
-        while (Math.hypot(at.x - x, at.z - z) > 0.9 && n++ < 1200) { nav.steer(at, to, dir); at.addScaledVector(dir, 0.08); s.push(at, 0.36); }
+        while (Math.hypot(at.x - x, at.z - z) > 0.9 && n++ < 1200) { nav.tick(); nav.steer(at, to, dir); at.addScaledVector(dir, 0.08); s.push(at, 0.36); }
         expect(n, `${stall} ${x.toFixed(1)},${z.toFixed(1)}`).toBeLessThan(1200);
       }
     }

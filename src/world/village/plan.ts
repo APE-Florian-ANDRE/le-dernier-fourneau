@@ -65,7 +65,7 @@ export function snowAt(x: number, z: number): number {
 export const surfaceAt = (x: number, z: number): Surface => (snowAt(x, z) > 0.5 ? 'snow' : 'stone');
 
 /** `stall` : l'étal est monté (troisième nuit tenue). */
-export function solids(stall = true): Solids {
+export function solids(stall = true, works: readonly { x: number; z: number; r: number }[] = []): Solids {
   const s = new Solids(HALF), n = 28;
   // Ceinture : talus, clôtures et sapins, sans trou
   for (let i = 0; i < n; i++) { const a = ((i + 0.5) / n) * Math.PI * 2; s.box(Math.sin(a) * (RING + 1.2), Math.cos(a) * (RING + 1.2), 2 * (RING + 1.2) * Math.tan(Math.PI / n) + 1, 2.4, a, 1.6); }
@@ -75,6 +75,7 @@ export function solids(stall = true): Solids {
   const [ax, az] = local(SMITHY, 0.9, 1.7); s.circle(ax, az, 0.5, 0.95);
   s.circle(MANNEQUIN.x, MANNEQUIN.z, 0.34, 1.85); s.box(RACK.x, RACK.z, 1.5, 0.66, RACK.ry, 1.7);
   { const [x, z] = local(PORCH, 0, -PORCH.depth / 2 + 0.05); s.box(x, z, PORCH.w, PORCH.depth, PORCH.ry, PORCH.h + 0.8); for (const [bx, bz] of PORCH_BANNERS) s.circle(bx, bz, 0.3, 3.4); }
+  for (const w of works) s.circle(w.x, w.z, w.r, 2);
   if (stall) s.box(STALL.x, STALL.z, 2.7, 1.25, STALL.ry, 2.3);
   s.circle(HEARTH.x, HEARTH.z, 2.35, 1.2); s.circle(WELL.x, WELL.z, 1.25, 2.4);
   s.box(WAGON.x, WAGON.z, 1.9, 3, WAGON.ry, 1.6); s.box(CHEST.x, CHEST.z, 1.2, 0.8, CHEST.ry, 0.8); s.box(BOARD.x, BOARD.z, 2.4, 0.4, BOARD.ry, 2.6);

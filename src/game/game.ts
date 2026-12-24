@@ -76,7 +76,7 @@ export class Game implements GameHost {
       level: () => this.places.current(), player: () => this.player, foes: () => this.mode?.foes ?? NOBODY,
       stats: () => this.mode?.stats?.() ?? this.progress.stats(),
       rng: () => this.random(),
-      mods: () => this.progress.mods(), won: () => this.progress.profile.nightsWon,
+      mods: () => this.progress.mods(), won: () => this.progress.profile.nightsWon, chosen: () => this.progress.village.chosen,
     };
     this.ctx = ctx;
     // La progression d'abord : elle recopie les réglages sauvegardés dans ctx.settings.

@@ -228,3 +228,16 @@ Le village dépend des nuits tenues (`src/world/village/revival.ts`). C'est du d
 | 5 | Lanternes, et du feu dans la maison vide |
 
 L'ordre des feux suit ce que disent les voix derrière les portes (`errands.ts`). Chaque étape est annoncée une fois au retour. Une partie effacée ou reprise reconstruit le village (`Level.stale`).
+
+## Choix de quête
+
+Une fois la quête rendue, le personnage demande de trancher (`src/game/choices.ts`). Aucune réponse ne rapporte rien : le village en garde la trace au retour suivant (`src/world/village/deeds.ts`), et le journal la rappelle.
+
+| Quête | Première réponse | Seconde réponse |
+|---|---|---|
+| Maud, « L’enclume de ma mère » | L’enclume reprend le travail dans la forge | Elle est sur la place, et chacun peut la frapper |
+| Anselin, « Les masques sans nom » | Les masques pendent près du portail | Un cairn et sa lampe, sous les sapins |
+| Lise, « Le poste de la corniche » | Un feu de guet brûle sur la roche, au-dessus du portail | Quatre lanternes bordent le chemin |
+| Tobin, « Le ruban bleu » | Le ruban flotte en haut du mât | Le wagonnet de son père attend près du feu |
+
+« Je veux y réfléchir » laisse la question ouverte. Une partie qui avait déjà rendu ces quêtes la retrouve chez le personnage. La réponse donnée est définitive.

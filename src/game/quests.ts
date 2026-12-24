@@ -108,6 +108,8 @@ export const questGear = (id: string): Gear | undefined => {
   return undefined;
 };
 
+export const questTitle = (id: string): string => QUEST_NPCS.flatMap((n) => QUESTS[n]).find((q) => q.id === id)?.title ?? '';
+
 type Mark = { step: number; count: number; accepted: boolean };
 const whole = (v: unknown, max: number): number => (typeof v === 'number' && Number.isFinite(v) ? Math.min(max, Math.max(0, Math.floor(v))) : 0);
 

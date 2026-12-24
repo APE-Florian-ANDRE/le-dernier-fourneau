@@ -118,6 +118,7 @@ export function worldCues(k: Kit): { update(dt: number): void; dispose(): void }
       case 'marble': flat('grelot', 0.8, 0, 1.4); break;
       case 'board': flat('bois', 0.6, 0, 1.4); break;
       case 'sit': flat('bois', 0.35, 0.15, 0.6); break;
+      case 'ring': flat('marteau_enclume', 0.9, 0.16, 1.2); flat('grelot', 0.45, 0.18, 0.5); break;
       case 'gift': flat('or', 0.8, 0.9); break;
     }
   }));

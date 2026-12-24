@@ -117,4 +117,6 @@ export const liseTopics = (won: number): Topic[] => {
 /* ---------- quêtes ---------- */
 /** Ce qu'on dit pour aborder une quête : la proposer, la rappeler, la rendre. On vouvoie les adultes, on tutoie Tobin. */
 export const questAsk = (npc: NpcId, title: string, state: 'offerte' | 'active' | 'prete'): string => (state === 'prete' ? `C’est fait : « ${title} »` : state === 'active' ? `Et « ${title} » ?` : npc === 'tobin' ? 'Tu voulais me demander quelque chose ?' : 'Vous vouliez me demander quelque chose ?');
+/** Rouvre une question laissée en suspens. */
+export const askAgain = (title: string): string => `J’ai réfléchi : « ${title} »`;
 export const QUEST_YES: Readonly<Record<NpcId, string>> = { maud: 'Je m’en charge', anselin: 'J’y veillerai', lise: 'Comptez sur moi', tobin: 'Promis' };
