@@ -5,7 +5,7 @@ import { boxGeo, cylGeo, Kit, place } from './kit';
 import type { Materials } from './materials';
 
 /** Les prises au sol ont leur propre instanciation (game/pickups.ts). */
-export type PropId = Exclude<Extract<ModelId, `p_${string}`>, 'p_scorie' | 'p_miche'>;
+export type PropId = Exclude<Extract<ModelId, `p_${string}`>, 'p_scorie' | 'p_miche' | 'p_terrier'>;
 export interface PropAt { x: number; y: number; z: number; ry?: number; scale?: number }
 /** Taille visée : [axe mesuré, mètres]. Le modèle garde ses proportions. */
 const FIT: Record<PropId, ['x' | 'y' | 'z', number]> = { p_enclume: ['y', 0.95], p_coffre: ['x', 1.1], p_brasero: ['y', 1.15], p_soufflet: ['y', 1.25], p_tonneau: ['y', 1.0], p_charrette: ['y', 1.5], p_etal: ['y', 2.58], p_aieule: ['y', 0.925], p_memorial: ['y', 2.082], p_cairn: ['y', 1.041], p_lanterne: ['y', 2.268], p_ruban: ['y', 1.412], p_wagonnet: ['y', 0.94], p_mannequin: ['y', 1.85], p_gradin: ['y', 2.184], p_banniere: ['y', 3.416], p_gong: ['y', 2.531], p_ratelier: ['y', 1.673] };

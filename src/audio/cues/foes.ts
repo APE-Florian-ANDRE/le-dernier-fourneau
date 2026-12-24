@@ -44,6 +44,12 @@ export function foeCues(k: Kit): { update(dt: number): void; dispose(): void } {
     else if (what === 'attack') cry(foe, beast ? 'rugissement' : 'sourd_attaque', 1, foe.kind === 'sonneur' ? 3 : 2);
     else cry(foe, beast ? 'bete_plainte' : 'sourd_douleur', 0.9, 2, 0.12);
   }));
+  // Le sol cède sous la bête de sape : éboulis d'abord, terre molle ensuite.
+  off.push(bus.on('foe:spawn', ({ foe }) => {
+    if (foe.kind !== 'fouisseur') return;
+    voices.play('chute_gravats', { at: foe.position, prio: 2, gain: 1.1, rate: 0.8, gap: 0.12, max: 3, send: 0.5 });
+    voices.play('mou', { at: foe.position, delay: 0.16, prio: 2, rate: 0.7, gap: 0.12, max: 3 });
+  }));
   off.push(bus.on('foe:spawn', ({ foe }) => { if (voices.chance(0.4)) later.add(voices.range(0.2, 1.1), foe.id, () => { if (foe.alive) cry(foe, foe.kind === 'fouisseur' ? 'flaire' : 'sourd_alerte', 1.1, 2, 0.6); }); }));
 
   off.push(bus.on('foe:windup', ({ foe, kind, time }) => {

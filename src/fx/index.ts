@@ -4,6 +4,7 @@ import type { GameEvents } from '../core/events';
 import type { Ctx, Foe, Fx } from '../core/types';
 import { clamp } from '../core/math';
 import { Blood } from './blood';
+import { Burrows } from './burrows';
 import { Fires } from './fire';
 import { Impacts } from './impacts';
 import { FxKit } from './kit';
@@ -14,7 +15,7 @@ import { WeaponFx } from './weapon';
 /** Variante d'une pièce unique, posée par l'arsenal à côté du contrat. */
 
 export function createFx(ctx: Ctx): Fx & { dispose(): void } {
-  const kit = new FxKit(ctx), blood = new Blood(kit), impacts = new Impacts(kit), fires = new Fires(kit);
+  const kit = new FxKit(ctx), blood = new Blood(kit), impacts = new Impacts(kit), fires = new Fires(kit), burrows = new Burrows(kit);
   const weapon = new WeaponFx(kit, blood), edges = new ScreenEdges(kit);
   const tele = new Telegraphs(kit, (e) => impacts.landed(e));
   const { bus } = ctx;
@@ -86,7 +87,7 @@ export function createFx(ctx: Ctx): Fx & { dispose(): void } {
     bus.on('player:dodge', () => impacts.dodge()),
     bus.on('player:skill', (e) => impacts.skill(e)),
     bus.on('world:clang', (e) => impacts.clang(e)),
-    bus.on('foe:spawn', (e) => impacts.puff(e.foe.position, kit.surface(e.foe.position.x, e.foe.position.z), 5, 1)),
+    bus.on('foe:spawn', (e) => e.foe.kind === 'fouisseur' ? burrows.open(e.foe) : impacts.puff(e.foe.position, kit.surface(e.foe.position.x, e.foe.position.z), 5, 1)),
     bus.on('telegraph', (e) => {
       tele.open(e);
       if (fallen && e.ownerId === fallen.id && e.shape === 'circle') { armed.push(e); fires.fuse(fallen, e.time); fallen = null; }
@@ -119,14 +120,14 @@ export function createFx(ctx: Ctx): Fx & { dispose(): void } {
         over.copy(chief.position); over.y += chief.height * 0.72;
         fires.burn(over, chief.radius * 0.8, 0.7);
       }
-      tele.update(); impacts.update(dt); fires.update(dt); blood.update(dt); weapon.update(dt); edges.update(dt);
+      tele.update(); impacts.update(dt); fires.update(dt); burrows.update(dt); blood.update(dt); weapon.update(dt); edges.update(dt);
       kit.end();
     },
-    dress() { weapon.dress(); },
-    clear() { chief = fallen = null; armed.length = 0; kit.clear(); tele.clear(); impacts.clear(); fires.clear(); blood.clear(); weapon.clear(); edges.clear(); },
+    dress() { weapon.dress(); burrows.dress(); },
+    clear() { chief = fallen = null; armed.length = 0; kit.clear(); tele.clear(); impacts.clear(); fires.clear(); burrows.clear(); blood.clear(); weapon.clear(); edges.clear(); },
     dispose() {
       for (const f of off) f();
-      kit.dispose(); tele.dispose(); weapon.dispose(); edges.dispose();
+      burrows.clear(); kit.dispose(); tele.dispose(); weapon.dispose(); edges.dispose();
     },
   };
 }

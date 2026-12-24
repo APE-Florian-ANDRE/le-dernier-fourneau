@@ -15,7 +15,7 @@ export const MODELS: Readonly<Record<LevelId, readonly ModelId[]>> = {
     'p_aieule', 'p_memorial', 'p_cairn', 'p_lanterne', 'p_ruban', 'p_wagonnet'],
   forge: [
     'f_rodeur', 'f_piocheur', 'f_arbaletrier', 'f_fouisseur', 'f_enclume', 'f_sonneur', 'e_plaque', 'e_fers', 'e_hotte', 'e_fanion',
-    'w_javelot', 'p_enclume', 'p_brasero', 'p_soufflet', 'p_tonneau', 'p_charrette', SLAG_MODEL, LOAF_MODEL,
+    'w_javelot', 'p_enclume', 'p_brasero', 'p_soufflet', 'p_tonneau', 'p_charrette', SLAG_MODEL, LOAF_MODEL, 'p_terrier',
   ],
   arene: ['d_brenna', 'd_oric', 'd_sifa', 'd_ilse', 'p_gradin', 'p_banniere', 'p_gong', 'p_brasero', 'n_maud', 'n_anselin', 'n_lise', 'n_tobin'],
 };

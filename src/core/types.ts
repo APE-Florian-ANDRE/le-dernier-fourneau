@@ -36,6 +36,8 @@ export type ModelId =
   | 'p_mannequin' | 'p_enclume' | 'p_coffre' | 'p_brasero' | 'p_soufflet' | 'p_tonneau' | 'p_charrette' | 'p_ratelier' | 'p_etal'
   /** Ouvrages laissés au village par les réponses du héros. */
   | 'p_aieule' | 'p_memorial' | 'p_cairn' | 'p_lanterne' | 'p_ruban' | 'p_wagonnet'
+  /** Terrier que le Fouisseur ouvre en sortant du sol. */
+  | 'p_terrier'
   /** Prises au sol : éclat de scorie et miche. */
   | 'p_scorie' | 'p_miche';
 /** Clips fps_arms (os d'attache : 'weapon_r', 'shield_l'). */

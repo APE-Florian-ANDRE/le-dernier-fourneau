@@ -23,6 +23,9 @@ export const M = {
   spark: make(MODE.streak, TILE.glow, 0.02, 0.009, 1.3, 7.5, 0.55, 0.026, 1, [9, 5, 1.8], 1),
   flash: make(MODE.sprite, TILE.flash, 0.4, 0.75, 1, 0, 0.1, 0, 1, [6, 4.6, 3], 0.9),
   chip: make(MODE.sprite, TILE.chip, 0.035, 0.03, 0.4, 9.8, 0.8, 11, 0, [0.3, 0.28, 0.26], 1),
+  /** Terre remuée : mottes lourdes, et poussière brune qui retombe vite. */
+  clod: make(MODE.sprite, TILE.chip, 0.095, 0.085, 0.35, 9.8, 0.95, 8, 0, [0.075, 0.052, 0.036], 1),
+  earth: make(MODE.sprite, TILE.puffA, 0.38, 1.3, 2.2, 0.5, 1.2, 0.5, 0, [0.25, 0.19, 0.14], 0.62),
   splinter: make(MODE.sprite, TILE.chip, 0.05, 0.045, 0.7, 9.8, 0.8, 13, 0, [0.34, 0.2, 0.1], 1),
   dust: make(MODE.sprite, TILE.puffA, 0.22, 1.05, 2.6, -0.12, 1.25, 0.4, 0, [0.42, 0.37, 0.32], 0.3),
   snow: make(MODE.sprite, TILE.puffB, 0.16, 0.75, 2.6, 1.1, 0.85, 0.5, 0, [0.85, 0.9, 0.97], 0.46),
