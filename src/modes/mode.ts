@@ -5,6 +5,7 @@ import type { PointerLock } from '../game/pointer';
 import type { GameProgress } from '../game/progress';
 import type { Band } from '../game/band';
 import type { Timers } from '../game/timers';
+import type { PhotoCam } from '../game/photo';
 import type { TimeWarp } from '../game/timewarp';
 import type { Trek } from '../game/trek';
 
@@ -62,7 +63,7 @@ export interface GameMode<O = void> {
 
 export interface GameHost {
   readonly ctx: Ctx; readonly progress: GameProgress; readonly ui: GameUi;
-  readonly lock: PointerLock; readonly overlay: Overlay; readonly timers: Timers; readonly warp: TimeWarp;
+  readonly lock: PointerLock; readonly overlay: Overlay; readonly timers: Timers; readonly warp: TimeWarp; /** Caméra libre : mode photo, film d'un duel. */ readonly photo: PhotoCam;
   phase: Phase;
   /** Un changement de lieu est en cours. */
   readonly busy: boolean;

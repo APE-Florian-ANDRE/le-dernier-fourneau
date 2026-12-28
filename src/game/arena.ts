@@ -91,7 +91,7 @@ export class ArenaDesk {
   /** Messages arrivés pendant que la Fosse se charge. */ private early: ToClient[] = []; private ear: ((m: ToClient) => void) | null = null;
   constructor(private readonly h: DeskHooks) {}
 
-  readonly actions: GameActions['arena'] = {
+  readonly actions: Omit<GameActions['arena'], 'replay'> = {
     rivals: () => rivalViews(this.h.profile()),
     state: () => ({ net: this.link?.state ?? (this.opening ? 'connexion' : 'ferme'), code: this.code, ping: this.link?.ping ?? 0, mode: this.mode }),
     last: () => this.report,

@@ -35,6 +35,7 @@ export interface GameEvents {
   'hero:gesture': { what: HeroGesture };
   /* contact */
   'foe:hit': { foe: Foe; amount: number; point: THREE.Vector3; push: THREE.Vector3; dir: Dir; kind: AttackKind; crit: boolean; killed: boolean; source: 'hero' | 'arsenal' };
+  /** Un coup revu dans le film d'un duel : le son et le sang, rien de plus. */ 'replay:hit': GameEvents['foe:hit'];
   'foe:death': { foe: Foe; point: THREE.Vector3 };
   'foe:spawn': { foe: Foe };
   'foe:windup': { foe: Foe; kind: AttackKind; dir: Dir; time: number };

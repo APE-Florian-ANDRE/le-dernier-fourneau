@@ -50,6 +50,7 @@ export function createFx(ctx: Ctx): Fx & { dispose(): void } {
       if (e.foe.kind === 'enclume' || e.foe.kind === 'sonneur') impacts.sparks(e.point, -kit.forward.x, 0.4, -kit.forward.z, 9, 3.6);
       if (ctx.stats().flaming) fires.burn(e.point, 0.25, 0.4);
     }),
+    bus.on('replay:hit', (e) => { blood.hit(e); if (kit.gore === 0) impacts.puff(e.point, 'dirt', 4, 0.8); }),
     bus.on('foe:death', (e) => { blood.death(e); if (e.foe.elite === 'ardent') fallen = e.foe; }),
     bus.on('boss:phase', (e) => {
       chief = e.foe; chiefPhase = e.phase;

@@ -355,6 +355,25 @@ describe('le mode, de l’entrée au bilan', () => {
     act().arena.rematch(); expect(game.phase).toBe('duel'); expect(h.screen).toBe('play'); win(); win(); until(() => game.phase === 'report'); expect(game.progress.profile.gold).toBe(gold + 60); expect((h.data as DuelReport).reward).toBeUndefined();
     act().arena.leave(); await flush(); expect(game.phase).toBe('village'); expect(game.ctx.stats().maxHp).toBe(HERO_BASE.brenna.maxHp); expect(act().arena.state()).toMatchObject({ net: 'ferme', mode: null });
   });
+  it('le duel se revoit depuis son bilan : manches, coups, allures, places, et la caméra est rendue', async () => {
+    await start('come'); until(fightOn); const got: string[] = []; game.ctx.bus.on('player:hurt', (e) => got.push(e.result));
+    until(() => got.includes('hit'), 40); lose(); lose(); until(() => game.phase === 'report'); expect(h.data).toMatchObject({ film: true });
+    const { replay } = act().arena, cam = game.ctx.camera, at = cam.position.clone(), turn = cam.rotation.clone(), bodies = (): number => game.ctx.scene.children.filter((o) => o.name === 'duelliste' && o.visible).length, was = bodies();
+    const wounds = vi.fn(), hurts = vi.fn(), { hits } = duel().desk.report!, foeHits = vi.fn(); game.ctx.bus.on('replay:hit', wounds); game.ctx.bus.on('player:hurt', hurts); game.ctx.bus.on('foe:hit', foeHits);
+    replay.open(); expect(h.screen).toBe('replay'); const rounds = replay.rounds(); expect(rounds.map((r) => [r.round, r.won])).toEqual([[1, false], [2, false]]); expect(bodies()).toBe(was + 1); expect(cam.rotation.z).toBe(0);
+    replay.pick(0); run(0.1); expect(replay.state()).toMatchObject({ at: 0, playing: true, pace: 1 });
+    const first = rounds[0]!.blows.find((b) => b.result === 'hit' && !b.mine)!; expect(first.damage).toBeGreaterThan(0); replay.seek(first.t - 0.2); run(0.05); const still = cam.position.clone(); run(0.5); expect(wounds).toHaveBeenCalled(); expect(replay.state().blow).toMatchObject({ mine: false }); expect(replay.state().life[0]).toBeLessThan(1);
+    // Personne ne souffre une seconde fois, et la caméra ne bouge pas seule.
+    expect(hurts).not.toHaveBeenCalled(); expect(foeHits).not.toHaveBeenCalled(); expect(cam.position.equals(still)).toBe(true);
+    replay.play(false); const t = replay.state().t; run(1); expect(replay.state().t).toBe(t); replay.pace(); replay.play(true); run(1); expect(replay.state().t - t).toBeCloseTo(0.5, 1);
+    replay.seat(); expect(cam.position.equals(still)).toBe(false); replay.seek(1e9); run(0.1); expect(replay.state().t).toBeCloseTo(rounds[0]!.span, 3); expect(replay.state().playing).toBe(false); replay.jump(-1); expect(replay.state().t).toBeLessThan(rounds[0]!.span - 1);
+    // De coup en coup, aucun n'est sauté, même deux coups rapprochés.
+    replay.seek(0); run(0.02); const seen: number[] = []; for (let i = 0; i < rounds[0]!.blows.length; i++) { replay.jump(1); run(0.02); seen.push(replay.state().t); } const lead = rounds[0]!.blows.map((b) => Math.max(0, b.t - 0.9)); expect(seen.every((x, i) => Math.abs(x - lead[i]!) < 0.05)).toBe(true);
+    replay.close(); expect(h.screen).toBe('duel'); expect(bodies()).toBe(was); expect(cam.position.equals(at)).toBe(true); expect(cam.rotation.equals(turn)).toBe(true); expect(duel().desk.report!.hits).toBe(hits);
+    // La revanche ferme le film et l'efface ; en rentrant au village, il ne reste rien.
+    replay.open(); act().arena.rematch(); expect(h.screen).toBe('play'); expect(duel().replay.on).toBe(false); expect(cam.position.equals(at)).toBe(true); until(fightOn); expect(replay.rounds()).toHaveLength(1);
+    act().arena.leave(); await flush(); replay.open(); expect(replay.rounds()).toEqual([]); expect(replay.state().span).toBe(0); expect(h.screen).not.toBe('replay');
+  });
   it('la défaite et l’abandon comptent, l’entraînement jamais', async () => {
     await start('perrine'); lose(); lose(); until(() => game.phase === 'report'); expect(h.data).toMatchObject({ won: false, score: [0, 2] }); expect(game.progress.profile.arena).toMatchObject({ lost: 1, won: 0, beaten: [] });
     act().arena.leave(); await flush(); await start('perrine'); until(fightOn); act().toVillage(); await flush(); expect(game.phase).toBe('village'); expect(game.progress.profile.arena.lost).toBe(2);

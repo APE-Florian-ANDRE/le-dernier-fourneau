@@ -3,7 +3,7 @@
 import type { WeatherId } from './weather';
 import type { Keys } from './controls';
 import type * as THREE from 'three';
-import type { DuelReport, DuelMode, NetState, RivalView, CupDoor } from './duel';
+import type { DuelReport, DuelMode, NetState, RivalView, CupDoor, ReplayActions } from './duel';
 import type { EventBus } from './events';
 import type { SkyState } from './sky';
 
@@ -360,7 +360,7 @@ export interface NightNotes { wounds: { kind: FoeKind | null; lost: number }[]; 
 
 export type Screen = 'title' | 'hero' | 'nights' | 'play' | 'pause' | 'cards' | 'report' | 'settings' | 'dialog' | 'shop' | 'chest' | 'anvil' | 'gear' | 'journal' | 'carnet' | 'faits' | 'maitrise'
   /** launch : premier écran, avant le titre. arena : choix nuit ou arène, puis salon. versus : présentation. duel : bilan. offline : connexion perdue. */
-  | 'launch' | 'credits' | 'avis' | 'photo' | 'arena' | 'versus' | 'duel' | 'offline';
+  | 'launch' | 'credits' | 'avis' | 'photo' | 'arena' | 'versus' | 'duel' | 'offline' | 'replay';
 /** Tout ce que l'interface peut demander au jeu. */
 export interface GameActions {
   newGame(): void; chooseHero(h: HeroId): void; startNight(n: number): void; toVillage(): void; toTitle(): void;
@@ -378,8 +378,11 @@ export interface GameActions {
     /** `code` : rejoindre un salon. 'nouveau' : en ouvrir un. null : premier venu. */ online(code: string | 'nouveau' | null): void;
     cancel(): void; rematch(): void; leave(): void; last(): DuelReport | null;
     /** La Coupe : ce qu'en montre le salon, s'y engager, puis prendre une trempe et passer au combat suivant. */ cup(): CupDoor; enterCup(): void; temper(id: string): void;
+    /** Revoir le duel qui vient de finir. */ replay: ReplayActions;
   };
 }
+/** Place choisie pour la caméra libre : où, vers où, et le point dont elle ne s'éloigne pas. */
+export interface CamView { at: THREE.Vector3; yaw: number; pitch: number; around: THREE.Vector3 }
 export interface Ui {
   show(s: Screen, data?: unknown): void; readonly screen: Screen;
   setLoading(k: number | null): void;

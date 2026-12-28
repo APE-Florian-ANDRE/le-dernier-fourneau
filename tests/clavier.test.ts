@@ -84,6 +84,14 @@ describe('capture de la souris', () => {
 });
 
 describe('écrans', () => {
+  it('film d’un duel : barre, flèches, allures et retour, sans jamais tirer la caméra seule', async () => {
+    const { replayScreen } = await import('../src/ui/screens/replay'), blow = { t: 2, mine: false, dir: 'left', kind: 'light', shove: false, result: 'hit', damage: 9, guard: null, push: [0, 1] };
+    const s = { at: 0, t: 2.5, span: 10, playing: true, pace: 0.5, blow, life: [0.5, 1] }, replay = { rounds: () => [{ round: 1, won: false, span: 10, blows: [blow] }, { round: 2, won: true, span: 8, blows: [] }], state: () => s, pick: vi.fn(), play: vi.fn(), pace: vi.fn(), seek: vi.fn(), jump: vi.fn(), seat: vi.fn(), drag: vi.fn(), close: vi.fn(), open: vi.fn() };
+    const v = mount(replayScreen(env({ actions: { arena: { replay, last: () => ({ rival: 'Max' }) } } } as never).env)); expect(text('.rp-say')).toBe('Coup reçu par la gauche. Votre garde était baissée.'); expect(text('.rp-time')).toContain('0 min 02');
+    expect(v.onArrow!('ArrowLeft')).toBe(true); expect(replay.jump).toHaveBeenLastCalledWith(-1); v.onArrow!('ArrowRight'); expect(replay.jump).toHaveBeenLastCalledWith(1); expect(v.onKey!('Space')).toBe(true); expect(replay.play).toHaveBeenLastCalledWith(false);
+    v.onKey!('KeyR'); v.onKey!('KeyV'); expect(replay.pace).toHaveBeenCalled(); expect(replay.seat).toHaveBeenCalled(); expect(v.onKey!('KeyW')).toBe(false); expect(replay.drag).not.toHaveBeenCalled();
+    fire(v.el, 'pointerdown', { button: 0, clientX: 5, clientY: 5, pointerId: 1 }); fire(v.el, 'pointermove', { clientX: 9, clientY: 6 }); expect(replay.drag).toHaveBeenCalledTimes(1); s.at = 1; v.update!(0.1); v.onKey!('Escape'); expect(replay.close).toHaveBeenCalled();
+  });
   it('photo : un seul déclenchement à la fois, glisser tourne la vue, Échap rend la main', async () => {
     const { photoScreen } = await import('../src/ui/screens/photo'); let done: (ok: boolean) => void = () => undefined;
     const photo = { shoot: vi.fn(() => new Promise<boolean>((r) => { done = r; })), arms: vi.fn(), reset: vi.fn(), stop: vi.fn(), drag: vi.fn() }, v = mount(photoScreen(env({ actions: { photo } }).env)), [shoot, hands, reset] = all('.ph-b');

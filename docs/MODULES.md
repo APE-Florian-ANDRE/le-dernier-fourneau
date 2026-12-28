@@ -63,3 +63,7 @@ Ce qui tient aux modèles du lieu se construit dans `prepare()`, qui rend un éc
 2. Ses modèles de décor dans `MODELS` (`game/places.ts`) ; ceux des Sourds d'une arène se déduisent de ses nuits : chargés en y allant, libérés en partant, sauf ceux que le lieu suivant montre aussi. Un oubli s'affiche en volume de remplacement et s'annonce dans la console.
    Une arène de nuit a sa règle : voir `docs/CHEMINS.md`, qui dit aussi où en sont les lots.
 3. Ses niveaux d'ambiance dans `audio/ambience.ts`.
+
+## Revoir un duel
+
+`src/duel/film.ts` garde les poses des deux duellistes trente fois par seconde, et chaque coup avec son issue. `src/duel/replay.ts` les rejoue pendant le bilan avec deux corps neufs ; il se sert de la caméra du mode photo, qui ne bouge que sur demande ou d'un coup quand on saute ailleurs. L'écran est `src/ui/screens/replay.ts`. `replay:hit` ne porte que le son et le sang : ni quête, ni compteur, ni blessure. Le film s'efface à la revanche et en quittant la Fosse.

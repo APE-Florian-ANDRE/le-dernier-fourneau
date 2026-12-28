@@ -1,4 +1,5 @@
 /** Sons des Sourds : voix sous le masque, armes, pas, contacts, mort. */
+import type { GameEvents } from '../../core/events';
 import type { Foe, FoeKind, HeroId, Surface } from '../../core/types';
 import type { SoundName } from '../bank';
 import { playerOrNull, type Kit } from './kit';
@@ -68,7 +69,7 @@ export function foeCues(k: Kit): { update(dt: number): void; dispose(): void } {
   }));
   off.push(bus.on('telegraph:cancel', ({ ownerId }) => later.cancel(ownerId)));
 
-  off.push(bus.on('foe:hit', (e) => {
+  const struck = (e: GameEvents['foe:hit']): void => {
     const { foe, point, kind, source } = e, own = source === 'hero';
     if (!own) {
       if (kind === 'arrow') voices.play('chair_pointe', { at: point, gain: 0.7, gap: 0.05, max: 4 });
@@ -87,8 +88,9 @@ export function foeCues(k: Kit): { update(dt: number): void; dispose(): void } {
     else if (foe.kind !== 'fouisseur' && (foe.kind === 'enclume' || e.dir === 'down' || voices.chance(0.3))) voices.play('fonte', { at: point, gain: foe.kind === 'enclume' ? 1.2 : 0.75, rate: foe.kind === 'enclume' ? 0.7 : 1, prio: 2 });
     if (e.crit) voices.play('acier', { at: point, gain: 0.55, rate: 1.15, prio: 3 });
     if (e.killed) { voices.play('fatal', { at: point, prio: 4, delay: 0.015, gain: 1.1, gap: 0.02 }); mix.duck(0.62, 0.12, 0.4); }
-    else if (heavy) mix.duck(0.72, 0.08, 0.35);
-  }));
+    else if (heavy) mix.duck(0.72, 0.08, 0.35);  };
+  off.push(bus.on('foe:hit', struck), bus.on('replay:hit', (e) => struck({ ...e, source: 'hero' })));
+
 
   off.push(bus.on('foe:death', ({ foe }) => {
     later.cancel(foe.id);

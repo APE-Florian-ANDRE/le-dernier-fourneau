@@ -2,7 +2,7 @@
  * Elle ne penche jamais, ne change pas de focale et ne bouge que si le joueur le demande. */
 import * as THREE from 'three';
 import { canon, controls } from '../core/controls';
-import type { Ctx } from '../core/types';
+import type { CamView, Ctx } from '../core/types';
 
 /** Distances en mètres, vitesses en m/s et en rad/s. `drag` : radians par pixel de souris glissée. */
 export const PHOTO = { reach: 14, above: 7, floor: 0.3, skin: 0.35, speed: 2.4, fast: 2.6, turn: 1.3, drag: 0.0032, tilt: 1.45 } as const;
@@ -15,6 +15,7 @@ export const photoName = (d: Date): string => `dernier-fourneau-${d.getFullYear(
 
 export class PhotoCam {
   on = false;
+  /** Sans place donnée, on part des yeux du héros, et les flèches tournent la vue. */ private home: CamView | null = null;
   private readonly held = new Set<string>();
   private readonly from = { at: new THREE.Vector3(), turn: new THREE.Euler(), fov: 0 };
   /** Bras, arme et voiles tenus par la caméra : ils n'ont rien à faire sur la photo tant qu'on ne les demande pas. */
@@ -27,14 +28,15 @@ export class PhotoCam {
     window.addEventListener('blur', () => this.held.clear());
   }
 
-  start(): void {
+  start(view: CamView | null = null): void {
     if (this.on) return;
     const cam = this.ctx.camera;
     this.on = true; this.held.clear(); this.stick.fill(0);
     this.from.at.copy(cam.position); this.from.turn.copy(cam.rotation); this.from.fov = cam.fov;
     this.hidden = cam.children.filter((o) => o.visible && !(o as THREE.Light).isLight);
-    this.arms(false); this.reset();
+    this.arms(false); this.home = view; this.reset();
   }
+  view(v: CamView): void { if (this.on) { this.home = v; this.reset(); } }
   /** Rend la caméra telle qu'elle était : le combat reprend exactement où il s'est arrêté. */
   stop(): void {
     if (!this.on) return;
@@ -42,7 +44,7 @@ export class PhotoCam {
     this.arms(true); this.hidden = []; this.held.clear(); this.on = false;
     cam.position.copy(this.from.at); cam.rotation.copy(this.from.turn); cam.fov = this.from.fov; cam.updateProjectionMatrix();
   }
-  reset(): void { const cam = this.ctx.camera; cam.position.copy(this.from.at); cam.rotation.set(this.from.turn.x, this.from.turn.y, 0); }
+  reset(): void { const cam = this.ctx.camera, { home } = this; if (home) { cam.position.copy(home.at); cam.rotation.set(home.pitch, home.yaw, 0); return; } cam.position.copy(this.from.at); cam.rotation.set(this.from.turn.x, this.from.turn.y, 0); }
   arms(show: boolean): void { for (const o of this.hidden) o.visible = show; }
   /** Glissé de souris, en pixels : la vue suit la main. */
   drag(x: number, y: number): void { this.turn(-x * PHOTO.drag, -y * PHOTO.drag); }
@@ -55,7 +57,7 @@ export class PhotoCam {
     for (const code of this.held) {
       const c = canon(keys, code), d = DIRS[c]; if (d) { x += d[0]; z += d[2]; } else y += LIFT[code] ?? 0;
       if (c === 'ShiftLeft') fast = true;
-      const t = controls.device === 'manette' ? undefined : TURN[code]; if (t) { yaw += t[0]; pitch += t[1]; }
+      const t = controls.device === 'manette' || this.home ? undefined : TURN[code]; if (t) { yaw += t[0]; pitch += t[1]; }
     }
     if (yaw || pitch) this.turn(yaw * PHOTO.turn * dt, pitch * PHOTO.turn * dt);
     const l = Math.hypot(x, y, z); if (l < 1e-3) return;
@@ -66,7 +68,7 @@ export class PhotoCam {
   private turn(yaw: number, pitch: number): void { const r = this.ctx.camera.rotation; r.set(Math.max(-PHOTO.tilt, Math.min(PHOTO.tilt, r.x + pitch)), r.y + yaw, 0); }
   /** Près du héros, hors des murs, au-dessus du sol. */
   private keep(): void {
-    const p = this.ctx.camera.position, o = this.from.at, level = this.ctx.level(), d = Math.hypot(p.x - o.x, p.z - o.z);
+    const p = this.ctx.camera.position, o = this.home?.around ?? this.from.at, level = this.ctx.level(), d = Math.hypot(p.x - o.x, p.z - o.z);
     if (d > PHOTO.reach) { p.x = o.x + (p.x - o.x) * PHOTO.reach / d; p.z = o.z + (p.z - o.z) * PHOTO.reach / d; }
     level.resolve(p, PHOTO.skin);
     p.y = Math.max(level.heightAt(p.x, p.z) + PHOTO.floor, Math.min(o.y + PHOTO.above, p.y));

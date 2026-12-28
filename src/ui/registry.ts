@@ -35,6 +35,7 @@ export const SCREENS: Readonly<Record<Exclude<Screen, 'play'>, ScreenMake | Late
   arena: later(() => import('./screens/arena').then((m) => m.arenaScreen)),
   versus: later(() => import('./screens/versus').then((m) => m.versusScreen)),
   duel: later(() => import('./screens/duel').then((m) => m.duelScreen)),
+  replay: later(() => import('./screens/replay').then((m) => m.replayScreen)),
   photo: later(() => import('./screens/photo').then((m) => m.photoScreen)),
   offline: later(() => import('./screens/offline').then((m) => m.offlineScreen)),
 };

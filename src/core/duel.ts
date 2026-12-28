@@ -55,4 +55,13 @@ export interface CupView { bout: number; of: number; held: string[]; offer: Temp
 export interface CupDoor { open: boolean; need: number; won: number; prize: string }
 export interface RivalView { id: string; name: string; title: string; hero: HeroId; rank: number; /** Phrase d'entrée. */ line: string; beaten: boolean; open: boolean; reward: string }
 export interface VersusData { mode: DuelMode; me: { hero: HeroId; name: string; look?: Look | null }; rival: { hero: HeroId; name: string; look?: Look | null; title: string; line: string }; /** Coupe : rang du combat. */ bout?: { n: number; of: number } }
-export interface DuelReport { mode: DuelMode; won: boolean | null; score: [number, number]; why: 'score' | 'abandon' | 'absence' | 'coupure'; rival: string; time: number; parries: number; hits: number; /** Parure gagnée, en clair. */ look?: string; reward?: string; rematch: boolean; cup?: CupView }
+export interface DuelReport { mode: DuelMode; won: boolean | null; score: [number, number]; why: 'score' | 'abandon' | 'absence' | 'coupure'; rival: string; time: number; parries: number; hits: number; /** Parure gagnée, en clair. */ look?: string; reward?: string; rematch: boolean; cup?: CupView; /** Le duel peut se revoir. */ film?: boolean }
+/** Un coup du film. `mine` : porté par le joueur. `dir` et `guard` : du point de vue de qui le reçoit ; `guard` nul, garde baissée. */
+export interface FilmBlow { t: number; mine: boolean; dir: Dir; kind: AttackKind; shove: boolean; result: HitResult; damage: number; guard: Dir | null; push: [number, number] }
+/** `at` : rang de la manche. `life` : part de vie du joueur, puis de l'autre. */
+export interface FilmState { at: number; t: number; span: number; playing: boolean; pace: number; blow: FilmBlow | null; life: [number, number] }
+/** Revoir un duel, depuis son bilan. */
+export interface ReplayActions {
+  open(): void; close(): void; rounds(): { round: number; won: boolean | null; span: number; blows: readonly FilmBlow[] }[]; pick(i: number): void; state(): FilmState;
+  play(on: boolean): void; /** Allure suivante. */ pace(): void; seek(t: number): void; /** Coup suivant ou précédent. */ jump(way: 1 | -1): void; /** Place suivante. */ seat(): void; drag(x: number, y: number): void;
+}

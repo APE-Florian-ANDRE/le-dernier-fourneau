@@ -22,7 +22,7 @@ Le jeu a un combat validé, un village, cinq arènes de nuit reliées à pied, u
 | Village | 4 personnages, quêtes, coffres, équipement | Un village qui change avec les victoires |
 | Arène | 8 champions, Coupe à quatre combats, entraînement, duel par code, serveur hébergé | Classement |
 | Accès | Couleurs contrastées, sang, secousses, balancement, manette, touches au choix, anglais | Relecture de l’anglais |
-| Technique | 813 tests, couverture tenue au-dessus de 80 % par GitHub, bancs de mesure, applications | Signature, mises à jour |
+| Technique | 1 119 essais, couverture tenue au-dessus de 80 % par GitHub, bancs de mesure, applications | Signature, mises à jour |
 
 ## Ce qui ne change pas
 
@@ -100,7 +100,7 @@ Limites : la caméra ne bouge pas d'elle-même, les annonces de coups restent li
 | Tournoi hors ligne : 4 combats, un bonus au choix entre deux | P | **Fait** : la Coupe des Braises, ouverte après trois champions. Huit trempes qui donnent et qui prennent, sans toucher au rythme des coups. Équilibre à confirmer avec des joueurs |
 | Défi du jour : même nuit, mêmes tirages pour tous | P | Fait : `src/game/daily.ts`, ouvert après la nuit 3 |
 | Recherche d'adversaire sans code | M | Utile seulement avec assez de joueurs |
-| Revoir un duel | M | Les poses sont déjà transmises |
+| Revoir un duel | M | **Fait** : depuis le bilan (touche V), les manches se rejouent avec les deux corps, à trois allures, de quatre places. Chaque coup dit d'où il venait et ce que couvrait la garde. Le film reste en mémoire, rien n'est écrit sur le disque. À voir avec des joueurs : s'en servent-ils pour comprendre une défaite ? |
 | Classement en ligne | G | Demande un serveur qui arbitre : aujourd'hui un client modifié peut tricher |
 
 ### 2.0 À décider plus tard

@@ -40,6 +40,7 @@ export function duelScreen(env: ScreenEnv, data: unknown): ScreenView {
     arena.rematch();
   };
   const more = h('button', { class: `ink${onward ? '' : ' strong'}`, type: 'button', onclick: again }, 'Revanche', key('R'));
+  const film = r?.film ? h('button', { class: 'ink', type: 'button', onclick: () => arena.replay.open() }, 'Revoir le duel', key('V')) : null;
   const row = (what: string, val: string): HTMLElement => h('div', { class: 'entry' }, h('dt', null, what), h('dd', null, val));
   const title = cup?.over === 'gagnee' ? 'La Coupe est à vous' : cup?.over === 'perdue' ? 'La Coupe s’arrête là' : !r || r.won === null ? 'Personne ne l’emporte' : r.won ? 'La Fosse est à vous' : 'La Fosse l’emporte';
   const why = !r ? '' : r.why === 'score' && r.mode === 'ligne' && !r.rematch ? 'L’adversaire est parti : pas de revanche.' : WHY[r.why][r.won === false ? 1 : 0];
@@ -54,12 +55,13 @@ export function duelScreen(env: ScreenEnv, data: unknown): ScreenView {
       cup && !cup.over && r.won === null ? h('p', { class: 'hint' }, 'Une égalité se rejoue.') : null,
       offer.length ? h('div', { class: 'tempers' }, h('h2', null, `Choisissez une trempe, puis affrontez ${cup?.next ?? 'le suivant'}`), ...picks) : null,
       h('div', { class: 'stamp', 'aria-hidden': 'true' }, !r || r.won === null ? 'Nul' : r.won ? 'Gagné' : 'Perdu'),
-      h('footer', { class: 'page-f' }, onward, r?.rematch ? more : null, out, home), wait));
+      h('footer', { class: 'page-f' }, onward, r?.rematch ? more : null, film, out, home), wait));
   return {
     el, focus: picks[0] ?? onward ?? (r?.rematch ? more : out),
     onKey(code) {
       if (offer[digit(code)]) { take(digit(code)); return true; }
       if (code === 'KeyN' && onward) { onward.click(); return true; }
+      if (code === 'KeyV' && film) { film.click(); return true; }
       if (code === 'KeyR' && r?.rematch) { again(); return true; }
       if (code === 'Escape') { quit(() => arena.leave()); return true; }
       return false;

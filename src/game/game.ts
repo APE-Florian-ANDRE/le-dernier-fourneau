@@ -27,6 +27,7 @@ import { createRenderer } from '../world';
 import { FLOW } from './balance';
 import { Overlay, showFailure } from './overlay';
 import { kindsAt, Places, ROAD_FOES } from './places';
+import type { ReplayActions } from '../core/duel';
 import { PhotoCam, savePicture } from './photo';
 import { Pad } from './pad';
 import { PointerLock } from './pointer';
@@ -65,7 +66,7 @@ export class Game implements GameHost {
   private random = mulberry32((Date.now() ^ (performance.now() * 1000)) >>> 0);
 
   private time = 0;
-  private readonly photo: PhotoCam;
+  readonly photo: PhotoCam;
   private last = 0;
   private control = false;
   private mood: Mood | null = null;
@@ -141,6 +142,7 @@ export class Game implements GameHost {
 
   /* ---------- actions de l'interface ---------- */
   private actions(): GameActions {
+    const film = (): ReplayActions | undefined => this.modes.duel?.replay.actions;
     return {
       newGame: () => { if (!this.busy) this.ui.show('hero'); },
       chooseHero: (h: HeroId) => { if (this.busy) return; this.progress.setHero(h); void this.toVillage(); },
@@ -170,6 +172,10 @@ export class Game implements GameHost {
         fight: (r) => this.modes.duel?.actions.fight(r), online: (c) => this.modes.duel?.actions.online(c),
         cancel: () => this.modes.duel?.actions.cancel(), rematch: () => this.modes.duel?.actions.rematch(), leave: () => this.modes.duel?.actions.leave(),
         cup: () => this.modes.duel?.actions.cup() ?? { open: false, need: 0, won: 0, prize: '' }, enterCup: () => this.modes.duel?.actions.enterCup(), temper: (id) => this.modes.duel?.actions.temper(id),
+        replay: {
+          open: () => film()?.open(), close: () => film()?.close(), rounds: () => film()?.rounds() ?? [], pick: (i) => film()?.pick(i), state: () => film()?.state() ?? { at: 0, t: 0, span: 0, playing: false, pace: 1, blow: null, life: [0, 0] },
+          play: (on) => film()?.play(on), pace: () => film()?.pace(), seek: (t) => film()?.seek(t), jump: (w) => film()?.jump(w), seat: () => film()?.seat(), drag: (x, y) => film()?.drag(x, y),
+        },
       },
     };
   }

@@ -29,8 +29,9 @@ export class Quiver {
     if (!s) { s = { object: this.ctx.assets.spawn('w_fleche').root, v: new THREE.Vector3(), fly: false, life: 0, shot: 0 }; this.all.push(s); }
     return s;
   }
-  update(dt: number): void {
-    const level = this.ctx.level(), me = this.ctx.player().position;
+  /** `me` : qui arrête les traits, le héros sauf dans un film. */
+  update(dt: number, me: { x: number; y: number; z: number } = this.ctx.player().position): void {
+    const level = this.ctx.level();
     for (let i = 0; i < this.all.length; i++) {
       const s = this.all[i]!; if (s.life <= 0) continue;
       s.life -= dt; if (s.life <= 0) { this.drop(s); continue; }

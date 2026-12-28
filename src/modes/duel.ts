@@ -2,8 +2,10 @@
 import { serverOf } from '../game/profile';
 import * as THREE from 'three';
 import { DUEL, type DuelHit, type DuelLink, type DuelReport, type NetFault, type NetState, type ToClient } from '../core/duel';
-import type { HeroId, HeroStats, LevelId } from '../core/types';
+import type { HeroId, HeroStats, LevelId, Look } from '../core/types';
 import { DuelBody } from '../duel/body';
+import { Film } from '../duel/film';
+import { Replay } from '../duel/replay';
 import { LocalLink, type Spot } from '../duel/local';
 import { Mirror } from '../duel/mirror';
 import { Face, Rival } from '../duel/rival';
@@ -25,7 +27,7 @@ type Won = boolean | null;
 export class DuelMode implements GameMode<DuelOrder> {
   readonly id = 'duel'; readonly foes = new Face();
   readonly desk: ArenaDesk; readonly actions: ArenaDesk['actions'];
-  private readonly mirror: Mirror; private samples: DuelBody[] = [];
+  private readonly mirror: Mirror; /** Le film se tourne avec son propre miroir. */ private readonly lens: Mirror; private readonly film = new Film(); readonly replay: Replay; private look: Look | null = null; private samples: DuelBody[] = [];
   private order: DuelOrder | null = null; private link: DuelLink | null = null; private local: LocalLink | null = null; private off: (() => void)[] = [];
   private body: DuelBody | null = null; private rival: Rival | null = null; private name = ''; private sheet: HeroStats = duelSheet('brenna');
   private side: 0 | 1 = 0; private beat: Beat = 'versus'; private wait = 0; private round = 0; private score: [number, number] = [0, 0]; private veiled = false; private away = false;
@@ -34,7 +36,12 @@ export class DuelMode implements GameMode<DuelOrder> {
 
   constructor(private readonly host: GameHost) {
     const { ctx, progress, lock } = host;
-    this.mirror = new Mirror(ctx);
+    this.mirror = new Mirror(ctx); this.lens = new Mirror(ctx);
+    this.replay = new Replay(ctx, host.photo, this.film, {
+      cast: () => [{ hero: progress.profile.hero, stats: this.sheet, look: wornLook(progress.profile) }, { hero: this.rival!.duelist, stats: duelSheet(this.rival!.duelist), who: championById(this.order?.rival ?? '')?.id, look: this.look }],
+      opened: () => { this.body!.root.visible = false; host.ui.show('replay'); },
+      closed: () => { this.body!.root.visible = true; host.ui.show('duel', this.desk.report); },
+    });
     this.desk = new ArenaDesk({
       profile: () => progress.profile, me: () => ({ hero: progress.profile.hero, name: ctx.settings.name, server: serverOf(ctx.settings), look: wornLook(progress.profile) }), rng: () => ctx.rng(), busy: () => host.busy,
       net: async () => (await import('../net')).createLink,
@@ -108,9 +115,9 @@ export class DuelMode implements GameMode<DuelOrder> {
     const hero: HeroId = order.online?.hero ?? foe!.hero, stats = duelSheet(hero); this.name = order.online?.name || foe?.name || 'Votre adversaire'; this.desk.mode = order.mode;
     if (foe) this.link = this.local = new LocalLink({ level: () => ctx.level(), rng: () => ctx.rng() }, { name: foe.name, stats, style: foe.style, spot: () => this.spot(1) }); else this.link = this.desk.link;
     const { link, local } = this;
-    this.body = new DuelBody(hero, ctx.assets, stats, champion?.id, look);
+    this.look = look; this.body = new DuelBody(hero, ctx.assets, stats, champion?.id, look);
     this.rival = this.foes.rival = new Rival(ctx, { hero, stats, body: this.body, delay: local ? 0 : DUEL.delay, tell: () => local?.telling ?? 0 }, {
-      send: (m) => this.link?.send(m), blow: (h) => this.blow(h), parried: () => this.stun(GUARD.parryStagger),
+      send: (m) => { if (m.k === 'coup') this.film.sent(m.h, this.rival!.pose); this.link?.send(m); }, blow: (h) => this.blow(h), parried: () => this.stun(GUARD.parryStagger),
     });
     this.fresh(); this.stand();
     ui.show('versus', { mode: order.mode, me: { hero: progress.profile.hero, name: ctx.settings.name, look: wornLook(progress.profile) }, rival: { hero, look, name: this.name, title: foe?.title ?? 'Duel en ligne', line: foe?.line ?? '' }, ...(order.cup && { bout: { n: order.cup.bout + 1, of: order.cup.field.length } }) });
@@ -124,14 +131,14 @@ export class DuelMode implements GameMode<DuelOrder> {
     return (id !== null && championById(id)) || sparring(hero ?? this.host.progress.profile.hero);
   }
   /** Compteurs d'un duel, remis à zéro à la revanche aussi. */
-  private fresh(): void { this.beat = 'versus'; this.wait = PACE.versus; this.round = 0; this.score = [0, 0]; this.time = this.parries = this.hits = this.byeIn = 0; this.sealed = this.away = this.veiled = false; this.over = null; this.since = 9; this.daze = 0; }
+  private fresh(): void { this.beat = 'versus'; this.wait = PACE.versus; this.round = 0; this.score = [0, 0]; this.time = this.parries = this.hits = this.byeIn = 0; this.sealed = this.away = this.veiled = false; this.over = null; this.since = 9; this.daze = 0; this.film.clear(); }
   leave(): void { this.quit(); this.clear(); }
   /** Partir avant l'issue, c'est perdre ; l'entraînement ne compte pas. */
   private quit(): void { if (this.order && !this.sealed && this.host.phase !== 'report' && this.beat !== 'fin') this.seal(false, 'abandon'); }
   /** Aucun bilan pour qui s'en va : le duel est soldé sur place. */
   settle(closing: boolean): boolean { if (closing) { this.quit(); this.desk.drop(); } return false; }
   private clear(): void {
-    this.daze = 0; for (const f of this.off.splice(0)) f();
+    this.replay.stop(); this.film.clear(); this.daze = 0; for (const f of this.off.splice(0)) f();
     if (this.local) this.local.close(); else if (this.link && this.link === this.desk.link) this.desk.drop();
     this.rival?.dispose(); this.body?.dispose(); this.foes.rival = this.rival = null; this.body = null; this.link = this.local = null; this.order = null; this.desk.mode = null; this.desk.cup = null; this.beat = 'fin';
     if (this.veiled) { this.veiled = false; this.host.overlay.fade(false); }
@@ -142,7 +149,7 @@ export class DuelMode implements GameMode<DuelOrder> {
   private readonly at = new THREE.Vector3();
   private stand(): void {
     const me = this.spot(this.side), him = this.spot(this.side ? 0 : 1);
-    this.daze = 0; this.host.ctx.player().teleport(this.at.set(me.x, 0, me.z), me.yaw); this.rival?.reset(him.x, him.z, him.yaw);
+    this.film.cut(); this.daze = 0; this.host.ctx.player().teleport(this.at.set(me.x, 0, me.z), me.yaw); this.rival?.reset(him.x, him.z, him.yaw);
     if (this.veiled) { this.veiled = false; this.host.overlay.fade(false); }
   }
 
@@ -153,13 +160,13 @@ export class DuelMode implements GameMode<DuelOrder> {
     switch (m.k) {
       case 'pose': rival.push(m.p); return;
       case 'coup': rival.queue(m.h); return;
-      case 'verdict': rival.verdict(m.r); return;
+      case 'verdict': this.film.verdict(m.r); rival.verdict(m.r); return;
       case 'manche': this.begin(m.round, this.mine(m.score), m.in); return;
       case 'fin_manche': {
         if (this.beat === 'pause') return;
         const won: Won = m.winner === null ? null : m.winner === this.side; this.score = this.mine(m.score);
         const final = Math.max(...m.score) >= DUEL.wins || this.round >= RULES.rounds, [a, b] = this.score, all: Won = a === b ? null : a > b;
-        this.hush(); if (won && m.why === 'ko') rival.die();
+        this.film.end(won); this.hush(); if (won && m.why === 'ko') rival.die();
         this.over = won === null ? null : won ? 'victory' : 'defeat'; this.beat = 'pause'; this.wait = final ? Infinity : DUEL.pause - PACE.veil;
         if (final) this.seal(all, 'score');
         bus.emit('duel:end', { winner: final ? who(all) : who(won), final, score: this.score }); return;
@@ -199,6 +206,7 @@ export class DuelMode implements GameMode<DuelOrder> {
   /* ---------- manches ---------- */
   private begin(round: number, score: [number, number], left: number): void {
     const { host } = this, again = host.phase === 'report' || this.sealed;
+    this.replay.stop();
     // Le décompte peut repartir après un retour de coupure : même manche, mêmes places.
     if (again) {
       const { profile } = host.progress, o = this.order!;
@@ -219,7 +227,7 @@ export class DuelMode implements GameMode<DuelOrder> {
     const { cup } = this.order, run = cup ? settleCup(profile, cup, won, () => this.host.ctx.rng()) : null, gain = reward ?? run?.reward;
     const gift = reward && rival ? giftText(rival) : run?.view.over === 'gagnee' && profile.arena.cups === 1 ? giftText('coupe') : '';
     // En Coupe, seule une égalité se rejoue.
-    this.desk.report = { mode, won, score: this.score, why, rival: this.name, time: Math.round(this.time), parries: this.parries, hits: this.hits, ...(gain ? { reward: gain } : null), ...(gift ? { look: gift } : null), ...(run ? { cup: run.view } : null), rematch: why === 'score' && (!run || won === null) };
+    this.desk.report = { mode, won, score: this.score, why, rival: this.name, time: Math.round(this.time), parries: this.parries, hits: this.hits, ...(gain ? { reward: gain } : null), ...(gift ? { look: gift } : null), ...(run ? { cup: run.view } : null), rematch: why === 'score' && (!run || won === null), ...(this.film.reels.length ? { film: true } : null) };
     this.host.progress.save();
   }
   private show(): void {
@@ -231,7 +239,7 @@ export class DuelMode implements GameMode<DuelOrder> {
   /* ---------- les coups ---------- */
   /** Un coup d'en face m'atteint à l'écran : mon héros le reçoit par sa voie ordinaire, et je rends le verdict. */
   private blow(h: DuelHit): void {
-    const p = this.host.ctx.player(), before = p.hp, { rival, link } = this; if (!rival || !link) return;
+    const p = this.host.ctx.player(), before = p.hp, guard = p.guard.up ? p.guard.dir : null, { rival, link } = this; if (!rival || !link) return;
     if (this.beat !== 'combat' || this.away || !p.alive) { link.send({ k: 'verdict', r: { n: h.n, result: 'ignored', damage: 0, hp: Math.max(0, p.hp) } }); return; }
     const shove = isShove(h), from = new THREE.Vector3(...h.from), result = p.receiveHit({ amount: h.amount, dir: facing(h.dir), kind: h.kind, from, sourceId: rival.id, unblockable: shove });
     if (result === 'parried') this.parries++;
@@ -239,6 +247,7 @@ export class DuelMode implements GameMode<DuelOrder> {
     const tow = result === 'hit' ? drawn(h, p.position.x, p.position.z) : 0;
     if (tow) { const x = from.x - p.position.x, z = from.z - p.position.z, l = Math.max(0.1, Math.hypot(x, z)); p.velocity.x += x / l * tow; p.velocity.z += z / l * tow; }
     // Le contrat laisse TypeScript croire que rien n'a bougé : le coup a pu l'abattre.
+    this.film.got(h, result, Math.max(0, before - p.hp), guard);
     const alive = this.host.ctx.player().alive, span = alive ? reel(h, result, this.since) : 0; if (span > 0) this.stun(span);
     link.send({ k: 'verdict', r: { n: h.n, result, damage: Math.max(0, before - p.hp), hp: alive ? Math.max(0.01, p.hp) : 0 } });
   }
@@ -253,17 +262,18 @@ export class DuelMode implements GameMode<DuelOrder> {
     this.reel(dt); this.clock(dt);
     if (local) { local.send({ k: 'pose', p: this.mirror.read(dt, this.daze > 0, this.over) }); local.update(dt); }
     if (host.phase === 'duel') this.rival?.update(dt);
+    if (this.rival && !this.away) this.film.frame(dt, this.lens.read(dt, this.daze > 0, this.over), this.rival.pose, local?.telling ?? 0);
   }
   late(real: number): void { if (this.online) this.link?.send({ k: 'pose', p: this.mirror.read(real, this.daze > 0, this.over) }); }
   /** Derrière le bilan, l'adversaire respire encore. */
-  after(real: number): void { this.local?.update(real); this.rival?.update(real); }
+  after(real: number): void { this.local?.update(real); if (this.replay.on) this.replay.update(real); else this.rival?.update(real); }
 
   private clock(dt: number): void {
     const { host } = this;
     if (this.byeIn > 0 && (this.byeIn -= dt) <= 0) { this.show(); return; }
     if (this.beat === 'fin' || this.beat === 'attente' || this.beat === 'combat' || (this.wait -= dt) > 0) return;
     if (this.beat === 'versus') { this.beat = 'attente'; if (host.ui.screen === 'versus') host.ui.show('play'); this.link?.send({ k: 'pret' }); }
-    else if (this.beat === 'compte') { this.beat = 'combat'; this.hold(); host.ctx.bus.emit('duel:go', {}); }
+    else if (this.beat === 'compte') { this.beat = 'combat'; this.film.open(this.round); this.hold(); host.ctx.bus.emit('duel:go', {}); }
     else { this.wait = Infinity; this.veiled = true; host.overlay.fade(true); }
   }
   mood(): Mood { return this.host.phase === 'report' ? 'silence' : 'combat'; }
