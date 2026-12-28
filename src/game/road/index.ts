@@ -15,7 +15,7 @@ export interface RoadLife {
 }
 export interface RoadHost {
   readonly ctx: Ctx; readonly progress: GameProgress;
-  /** Les Sourds, dès que leurs modèles sont là ; ils partent avec l'arène voisine, donc jamais gardés d'un pas à l'autre. */ band(): Band | null;
+  /** Les Sourds, dès que leurs modèles sont là ; ils partent avec le chemin, donc jamais gardés d'un pas à l'autre. */ band(): Band | null;
   /** Un dialogue par-dessus la route. Le jeu continue derrière, sauf si un Sourd est éveillé. */ open(d: { speaker: string; text: string; choices?: string[]; onChoice?: (i: number) => void }): void;
 }
 type At = readonly [x: number, z: number];
@@ -43,8 +43,7 @@ const NAMES: Readonly<Record<Who, string>> = { hughes: 'Hughes', thecle: 'Thècl
 class Life implements RoadLife {
   private readonly guet: Guet;
   private now: Moment = { goal: 0, won: 0 }; private spec: NightSpec | null = null;
-  /** Le côté des Sourds pour ce tour, et ce tour-là. */ private side: Side = 0; private tour = ''; private turn = -1;
-  /** Ce que Hughes a promis de dégager, au prochain tour. */ private clear: Side | null = null;
+  /** Le côté des Sourds pour ce tour, et ce tour-là. */ private side: Side = 0; private tour = '';
   /** Phrases déjà dites par chacun depuis qu'on est là. */ private readonly said: Record<Who, number> = { hughes: 0, thecle: 0, lise: 0, tobin: 0 };
   /** Ceux qui rentrent dès qu'on ne les voit plus. */ private readonly leaving = new Map<Who, At>();
   private planted = false;
@@ -53,12 +52,14 @@ class Life implements RoadLife {
   private show(id: RoadSpot, at: At | null): void { this.host.ctx.level().road?.show(id, at); }
 
   enter(goal: NightSpec | null, from: LevelId): void {
-    const { ctx, progress } = this.host, won = ctx.won?.() ?? 0, { turn } = progress.village, out = from === 'village';
+    const { ctx, progress } = this.host, won = ctx.won?.() ?? 0, { turn } = progress.village, out = from === 'village', kinds = troop(goal, won);
     this.spec = goal; this.now = { goal: goal?.index ?? 0, won }; this.planted = false; this.leaving.clear(); for (const k of Object.keys(this.said) as Who[]) this.said[k] = 0;
-    // Hughes tient parole au tour suivant ; sans lui, ils changent de côté à chaque retour au village.
-    if (this.clear !== null) { this.side = this.clear === 0 ? 1 : 0; this.clear = null; this.turn = turn; this.tour = ''; } else if (this.turn !== turn) { this.side = turn % 2 === 0 ? 0 : 1; this.turn = turn; }
+    // Hughes tient parole au prochain départ du village où des Sourds barrent la route, et pour tout ce tour ; sans lui, ils changent de côté à chaque retour.
+    let vow = progress.village.road.hughes;
+    if (vow && vow.turn === undefined && out && kinds.length) { vow = { side: vow.side, turn }; progress.vow(vow); this.tour = ''; } else if (vow?.turn !== undefined && vow.turn !== turn) { progress.vow(null); vow = undefined; }
+    this.side = vow?.turn !== undefined ? (vow.side === 0 ? 1 : 0) : turn % 2 === 0 ? 0 : 1;
     // Repasser par ici dans le même tour ne relève pas ceux qui sont tombés.
-    const kinds = troop(goal, won), tour = `${turn}:${this.side}:${kinds.join()}`;
+    const tour = `${turn}:${this.side}:${kinds.join()}`;
     if (tour !== this.tour) { this.tour = tour; const [x, z] = SPOTS.foes[this.side]; this.guet.post(kinds, x, z); } else this.guet.back();
 
     this.show('passant:hughes', SPOTS.hughes);
@@ -66,6 +67,8 @@ class Life implements RoadLife {
     // Lise monte à l'aube voir le feu d'une nuit tenue ; Tobin suit le héros jusqu'à la première lanterne. Le reste du temps, ils sont au village.
     this.show('passant:lise', !out && !goal && won >= 1 ? SPOTS.lise : null); this.show('passant:tobin', out && goal && won >= 1 ? SPOTS.tobin : null);
     this.show('butin:lumignon', null); this.show('butin:bourse', progress.looted('bourse') ? null : this.purse);
+    // Le tout premier départ : une phrase dit où mène le chemin ; ensuite, on connaît la route.
+    if (out && goal && won === 0 && !progress.profile.seenGuide) ctx.bus.emit('village:note', { title: goal.name, line: 'Suivez le chemin. Le feu de veille vous attend au bout.', time: 6 });
     NIGHT_PLACES.forEach((id, i) => this.show(`butin:jeton:${id}`, progress.looted(`jeton:${id}`) ? null : TOKENS[i]!));
   }
   /** Derrière les Sourds s'il y en a, sinon à l'écart. */
@@ -94,8 +97,8 @@ class Life implements RoadLife {
       case 'hughes': {
         if (!now.goal) { this.say(who, HUGHES.back(now)); return; }
         const lines = HUGHES.first(now); if (this.said.hughes < lines.length) { this.next(who, lines); return; }
-        if (this.clear !== null) { this.say(who, HUGHES.after[this.clear]); return; }
-        this.host.open({ speaker: NAMES.hughes, text: HUGHES.ask, choices: [...HUGHES.sides], onChoice: (i) => { this.clear = i === 1 ? 1 : 0; this.say('hughes', HUGHES.reply); } }); return;
+        const { hughes } = this.host.progress.village.road; if (hughes) { this.say(who, (hughes.turn === undefined ? HUGHES.after : HUGHES.kept)[hughes.side]); return; }
+        this.host.open({ speaker: NAMES.hughes, text: HUGHES.ask, choices: [...HUGHES.sides], onChoice: (i) => { this.host.progress.vow({ side: i === 1 ? 1 : 0 }); this.say('hughes', HUGHES.reply); } }); return;
       }
       case 'thecle': {
         if (!now.goal) { this.next(who, THECLE.back(now)); return; }

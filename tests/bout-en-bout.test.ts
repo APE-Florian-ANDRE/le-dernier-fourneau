@@ -6,6 +6,7 @@ import { giftText } from '../src/game/looks';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { DuelReport } from '../src/core/duel';
 import { AssetLibrary } from '../src/core/assets';
+import { ORIGIN, PASSAGES } from '../src/core/route';
 import { mulberry32 } from '../src/core/math';
 import type { Ctx, GameActions, HeroId, LevelId, ModelId, OutgoingHit } from '../src/core/types';
 import { CHAMPIONS } from '../src/game/arena';
@@ -13,6 +14,8 @@ import { Bot } from '../src/game/bot';
 import type { Game } from '../src/game/game';
 import { MODELS, modelsOf } from '../src/game/places';
 import { loadSave } from '../src/game/profile';
+import { SPOTS } from '../src/game/road';
+import { GUET } from '../src/game/road/guet';
 import { MemoryStore } from './aide';
 import { El, fakeDocument } from './fauxdom';
 import { realModels } from './modeles';
@@ -252,6 +255,24 @@ describe('de bout en bout', () => {
     s.bot.enable(true); await play(s, () => s.game.progress.run.kills > 2, 'trois Sourds abattus', 120); expect(s.game.ctx.stats().maxHp).toBeLessThan(270);
     expect(warned.filter((w) => w.includes('non préchargé') || w.includes('indisponible'))).toEqual([]); expect([...mute]).toEqual([]); expect(failed).toEqual([]);
   }, 240_000);
+  it('à pied : la phrase du premier départ reste à l’écran ; en courant droit sur eux, les Sourds sont là des deux côtés ; le dernier tombe et s’efface', async () => {
+    const s = await new Side('Marcheur').open('brenna'), { game } = s, { ctx, places, progress } = game, at = ctx.player().position, [ox, oz] = ORIGIN.chemin;
+    /** Images entières : la préparation du lieu voisin avance avec elles. */
+    const go = async (ok: () => boolean, what: string, max = 60): Promise<void> => { for (let i = 0; i < max * 60 && !ok(); i++) { s.as(() => { game.advance(DT, false); places.pacer.beat(); }); if (s.screen !== 'play') s.as(() => { game.resume(); }); if (i % 2 === 0) await wait(0); } expect(ok(), `${what} ; ${game.phase}/${s.screen} en ${at.x.toFixed(1)} ; ${at.z.toFixed(1)}`).toBe(true); };
+    const out = async (): Promise<void> => { const { portail } = PASSAGES; s.as(() => { s.bot.head(new THREE.Vector3(portail.at[0] + 1.5, 0, portail.at[1])); }); await go(() => places.id === 'chemin', 'le chemin', 90); };
+    const line = 'Suivez le chemin. Le feu de veille vous attend au bout.'; progress.profile.seenGuide = false; await out(); s.as(() => { s.bot.head(new THREE.Vector3(ox, 0, oz + 24)); }); await go(() => at.z < -43, 'la sortie de la galerie'); expect(s.text('.announce')).toContain(line);
+    progress.profile.nightsWon = 2; const list = () => ctx.foes().list.filter((f) => f.alive), corpses = (): number => (ctx.foes() as unknown as { corpses: unknown[] }).corpses.length;
+    for (const side of [0, 1] as const) {
+      await s.as(() => game.toVillage()); (progress.village as { turn: number }).turn = side; await out(); expect(list()).toHaveLength(2);
+      const [x, z] = SPOTS.foes[side], far = (): number => Math.hypot(at.x - ox - x, at.z - oz - z), first = list().map((f) => f.position.clone()); s.as(() => { s.bot.head(new THREE.Vector3(x + ox, 0, z + oz)); });
+      // Ils n'ont pas paru sous ses yeux : les mêmes, à la même place, du portail jusqu'à eux.
+      await go(() => { ctx.player().heal(1e4); return far() < GUET.wake + 2.5; }, 'le groupe'); expect(list().map((f, i) => f.position.distanceTo(first[i]!) < 0.1)).toEqual([true, true]);
+      await go(() => game.mode!.live.size === 1, 'l’éveil', 10); s.as(() => { s.bot.head(null); });
+      s.as(() => { for (const f of list()) f.takeHit({ amount: 1e6, dir: 'left', kind: 'heavy', source: 'hero', point: f.position.clone().setY(f.position.y + 1), push: new THREE.Vector3(1, 0, 0) }); }); const last = ctx.foes().list.at(-1)! as unknown as { body: { root: THREE.Object3D; sink: number } };
+      await go(() => corpses() === 2, 'deux corps', 1); await go(() => corpses() === 0, 'plus un corps', 20); expect(last.body.root.parent).toBeNull();
+    }
+    expect(warned.filter((w) => w.includes('non préchargé') || w.includes('indisponible'))).toEqual([]); expect(failed).toEqual([]);
+  }, 120_000);
 });
 
 /** Banc : DUELS=n duels du robot contre chaque champion, avec HEROS. DISTRAIT=0.5 : la moitié des coups lui échappent, comme à un joueur moyen. */

@@ -11,6 +11,7 @@ import { buildHall, GreatBellows } from './hall';
 import { ANVILS, BARRELS, BRAZIERS, GATES, HALF, heightAt, PLAN, REACH, ROOF, SEUIL, solids, STACK, START, surfaceAt, VASQUE } from './plan';
 import { gateGeometry, Portcullis } from '../build/gallery';
 import { Kit } from '../build/kit';
+import { buildGate } from './gate';
 import { buildGrounds, buildTerrace, on } from './terrace';
 
 export { DAWN, LATE, NIGHT };
@@ -23,8 +24,8 @@ export async function createForge(ctx: Ctx, o: BuildOptions = {}): Promise<Level
     { x: -16.5, y: 3.2, z: -29, power: 55, reach: 20, color: 0xff7a2a }, { x: 16.5, y: 3.2, z: -29, power: 55, reach: 20, color: 0xff7a2a }, { x: STACK.x + 1.5, y: 1.4, z: STACK.z + 2.6, power: 9, reach: 9, color: 0xff6a20 },
   ];
   const st = await Stage.open(ctx, {
-    id: 'forge', half: HALF, reach: REACH, origin: ORIGIN.forge, passages: passagesOf('forge'), surfaces: ['roche', 'neige', 'paves', 'dalles', 'moellons', 'bois', 'rondins', 'fer', 'terre', 'crepi'], roof: ROOF, roofTop: 17.2,
-    states: [NIGHT, DAWN], mountains: new Mountains(5, 1), solids: solids(), spawn: START, yaw: 0,
+    id: 'forge', half: HALF, reach: REACH, origin: ORIGIN.forge, passages: passagesOf('forge'), grids: PLAN.grids, surfaces: ['roche', 'neige', 'paves', 'dalles', 'moellons', 'bois', 'rondins', 'fer', 'terre', 'crepi'], roof: ROOF, roofTop: 17.2,
+    states: [NIGHT, DAWN], mountains: await Mountains.paced(o?.pace, 5, 1), solids: solids(), spawn: START, yaw: 0,
     flames: [...fires.map((f) => ({ ...f, size: 0.85 })), { x: VASQUE.x, y: 1.55, z: VASQUE.z, size: 2.5 }, { x: -6.7, y: 9.85, z: 23.75, size: 1.3 }, { x: 6.7, y: 9.85, z: 23.75, size: 1.3 }],
     smokes: [{ x: STACK.x, y: 13, z: STACK.z, size: 1.7, rise: 13, warm: 0.5 }, { x: VASQUE.x, y: 4.6, z: VASQUE.z, size: 1.1, rise: 9, warm: 0.12 }, { x: -9, y: 27, z: -14, size: 3, rise: 18, warm: 0.4 }, { x: 13, y: 29, z: -16, size: 3.4, rise: 20, warm: 0.3 }],
     hearths,
@@ -44,6 +45,7 @@ export async function createForge(ctx: Ctx, o: BuildOptions = {}): Promise<Level
   await st.spread(buildGrounds(st)); await st.spread(buildHall(k)); await st.spread(buildTerrace(k));
   // La grille du seuil : elle tombe quand le feu s'allume, elle se relève à l'aube.
   const bars = new Kit(); gateGeometry(bars, 'galerie_fer', 4, 3.4); const grate = new Portcullis(bars, st, 2.3, 3.6, true); grate.group.position.set(0, grate.group.position.y, SEUIL + 0.15); grate.group.rotation.y = Math.PI / 2; st.gate('seuil', 'seuil', grate);
+  buildGate(st);
   const bellows = [new GreatBellows(-21.6, -17.4, -1, 0, m.get('cuir'), m.get('bois'), m.get('fer')), new GreatBellows(21.6, -17.4, 1, 0.5, m.get('cuir'), m.get('bois'), m.get('fer'))];
   for (const b of bellows) st.ground.add(b.group);
   st.ticks.push((_dt, time) => { for (const b of bellows) b.update(time); });

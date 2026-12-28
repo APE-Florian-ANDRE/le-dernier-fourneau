@@ -35,7 +35,7 @@ const snowAt = (x: number, z: number): number => {
 export async function createShaft(ctx: Ctx, o: BuildOptions = {}): Promise<Level> {
   const st = await Stage.open(ctx, {
     id: 'cloche', half: HALF, reach: REACH, origin: ORIGIN.cloche, passages: passagesOf('cloche'), grids: PLAN.grids, surfaces: ['roche', 'neige', 'paves', 'dalles', 'moellons', 'bois', 'rondins', 'fer', 'terre', 'crepi'],
-    roof: new THREE.Vector4(1e4, 1e4, -1e4, -1e4), roofTop: 0, states: [CLEAR, DAWN], mountains: new Mountains(5, 1.05), solids: solids(), spawn: START, yaw: PLAN.yaw,
+    roof: new THREE.Vector4(1e4, 1e4, -1e4, -1e4), roofTop: 0, states: [CLEAR, DAWN], mountains: await Mountains.paced(o?.pace, 5, 1.05), solids: solids(), spawn: START, yaw: PLAN.yaw,
     flames: [{ x: FIRE.x, y: 0.55, z: FIRE.z, size: 1.7 }], smokes: [{ x: FIRE.x, y: 2.6, z: FIRE.z, size: 0.9, rise: 9, warm: 0.12 }],
     hearths: [{ x: FIRE.x, y: 2.4, z: FIRE.z, power: 58, reach: 24 }, ...LANTERNS.map(([x, y, z]) => ({ x: x * 0.97, y: y - 0.1, z: z * 0.97, power: 15, reach: 12 }))],
     glow: [{ x: FIRE.x, z: FIRE.z, radius: 15, power: 0.36 }, ...LANTERNS.map(([x, , z]) => ({ x: x * 0.95, z: z * 0.95, radius: 7.5, power: 0.2 })), ...BELLS.map(([x, z]) => ({ x: x * 0.95, z: z * 0.95, radius: 4, power: 0.1 }))],

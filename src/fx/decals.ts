@@ -143,6 +143,11 @@ export class Decals {
     b[k] = wet; b[k + 1] = dry; b[k + 2] = alpha; b[k + 3] = kind;
     this.dirty = true;
   }
+  /** Un plancher s'est ouvert : les taches qu'il portait partent avec lui. */
+  settle(ground: (x: number, z: number) => number): void {
+    const m = this.mesh.instanceMatrix.array as Float32Array;
+    for (let i = 0; i < this.used; i++) { const o = i * 16; if (m[o + 15] === 0 || m[o + 9]! < 0.7 || m[o + 13]! - ground(m[o + 12]!, m[o + 14]!) < 0.3) continue; m.fill(0, o, o + 16); this.dirty = true; }
+  }
   setLimit(n: number): void {
     const l = Math.min(n, CAP);
     if (l === this.limit) return;

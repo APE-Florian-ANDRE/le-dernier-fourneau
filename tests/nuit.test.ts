@@ -38,6 +38,8 @@ const ACTS = { 'player:execute': 'achevés', 'player:perfect': 'parfaites', 'pla
 /** GRAINES=40 : nuits jouées par case, 5 par défaut ; DEPUIS=40 : graines suivantes, pour partager un grand bilan. TENUE=3 : une tenue complète, au niveau donné. */
 const SEEDS = Array.from({ length: Number(ENV['GRAINES'] ?? 5) }, (_, i) => i + 1 + Number(ENV['DEPUIS'] ?? 0)), WORN = Number(ENV['TENUE'] ?? 0);
 /** LIEU=plat : le banc d'avant, une salle vide de 44 m ; LIEU=forge (ou une autre arène) : toutes les nuits s'y jouent, pour comparer deux lieux. Sinon le bilan se joue sur les vrais obstacles, hauteurs et portes. NUITS=3 : ces nuits seulement. */
+/** TAQUET=1 : la règle du lieu est actionnée dès qu'elle peut l'être, sans aller jusqu'à la pièce : le plus grand secours qu'elle puisse donner. */
+const STRUCK = !!ENV['TAQUET'];
 const REAL = BILAN && ENV['LIEU'] !== 'plat';
 const DRESS = { arme: 'eclat_mere_fonte', torse: 'plaque_ancienne', mains: 'gants_suie', ceinture: 'ceinture_mineur', pieds: 'sabots_plombes', talisman: 'insigne_garde' };
 /** Achats plausibles à la dernière nuit. */
@@ -68,12 +70,12 @@ function play(hero: HeroId, night: number, seed: number, god: boolean, bought: R
   const director = createDirector(ctx); const pickups = new Pickups(ctx, (n) => progress.addXp(n));
   ctx.bus.on('wave:end', () => pickups.callAll()); ctx.bus.on('night:dawn', () => pickups.callAll());
   const bot = new Bot({ phase: 'night', ctx } as unknown as Game); bot.enable(true);
-  const seen = { won: false, dead: false, peak: 0, results: {} as Record<string, number>, levels: 0, acts: {} as Record<string, number>, tier: 0, arts: 0 };
+  const seen = { won: false, dead: false, peak: 0, hurt: 0, results: {} as Record<string, number>, levels: 0, acts: {} as Record<string, number>, tier: 0, arts: 0 };
   ctx.bus.on('player:art', () => { seen.arts++; });
   for (const k of Object.keys(ACTS) as (keyof typeof ACTS)[]) ctx.bus.on(k, () => { seen.acts[ACTS[k]] = (seen.acts[ACTS[k]] ?? 0) + 1; });
   ctx.bus.on('player:combo', (e) => { seen.tier = Math.max(seen.tier, e.tier); });
   ctx.bus.on('night:won', () => { seen.won = true; }); ctx.bus.on('player:death', () => { seen.dead = true; }); ctx.bus.on('level:up', () => { seen.levels++; });
-  ctx.bus.on('player:hurt', (e) => { seen.results[e.result] = (seen.results[e.result] ?? 0) + 1; });
+  ctx.bus.on('player:hurt', (e) => { seen.hurt += e.amount; seen.results[e.result] = (seen.results[e.result] ?? 0) + 1; });
   if (god) player.receiveHit = () => 'ignored';
   progress.startRun(hero, daily); player.setHero(hero); player.setCombat(true); player.teleport(level.spawn.position, 0); player.setControl(true);
   // Duel seul : aucune vague, mais la renommée qu'elles auraient donnée.
@@ -85,6 +87,7 @@ function play(hero: HeroId, night: number, seed: number, god: boolean, bought: R
   const dt = 1 / 60; let t = 0; let cards = 0;
   while (!seen.won && !seen.dead && t < (night === VIGIL_SPEC.index ? 3600 : 1500)) {
     t += dt; clock += dt;
+    if (STRUCK && rule && foes.aliveCount() > 3) level.targets?.find((x) => x.enabled)?.struck();
     level.update(dt, t); player.update(dt, t); director.update(dt, t); rule?.step(dt, t); foes.update(dt, t); progress.update(dt, t); pickups.update(dt, t); bot.step(dt);
     const chief = foes.list.find((f) => f.kind === 'sonneur'); if (chief) { fight.hp = chief.hp / chief.maxHp; if ((chief as unknown as { state: string }).state === 'stagger') fight.open += dt; }
     seen.peak = Math.max(seen.peak, foes.aliveCount());
@@ -158,7 +161,7 @@ describe('nuit simulée', () => {
     for (const h of (['brenna', 'oric', 'sifa', 'ilse'] as const).filter((x) => ONLY === '1' || ONLY === x)) for (let n = 1; n <= 5; n++) {
       if (ENV['NUITS'] && !ENV['NUITS'].split(',').includes(String(n))) continue;
       const l = SEEDS.map((s) => play(h, n, s * 7, false, shop[n - 1], 0, OATHS));
-      console.log('TOTAL', h, n, `${l.filter((r) => r.won).length}/${l.length}`);
+      console.log('TOTAL', h, n, `${l.filter((r) => r.won).length}/${l.length}`, `reçu ${Math.round(l.reduce((k, r) => k + r.hurt, 0) / l.length)}`, `${Math.round(l.reduce((k, r) => k + r.t, 0) / l.length)}s`);
       console.log(h, n, l.map((r) => `${r.won ? 'GAGNE' : 'mort'} v${r.wave + 1} ${Math.round(r.t)}s niv${r.levels + 1} élan${r.tier} ${JSON.stringify({ ...r.results, ...r.acts })}`).join(' | '));
     }
   }, 3_000_000);
@@ -176,7 +179,7 @@ describe('affichage en jeu', () => {
     const progress = { run: { level: 1, xp: 0, xpNext: 4, weapons: [], gifts: [] }, profile: { gold: 12, shards: 3, seenGuide: false }, quests: read, save: () => undefined } as unknown as Progress;
     const { Hud } = await import('../src/ui/hud'), hud: Hud = new Hud(ctx, progress, (t) => said.push(t)), el = hud.el as unknown as El;
     const box = { offsetLeft: 2 * rem, offsetTop: 0.34 * tall, offsetWidth: 21 * rem, offsetHeight: 7.6 * rem }; Object.assign(hud.guide.el, box);
-    return { ctx, foes, hud, list, read, rem, win, el, q: (s: string): El => el.querySelector(s)!, go: (s: number): void => { for (let i = Math.round(s * 60); i > 0; i--) hud.update(1 / 60); } };
+    return { ctx, foes, hud, progress, list, read, rem, win, el, q: (s: string): El => el.querySelector(s)!, go: (s: number): void => { for (let i = Math.round(s * 60); i > 0; i--) hud.update(1 / 60); } };
   }
   const quest = (npc: NpcId, state: QuestView['state']): Partial<QuestView> => ({ id: `${npc}_1`, npc, state, title: 't', goalText: 'g', count: 0, goal: 1 });
 
@@ -209,6 +212,13 @@ describe('affichage en jeu', () => {
     w.win.dispatchEvent(new Event('keydown')); go(0.1); expect(lines()).toContain('J : journal');
     root.dataset['screen'] = 'journal'; w.win.dispatchEvent(new Event('keydown')); go(0.1); expect(lines()).not.toContain('J : journal');
     w.read.mockClear(); hud.setPlace('forge'); hud.setPlace('village'); go(1); expect(w.read).toHaveBeenCalledOnce();
+  });
+  it('avant la toute première nuit, une ligne dit par où partir à pied ; plus jamais ensuite', async () => {
+    const line = 'Au-delà du grand feu, le portail : l’arène est au bout du chemin, à pied';
+    for (const [nightsWon, seenGuide, told] of [[0, false, true], [0, true, false], [1, false, false]] as const) {
+      const w = await stage([quest('maud', 'offerte')]); Object.assign(w.progress.profile, { nightsWon, seenGuide }); w.hud.setPlace('village'); w.go(1);
+      const lines = w.el.querySelectorAll('.errand').filter((k) => k.classes.includes('on')).map((k) => k.textContent); expect(lines.includes(line)).toBe(told); expect(lines).toContain('Maud a quelque chose à vous demander');
+    }
   });
   const q0 = (e: El): { parentElement: object } => { const p = e as unknown as { parentElement: object }; p.parentElement = {}; return p; };
   it('en route, un Sourd dans le dos s’annonce et les dégâts se lisent ; ni vagues, ni arsenal', async () => {

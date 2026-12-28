@@ -192,7 +192,9 @@ export class Foes implements FoeSystem, Pack {
   }
 
   /** Rend aussi les corps en réserve, avant que leurs modèles soient libérés. */
-  release(): void { this.clear(); this.pool.drain(); }
+  release(): void { this.clear(); this.drain(); }
+  /** Seulement ceux en réserve : personne ne disparaît du terrain. */
+  drain(): void { this.pool.drain(); }
 
   update(dt: number, time: number): void {
     if (dt <= 0) return;

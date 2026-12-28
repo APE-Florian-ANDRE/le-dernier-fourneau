@@ -9,7 +9,9 @@ import { createFoes } from '../src/foes';
 import { NIGHTS } from '../src/foes/nights';
 import type { FoeUnit } from '../src/foes/unit';
 import type { Band } from '../src/game/band';
+import { modelsOf, ROAD_FOES } from '../src/game/places';
 import { createGameProgress } from '../src/game/progress';
+import { cleanSave } from '../src/game/profile';
 import { createRoadLife, purseOf, SPOTS, TOKENS, troop } from '../src/game/road';
 import { GUET } from '../src/game/road/guet';
 import { HUGHES, LISE, THECLE, TOBIN } from '../src/game/road/lines';
@@ -53,7 +55,9 @@ const before = (j: Trip, d: number): void => { const p = j.units()[0]!.position;
 describe('qui barre la route', () => {
   it('personne avant la première nuit tenue, ni au retour ; trois au plus, jamais d’archer', () => {
     expect(troop(night(1), 0)).toEqual([]); expect(troop(null, 3)).toEqual([]);
-    for (let won = 1; won <= 5; won++) for (let n = 1; n <= NIGHTS.length; n++) { const t = troop(night(n), won); expect(t.length).toBeGreaterThan(0); expect(t.length).toBeLessThanOrEqual(3); for (const k of t) expect(['rodeur', 'piocheur']).toContain(k); }
+    // Leurs modèles arrivent avec le chemin, pas avec l'arène.
+    for (const k of ROAD_FOES) expect(modelsOf('chemin')).toContain(`f_${k}`);
+    for (let won = 1; won <= 5; won++) for (let n = 1; n <= NIGHTS.length; n++) { const t = troop(night(n), won); expect(t.length).toBeGreaterThan(0); expect(t.length).toBeLessThanOrEqual(3); for (const k of t) expect(ROAD_FOES).toContain(k); }
     expect([2, 3, 4, 5].map((n) => troop(night(n), n - 1).join())).toEqual(['rodeur', 'rodeur,rodeur', 'piocheur,piocheur', 'piocheur,rodeur,rodeur']);
     const j = trip(0); j.life.enter(night(1), 'village'); j.run(1); expect(j.units()).toHaveLength(0);
   });
@@ -154,6 +158,32 @@ describe('qui l’on croise', () => {
       j.run(0.1); expect(Math.sign(j.units()[0]!.position.x)).toBe(-1); j.life.leave(); j.foes.clear(); j.village.turn = turn; j.life.enter(night(3), 'village'); j.run(0.1); expect(Math.sign(j.units()[0]!.position.x)).toBe(sign);
     }
   });
+  it('sa promesse survit à un rechargement, se tient tout un tour, puis s’oublie', () => {
+    const first = trip(2, 2); first.life.enter(night(3), 'village'); first.talk('hughes', 2); first.last().onChoice!(0);
+    // Revenir d'une arène ne la dépense pas : elle vaut pour le prochain départ.
+    first.life.leave(); first.life.enter(null, 'sape'); expect(first.progress.village.road.hughes).toEqual({ side: 0 });
+    /** La même partie, relue depuis sa sauvegarde. */
+    const reload = (j: Trip, turn: number): Trip => { const k = trip(2, turn); k.progress.village.road.hughes = cleanSave(JSON.parse(JSON.stringify({ village: { road: j.progress.village.road } }))).village.road.hughes; return k; };
+    const side = (j: Trip): number => { j.life.enter(night(3), 'village'); j.run(0.1); return Math.sign(j.units()[0]!.position.x); };
+    const again = reload(first, 4); expect(side(again)).toBe(1); expect(again.progress.village.road.hughes).toEqual({ side: 0, turn: 4 }); expect(side(reload(again, 4))).toBe(1);
+    const later = reload(again, 6); expect(side(later)).toBe(-1); expect(later.progress.village.road.hughes).toBeUndefined();
+  });
+  it('reparler à Hughes pendant le tour où il tient parole ne change rien : ni le côté, ni les tombés, ni la bourse', () => {
+    for (const pick of [0, 1] as const) {
+      const j = trip(2, 4); j.progress.vow({ side: pick }); j.life.enter(night(3), 'village'); j.run(0.1); const [x] = SPOTS.foes[pick ? 0 : 1], purse = j.shown.get('butin:bourse'); expect(Math.sign(j.units()[0]!.position.x)).toBe(Math.sign(x));
+      before(j, 7); j.run(0.1); for (const u of j.units()) j.kill(u); j.stand(0, 26); j.run(0.2);
+      expect(j.talk('hughes', 2)).toBe(HUGHES.kept[pick]); expect(j.last().choices).toBeUndefined(); expect(j.progress.village.road.hughes).toEqual({ side: pick, turn: 4 });
+      j.life.leave(); j.foes.clear(); j.life.enter(night(3), 'neige'); j.run(0.3); expect(j.units()).toHaveLength(0); expect(j.shown.get('butin:bourse')).toEqual(purse);
+      // Au tour suivant, il redemande.
+      j.life.leave(); j.village.turn = 5; j.life.enter(night(3), 'village'); j.talk('hughes', 2); expect(j.last().choices).toEqual([...HUGHES.sides]);
+    }
+  });
+  it('promise avant la première nuit, sa parole attend le premier départ où des Sourds barrent la route', () => {
+    const j = trip(0); j.life.enter(night(1), 'village'); j.talk('hughes', 4); j.last().onChoice!(0);
+    // Repartir sans s'être battu, autant de fois qu'on veut : rien n'est dépensé.
+    for (let i = 0; i < 2; i++) { j.life.leave(); j.life.enter(night(1), 'village'); expect(j.progress.village.road.hughes).toEqual({ side: 0 }); }
+    j.life.leave(); j.ctx.won = () => 1; j.village.turn = 2; j.life.enter(night(2), 'village'); j.run(0.1); expect(Math.sign(j.units()[0]!.position.x)).toBe(1); expect(j.progress.village.road.hughes).toEqual({ side: 0, turn: 2 });
+  });
   it('au retour, Hughes n’a qu’un mot', () => { const j = trip(1); j.life.enter(null, 'forge'); const a = j.talk('hughes'); expect(j.talk('hughes')).toBe(a); expect(j.last().choices).toBeUndefined(); });
   it('Thècle plante son lumignon où l’on veut, et n’en a qu’un', () => {
     const j = met(); expect(j.shown.get('butin:lumignon')).toBeNull(); j.talk('thecle', 3); j.last().onChoice!(0); expect(j.last().text).toBe(THECLE.foes[0]); expect(j.shown.get('butin:lumignon')).toEqual(SPOTS.mark[0]); expect(j.talk('thecle')).toBe(THECLE.after);
@@ -197,6 +227,13 @@ describe('les corps', () => {
     const { m, at } = await model(id), { pace } = ROLES.find((r) => r.model === id)!; m.mixer.clipAction(m.clips.find((c) => c.name === 'Walk')!).play(); let sum = 0, l = at('toe_l'), r = at('toe_r'); const N = 180;
     for (let i = 0; i < N; i++) { m.mixer.update(DT); m.root.updateMatrixWorld(true); const l2 = at('toe_l'), r2 = at('toe_r'), [a, c] = l2.y < r2.y ? [l, l2] : [r, r2]; sum += Math.hypot((c.x - a.x) / DT, (c.z - a.z) / DT + pace); l = l2; r = r2; }
     expect(sum / N / pace).toBeLessThan(0.4);
+  });
+});
+
+describe('le premier départ', () => {
+  it('une phrase dit où mène le chemin, avant la toute première nuit et seulement en sortant du village', () => {
+    const heard = (won: number, guided: boolean, from: LevelId): number => { const j = trip(won), note = vi.fn(); j.progress.profile.seenGuide = guided; j.ctx.bus.on('village:note', note); j.life.enter(night(won + 1), from); return note.mock.calls.length; };
+    expect(heard(0, false, 'village')).toBe(1); expect(heard(0, true, 'village')).toBe(0); expect(heard(1, false, 'village')).toBe(0); expect(heard(0, false, 'forge')).toBe(0);
   });
 });
 

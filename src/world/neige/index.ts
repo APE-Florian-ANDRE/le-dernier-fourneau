@@ -26,7 +26,7 @@ export async function createPost(ctx: Ctx, o?: BuildOptions): Promise<Level> {
   const lamps = RAIL_LAMPS.map((x) => ({ x, y: heightAt(x, -18) + 1.05, z: -18.3 })), nz = noiseTexture();
   const st = await Stage.open(ctx, {
     id: 'neige', half: HALF, reach: REACH, origin: ORIGIN.neige, passages: passagesOf('neige'), grids: PLAN.grids, surfaces: ['roche', 'neige', 'dalles', 'moellons', 'bois', 'rondins', 'fer', 'terre', 'crepi'],
-    roof: new THREE.Vector4(1e4, 1e4, -1e4, -1e4), roofTop: 0, states: [MOON, DAWN], mountains: new Mountains(5, 0.95), solids: solids(), spawn: START, yaw: 0,
+    roof: new THREE.Vector4(1e4, 1e4, -1e4, -1e4), roofTop: 0, states: [MOON, DAWN], mountains: await Mountains.paced(o?.pace, 5, 0.95), solids: solids(), spawn: START, yaw: 0,
     flames: [{ x: FIRE.x, y: 0.3, z: FIRE.z, size: 1.05 }, { x: FANAL.x, y: FANAL.y - 0.6, z: FANAL.z, size: 1.35 }, ...FIRES.map((f) => ({ ...f, y: 1.05, size: 0.8 }))],
     smokes: [{ x: FIRE.x, y: 2.3, z: FIRE.z, size: 0.8, rise: 8, warm: 0.12 }, { x: -2.3, y: 5.2, z: POST.z - 1.5, size: 0.8, rise: 9, warm: 0.05 }],
     hearths: [

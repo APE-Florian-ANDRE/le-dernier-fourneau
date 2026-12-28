@@ -18,6 +18,8 @@ export const HUGHES = {
   first: ({ goal, won }: Moment): string[] => (won === 0 ? [...HUGHES_FIRST, HUGHES_GOAL[0]!] : [at(HUGHES_GOAL, won >= 5 ? 6 : Math.max(2, goal))]),
   ask: 'Je peux dégager un côté avant votre prochain tour. Lequel ?', sides: ['Le couchant', 'Le levant'], reply: 'Bon. Ils iront traîner en face.',
   after: ['Le couchant, c’est dit. Au prochain tour, vous y marcherez tranquille.', 'Le levant, c’est dit. Au prochain tour, vous y marcherez tranquille.'],
+  /** Sa parole est tenue en ce moment : il n'en donne pas une autre avant le prochain tour. */
+  kept: ['Le couchant est à vous, comme promis. Pour l’autre côté, on en reparlera au prochain tour.', 'Le levant est à vous, comme promis. Pour l’autre côté, on en reparlera au prochain tour.'],
   back: ({ won }: Moment): string => (won >= 5 ? 'Plus rien ne sonne. Bon. Alors la route est à tout le monde.' : 'Vous revenez par où je ne passe plus. Bon. J’y repasserai.'),
 } as const;
 

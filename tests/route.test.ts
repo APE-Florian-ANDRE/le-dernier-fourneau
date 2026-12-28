@@ -37,6 +37,9 @@ describe('butin de la route', () => {
     const { p } = book({ ...profile, village }); expect(p.takeLoot('bourse', 10).gold).toBe(10); expect(p.profile.gold).toBe(350);
     const odd = cleanSave({ village: { road: { turn: -4, gold: 900, taken: ['bourse', 'bourse', 7, 'a b', 'x'.repeat(40), 'jeton:neige', ...Array.from({ length: 60 }, (_, i) => `k${i}`)] } } }).village.road;
     expect(odd).toMatchObject({ turn: 0, gold: 16 }); expect(odd.taken).toHaveLength(32); expect(odd.taken.slice(0, 3)).toEqual(['bourse', 'jeton:neige', 'k0']);
+    // La promesse de Hughes : facultative, bornée, et rien d'autre qu'un côté et un tour.
+    const vow = (hughes: unknown) => cleanSave({ village: { road: { hughes } } }).village.road.hughes;
+    expect(vow({ side: 1 })).toEqual({ side: 1 }); expect(vow({ side: 0, turn: 1e12, x: 1 })).toEqual({ side: 0, turn: 1e6 }); for (const v of [undefined, null, 1, { side: 2 }, { side: '0' }]) expect(vow(v)).toBeUndefined();
     expect(cleanSave({ village: { road: 'x' } }).village.road).toEqual({ turn: 0, taken: [], gold: 0 });
   });
 });
@@ -98,5 +101,12 @@ describe('mode route', () => {
   it('en route, un Sourd abattu ne laisse ni or ni renommée ; la nuit suivante, si', () => {
     const { ctx } = fakeWorld(), xp = vi.fn(), band = new Band(ctx, { addXp: xp, arm: () => undefined, run: {} } as never); band.prepare(['rodeur']); expect(band.ready).toBe(true); const slay = (): void => { const f = new FakeFoe(ctx.bus, 1, 0, 1); ctx.bus.emit('foe:death', { foe: f, point: f.position }); for (let i = 0; i < 300; i++) band.pickups!.update(1 / 60, i / 60); };
     band.quiet(true); slay(); expect(xp).not.toHaveBeenCalled(); band.tidy(); slay(); expect(xp).toHaveBeenCalled(); band.release(); expect(band.ready).toBe(false);
+  });
+  it('ceux de la route viennent avec le chemin : l’arène voisine s’en va sans les emporter', () => {
+    const { ctx } = fakeWorld(), band = new Band(ctx, { addXp: () => undefined, arm: () => undefined, run: {} } as never), at = new THREE.Vector3(3, 0, 0); band.scout(['rodeur', 'piocheur']); expect(band.ready).toBe(true);
+    const u = band.foes.spawn('rodeur', at); band.prepare(['rodeur']); band.release(); expect(u.alive).toBe(true); expect(band.foes.list).toContain(u); expect(band.ready).toBe(true);
+    band.recall(); expect(u.alive).toBe(false); expect(band.foes.list).toHaveLength(0); expect(band.ready).toBe(false);
+    // L'arène où l'on se bat garde les siens quand le chemin s'en va.
+    band.scout(['rodeur']); band.prepare(['rodeur']); const v = band.foes.spawn('rodeur', at); band.recall(); expect(v.alive).toBe(true); band.release(); expect(v.alive).toBe(false);
   });
 });

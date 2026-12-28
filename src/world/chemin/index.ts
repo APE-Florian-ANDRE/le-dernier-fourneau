@@ -28,7 +28,7 @@ export async function createRoad(ctx: Ctx, o: BuildOptions = {}): Promise<Level>
   const lamps = LANTERNS.map((l) => { const [x, z] = lampOf(l); return { x, y: heightAt(l[0], l[1]) + 1.75, z }; }), nz = noiseTexture();
   const st = await Stage.open(ctx, {
     id: 'chemin', half: HALF, origin: ORIGIN.chemin, passages: passagesOf('chemin'), grids: [[SHORTCUT], []], surfaces: ['roche', 'neige', 'moellons', 'dalles', 'bois', 'rondins', 'fer', 'terre', 'crepi'],
-    roof: new THREE.Vector4(1e4, 1e4, -1e4, -1e4), roofTop: 0, states: [EVENING, EVENING], mountains: new Mountains(23, 1.05), solids: solids(), spawn: START, yaw: 0,
+    roof: new THREE.Vector4(1e4, 1e4, -1e4, -1e4), roofTop: 0, states: [EVENING, EVENING], mountains: await Mountains.paced(o?.pace, 23, 1.05), solids: solids(), spawn: START, yaw: 0,
     flames: [{ ...BEACON, size: 2.6 }], smokes: [...DOOR_SMOKES], hearths: [...lamps.map((l) => ({ ...l, power: 10, reach: 8, color: 0xffa050 })), ...DOOR_LIGHTS], glow: [...lamps.map((l) => ({ x: l.x, z: l.z, radius: 5, power: 0.15 })), ...DOOR_GLOW],
     open: 1, snowTint: 0.3, mist: 0.12, heightAt, surfaceAt,
   }, o);

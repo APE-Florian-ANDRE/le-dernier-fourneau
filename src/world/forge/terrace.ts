@@ -32,11 +32,13 @@ export function* buildTerrace(k: Kit): Generator<void> {
   k.area('mont'); cliff(k, 'roche', [[-62, -5.8], [-17, -5.8]], { height: 44, back: 24, amp: 4.5, seed: 12, base: 17, step: 1.5 }); yield;
   cliff(k, 'roche', [[-17, -5.8], [27.2, -5.8], [27.2, -44]], { height: 44, back: 24, amp: 4.5, seed: 12, base: 17, step: 1.5 }); yield;
   // Le col se resserre jusqu'à la bouche de la galerie.
-  k.area('col'); cliff(k, 'roche', [[31.4, 24.6], [31.4, 34.6], [10.5, 35], [2.1, 34.9], [2.1, 37]], { height: 10, back: 4, amp: 1.7, seed: 31 }); yield;
-  cliff(k, 'roche', [[-2.1, 37], [-2.1, 34.9], [-10.5, 35], [-31, 34.6], [-31, 24.6]], { height: 11, back: 4, amp: 1.7, seed: 47 }); yield;
+  k.area('col'); cliff(k, 'roche', [[31.4, 24.6], [31.4, 34.6], [10.5, 35], [2.7, 34.9]], { height: 10, back: 4, amp: 1.7, seed: 31 }); yield;
+  cliff(k, 'roche', [[-2.7, 34.9], [-10.5, 35], [-31, 34.6], [-31, 24.6]], { height: 11, back: 4, amp: 1.7, seed: 47 }); yield;
   for (const [x, z, r] of BOULDERS) boulder(k, 'roche', x, ground(x, z) + r * 0.25, z, r * 1.22, x + z);
   // Éboulis du haut du col, ouvert sur le passage
   for (let i = 0; i < 9; i++) { const x = -9 + i * 2.25; if (Math.abs(x) > 3.2) boulder(k, 'roche', x, ground(i, 35) + 0.35, 36.1 + Math.sin(i * 2.7) * 0.7, 1.15 + (i % 3) * 0.35, i * 4.1); }
+  // Deux piliers sous le linteau : ils ferment le joint entre la falaise et le massif de la galerie, sinon on voit le ciel à côté de la bouche.
+  for (const s of [-1, 1]) k.add('roche', boxGeo(2.6, 11, 1.9, 0.3, 0.8), place(s * 3.4, 3.4, 35.95));
   k.box('roche', 5.4, 3, 1.8, 0, 7.4, 35.4, 0, 0.12);
   yield;
   for (const [x, z] of [[-3.6, 28], [3.4, 29.6], [-3.4, 31.4], [3.9, 33.2]] as const) { const y = ground(x, z); k.beam('rondins', [x, y - 0.3, z], [x + 0.06, y + 2.3, z], 0.12, 0.12, true).beam('rondins', [x, y + 2.15, z], [x * 0.86, y + 2.2, z], 0.07).box('lampe', 0.13, 0.2, 0.13, x * 0.88, y + 1.95, z).box('fer', 0.18, 0.04, 0.18, x * 0.88, y + 2.07, z); }
@@ -53,7 +55,9 @@ function* rampart(k: Kit): Generator<void> {
   k.add('moellons', archWall(-5.4, 5.4, 8.4, 1.7, [{ x: 0, w: 9.9, spring: 1.6 }]), place(0, 0, 22.9));
   k.voussoirs('dalles', { x: 0, w: 9.9, spring: 1.6 }, 2, 0.6, place(0, 0, 23.75));
   for (const x of [-6.7, 6.7]) { k.box('moellons', 4, 0.5, 4.7, x, 9.1, 23.75, 0, 0.06); for (const a of [-1.4, 1.4]) for (const b of [-1.7, 0, 1.7]) k.box('moellons', 0.95, 1, 0.8, x + a, 9.8, 23.75 + b, 0, 0.05); k.add('fer', cylGeo(0.45, 0.75, 0.5, 14), place(x, 9.6, 23.75)); }
-  for (let x = -3.6; x <= 3.7; x += 1.2) { const y = 1.6 + Math.sqrt(Math.max(0, 24.5 - x * x)); k.beam('fer', [x, y - 0.9, 23.75], [x, 8.3, 23.75], 0.12).add('fer', cylGeo(0.0, 0.09, 0.3, 6), place(x, y - 1.05, 23.75)); }
+  // Le hourd au-dessus de l'arche : la herse levée s'y range.
+  k.box('bois', 10.6, 3.5, 0.12, 0, 10.05, 23.1, 0, 0.02).box('bois', 10.6, 3.5, 0.12, 0, 10.05, 24.5, 0, 0.02).box('rondins', 11, 0.3, 1.9, 0, 8.5, 23.8, 0, 0.05).box('neige', 11.1, 0.16, 2, 0, 11.98, 23.8, 0, 0.05).box('bois', 11, 0.14, 1.9, 0, 11.85, 23.8, 0, 0.02);
+  for (let x = -5; x <= 5.1; x += 2.5) for (const z of [23, 24.6]) k.beam('rondins', [x, 8.4, z], [x, 11.8, z], 0.2, 0.2);
   yield; k.area('ronde').box('moellons', 25.8, 3.4, 3.2, 21.3, 1.7, 23.6, 0, 0.1); merlons(k, 8.4, 34, 22.6, 3.35, 0.8);
   k.box('moellons', 21.6, WALK + 0.75, 0.55, 17.35, (WALK + 0.75) / 2 - 0.02, 16.65, 0, 0.05).box('moellons', 0.55, WALK + 0.75, 5.8, 27.85, (WALK + 0.75) / 2 - 0.02, 14.05, 0, 0.05);
   k.box('dalles', 21.8, 0.14, 0.75, 17.35, WALK + 0.78, 16.65, 0, 0.02).box('dalles', 0.75, 0.14, 5.9, 27.85, WALK + 0.78, 14.05, 0, 0.02);

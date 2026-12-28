@@ -84,6 +84,8 @@ export class Fires {
     now.set(at.x, y + 1, at.z); k.flash(now, 0xff6a20, 9, 0.45);
     k.decals.soot(at.x, y, at.z, k.groundNormal(at.x, at.z), r * 1.9, k.r(0, 6.283));
   }
+  /** Le sol a changé : ce qui brûlait dessus brûle au fond. */
+  settle(): void { for (const z of this.zones) if (z.left > 0) z.y = this.kit.ground(z.x, z.z); }
   track(e: GameEvents['projectile']): void {
     for (const s of this.shots) if (!s.e) { s.e = e; s.seen = false; return; }
   }

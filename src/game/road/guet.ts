@@ -36,7 +36,7 @@ export class Guet {
   step(dt: number): void {
     if (!this.out || !this.some) { if (this.phase !== 'repos') this.rest(); return; }
     const band = this.band(), hero = this.ctx.player(), h = hero.position, far = Math.hypot(h.x - this.place.x, h.z - this.place.z);
-    // Le lieu voisin a changé : ses modèles sont partis avec les corps, sans que personne ne soit tombé.
+    // Les corps ont été rangés sans que personne ne soit tombé.
     for (const p of this.posts) if (p.u && (!band || !p.u.alive)) { p.u = null; this.rest(); }
     if (!band) return;
     if (this.phase === 'repos') { if (far >= GUET.shy) this.muster(band); }

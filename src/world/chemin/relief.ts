@@ -57,9 +57,24 @@ export function* relief(k: Kit): Generator<void> {
   // Parements : la roche avance devant chaque galerie et se referme sur la bouche.
   for (const [i, x] of BAYS.entries()) { k.area(`porte${i}`); cliff(k, 'roche', [[x - 1.98, -32.6], [x - 1.98, -31.42], [x + 5.9, -31.42], [x + 5.9, -32.6]], { height: heightAt(x - 3.5, -32) + 8.6, back: 1.6, amp: 0.55, seed: 60 + i * 3.7, step: 0.8 }); cliff(k, 'roche', [[x - 6.1, -31.42], [x - 5.02, -31.42], [x - 5.02, -32.6]], { height: heightAt(x - 3.5, -32) + 7.4, back: 0.9, amp: 0.4, seed: 70 + i, step: 0.7 }); yield; }
   k.area('sud'); cliff(k, 'roche', [[5.48, 32.6], [5.48, 31.42], [-2.5, 31.42], [-2.5, 32.6]], { height: 8.6, back: 0.9, amp: 0.55, seed: 81, step: 0.8 }); cliff(k, 'roche', [[9.7, 32.6], [9.7, 31.42], [8.52, 31.42], [8.52, 32.6]], { height: 8, back: 0.9, amp: 0.4, seed: 83, step: 0.7 }); yield;
+  outcrop(k); yield;
   for (const [i, b] of BANKS.entries()) { k.area(i < 2 ? 'talus_sud' : i < 4 ? 'talus_nord' : 'eperons'); ridge(k, b, ...HEIGHTS[i]! as [number, number], 3 + i * 5.3); crown(k, b, HEIGHTS[i]!, i); yield; }
   k.area('blocs'); for (const [x, z, r] of BOULDERS) { boulder(k, 'roche', x, heightAt(x, z) + r * 0.2, z, r * 1.24, x + z); drift(k, x + 0.5, heightAt(x, z) - 0.05, z + r * 0.75, r * 2.2, r * 0.34, r * 1.3, x, z); } yield;
   yield* drifts(k); stones(k); yield;
+}
+/** Rochers en saillie sur la grande face à droite du portail : [x, hauteur, z, rayon]. Au-dessus des têtes dès qu'ils sortent de l'obstacle. */
+const JUTS: readonly (readonly [number, number, number, number])[] = [
+  [3.5, 7, 32.3, 2.1], [0.9, 5.3, 32.5, 2], [-1.5, 7.7, 32.8, 2.3], [-2.9, 5.2, 33, 2.1], [2.9, 4.1, 32.3, 1.25], [-1.2, 3.9, 32.4, 1.35], [-3.2, 2.5, 33.2, 1.8], [-3.6, 0.6, 33.3, 1.7], [-5, 4.6, 34, 2.1], [4.4, 5.4, 32.2, 1.1], [1.6, 8.4, 33, 1.5],
+];
+/** Le grand pan nu où attend Hughes : la roche s'y avance par bancs, la neige s'y pose, la glace y pend. */
+function outcrop(k: Kit): void {
+  k.area('sud');
+  JUTS.forEach(([x, y, z, r], i) => {
+    boulder(k, 'roche', x, heightAt(x, 31) + y, z, r, i * 3.3 + 1.7, 0.62);
+    // Une frange de glaçons sous les bancs du bas.
+    if (y > 3.5 && r < 1.4) for (let j = 0; j < 6; j++) { const n = noise3(i * 2.1, j * 1.7, 4), dx = (j / 5 - 0.5) * r * 1.1, h = 0.25 + n * 0.75, g = new THREE.ConeGeometry(0.045 + n * 0.05, h, 5); g.rotateX(Math.PI); k.add('glace', g, place(x + dx, heightAt(x, 31) + y - r * 0.3 - h / 2, z - r * (0.62 - Math.abs(dx / r) * 0.3))); }
+  });
+  for (const [x, w, h, n] of [[3.6, 2.6, 0.5, 1], [1.2, 3.4, 0.8, 2], [-1.9, 3.6, 0.95, 3]] as const) drift(k, x, heightAt(x, 31) - 0.05, 31.35, w, h, 1.3, 0, 90 + n);
 }
 /** Blocs perchés sur un talus : la crête n'est jamais une ligne. */
 function crown(k: Kit, [x0, x1, z0, z1]: readonly [number, number, number, number], [h0, h1]: Point, i: number): void {

@@ -85,7 +85,7 @@ void main() {
   #include <fog_fragment>
 }`;
 
-interface Slot { on: boolean; owner: number; start: number; time: number; cancel: number; e: Tele | null }
+interface Slot { on: boolean; owner: number; start: number; time: number; cancel: number; /** Hauteur que l'annonce ne dépasse pas. */ top: number; e: Tele | null }
 
 export class Telegraphs {
   readonly mesh: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>;
@@ -93,7 +93,7 @@ export class Telegraphs {
   private readonly local: THREE.BufferAttribute;
   private readonly shape: THREE.BufferAttribute;
   private readonly time: THREE.BufferAttribute;
-  private readonly slots: Slot[] = Array.from({ length: SLOTS }, () => ({ on: false, owner: -1, start: 0, time: 1, cancel: 0, e: null }));
+  private readonly slots: Slot[] = Array.from({ length: SLOTS }, () => ({ on: false, owner: -1, start: 0, time: 1, cancel: 0, top: 0, e: null }));
 
   /** `onImpact` : appelé quand une annonce arrive à terme sans avoir été annulée. */
   constructor(private readonly kit: FxKit, private readonly onImpact: (e: Tele) => void) {
@@ -137,7 +137,7 @@ export class Telegraphs {
     }
     if (i < 0) i = oldest;
     const slot = this.slots[i], start = this.kit.clock, time = Math.max(0.05, e.time);
-    slot.on = true; slot.owner = e.ownerId; slot.start = start; slot.time = time; slot.cancel = 0; slot.e = e;
+    slot.on = true; slot.owner = e.ownerId; slot.start = start; slot.time = time; slot.cancel = 0; slot.e = e; slot.top = e.at.y + 1.6;
     const round = e.shape === 'circle' || e.shape === 'ring';
     const R = e.radius ?? 2, L = e.length ?? 4, W = Math.max(e.width ?? 0.5, e.shape === 'line' ? 0.34 : 0.7);
     let dx = e.dir?.x ?? 0, dz = e.dir?.z ?? -1; const dl = Math.hypot(dx, dz) || 1; dx /= dl; dz /= dl;
@@ -146,11 +146,20 @@ export class Telegraphs {
       const u = (k / SEG * 2 - 1) * halfW, w = y0 + (y1 - y0) * j / SEG;
       const x = e.at.x + dx * w - dz * u, z = e.at.z + dz * w + dx * u;
       // Une annonce ne grimpe pas sur les murets : l'écart de hauteur est borné.
-      const y = Math.min(this.kit.ground(x, z), e.at.y + 1.6);
+      const y = Math.min(this.kit.ground(x, z), slot.top);
       this.pos.setXYZ(v, x, y + 0.05, z); this.local.setXY(v, u, w);
       this.shape.setXYZW(v, SHAPE[e.shape], round ? R : L, W, 0); this.time.setXYZ(v, start, time, 0);
     }
     this.touch(this.pos, i); this.touch(this.local, i); this.touch(this.shape, i); this.touch(this.time, i);
+  }
+  /** Le sol vient de changer sous les annonces ouvertes : elles s'y reposent, sans rien changer à leur heure ni à leur portée. */
+  settle(): void {
+    const p = this.pos.array as Float32Array;
+    for (let i = 0; i < SLOTS; i++) {
+      const s = this.slots[i]; if (!s.on) continue;
+      for (let v = i * VERTS * 3, e = v + VERTS * 3; v < e; v += 3) p[v + 1] = Math.min(this.kit.ground(p[v], p[v + 2]), s.top) + 0.05;
+      this.touch(this.pos, i);
+    }
   }
   private touch(a: THREE.BufferAttribute, slot: number): void {
     const n = VERTS * a.itemSize;

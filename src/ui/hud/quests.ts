@@ -44,15 +44,16 @@ export class QuestTrack {
   }
 }
 
-/** Au village : à qui rendre une quête, qui en propose une, et la touche du journal tant qu’il n’a pas servi. */
+/** Au village : à qui rendre une quête, qui en propose une, la touche du journal tant qu’il n’a pas servi, et par où partir tant qu’aucune nuit n’a été vécue. */
 export class Errands {
   readonly el: HTMLElement;
   private rows = [0, 1].map(() => { const el = h('div', { class: 'errand' }); return { text: new TextCell(el), on: new FlagCell(el, 'on') }; });
-  private tip: FlagCell; private stale = true; private opened = false;
+  private tip: FlagCell; private way: FlagCell; private stale = true; private opened = false;
   constructor(ctx: Ctx, private progress: Progress) {
     const tip = live(h('div', { class: 'errand tip' }), '{journal} : journal');
-    this.el = h('div', { class: 'errands' }, ...this.rows.map((r) => r.text.el), tip);
-    this.tip = new FlagCell(tip, 'on');
+    const way = h('div', { class: 'errand' }, 'Au-delà du grand feu, le portail : l’arène est au bout du chemin, à pied');
+    this.el = h('div', { class: 'errands' }, way, ...this.rows.map((r) => r.text.el), tip);
+    this.tip = new FlagCell(tip, 'on'); this.way = new FlagCell(way, 'on');
     ctx.bus.on('quest:accepted', () => this.refresh()); ctx.bus.on('quest:claimed', () => this.refresh());
     // Quel que soit le chemin qui y mène, on ne quitte le journal que par une touche ou un clic : c’est là qu’on constate qu’il a servi.
     const look = (): void => { if (this.el.parentElement?.parentElement?.dataset['screen'] === 'journal') this.opened = true; };
@@ -64,6 +65,7 @@ export class Errands {
     this.tip.set(!this.opened);
     if (!this.stale) return;
     this.stale = false;
+    const { nightsWon, seenGuide } = this.progress.profile; this.way.set(nightsWon === 0 && !seenGuide);
     const list = errands(this.progress.quests());
     this.rows.forEach((r, i) => { const t = list[i]; r.on.set(!!t); if (t) r.text.set(t); });
   }

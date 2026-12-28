@@ -27,7 +27,7 @@ export async function createFoundry(ctx: Ctx, o: BuildOptions = {}): Promise<Lev
   const lamps = LAMPS.map(([x, y, z, dx, dz]) => ({ x: x + dx * 0.7, y: y + 0.1, z: z + dz * 0.7 })), nz = noiseTexture(), hot = 0xff7a2a;
   const st = await Stage.open(ctx, {
     id: 'fonte', half: HALF, reach: REACH, origin: ORIGIN.fonte, passages: passagesOf('fonte'), grids: PLAN.grids, surfaces: ['roche', 'neige', 'dalles', 'moellons', 'bois', 'rondins', 'fer', 'terre', 'crepi'],
-    roof: ROOF, roofTop: 7.3, states: [SMOKY, DAWN], mountains: new Mountains(27, 1), solids: solids(), spawn: START, yaw: 0,
+    roof: ROOF, roofTop: 7.3, states: [SMOKY, DAWN], mountains: await Mountains.paced(o?.pace, 27, 1), solids: solids(), spawn: START, yaw: 0,
     flames: [{ x: FIRE.x, y: 0.62, z: FIRE.z, size: 1.5 }, { x: STACKS[0].x, y: STACKS[0].top + 0.4, z: STACKS[0].z, size: 2.2 }],
     smokes: [{ x: FIRE.x, y: 2.6, z: FIRE.z, size: 0.8, rise: 8, warm: 0.12 }, { x: LADLE.x, y: 5, z: LADLE.z, size: 1.3, rise: 10, warm: 0.1 }, ...STACKS.map((k) => ({ x: k.x, y: k.top + 1.2, z: k.z, size: 2.6, rise: 16, warm: 0.12 })), { x: -24.5, y: 13, z: 1, size: 1.5, rise: 12, warm: 0.1 }],
     hearths: [

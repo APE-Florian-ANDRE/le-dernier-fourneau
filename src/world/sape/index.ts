@@ -27,7 +27,7 @@ export async function createSap(ctx: Ctx, o: BuildOptions = {}): Promise<Level> 
   const lamps = HOLE_AT.map((d): Hearth => { const [x, z] = polar(d, LAMP_R - 0.35); return { x, y: LAMP_TOP - 0.45, z, power: 11, reach: 9 }; });
   const st = await Stage.open(ctx, {
     id: 'sape', half: HALF, reach: REACH, origin: ORIGIN.sape, passages: passagesOf('sape'), grids: PLAN.grids, surfaces: ['roche', 'neige', 'moellons', 'bois', 'rondins', 'fer', 'terre', 'crepi'],
-    roof: ROOF, roofTop: 1.8, states: [MOON, DAWN], mountains: new Mountains(9, 1), solids: solids(), spawn: START, yaw: 0,
+    roof: ROOF, roofTop: 1.8, states: [MOON, DAWN], mountains: await Mountains.paced(o?.pace, 9, 1), solids: solids(), spawn: START, yaw: 0,
     flames: [{ x: FIRE.x, y: FLOOR + 0.62, z: FIRE.z, size: 1.35 }], smokes: [{ x: FIRE.x, y: FLOOR + 2.4, z: FIRE.z, size: 0.9, rise: 9, warm: 0.12 }],
     hearths: [
       { x: FIRE.x, y: FLOOR + 2.2, z: FIRE.z, power: 52, reach: 22 }, ...lamps, { x: RUIN.x + 0.6, y: 5.6, z: RUIN.z + 1.8, power: 210, reach: 16, color: 0xa8c4ff },

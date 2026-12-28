@@ -8,10 +8,11 @@
 import * as THREE from 'three';
 import { ORIGIN, PASSAGES } from '../../core/route';
 import type { GateId, Surface } from '../../core/types';
-import { NO_RULE, type ArenaPlan } from '../build/arena-plan';
+import type { ArenaPlan } from '../build/arena-plan';
 import { Solids } from '../build/collide';
 import { gallerySolids } from '../build/gallery';
 import { fbm3, noise3, smooth } from '../tex/noise';
+import { GATE, gateRule, type GatePlan } from './rule';
 
 /** La grille va jusqu'au bout de la galerie ; lueur et brume gardent l'emprise de la terrasse. */
 export const HALF = 52, REACH = 37, WALK = 1.8;
@@ -22,6 +23,8 @@ export const PIERS = [-27.5, -21, -14.5] as const;
 export const BRAZIERS: readonly (readonly [number, number])[] = [[-6.9, -3.4], [6.9, -3.4], [-23.5, -3.4], [23.5, -3.4], [-6.6, 19.6], [-19.2, 19.8], [21, 20.9], [-32.3, 9], [32.4, 5], [-6.7, 27.2], [6.7, 27.2], [32, -13.5], [28.3, -26.6], [-31.2, -14]];
 /** Bord nord de la grille d'entrée. */
 export const SEUIL = 34.6;
+/** La herse de la grande porte, dans l'embrasure, et son taquet : au pied de la tour ouest, sous le brasero. */
+export const PORTE: GatePlan = { at: [0, 23.7], width: 10.4, depth: 0.6, peg: [-5.6, 1.35, 21.35], radius: 0.6 };
 export const VASQUE = { x: 0, z: 3 }, CRANE = { x: 18.5, z: 8.5 }, STACK = { x: -24.5, z: 5 };
 export const BARRELS: readonly (readonly [number, number])[] = [[-16.2, 12.6], [-15.4, 13.4], [-16.4, 13.7], [25.7, -3.9], [26.5, -4.4], [31.9, 9.4], [-32.6, 1], [-32.7, 2.1], [10.9, -12], [-10.9, -9.4], [22.8, -12.6]];
 export const ANVILS: readonly (readonly [number, number, number])[] = [[-14.6, -21, 0.5], [14.6, -21, -0.5], [-13.8, -13, 1.2], [13.8, -13.4, -1], [-18.6, -26, 0.2]];
@@ -70,7 +73,8 @@ export function solids(): Solids {
   // Haut du col : fermé, sauf le défilé qui mène à la galerie. Grille baissée, le mur est là où il a toujours été.
   s.rect(-57, -2, 34.6, 36, 12); s.rect(2, 57, 34.6, 36, 12); s.rect(-57, -9.3, 36, 57, 12); s.rect(2.3, 57, 36, 57, 12); gallerySolids(s, PASSAGES.forge, ORIGIN.forge);
   s.box(0, SEUIL + 0.15, 4, 0.3, 0, 6.5, -5, { name: 'seuil', ghost: true }); s.toggle('seuil', false);
- 
+  // La grande porte : ouverte dans la première disposition, celle de la veille et de l'exercice.
+  s.box(PORTE.at[0], PORTE.at[1], PORTE.width, PORTE.depth, 0, 9, -5, { name: GATE }); s.toggle(GATE, false);
   s.rect(31.2, 42, 22, 42, 10); s.rect(-42, -31, 25, 42, 10);
   // Façade, murs de la halle, galerie, corniche
   let x = -42; for (const h of HOLES) { s.rect(x, h.x - h.w / 2, -8, -5, H); x = h.x + h.w / 2; } s.rect(x, 27, -8, -5, H);
@@ -98,7 +102,7 @@ export function solids(): Solids {
 /** Départ de toujours : retenter, veille, exercice et robot. */
 export const START = new THREE.Vector3(0, 0, 11.5);
 export const PLAN: ArenaPlan = {
-  id: 'forge', half: HALF, reach: REACH, solids, grids: [[]], heightAt, surfaceAt, gates: GATES, gateNames: { col: 'Le col', galerie: 'La galerie', corniche: 'La corniche' },
+  id: 'forge', half: HALF, reach: REACH, solids, grids: [[], [GATE]], heightAt, surfaceAt, gates: GATES, gateNames: { col: 'Le col', galerie: 'La galerie', corniche: 'La corniche' },
   spawn: START, yaw: 0, fire: new THREE.Vector3(VASQUE.x, 0, VASQUE.z),
-  rule: NO_RULE,
+  rule: gateRule(PORTE),
 };

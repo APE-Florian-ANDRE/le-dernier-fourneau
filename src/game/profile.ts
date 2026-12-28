@@ -32,7 +32,10 @@ export interface VillageMemory { event: VillageEventId | null; last: VillageEven
   /** Réponses données aux personnages. */ chosen: Chosen;
   /** Ce que l'on a pris sur la route. */ road: RoadMemory }
 /** `turn` : valeur de `village.turn` au dernier retour au village ; la bourse et `gold` tiennent jusqu'au suivant. `taken` : objets déjà pris, `bourse` ou `jeton:<arène>`. `gold` : or versé depuis ce retour. */
-export interface RoadMemory { turn: number; taken: string[]; gold: number }
+export interface RoadMemory { turn: number; taken: string[]; gold: number; /** Absent tant qu'il n'a rien promis. */ hughes?: Vow }
+/** Ce que Hughes a promis : le côté à dégager, 0 couchant, 1 levant. `turn` : le tour où il tient parole ; absent, c'est pour le prochain départ du village. */
+export interface Vow { side: 0 | 1; turn?: number }
+const cleanVow = (v: unknown): { hughes?: Vow } => (isObj(v) && (v.side === 0 || v.side === 1) ? { hughes: { side: v.side, ...(v.turn === undefined ? {} : { turn: int(v.turn, 0, 0, 1e6) }) } } : {});
 export const PURSE = { id: 'bourse', max: 16 } as const;
 const NPCS: readonly NpcId[] = ['maud', 'anselin', 'lise', 'tobin'];
 export const USABLE = ['puits', 'foyer', 'enclume', 'cadeau'] as const;
@@ -162,7 +165,7 @@ export function cleanSave(v: unknown): SaveData {
     village.risen = int(m.risen, profile.nightsWon, 0, profile.nightsWon);
     if (isObj(m.road)) {
       const { taken } = m.road;
-      village.road = { turn: int(m.road.turn, 0, 0, 1e6), gold: int(m.road.gold, 0, 0, PURSE.max), taken: Array.isArray(taken) ? [...new Set(taken.filter((k): k is string => typeof k === 'string' && /^[\w:-]{1,32}$/.test(k)))].slice(0, 32) : [] };
+      village.road = { turn: int(m.road.turn, 0, 0, 1e6), gold: int(m.road.gold, 0, 0, PURSE.max), taken: Array.isArray(taken) ? [...new Set(taken.filter((k): k is string => typeof k === 'string' && /^[\w:-]{1,32}$/.test(k)))].slice(0, 32) : [], ...cleanVow(m.road.hughes) };
     }
     if (isObj(m.chosen)) for (const id of CHOICE_IDS) { const a = m.chosen[id]; if (a === 0 || a === 1) village.chosen[id] = a; }
   }

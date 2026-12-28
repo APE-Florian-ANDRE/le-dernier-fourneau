@@ -13,12 +13,14 @@ import { LOAF_MODEL, SLAG_MODEL } from './balance';
 
 /** Le héros et ses armes, gardés d'un lieu à l'autre. */
 const HERO: readonly ModelId[] = ['fps_arms', 'w_epee', 'w_bouclier', 'w_marteau', 'w_arc', 'w_fleche', 'w_dague', 'w_lance', 'w_grappin', 'w_maillon'];
+/** Sourds qui barrent la route : ils arrivent avec le chemin, pour être à leur place avant qu'on les voie, quel que soit le côté où l'on court. */
+export const ROAD_FOES: readonly FoeKind[] = ['rodeur', 'piocheur'];
 /** Décor de chaque lieu : chargé en y allant, libéré en le quittant. Un modèle oublié ici s'affiche en volume de remplacement. */
 export const MODELS: Readonly<Record<LevelId, readonly ModelId[]>> = {
   village: ['n_maud', 'n_anselin', 'n_lise', 'n_tobin', 'a_chien', 'a_corbeau', 'a_corbeau_vol', 'p_enclume', 'p_coffre', 'p_soufflet', 'p_tonneau', 'p_charrette', 'p_mannequin', 'p_ratelier', 'p_banniere', 'p_etal', 'p_brasero',
     'p_aieule', 'p_memorial', 'p_cairn', 'p_lanterne', 'p_ruban', 'p_wagonnet'],
   // Lise et Tobin sont les modèles du village : en marchant, ils passent d'un lieu à l'autre sans se recharger.
-  chemin: ['n_hughes', 'n_thecle', 'n_lise', 'n_tobin', 'p_bourse', 'p_lanterne', 'p_charrette', 'p_tonneau', 'p_wagonnet', 'p_cairn', 'p_brasero'],
+  chemin: ['n_hughes', 'n_thecle', 'n_lise', 'n_tobin', 'p_bourse', 'p_lanterne', 'p_charrette', 'p_tonneau', 'p_wagonnet', 'p_cairn', 'p_brasero', ...ROAD_FOES.map((k): ModelId => `f_${k}`)],
   forge: ['p_enclume', 'p_brasero', 'p_soufflet', 'p_tonneau', 'p_charrette'],
   neige: [], sape: ['p_trappe'], fonte: [], cloche: ['p_cloche'],
   arene: ['d_brenna', 'd_oric', 'd_sifa', 'd_ilse', 'p_gradin', 'p_banniere', 'p_gong', 'p_brasero', 'n_maud', 'n_anselin', 'n_lise', 'n_tobin'],

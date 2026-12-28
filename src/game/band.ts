@@ -1,4 +1,4 @@
-/** Les Sourds et ce qui va avec : prises, arsenal, échantillons de rendu. Une bande par partie, prête dès qu'une arène de nuit l'est. */
+/** Les Sourds et ce qui va avec : prises, arsenal, échantillons de rendu. Une bande par partie, prête dès que le chemin ou une arène de nuit l'est. */
 import * as THREE from 'three';
 import type { Ctx, FoeKind, ModelId } from '../core/types';
 import { createFoes, FoeBody, type Foes } from '../foes';
@@ -16,10 +16,18 @@ export class Band {
   /** Gardés jusqu'au départ : le programme partagé reste en mémoire pour le premier Sourd de la nuit. */
   private samples: FoeBody[] = [];
   private extras: THREE.Group | null = null;
+  /** Ceux du chemin, qui vit plus longtemps que l'arène voisine. */ private scouts: FoeBody[] | null = null;
   private silent = false;
   constructor(private readonly ctx: Ctx, private readonly progress: GameProgress) { this.foes = createFoes(ctx); }
   /** Ses modèles sont là : on peut faire paraître un Sourd. */
-  get ready(): boolean { return this.pickups !== null; }
+  get ready(): boolean { return this.pickups !== null || this.scouts !== null; }
+
+  /** Le chemin est chargé : ses Sourds peuvent paraître, sans attendre l'arène vers laquelle on marche. */
+  scout(kinds: readonly FoeKind[]): THREE.Object3D {
+    const group = new THREE.Group(); this.scouts = kinds.map((k) => new FoeBody(k, this.ctx.assets)); for (const b of this.scouts) group.add(b.root); return group;
+  }
+  /** Le chemin s'en va, ses modèles avec lui : aucun corps en réserve ne doit s'en servir encore. */
+  recall(): void { for (const b of this.scouts ?? []) b.dispose(); this.scouts = null; if (this.pickups) this.foes.drain(); else this.foes.release(); }
 
   /** Modèles chargés : construit ce qui en dépend, et rend de quoi préparer le rendu avant la première apparition. */
   prepare(kinds: readonly FoeKind[] = BODIES): THREE.Object3D {
@@ -35,9 +43,10 @@ export class Band {
     extras.add(haloSample(), this.pickups.group);
     return extras;
   }
-  /** On change de lieu : rend tout ce qui tient à des modèles qui vont partir. */
+  /** L'arène s'en va : rend tout ce qui tient à ses modèles. Ceux de la route gardent les leurs, et restent debout. */
   release(): void {
-    this.foes.release(); this.progress.arm(null);
+    if (this.scouts) this.foes.drain(); else this.foes.release();
+    this.progress.arm(null);
     this.pickups?.dispose(); this.pickups = null;
     // Les échantillons ont pu être dessinés pendant le chargement : leurs tampons partent avec eux.
     this.extras?.traverse((o) => { if (o instanceof THREE.InstancedMesh) { o.dispose(); o.geometry.dispose(); (o.material as THREE.Material).dispose(); } });

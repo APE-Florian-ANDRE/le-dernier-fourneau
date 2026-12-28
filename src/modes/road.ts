@@ -24,7 +24,7 @@ export class RoadMode implements GameMode<RoadOrder> {
     });
     ctx.bus.on('player:death', () => { if (host.phase === 'route') this.fallen = 0; });
   }
-  /** Ceux de la route. Leurs modèles arrivent avec l'arène voisine : avant, personne. */
+  /** Ceux de la route. Leurs modèles arrivent avec le chemin : ils y sont donc dès le premier pas. */
   get foes(): FoeSystem { const { band } = this.host; return this.out && band?.ready ? band.foes : NOBODY; }
   /** On n'y vient qu'en marchant : le lieu est déjà là. */
   placeOf(): LevelId { return this.host.ctx.level().id; }
@@ -34,8 +34,9 @@ export class RoadMode implements GameMode<RoadOrder> {
     // Au bout d'une nuit tenue, plus rien ne menace : l'arme se range, la vie revient.
     if (from === null) { host.trek.dawned = true; p.renew(); }
     p.setCombat(false, true); host.phase = 'route'; this.armed = false; this.fallen = -1;
-    this.out = host.ctx.level().id === 'chemin'; if (this.out && from) this.life.enter(host.trek.goal, from);
-    host.ui.road?.(true); if (host.ui.screen !== 'play') host.ui.show('play');
+    // L'affichage d'abord : en changeant de lieu il s'efface, et ce que la route annonce en entrant doit rester à l'écran.
+    host.ui.road?.(true); this.out = host.ctx.level().id === 'chemin'; if (this.out && from) this.life.enter(host.trek.goal, from);
+    if (host.ui.screen !== 'play') host.ui.show('play');
   }
   leave(): void {
     if (this.out) { this.life.leave(); this.host.band?.tidy(); this.out = false; }
@@ -45,7 +46,8 @@ export class RoadMode implements GameMode<RoadOrder> {
     const { host, life } = this; if (!this.out) return;
     // Tombé en route : réveil au village, préparatifs gardés, aucune nuit comptée.
     if (this.fallen >= 0) { const was = this.fallen; this.fallen += dt; if (was < FALL && this.fallen >= FALL) void host.go('village', { back: host.trek.fought, onFoot: false }); }
-    const { foes } = this; if (foes !== NOBODY) { host.band!.quiet(true); if (foes.list.length) foes.update(dt, time); }
+    // Même quand il n'en reste aucun debout : c'est ce pas qui fait tomber le dernier, puis l'efface.
+    const { foes } = this; if (foes !== NOBODY) { host.band!.quiet(true); foes.update(dt, time); }
     life.step(dt, time);
     if (life.awake !== this.armed) { this.armed = life.awake; host.ctx.player().setCombat(this.armed, true); }
   }

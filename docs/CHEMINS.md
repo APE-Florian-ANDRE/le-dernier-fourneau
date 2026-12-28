@@ -14,7 +14,11 @@ Le joueur passe le portail de Val-Tison, marche dans la montagne, entre dans l'a
 | 4 | `fonte` | La Cour des Moules | fonderie, allées | deux planchers qui cèdent | où attirer le bloc |
 | 5 | `cloche` | Le Puits de relève | anneau autour d'un puits | trois cloches, une volée chacune | quand et où déplacer la foule |
 
-**État** : le socle est en place. Les cinq nuits se jouent à pied. Les quatre arènes neuves sont **grises** (un bloc par obstacle du plan) et leurs règles vides ; le chemin n'a encore ni passant, ni butin, ni Sourd.
+**État** : tout est bâti. Les cinq arènes ont leur décor et leur règle, le chemin a ses passants, ses bourses et ses Sourds. Les chiffres d'équilibre sont dans `DESIGN.md`, « Mesurer l'équilibre ». Reste ce qu'aucun essai ne prouve : y faire jouer des gens. `tests/sols.test.ts` cherche les jours dans le sol de chaque lieu ; `tests/bout-en-bout.test.ts` fait le trajet et le combat de route dans le vrai jeu.
+
+Au premier départ, avant toute nuit vécue, une ligne du village dit où est le portail et que l'on y va à pied ; au premier pas sur le chemin, une phrase dit qu'un feu de veille attend au bout. Ni flèche, ni carte.
+
+Écarts connus : la terrasse compte 113 maillages et 227 732 triangles (106 et 222 644 avant sa herse), au-dessus du plafond commun qu'elle dépassait déjà. `tests/lieu-forge.test.ts` l'empêche de grossir.
 
 ## Règles partout
 
@@ -80,23 +84,28 @@ Clairière d'arrivée, zone des sapins, sentier haut, cinq baies. Deux talus obl
 
 | Qui | Où | Quand |
 |---|---|---|
-| Hughes, charretier | (2 ; 24) | à l'aller, **dès le premier trajet** ; au retour, une réplique |
-| Thècle, allumeuse de postes | (-19 ; -13) | dès que le but est la nuit 2 |
-| Lise | (19 ; -13) proposé | au lot de choisir, dès une nuit tenue |
-| Tobin | (13 ; 24) proposé | au lot de choisir, dès une nuit tenue |
+| Hughes, charretier | (2 ; 23,2) | à l'aller, **dès le premier trajet** ; au retour, une réplique |
+| Thècle, allumeuse de postes | (-21 ; -11,6), elle marche au bord du sentier haut | dès que le but est la nuit 2 |
+| Lise | (19 ; -13) | au retour, dès une nuit tenue : elle monte voir le feu à l'aube |
+| Tobin | (11,9 ; 26,4), sous la première lanterne | à l'aller, dès une nuit tenue |
+
+Les places font foi dans `SPOTS` (`src/game/road/index.ts`). La promesse de Hughes, le côté qu'il a dit libre, est tenue au départ suivant du village où des Sourds barrent la route, et pour tout ce tour : lui reparler entre-temps ne la change pas ; elle est sauvegardée (`village.road.hughes`, facultatif).
 
 Lise et Tobin sont aussi au village : ne les montrer sur la route que lorsque leur présence s'explique. Leur nom, leur rôle et leur modèle (`n_lise`, `n_tobin`) existent déjà.
 
-- Sourds : aucun avant la première nuit tenue, trois au plus, au repos à l'ouest (-34 ; 6) ou à l'est (34 ; 6). Éveil à 8 m, abandon à 25 m ou dans une galerie. Dureté 0,85, aucun élite, Rôdeurs et Piocheurs seulement (toutes les arènes suivantes les chargent). `band()` rend null tant que l'arène voisine n'est pas prête, et change avec elle : la relire à chaque pas.
+- Sourds : aucun avant la première nuit tenue, trois au plus, au repos à l'ouest (-34 ; 6) ou à l'est (34 ; 6). Éveil à 8 m, abandon à 25 m ou dans une galerie. Dureté 0,85, aucun élite, Rôdeurs et Piocheurs seulement (`ROAD_FOES`) : leurs modèles sont ceux du chemin, prêts dès le premier pas, et l'arène voisine peut partir sans les emporter. Jamais d'apparition à moins de 22 m du héros.
 - Butin : `progress.takeLoot('bourse', or)`, 8 à 16 or, une par retour au village après une nuit qui a compté : enchaîner les arènes à pied n'en rend pas d'autre ; `takeLoot('jeton:<arène>', 0, 1)`, une seule fois par partie. Versé et sauvegardé aussitôt ; `looted(id)` dit s'il faut encore le montrer. Bourse derrière le groupe : (-38 ; 6) ou (40 ; 6), sans groupe (-38 ; 24).
 
 **Fini si** : éveil, abandon et arme sortie testés aux distances exactes ; un trajet au plus court n'éveille personne ; les quatre passants vus de près ; 3,1 Mo de modèles au plus.
+
+### Nuit 1 : `src/world/forge/rule.ts`, `gate.ts`
+La grande porte du col a une vraie herse, `porte` dans le plan. Le taquet est au pied de la tour ouest, près du brasero. Frappé dès la 3e vague, il la fait tomber 20 s, une fois par nuit ; ceux du col passent par la brèche et marchent une vingtaine de mètres de plus. Elle ne tombe sur personne. « Frappez le taquet : la herse tombe. Ils feront le tour. »
 
 ### 3. Nuit 2 : `src/world/neige/**`
 Poste de pierre au centre, banquette à +1,6 et ses deux rampes. Six murs, `mur0` à `mur5` : quatre traits, amis ou ennemis, ou un coup lourd à moins de 2,5 m, le tassent (`lift(nom, 0.5)`). Le talus bloque toujours le passage. « La neige arrête quatre traits. Pas cinq. »
 
 ### 4. Nuit 3 : `src/world/sape/**`, modèle `p_trappe` (clip `Rabat`)
-Fond à -1,7, couronne à 0, trois rampes, tunnel ouest. Cinq trous (`HOLES`), toutes trappes ouvertes au départ ; frappée, une trappe se rabat ; deux tiennent, la troisième rouvre la plus ancienne. `entry` : pour un Fouisseur, le trou ouvert le plus loin du héros. « Deux trappes tiennent. La troisième rouvre la première. »
+Fond à -1,7, couronne à 0, trois rampes, tunnel ouest. Cinq trous (`HOLES`), en cercle à 14,9 m du centre, toutes trappes ouvertes au départ ; frappée, une trappe se rabat ; deux tiennent, la troisième rouvre la plus ancienne. `entry` : pour un Fouisseur, le trou ouvert le plus loin du héros. « Deux trappes tiennent. La troisième rouvre la première. »
 
 ### 5. Nuit 4 : `src/world/fonte/**`
 Cour, poche de coulée, passerelle à +0,9. Deux planchers (`PITS`) : un coup lourd fend, le second rompt après 1,2 s. Fosse à -0,8, sortie en pente, sans dégât. Quatre dispositions, déjà dans le plan. Un corps à cheval sur le bord est ramené du côté de son centre. « Le bois a fendu. Encore un bloc et il cède. »
@@ -106,8 +115,6 @@ Anneau plat, margelle, chevalement, trois cloches (`BELLS`). Frappée, une cloch
 
 ## Assemblage
 
-Chaque lot part de la fin du socle, dans sa propre copie. On réunit un lot à la fois : 1, 3, 2, 4, 6, 5. Après chacun : typecheck, suite complète, `__jeu.marcher(n)` pour n de 1 à 5 (le robot va du village au feu de la nuit n, puis revient), un trajet vu à l'écran. Ensuite la herse de la nuit 1, par le socle : si elle rend la nuit trop facile, elle disparaît. Enfin l'équilibre complet, la fluidité, le poids (4 Mo de modèles ajoutés au plus), la relecture dans les deux langues et la note de version : les records d'avant ont été obtenus sur la terrasse.
-
-Une arène encore grise ne bloque pas les autres : elle se joue. Elle s'annonce clairement. Si le temps manque, couper dans cet ordre : herse de la nuit 1, second plancher, jetons, Thècle.
+Chaque lot part de la fin du socle, dans sa propre copie. On réunit un lot à la fois : 1, 3, 2, 4, 6, 5. Après chacun : typecheck, suite complète, `__jeu.marcher(n)` pour n de 1 à 5 (le robot va du village au feu de la nuit n, puis revient), un trajet vu à l'écran. Ensuite la herse de la nuit 1, par le socle : le banc ne la montre pas plus facile, elle reste. Enfin l'équilibre complet, la fluidité, le poids (4 Mo de modèles ajoutés au plus), la relecture dans les deux langues et la note de version : les records d'avant ont été obtenus sur la terrasse.
 
 Plaisir, confort et lisibilité ne se prouvent pas par des essais : il faut y jouer.

@@ -16,7 +16,7 @@ import { QuestBook } from './quests';
 import { applyCard, drawCards, readyUniques, RECIPES, type CardKey } from './cards';
 import { bonusText, chestCost, DUPLICATE_GOLD, DUPLICATE_SHARDS, EVENT_COST, EVENT_DISCOUNT, EVENT_IDS, EVENTS, gearById, gearLevel, gearScale, gearViews, levelCost, REFORGE_COST, reforgeable, rollGear, setCount, setViews, shopItems, sumBonus, SURGE, type Gear } from './economy';
 import { BOONS, CONTRACTS, DOOR_GIFT, doorLine, edgeBoon, giftDoor, MARBLES, posted, type BoonId, type ContractId } from './errands';
-import { browserStore, defaultProfile, defaultVillage, loadSave, PURSE, writeSave, type Store, type VillageMemory } from './profile';
+import { browserStore, defaultProfile, defaultVillage, loadSave, PURSE, writeSave, type Store, type VillageMemory, type Vow } from './profile';
 import { claimReceipt, dropReceipt, keepReceipt } from './receipt';
 import { defeatHint, nightNotes, NightWatch } from './report';
 import { arsenalPower, computeStats, type StatsInput, type Surge } from './stats';
@@ -37,6 +37,7 @@ export interface GameProgress extends Progress {
   /** Heure qu'il est au village, écrite avec la prochaine sauvegarde. */ setHour(h: number): void;
   /** Déjà pris sur la route ? La bourse revient au retour au village, si une nuit a compté depuis ; un jeton jamais. */ looted(id: string): boolean;
   /** Verse aussitôt une bourse (`bourse`, en or) ou un jeton (`jeton:<arène>`, en éclats), et sauvegarde. Rend ce qui est versé : zéro si c'était déjà pris. */ takeLoot(id: string, gold: number, shards?: number): { gold: number; shards: number };
+  /** Retient la promesse de Hughes, et sauvegarde ; null : elle est derrière nous. */ vow(v: Vow | null): void;
   readonly inRun: boolean;
   addXp(n: number): void;
   addGold(n: number): void;
@@ -584,6 +585,7 @@ export class ProgressImpl implements GameProgress {
     road.taken.push(id); road.gold += got.gold; this.profile.gold += got.gold; this.profile.shards += got.shards; this.save();
     this.ctx.bus.emit('road:loot', { id, ...got }); return got;
   }
+  vow(v: Vow | null): void { const { road } = this.village; if (v) road.hughes = v; else delete road.hughes; this.save(); }
   claimQuest(id: string): string | null {
     const c = this.inRun ? null : this.book.claim(id);
     if (!c) return null;

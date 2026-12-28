@@ -189,7 +189,7 @@ export function createUi(root: HTMLElement, ctx: Ctx, progress: Progress, asked:
 
   const ui: GameUi = {
     callNext: (on) => hud.callNext(on),
-    road(on) { road = on; if (on) drill = null; hud.setRoad(on); },
+    road(on) { road = on; if (on) drill = null; hud.setPlace(levelId()); hud.setRoad(on); },
     async rehearse() {
       if (rehearsed) return;
       rehearsed = true;

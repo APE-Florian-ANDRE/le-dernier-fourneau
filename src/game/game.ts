@@ -26,7 +26,7 @@ import { VillageMode } from '../modes/village';
 import { createRenderer } from '../world';
 import { FLOW } from './balance';
 import { Overlay, showFailure } from './overlay';
-import { kindsAt, Places } from './places';
+import { kindsAt, Places, ROAD_FOES } from './places';
 import { PhotoCam, savePicture } from './photo';
 import { Pad } from './pad';
 import { PointerLock } from './pointer';
@@ -94,9 +94,9 @@ export class Game implements GameHost {
     this.gfx = createRenderer(app, settings);
     this.places = new Places(ctx, assets, this.gfx.renderer, { dress: () => { this.player.setHero(this.progress.profile.hero, wornLook(this.progress.profile)); this.fx.dress(); }, draw: () => this.gfx.render(ctx.scene, ctx.camera, 0), arrive: () => this.fx.dress() },
       {
-        call: async (id) => { if (isNight(id)) await this.need('night'); else if (id === 'arene') await this.need('duel'); else if (id === 'chemin') await this.need('route'); },
-        prepare: (id) => (isNight(id) ? this.modes.night!.band.prepare(kindsAt(id)) : id === 'arene' ? this.modes.duel!.prepare() : null),
-        release: (id) => { if (isNight(id)) { this.fx.clear(); this.modes.night?.band.release(); } else if (id === 'arene') this.modes.duel?.release(); },
+        call: async (id) => { if (isNight(id)) await this.need('night'); else if (id === 'arene') await this.need('duel'); else if (id === 'chemin') { await this.need('route'); await this.need('night'); } },
+        prepare: (id) => (isNight(id) ? this.modes.night!.band.prepare(kindsAt(id)) : id === 'arene' ? this.modes.duel!.prepare() : id === 'chemin' ? this.modes.night!.band.scout(ROAD_FOES) : null),
+        release: (id) => { if (isNight(id)) { this.fx.clear(); this.modes.night?.band.release(); } else if (id === 'arene') this.modes.duel?.release(); else if (id === 'chemin') this.modes.night?.band.recall(); },
       },
       () => ({ hero: this.progress.profile.hero, look: wornLook(this.progress.profile) }));
     this.trek = new Trek({

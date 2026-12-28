@@ -4,20 +4,20 @@
 
 ## En bref
 
-Le jeu a un combat validé, un village, une arène et une version Mac et Windows. Il lui manque trois choses, dans cet ordre :
+Le jeu a un combat validé, un village, cinq arènes de nuit reliées à pied, une arène de duel et une version Mac et Windows. Il lui manque trois choses, dans cet ordre :
 
 1. **Des vrais joueurs.** L'équilibre vient surtout de robots, pas de séances de jeu.
-2. **De la variété de lieux.** Les cinq nuits se passent toutes sur la même terrasse.
+2. **De la variété de lieux.** **Fait** : chaque nuit a son arène et sa règle, et l'on y va à pied depuis le village (`CHEMINS.md`). À voir avec des joueurs.
 3. **Une raison de jouer à plusieurs.** Le duel en ligne est hébergé et réglé d'avance ; deux personnes éloignées ne l'ont pas encore essayé.
 
-**Recommandation : la version 1.1 d'abord (consolider et faire jouer), puis « La Descente » (1.2), un deuxième lieu sous la montagne.** Ne pas commencer par la coopération : c'est l'idée la plus attirante et la plus coûteuse.
+**Recommandation : la version 1.1 d'abord (consolider et faire jouer), puis « La Descente » (1.2), un lieu de plus, sous la montagne.** Ne pas commencer par la coopération : c'est l'idée la plus attirante et la plus coûteuse.
 
 ## Où en est le jeu
 
 | Domaine | Présent | Manque |
 |---|---|---|
 | Combat | 4 héros, 4 directions, parade, bourrade, élan, mises à mort | L'avis de joueurs sur Ilse |
-| Nuits | 5 nuits, serments, élites, veille sans fin | Un deuxième lieu, un deuxième chef |
+| Nuits | 5 nuits dans 5 arènes, un chemin à pied, serments, élites, veille sans fin | Un deuxième chef |
 | Ennemis | 5 Sourds et Vorgar | Des ennemis qui obligent à jouer autrement |
 | Village | 4 personnages, quêtes, coffres, équipement | Un village qui change avec les victoires |
 | Arène | 8 champions, Coupe à quatre combats, entraînement, duel par code, serveur hébergé | Classement |

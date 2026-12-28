@@ -36,7 +36,7 @@ Tous les lieux partagent un repère : `core/route.ts` dit où chacun se pose et 
 - `game/antechamber.ts` : compile et envoie les textures du voisin hors de l'image, une petite part à la fois. Sa cible a les mêmes échantillons et la même profondeur que celle du jeu, sinon tout se recompile à l'échange.
 - `game/trek.ts` : décide quel voisin préparer, lève et baisse les herses, déclenche l'échange. Un voisin pas prêt garde sa herse baissée ; il n'y a jamais d'écran d'attente.
 - `game/band.ts` : Sourds et prises d'une nuit, préparés avec l'arène. `quiet(true)` : ceux de la route ne laissent rien.
-- `modes/road.ts` tient le héros à pied ; `game/road/` et `world/voyageurs/` recevront ce qui vit sur le chemin.
+- `modes/road.ts` tient le héros à pied ; `game/road/` et `world/voyageurs/` portent ce qui vit sur le chemin.
 - `core/pace.ts` : tout travail de préparation passe par un `Pacer` (4 ms par image). `spend()` clôt la tranche quand la carte graphique a eu sa part.
 
 Le nombre de lumières et leurs ombres ne varient pas d'un lieu à l'autre : un écart recompilerait toutes les matières.

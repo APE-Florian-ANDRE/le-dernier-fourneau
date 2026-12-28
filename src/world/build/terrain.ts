@@ -1,16 +1,18 @@
 /** Sols, falaises, rochers et montagnes lointaines. */
 import * as THREE from 'three';
+import { HURRY, type Pacer } from '../../core/pace';
 import { fbm3, mix, noise3, ridge3, smooth } from '../tex/noise';
 import { place, type Kit } from './kit';
 
-/** Sol en grille ; `snow` donne la couverture neigeuse, `hole` retire des mailles. */
+/** Sol en grille ; `snow` donne la couverture neigeuse, `skip` retire des mailles. Les mailles font à peu près `step` : elles s'ajustent pour finir
+ * exactement au bord demandé, sinon un jour s'ouvre entre deux bandes voisines. */
 export function groundMesh(x0: number, x1: number, z0: number, z1: number, step: number, height: (x: number, z: number) => number, snow: (x: number, z: number) => number, mat: THREE.Material, skip?: (x: number, z: number) => boolean): THREE.Mesh {
-  const nx = Math.round((x1 - x0) / step), nz = Math.round((z1 - z0) / step), n = (nx + 1) * (nz + 1);
+  const nx = Math.round((x1 - x0) / step), nz = Math.round((z1 - z0) / step), n = (nx + 1) * (nz + 1), dx = (x1 - x0) / nx, dz = (z1 - z0) / nz;
   const pos = new Float32Array(n * 3), uv = new Float32Array(n * 2), sn = new Float32Array(n), idx: number[] = [];
   for (let j = 0; j <= nz; j++) for (let i = 0; i <= nx; i++) {
-    const k = j * (nx + 1) + i, x = x0 + i * step, z = z0 + j * step;
+    const k = j * (nx + 1) + i, x = x0 + i * dx, z = z0 + j * dz;
     pos[k * 3] = x; pos[k * 3 + 1] = height(x, z); pos[k * 3 + 2] = z; uv[k * 2] = x; uv[k * 2 + 1] = -z; sn[k] = snow(x, z);
-    if (i < nx && j < nz && !skip?.(x + step / 2, z + step / 2)) idx.push(k, k + nx + 1, k + 1, k + 1, k + nx + 1, k + nx + 2);
+    if (i < nx && j < nz && !skip?.(x + dx / 2, z + dz / 2)) idx.push(k, k + nx + 1, k + 1, k + 1, k + nx + 1, k + nx + 2);
   }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
   g.setAttribute('aSnow', new THREE.BufferAttribute(sn, 1)); g.setIndex(idx); g.computeVertexNormals();
@@ -19,9 +21,11 @@ export function groundMesh(x0: number, x1: number, z0: number, z1: number, step:
 export interface CliffOptions { height: number; back: number; amp: number; seed: number; base?: number; step?: number }
 /** Falaise le long d'une ligne brisée ; la face regarde à droite du sens de parcours. */
 export function cliff(kit: Kit, mat: string, line: readonly (readonly [number, number])[], o: CliffOptions): void {
-  const step = o.step ?? 0.9, cols: { x: number; z: number; nx: number; nz: number }[] = [];
+  const step = o.step ?? 0.9, cols: { x: number; z: number; nx: number; nz: number; /** Même place que la précédente : une arête vive. */ edge?: boolean }[] = [];
   for (let s = 0; s < line.length - 1; s++) {
-    const [ax, az] = line[s], [bx, bz] = line[s + 1], l = Math.hypot(bx - ax, bz - az), n = Math.max(1, Math.round(l / step));
+    const [ax, az] = line[s], [bx, bz] = line[s + 1], l = Math.hypot(bx - ax, bz - az), n = Math.max(1, Math.round(l / step)), last = cols.at(-1);
+    // Angle franc : la colonne se dédouble. Une normale commune aux deux pans y ferait filer la matière, projetée selon trois axes.
+    const edge = !!last && last.nx * -(bz - az) + last.nz * (bx - ax) < 0.5 * l; if (edge) cols.push({ x: ax, z: az, nx: -(bz - az) / l, nz: (bx - ax) / l, edge });
     for (let i = s ? 1 : 0; i <= n; i++) cols.push({ x: mix(ax, bx, i / n), z: mix(az, bz, i / n), nx: -(bz - az) / l, nz: (bx - ax) / l });
   }
   const rows = Math.max(5, Math.round(o.height / 1.1)), pos: number[] = [], uv: number[] = [], idx: number[] = [], base = o.base ?? -1;
@@ -36,7 +40,7 @@ export function cliff(kit: Kit, mat: string, line: readonly (readonly [number, n
       pos.push(k.x + nx * out, y, k.z + nz * out); uv.push(c * step, y);
     }
   }
-  for (let c = 0; c < cols.length - 1; c++) for (let r = 0; r < rows; r++) { const p = c * (rows + 1) + r, s = p + rows + 1; idx.push(p, s, p + 1, p + 1, s, s + 1); }
+  for (let c = 0; c < cols.length - 1; c++) if (!cols[c + 1].edge) for (let r = 0; r < rows; r++) { const p = c * (rows + 1) + r, s = p + rows + 1; idx.push(p, s, p + 1, p + 1, s, s + 1); }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals();
   kit.add(mat, g);
 }
@@ -65,24 +69,33 @@ void main(){
   float haze = clamp(1. - exp(-d/uFar), 0., 1.) * (1. - .45*smoothstep(10., 90., vP.y));
   c = mix(c, uHaze, haze); c += uWarm * exp(-abs(vP.y)*.05) * .5;
   gl_FragColor = vec4(c, 1.); }`;
+interface Gap { angle: number; width: number }
+/** Trois chaînes l'une derrière l'autre, un arc par étape. */
+function* ranges(seed: number, rise: number, gap?: Gap): Generator<void, THREE.BufferGeometry> {
+  const pos: number[] = [], idx: number[] = [], N = 220, R = 14; let off = 0;
+  for (const [r0, r1, h] of [[62, 120, 38], [125, 200, 78], [205, 310, 128]] as const) {
+    for (let i = 0; i <= N; i++) { if (i % 37 === 36) yield; for (let j = 0; j <= R; j++) {
+      const a = (i / N) * Math.PI * 2, t = j / R, r = mix(r0, r1, t), x = Math.sin(a), z = -Math.cos(a), q = r0 * 0.02;
+      const peak = Math.pow(ridge3(x * 2.4 * q + seed, h, z * 2.4 * q, 5), 1.5) * 1.15 + 0.12;
+      const fine = ridge3(x * r * 0.05 + seed, 3, z * r * 0.05, 4) - 0.45;
+      let y = h * peak * Math.sin(Math.min(1, t * 1.25) * Math.PI * 0.5) * rise + fine * h * 0.3 * t;
+      if (gap) { const d = Math.abs(Math.atan2(Math.sin(a - gap.angle), Math.cos(a - gap.angle))); y *= mix(0.25, 1, smooth(gap.width * 0.5, gap.width, d)); }
+      pos.push(x * r, y - (r0 < 100 ? 22 : 16), z * r);
+    } }
+    for (let i = 0; i < N; i++) for (let j = 0; j < R; j++) { const p = off + i * (R + 1) + j, s = p + R + 1; idx.push(p, s, p + 1, p + 1, s, s + 1); }
+    off += (N + 1) * (R + 1);
+  }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); yield; g.computeVertexNormals(); return g;
+}
 /** Trois couronnes de crêtes de plus en plus lointaines, un seul maillage. */
 export class Mountains {
   readonly mesh: THREE.Mesh; readonly mat: THREE.ShaderMaterial;
-  constructor(seed: number, rise: number, gap?: { angle: number; width: number }) {
-    const pos: number[] = [], idx: number[] = [], N = 220, R = 14; let off = 0;
-    for (const [r0, r1, h] of [[62, 120, 38], [125, 200, 78], [205, 310, 128]] as const) {
-      for (let i = 0; i <= N; i++) for (let j = 0; j <= R; j++) {
-        const a = (i / N) * Math.PI * 2, t = j / R, r = mix(r0, r1, t), x = Math.sin(a), z = -Math.cos(a), q = r0 * 0.02;
-        const peak = Math.pow(ridge3(x * 2.4 * q + seed, h, z * 2.4 * q, 5), 1.5) * 1.15 + 0.12;
-        const fine = ridge3(x * r * 0.05 + seed, 3, z * r * 0.05, 4) - 0.45;
-        let y = h * peak * Math.sin(Math.min(1, t * 1.25) * Math.PI * 0.5) * rise + fine * h * 0.3 * t;
-        if (gap) { const d = Math.abs(Math.atan2(Math.sin(a - gap.angle), Math.cos(a - gap.angle))); y *= mix(0.25, 1, smooth(gap.width * 0.5, gap.width, d)); }
-        pos.push(x * r, y - (r0 < 100 ? 22 : 16), z * r);
-      }
-      for (let i = 0; i < N; i++) for (let j = 0; j < R; j++) { const p = off + i * (R + 1) + j, s = p + R + 1; idx.push(p, s, p + 1, p + 1, s, s + 1); }
-      off += (N + 1) * (R + 1);
-    }
-    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals();
+  /** En marchant : le même relief, étalé sur plusieurs images. D'un bloc, il en coûte une longue. */
+  static async paced(pace: Pacer = HURRY, seed: number, rise: number, gap?: Gap): Promise<Mountains> {
+    const work = ranges(seed, rise, gap); for (;;) { const s = work.next(); if (s.done) return new Mountains(seed, rise, gap, s.value); await pace.rest(); }
+  }
+  constructor(seed: number, rise: number, gap?: Gap, shape?: THREE.BufferGeometry) {
+    let g = shape; if (!g) { const work = ranges(seed, rise, gap); for (;;) { const s = work.next(); if (s.done) { g = s.value; break; } } }
     const v = () => ({ value: new THREE.Vector3() }), c = () => ({ value: new THREE.Color() });
     this.mat = new THREE.ShaderMaterial({ vertexShader: MV, fragmentShader: MF, side: THREE.DoubleSide, uniforms: { uSun: v(), uSunCol: c(), uSky: c(), uHaze: c(), uWarm: { value: new THREE.Color(0, 0, 0) }, uFar: { value: 230 } } });
     this.mesh = new THREE.Mesh(g, this.mat); this.mesh.name = 'montagnes'; this.mesh.frustumCulled = false; this.mesh.renderOrder = -5; this.mesh.matrixAutoUpdate = false;

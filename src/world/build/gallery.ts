@@ -44,7 +44,7 @@ export function gateGeometry(kit: Kit, mat: string, width: number, height: numbe
 /** Une herse qui monte et descend. `seconds` : durée de la chute. */
 export class Portcullis {
   readonly group = new THREE.Group(); shut = false; private y: number;
-  constructor(kit: Kit, st: Stage, private readonly floor: number, private readonly rise: number, cast: boolean) {
+  constructor(kit: Kit, st: Stage, private readonly floor: number, private readonly rise: number, cast: boolean, /** Levée, on la voit encore. */ private readonly hung = false) {
     this.group.name = 'herse'; kit.build(this.group, st.mats, cast ? [] : ['galerie_fer']); this.group.userData.moving = true;
     this.y = rise; this.pose();
   }
@@ -55,7 +55,7 @@ export class Portcullis {
     this.y = this.shut ? Math.max(0, this.y - dt * 7) : damp(this.y, goal, 2.6, dt); if (Math.abs(this.y - goal) < 0.01) this.y = goal;
     this.pose();
   }
-  private pose(): void { this.group.position.y = this.floor + this.y; this.group.visible = this.y < this.rise - 0.02; }
+  private pose(): void { this.group.position.y = this.floor + this.y; this.group.visible = this.hung || this.y < this.rise - 0.02; }
 }
 
 const IRON = 'galerie_fer', WOOD = 'galerie_bois', STONE = 'galerie_roche';
