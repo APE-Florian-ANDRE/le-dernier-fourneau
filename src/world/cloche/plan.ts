@@ -5,10 +5,11 @@
 import * as THREE from 'three';
 import { ORIGIN, PASSAGES } from '../../core/route';
 import type { Surface } from '../../core/types';
-import { NO_RULE, type ArenaPlan } from '../build/arena-plan';
+import type { ArenaPlan } from '../build/arena-plan';
 import { Solids } from '../build/collide';
 import { gallerySolids, southWall } from '../build/gallery';
 import { gatesOf, HEARTH, polar, ring } from '../build/round';
+import { bellRule } from './rule';
 
 export const HALF = 52, REACH = 40, SHAFT = { r: 7.2, top: 1.1 } as const;
 export const LEGS = [45, 135, 225, 315].map((d) => polar(d, 8.4));
@@ -33,5 +34,5 @@ export const PLAN: ArenaPlan = {
   id: 'cloche', half: HALF, reach: REACH, solids, grids: [[]], heightAt, surfaceAt, spawn: START, yaw: Math.PI, fire: FIRE,
   gates: gatesOf(heightAt, { col: [[0, 33.5], [-1.4, 32], [1.4, 32], [0, 30.5]], galerie: [polar(258, 35), polar(256, 33.5), polar(260, 33.5), polar(258, 32)], corniche: [polar(95, 35), polar(93, 33.5), polar(97, 33.5), polar(95, 32)] }),
   gateNames: { col: 'L’escalier', galerie: 'La recette', corniche: 'La brèche' },
-  rule: NO_RULE,
+  rule: bellRule(BELLS),
 };
