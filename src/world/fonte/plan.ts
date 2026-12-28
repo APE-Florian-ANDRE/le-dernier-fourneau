@@ -8,14 +8,17 @@
 import * as THREE from 'three';
 import { ORIGIN, PASSAGES } from '../../core/route';
 import type { Surface } from '../../core/types';
-import { NO_RULE, type ArenaPlan } from '../build/arena-plan';
+import type { ArenaPlan } from '../build/arena-plan';
 import { Solids } from '../build/collide';
 import { gallerySolids, southWall } from '../build/gallery';
 import { gatesOf, HEARTH } from '../build/round';
+import { floorRule } from './rule';
 
 export const HALF = 52, REACH = 40, DECK = 0.9, PIT = -0.8;
 /** Centres des deux planchers, larges de 9,2 m et profonds de 7,2 ; `slope` : sortie en pente, vers le mur extérieur. */
 export const PITS = [[-11, -6.5], [11, 8.5]] as const, SIZE = { x: 4.6, z: 3.6, slope: 3, mouth: 1.5 } as const;
+/** Haut et pied de chaque pente : par là qu'un Sourd entre dans la fosse et en sort. */
+const RAMPS = PITS.map(([x, z]) => { const e = Math.sign(x); return [x + e * (SIZE.x + SIZE.slope + 1.2), z, x + e * (SIZE.x - 1), z] as const; });
 export const PILLARS = [-18.6, 18.6].flatMap((x) => [-14.5, 1, 17].map((z) => [x, z] as const));
 export const LADLE = { x: 0, z: 1, r: 2.1, top: 3.2 } as const;
 export const FIRE = new THREE.Vector3(0, 0, 6), START = new THREE.Vector3(0, 0, 8.5);
@@ -31,7 +34,12 @@ export function heightAt(x: number, z: number, grid = 0): number {
   }
   return 0;
 }
-export const surfaceAt = (x: number, z: number): Surface => (x > 23.25 && Math.abs(z) < 13 ? 'metal' : 'stone');
+/** Le bois du plancher `i`, trappe de la pente comprise : ce qui se voit en planches est ce qui casse. */
+export function onWood(i: number, x: number, z: number): boolean {
+  const [cx, cz] = PITS[i]!, dx = (x - cx) * Math.sign(cx), dz = Math.abs(z - cz);
+  return (Math.abs(dx) <= SIZE.x && dz <= SIZE.z) || (dx > SIZE.x && dx < SIZE.x + SIZE.slope && dz <= SIZE.mouth);
+}
+export const surfaceAt = (x: number, z: number): Surface => (x > 23.25 && Math.abs(z) < 13 ? 'metal' : onWood(0, x, z) || onWood(1, x, z) ? 'wood' : 'stone');
 export function solids(): Solids {
   const s = new Solids(HALF);
   s.rect(-57, -3.4, -57, -20, 10); s.rect(3.4, 57, -57, -20, 10); s.rect(-3.4, 3.4, -57, -33, 10); s.rect(-57, -30, -20, 13, 10); s.rect(-57, -30, 19, 23, 10); s.rect(-57, -38, 13, 19, 10); s.rect(30, 57, -20, 23, 10);
@@ -52,5 +60,5 @@ export const PLAN: ArenaPlan = {
   id: 'fonte', half: HALF, reach: REACH, solids, grids: [[], ['fosse0'], ['fosse1'], ['fosse0', 'fosse1']], heightAt, surfaceAt, spawn: START, yaw: 0, fire: FIRE,
   gates: gatesOf(heightAt, { col: [[-36.5, 16], [-35.5, 17.2], [-35.5, 14.8], [-34, 16]], galerie: [[0, -31.5], [-1.6, -30], [1.6, -30], [0, -28.5]], corniche: [[28, -12], [26, -9], [28, -6], [28, -2]] }),
   gateNames: { col: 'La porte des charrois', galerie: 'La voie', corniche: 'La passerelle' },
-  rule: NO_RULE,
+  rule: floorRule(PITS, RAMPS, onWood),
 };
