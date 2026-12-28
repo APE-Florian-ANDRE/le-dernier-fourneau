@@ -29,7 +29,11 @@ export interface VillageMemory { event: VillageEventId | null; last: VillageEven
   /** Dernière étape du relèvement déjà annoncée, en nuits tenues. */ risen: number;
   /** Heure qu'il est, de 0 à 24 (hours.ts). */ hour: number;
   /** Rang du temps qu'il fait (core/weather.ts). */ sky: number;
-  /** Réponses données aux personnages. */ chosen: Chosen }
+  /** Réponses données aux personnages. */ chosen: Chosen;
+  /** Ce que l'on a pris sur la route. */ road: RoadMemory }
+/** `turn` : valeur de `village.turn` au dernier retour au village ; la bourse et `gold` tiennent jusqu'au suivant. `taken` : objets déjà pris, `bourse` ou `jeton:<arène>`. `gold` : or versé depuis ce retour. */
+export interface RoadMemory { turn: number; taken: string[]; gold: number }
+export const PURSE = { id: 'bourse', max: 16 } as const;
 const NPCS: readonly NpcId[] = ['maud', 'anselin', 'lise', 'tobin'];
 export const USABLE = ['puits', 'foyer', 'enclume', 'cadeau'] as const;
 export interface SaveData { profile: Profile; village: VillageMemory }
@@ -42,7 +46,7 @@ export const defaultProfile = (settings: Settings = defaultSettings()): Profile 
   version: 1, gold: 0, hero: 'brenna', nightsWon: 0, best: {}, upgrades: {}, gear: [], seenGuide: false, settings,
   equipped: {}, gearLevels: {}, shards: 0, oaths: {}, heatBest: {}, bestVigil: 0, daily: emptyRecord(), foes: {}, feats: {}, aim: null, arena: { beaten: [], won: 0, lost: 0, cups: 0 }, looks: {}, held: {}, arts: {}, quests: {},
 });
-export const defaultVillage = (): VillageMemory => ({ event: null, last: null, discount: false, blessed: false, freeChests: 0, turn: 0, used: [], boons: [], contract: null, marbles: [], marblesPaid: false, news: null, risen: 0, hour: HOURS.first, sky: 0, chosen: {} });
+export const defaultVillage = (): VillageMemory => ({ event: null, last: null, discount: false, blessed: false, freeChests: 0, turn: 0, used: [], boons: [], contract: null, marbles: [], marblesPaid: false, news: null, risen: 0, hour: HOURS.first, sky: 0, chosen: {}, road: { turn: 0, taken: [], gold: 0 } });
 
 type Raw = Record<string, unknown>;
 const isObj = (v: unknown): v is Raw => typeof v === 'object' && v !== null && !Array.isArray(v);
@@ -156,6 +160,10 @@ export function cleanSave(v: unknown): SaveData {
     village.marblesPaid = bool(m.marblesPaid, false);
     village.news = oneOf<News | null>(m.news, NEWS_IDS, null);
     village.risen = int(m.risen, profile.nightsWon, 0, profile.nightsWon);
+    if (isObj(m.road)) {
+      const { taken } = m.road;
+      village.road = { turn: int(m.road.turn, 0, 0, 1e6), gold: int(m.road.gold, 0, 0, PURSE.max), taken: Array.isArray(taken) ? [...new Set(taken.filter((k): k is string => typeof k === 'string' && /^[\w:-]{1,32}$/.test(k)))].slice(0, 32) : [] };
+    }
     if (isObj(m.chosen)) for (const id of CHOICE_IDS) { const a = m.chosen[id]; if (a === 0 || a === 1) village.chosen[id] = a; }
   }
   return { profile, village };

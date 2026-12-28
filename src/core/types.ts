@@ -5,6 +5,7 @@ import type { Keys } from './controls';
 import type * as THREE from 'three';
 import type { DuelReport, DuelMode, NetState, RivalView, CupDoor } from './duel';
 import type { EventBus } from './events';
+import type { SkyState } from './sky';
 
 export type Dir = 'up' | 'down' | 'left' | 'right';
 export type HeroId = 'brenna' | 'oric' | 'sifa' | 'ilse';
@@ -12,7 +13,13 @@ export type HeroId = 'brenna' | 'oric' | 'sifa' | 'ilse';
 export type Look = 'bleui' | 'airain' | 'braise';
 export type FoeKind = 'rodeur' | 'piocheur' | 'arbaletrier' | 'fouisseur' | 'enclume' | 'sonneur' | 'bouclier' | 'lanterne';
 export type GateId = 'col' | 'galerie' | 'corniche';
-export type LevelId = 'forge' | 'village' | 'arene';
+/** Arènes de nuit : une par nuit, toutes au bout du chemin de la montagne. */
+export type NightPlace = 'forge' | 'neige' | 'sape' | 'fonte' | 'cloche';
+export type LevelId = 'village' | 'chemin' | 'arene' | NightPlace;
+/** Passages d'un lieu à l'autre, à pied (core/route.ts). */
+export type DoorId = 'portail' | NightPlace;
+/** Ceux que l'on croise sur la route ; Lise et Tobin gardent leurs modèles du village. */
+export type WayfarerId = 'hughes' | 'thecle' | 'lise' | 'tobin';
 export type WeaponId = 'arme_heros' | 'javelots' | 'braseros' | 'cor_de_brume' | 'chaines' | 'carreaux';
 export type GiftId = 'souffle' | 'cuir_bouilli' | 'coeur' | 'pas_leger' | 'poing' | 'allonge';
 export type UniqueId = 'lame_mere_fonte' | 'coulee_vive' | 'pluie_de_pointes' | 'cor_des_profondeurs' | 'ronde_de_fer' | 'tir_de_barrage';
@@ -29,6 +36,10 @@ export type ModelId =
   | 'd_brenna' | 'd_oric' | 'd_sifa' | 'd_ilse'
   | 'p_gradin' | 'p_banniere' | 'p_gong'
   | 'n_maud' | 'n_anselin' | 'n_lise' | 'n_tobin'
+  /** Croisés sur la route, et la bourse perdue. */
+  | 'n_hughes' | 'n_thecle' | 'p_bourse'
+  /** Pièces que l'on frappe : trappe de la nuit 3, cloche de la nuit 5. */
+  | 'p_trappe' | 'p_cloche'
   /** Bêtes du village ; le corbeau a un corps posé et un corps en vol. */
   | 'a_chien' | 'a_corbeau' | 'a_corbeau_vol'
   /** Attributs d'élite, attachés à l'os « chest » (repère de l'os, mètres). */
@@ -153,6 +164,21 @@ export interface QuestView {
   /** Ce que le héros a répondu quand la quête laissait un choix. */ chosen?: string;
 }
 
+/** Lumière d'un lieu au moment de le quitter : une copie, jamais une référence vivante. */
+export interface AirState { sky: SkyState; fires: number }
+/** Porte vers un autre lieu. `out` : vers l'extérieur, unitaire, XZ. */
+export interface LevelDoor { id: DoorId; to: LevelId; at: THREE.Vector3; out: THREE.Vector3 }
+/** Chose du décor que l'on peut frapper, à l'arme ou d'une flèche ; l'arsenal ne la touche jamais. `radius` déborde l'obstacle qui la porte. Une règle à l'arrêt la laisse `enabled` à faux. */
+export interface Strikeable { readonly id: string; readonly at: THREE.Vector3; readonly radius: number; enabled: boolean; struck(): void }
+/** Règle propre à une arène. Coordonnées du monde partout. */
+export interface PlaceRule {
+  start(): void; step(dt: number, time: number): void;
+  /** Rend le lieu à son état de départ, à n'importe quel moment et autant de fois qu'on veut. Nuit perdue ou quittée : tout de suite. Nuit tenue : quand le héros a passé la galerie, hors de vue. */ stop(): void;
+  /** Début de la vague `index`, à partir de 0. */ wave?(index: number): void;
+  /** Où ce Sourd sort, à la place de `at` ; null : `at`. */ entry?(kind: FoeKind, at: THREE.Vector3, hero: THREE.Vector3): THREE.Vector3 | null;
+  /** Point qui attire ce Sourd en ce moment ; null : le héros. */ lure?(kind: FoeKind, from: THREE.Vector3): THREE.Vector3 | null;
+}
+
 export interface Level {
   id: LevelId; group: THREE.Group;
   spawn: { position: THREE.Vector3; yaw: number };
@@ -174,12 +200,24 @@ export interface Level {
   update(dt: number, time: number): void;
   /** Le lieu ne ressemble plus à la partie en cours : à reconstruire au prochain chargement. */
   stale?(): boolean;
+  /* à pied : absents d'un lieu que l'on ne rejoint pas en marchant */
+  readonly doors?: readonly LevelDoor[];
+  readonly rule?: PlaceRule;
+  readonly targets?: readonly Strikeable[];
+  /** Nom des portes des Sourds, quand le lieu a les siens. */ readonly gateNames?: Partial<Record<GateId, string>>;
+  /** Baisse ou lève une herse. 'seuil' : grille d'entrée de l'arène. Sans effet si le lieu ne la connaît pas. */ seal?(id: DoorId | 'seuil', shut: boolean): void;
+  /** Prend la scène : brouillard, reflet, lampes déjà allumées. `from` : la lumière du lieu quitté. */ wake?(from?: AirState): void;
+  /** Rend la scène, garde tout en mémoire. */ sleep?(): void;
+  air?(): AirState;
+  /** Chemin seulement : montre ou cache un passant, un objet. Coordonnées locales. */ road?: { show(id: RoadSpot, at: readonly [x: number, z: number] | null): void };
   dispose(): void;
 }
+/** Choses de la route et des arènes avec lesquelles on interagit. */
+export type RoadSpot = 'feu' | `passant:${WayfarerId}` | `butin:${string}`;
 /** Choses du village avec lesquelles on interagit ; les suffixes numérotent les maisons, bancs et billes du plan. */
 export type VillageSpot = 'portail' | 'puits' | 'foyer' | 'tableau' | 'enclume' | 'mannequin' | 'arene' | 'etal' | 'chien' | `banc:${number}` | `porte:${number}` | `bille:${number}` | `oeuvre:${string}`;
 /** `prop` : objet à cacher une fois ramassé. */
-export interface Interactable { id: NpcId | VillageSpot; label: string; position: THREE.Vector3; radius: number; prop?: THREE.Object3D; /** Place assise : où se poser et vers où regarder. */ seat?: { at: THREE.Vector3; yaw: number } }
+export interface Interactable { id: NpcId | VillageSpot | RoadSpot; label: string; position: THREE.Vector3; radius: number; /** Absent pour l'instant : ni invite ni touche. */ hidden?: boolean; prop?: THREE.Object3D; /** Place assise : où se poser et vers où regarder. */ seat?: { at: THREE.Vector3; yaw: number } }
 
 /** Valeurs finales du héros, recalculées par la progression ; lues par le joueur. */
 export interface HeroStats {
@@ -219,7 +257,8 @@ export interface PlayerSystem {
   heal(n: number): void;
   /** false : menus, cartes, dialogue. */
   setControl(on: boolean): void;
-  setCombat(on: boolean): void;
+  /** `keepMoving` : l'arme sort sans couper la marche ni le regard. */ setCombat(on: boolean, keepMoving?: boolean): void;
+  /** Vie, endurance et compétence pleines, élan à zéro. Ne touche ni position, ni regard, ni vitesse. */ renew(): void;
   setHero(id: HeroId, look?: Look | null): void;
   teleport(p: THREE.Vector3, yaw: number): void;
   /** Poursuit la seule marche pendant un arrêt sur image, pour que la vue ne saccade pas. */
@@ -255,7 +294,7 @@ export interface FoeSystem {
   update(dt: number, time: number): void;
 }
 export interface WaveSpec { title: string; line: string; gates: GateId[]; groups: { kind: FoeKind; count: number; delay: number }[] }
-export interface NightSpec { index: number; name: string; intro: string; hardness: number; waves: WaveSpec[]; boss?: FoeKind;
+export interface NightSpec { index: number; /** Arène où elle se joue. */ place: NightPlace; name: string; intro: string; hardness: number; waves: WaveSpec[]; boss?: FoeKind;
   /** Veille sans fin : vague suivante à volonté, `waves` ne sert plus. */ next?: (wave: number) => WaveSpec;
   /** Défi du jour : ses règles remplacent les serments du joueur. */ daily?: DailyPlan }
 export interface NightDirector {
@@ -325,6 +364,8 @@ export type Screen = 'title' | 'hero' | 'nights' | 'play' | 'pause' | 'cards' | 
 /** Tout ce que l'interface peut demander au jeu. */
 export interface GameActions {
   newGame(): void; chooseHero(h: HeroId): void; startNight(n: number): void; toVillage(): void; toTitle(): void;
+  /** Nuit tenue, à pied : le but devient la suivante. */ continueRoad(): void; /** Nuit tenue, à pied : le but devient le village. */ walkHome(): void;
+  /** Depuis la pause, sur la route : retour direct à Val-Tison, avec un fondu. */ rescue(): void;
   /** Exercice contre un Sourd déjà vu ; `night` : la nuit à proposer en sortant. */ practice(kind: FoeKind, night?: number): void;
   /** Mode photo, depuis la pause : la caméra quitte le héros, `stop` la rend et ramène à la pause. */
   photo: { start(): void; stop(): void; reset(): void; arms(show: boolean): void; /** Glissé, en pixels. */ drag(x: number, y: number): void; /** Enregistre l'image ; faux si c'est impossible. */ shoot(): Promise<boolean> };

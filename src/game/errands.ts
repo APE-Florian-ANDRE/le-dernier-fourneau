@@ -51,7 +51,7 @@ export const DOORS: readonly Door[] = [
   { name: 'Une voix d’homme', lines: ['On n’ouvre pas. Rien contre vous.', 'C’est encore vous ? Bon. Bonne nuit, alors.', 'Entrez, entrez ! Ah, non, attendez, je range.'] },
   { name: 'Le vieux Brémond', lines: ['J’étais mineur. J’ai posé la pioche le jour où la pierre a répondu.', 'Celui qui porte l’enclume, je connais sa démarche. Faites vite, pour lui.', 'Ils sont remontés se coucher, alors. C’est bien.'] },
   { name: 'Jeanne et les petits', lines: ['Chut. Ils viennent juste de s’endormir.', 'Le petit vous dessine. Vous avez trois bras, c’est un compliment.', 'Ils jouent dehors. Vous entendez ? Moi, je n’y croyais plus.'] },
-  { name: 'Hughes, le charretier', lines: ['La route du col est coupée. Je reste, quoi.', 'J’ai ferré la mule à l’envers, pour qu’on ne me suive pas. Elle non plus n’a pas suivi.', 'Demain je passe le col. Je dirai votre nom en bas.'] },
+  { name: 'Hughes, le charretier', lines: ['La route est rouverte. Demain, je repars.', 'J’ai ferré la mule à l’envers, pour qu’on ne me suive pas. Elle non plus n’a pas suivi.', 'Demain je passe le col. Je dirai votre nom en bas.'] },
   { name: 'Personne ne répond', lines: ['La neige n’a pas été balayée devant ce seuil.', 'Quelqu’un a déposé une bougie sur le seuil.', 'La porte est ouverte. On a remis du bois dans l’âtre.'] },
   { name: 'La rebouteuse', lines: ['Montrez vos mains. Bon, elles tiennent. Revenez quand elles ne tiendront plus.', 'Vous dormez mal. Moi aussi. Buvez au puits, elle est bonne.', 'Je n’ai plus personne à recoudre. Je vais apprendre à broder.'] },
 ];

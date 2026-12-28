@@ -4,7 +4,7 @@ import { digit, isObj } from '../data';
 import { h, key } from '../dom';
 
 const ROLE: Record<string, string> = {
-  Maud: 'armurière', 'Père Anselin': 'coffrier', Lise: 'guetteuse', Tobin: 'enfant du village', 'Le tableau': 'avis du village',
+  Maud: 'armurière', 'Père Anselin': 'coffrier', Lise: 'guetteuse', Tobin: 'enfant du village', Hughes: 'charretier', 'Thècle': 'allumeuse de postes', 'Le tableau': 'avis du village',
 };
 
 export function dialogScreen(env: ScreenEnv, data: unknown): ScreenView {

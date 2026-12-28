@@ -1,4 +1,5 @@
 /** Robot de développement : joue comme un humain moyen, par de vrais événements clavier et souris. */
+import * as THREE from 'three';
 import type { AttackKind, Card, Dir, Foe } from '../core/types';
 import type { Game } from './game';
 
@@ -13,6 +14,7 @@ const HOPS = [0.27, 0.13, 0.21, 0.1] as const; const HOP_EVERY = 5;
 const SHOVE = { every: 6, crowd: 2, range: 2.1, raise: 0.22, end: 0.36 } as const;
 /** Il lui faut ce temps pour voir qu'un Sourd vacille, et il n'en remarque que deux sur trois. */
 const NOTICE = 0.3;
+const way = new THREE.Vector3(), head = new THREE.Vector3();
 
 export class Bot {
   on = false;
@@ -46,7 +48,12 @@ export class Bot {
     return cards.find((c) => c.kind === 'unique') ?? [...cards].sort((a, b) => b.level - a.level)[0];
   }
 
+  /** Marche au clavier vers un point du monde, par le chemin que donne `steer` ; `null` : s'arrête. */
+  private goal: THREE.Vector3 | null = null;
+  head(to: THREE.Vector3 | null): void { this.goal = to; if (!to) this.walk(0, 0); }
+
   step(dt: number): void {
+    if (this.goal && (this.game.phase === 'village' || this.game.phase === 'route')) { this.follow(this.goal, dt, false); return; }
     if (!this.on || (this.game.phase !== 'night' && this.game.phase !== 'essai' && this.game.phase !== 'duel')) return;
     if (this.game.phase === 'duel' && !this.game.duel?.opponent?.open) { this.releaseAll(); return; }
     const p = this.game.ctx.player();
@@ -62,7 +69,9 @@ export class Bot {
     if (!foe) { this.walk(0, 0); this.button(0, false); this.button(2, false); return; }
     const d = this.dist(foe); const sifa = hero === 'sifa';
     const danger = this.danger();
-    this.face(danger && SIDED.has(danger.kind) ? danger.foe : foe, dt, danger ? 14 : 8, sifa);
+    // En chemin, on regarde où l'on va : viser le Sourd en même temps annulerait chaque pas.
+    const detour = !danger && (this.hidden(foe) || (!sifa && this.barred(foe, d)));
+    if (!detour) this.face(danger && SIDED.has(danger.kind) ? danger.foe : foe, dt, danger ? 14 : 8, sifa);
     if (danger && danger.hop > 0 && p.stamina > 30) {
       this.shoving = -1;
       this.button(0, false); this.button(2, false); this.walk(0, this.side); this.tap('Space', danger.left < danger.hop);
@@ -86,6 +95,7 @@ export class Bot {
       return;
     }
     this.tap('Space', false);
+    if (detour) { this.button(0, false); this.follow(foe.position, dt, d > 7 && p.stamina > 50); return; }
     if (sifa) {
       this.draw = this.draw > 0.85 ? 0 : this.draw + dt;
       this.button(0, this.draw > 0.08 && d < 22);
@@ -159,6 +169,22 @@ export class Bot {
     p.yaw += turn * k;
     const aim = Math.atan2(f.position.y + f.height * 0.65 - p.eye.y + (arc ? d * d * 0.0018 : 0), Math.max(0.6, d));
     p.pitch += (aim - p.pitch) * k;
+  }
+  /** Derrière un mur : inutile de frapper, il faut le contourner. */
+  private hidden(f: Foe): boolean { return !this.game.ctx.level().lineOfSight(this.game.ctx.player().eye, head.set(f.position.x, f.position.y + f.height * 0.8, f.position.z)); }
+  /** Vu, hors de portée, et la ligne droite bute sur un muret ou un rebord : on prend la rampe, comme quelqu'un qui la voit. */
+  private barred(f: Foe, d: number): boolean {
+    const { ctx } = this.game; if (d < ctx.stats().reach + f.radius) return false;
+    const p = ctx.player().position; ctx.level().steer(p, f.position, way);
+    return way.lengthSq() > 1e-6 && way.x * (f.position.x - p.x) + way.z * (f.position.z - p.z) < 0.8 * d;
+  }
+  /** Marche vers un point par le chemin que donne le lieu, le regard devant soi. */
+  follow(to: THREE.Vector3, dt: number, run = false): void {
+    const p = this.game.ctx.player(); this.game.ctx.level().steer(p.position, to, way);
+    if (way.lengthSq() < 1e-6) { this.walk(0, 0); return; }
+    const yaw = Math.atan2(-way.x, -way.z), turn = Math.atan2(Math.sin(yaw - p.yaw), Math.cos(yaw - p.yaw));
+    p.yaw += turn * Math.min(1, 8 * dt); p.pitch += -p.pitch * Math.min(1, 4 * dt);
+    this.walk(Math.abs(turn) < 1.2 ? 1 : 0, 0, run && Math.abs(turn) < 0.5);
   }
   private walk(forward: number, strafe: number, run = false): void {
     this.key('KeyW', forward > 0); this.key('KeyS', forward < 0); this.key('KeyD', strafe > 0); this.key('KeyA', strafe < 0); this.key('ShiftLeft', run);

@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { mulberry32 } from '../../core/math';
 import { archWall, boxGeo, cylGeo, Kit, place, roughen } from '../build/kit';
 import { boulder, cliff } from '../build/terrain';
-import { BENCHES, benchTurn, BOARD, heightAt, HEARTH, HOUSES, PORCH, PORTAL, RING, SMITHY, WAGON, WELL, type House } from './plan';
+import { BENCHES, benchTurn, BOARD, CAVE, heightAt, HEARTH, HOUSES, PORCH, PORTAL, RING, SMITHY, WAGON, WELL, type House } from './plan';
 import type { Revival } from './revival';
 
 function gable(d: number, h: number, t: number): THREE.BufferGeometry {
@@ -120,9 +120,9 @@ function portal(k: Kit): void {
   k.add('moellons', archWall(-3, 3, 6.3, 1, [{ x: 0, w: 4.4, spring: 2.6 }]), place(0, 0, -0.5)); k.voussoirs('dalles', { x: 0, w: 4.4, spring: 2.6 }, 1.25, 0.5, place(0, 0, 0)); k.box('dalles', 5, 0.35, 1.4, 0, 6.4, 0, 0, 0.04);
   for (const s of [-1, 1]) { const m = place(s * 2.15, 0.3, -0.7, s * 1.15); for (let i = 0; i < 5; i++) k.add('bois', boxGeo(0.4, 3.1 + Math.sin(i) * 0.1, 0.1), new THREE.Matrix4().multiplyMatrices(m, place(-s * (0.2 + i * 0.41), 1.6, 0))); for (const h of [0.7, 2.5]) k.add('fer', boxGeo(2, 0.13, 0.13), new THREE.Matrix4().multiplyMatrices(m, place(-s * 1, h, 0))); }
   k.from(null); 
-  // Deux épaules rocheuses, tournées vers la place ; l'angle est arrondi pour que la paroi ne se replie pas sur elle-même.
-  const right: [number, number][] = [[5.4, -46], ...Array.from({ length: 7 }, (_, i): [number, number] => { const a = (i / 6) * Math.PI / 2; return [12.4 - Math.cos(a) * 7, -37.2 + Math.sin(a) * 7]; }), [34, -30.5]];
-  cliff(k, 'roche', right, { height: 9, back: 3.4, amp: 1.4, seed: 61, step: 1.2 }); cliff(k, 'roche', right.map(([x, z]): [number, number] => [-x, z]).reverse(), { height: 10, back: 3.4, amp: 1.4, seed: 72, step: 1.2 });
+  // Deux épaules rocheuses, tournées vers la place ; entre elles, la bouche de la galerie.
+  cliff(k, 'roche', [[-34, -30.5], [-13, -29.6], [CAVE.x + 0.2, -28.5]], { height: 10, back: 3.4, amp: 1.4, seed: 72, step: 1.2 });
+  cliff(k, 'roche', [[CAVE.z - 0.2, -28.5], [14, -29.6], [34, -30.5]], { height: 9, back: 3.4, amp: 1.4, seed: 61, step: 1.2 });
 }
 function fence(k: Kit): void {
   k.area('cloture'); const n = 84, at = (i: number): [number, number, number] => { const a = (i / n) * Math.PI * 2, x = Math.sin(a) * (RING + 0.1), z = Math.cos(a) * (RING + 0.1); return [x, heightAt(x, z), z]; };
@@ -143,7 +143,11 @@ function porch(k: Kit): void {
   for (const s of [-1, 1]) k.beam('fer', [s * 1.38, 2.2, 0], [s * 1.38, 2.2, 0.32], 0.045).box('lampe', 0.13, 0.2, 0.13, s * 1.38, 2, 0.3).box('fer', 0.2, 0.05, 0.2, s * 1.38, 2.13, 0.3);
   k.from(null);
 }
-export function buildVillage(k: Kit, r: Revival): void { HOUSES.forEach((h, i) => buildHouse(k, h, i, r)); smithy(k); square(k, r); boardAndWagon(k); portal(k); porch(k); fence(k); }
+/** Une maison, puis un coin de la place par étape. */
+export function* buildVillage(k: Kit, r: Revival): Generator<void> {
+  for (let i = 0; i < HOUSES.length; i++) { buildHouse(k, HOUSES[i]!, i, r); yield; }
+  smithy(k); yield; square(k, r); yield; boardAndWagon(k); yield; portal(k); yield; porch(k); yield; fence(k); yield;
+}
 
 /** Sapin : tronc et jupes tombantes irrégulières ; la neige vient du matériau. */
 export function treeGeometry(seed: number): THREE.BufferGeometry {

@@ -2,7 +2,7 @@
 import { serverOf } from '../game/profile';
 import * as THREE from 'three';
 import { DUEL, type DuelHit, type DuelLink, type DuelReport, type NetFault, type NetState, type ToClient } from '../core/duel';
-import type { HeroId, HeroStats } from '../core/types';
+import type { HeroId, HeroStats, LevelId } from '../core/types';
 import { DuelBody } from '../duel/body';
 import { LocalLink, type Spot } from '../duel/local';
 import { Mirror } from '../duel/mirror';
@@ -23,7 +23,7 @@ type Beat = 'versus' | 'attente' | 'compte' | 'combat' | 'pause' | 'fin';
 type Won = boolean | null;
 
 export class DuelMode implements GameMode<DuelOrder> {
-  readonly id = 'duel'; readonly place = 'arene'; readonly foes = new Face();
+  readonly id = 'duel'; readonly foes = new Face();
   readonly desk: ArenaDesk; readonly actions: ArenaDesk['actions'];
   private readonly mirror: Mirror; private samples: DuelBody[] = [];
   private order: DuelOrder | null = null; private link: DuelLink | null = null; private local: LocalLink | null = null; private off: (() => void)[] = [];
@@ -41,7 +41,7 @@ export class DuelMode implements GameMode<DuelOrder> {
       start: (o) => { void this.depart(o); },
       // En ligne, l'autre peut refuser : la souris n'est reprise qu'à la nouvelle manche.
       rematch: () => { if (host.phase === 'report' && this.desk.report?.rematch) { if (!this.online) lock.request(); this.link?.send({ k: 'revanche' }); } },
-      leave: () => { if (!host.busy) { lock.request(); void host.go('village', false); } },
+      leave: () => { if (!host.busy) { lock.request(); void host.go('village', { back: false, onFoot: false }); } },
       lounge: () => this.lounge(), fault: (why) => this.fault(why),
     });
     this.actions = this.desk.actions;
@@ -61,7 +61,7 @@ export class DuelMode implements GameMode<DuelOrder> {
   /** Au village, salon ouvert. */
   private async lounge(data?: { ask: { code: string | null } }): Promise<void> {
     const { host } = this;
-    do await host.idle(); while (host.phase !== 'village' && !(await host.go('village', false)));
+    do await host.idle(); while (host.phase !== 'village' && !(await host.go('village', { back: false, onFoot: false })));
     if (data || host.ui.screen !== 'arena') { host.lock.release(); host.ui.show('arena', data); }
   }
   /** Un refus reçu en voyage se dit à l'arrivée. */
@@ -84,6 +84,7 @@ export class DuelMode implements GameMode<DuelOrder> {
   /** Pour les outils de développement et les essais. */ get machine(): LocalLink | null { return this.local; } get opponent(): Rival | null { return this.rival; }
   stats(): HeroStats { const { hero } = this.host.progress.profile; return this.sheet.hero === hero ? this.sheet : (this.sheet = duelSheet(hero)); }
 
+  placeOf(): LevelId { return 'arene'; }
   prepare(): THREE.Object3D {
     const g = new THREE.Group(), { assets } = this.host.ctx;
     this.samples = HERO_IDS.map((h) => new DuelBody(h, assets, duelSheet(h)));

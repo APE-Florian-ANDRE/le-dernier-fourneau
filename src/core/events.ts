@@ -109,6 +109,17 @@ export interface GameEvents {
   'duel:net': { state: import('./duel').NetState };
   /** Bref ralenti du monde (part de vitesse, durée réelle), sans toucher à la caméra. */
   'slowmo': { rate: number; time: number };
+  /* à pied */
+  /** Le lieu a changé sous les pas du héros, qui n'a pas bougé. */
+  'place:cross': { from: import('./types').LevelId; to: import('./types').LevelId };
+  /** Arrêté devant une herse : le lieu d'après n'est pas prêt, ou n'a pas pu l'être. */
+  'place:wait': { door: import('./types').DoorId; on: boolean; failed: boolean };
+  /** Une herse ou une grille tombe ou se lève. */
+  'place:gate': { at: THREE.Vector3; shut: boolean };
+  /** Une pièce de l'arène agit. `k` : 0 prévient, 1 fait. */
+  'place:act': { what: 'herse' | 'mur' | 'trappe' | 'plancher' | 'cloche'; at: THREE.Vector3; k: 0 | 1 };
+  /** Bourse ou jeton ramassé en chemin ; les gains sont ceux vraiment versés. */
+  'road:loot': { id: string; gold: number; shards: number };
   /** Secousse et arrêt sur image demandés par le combat. */
   'shake': { power: number };
   'hitstop': { ms: number };

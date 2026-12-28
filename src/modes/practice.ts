@@ -1,6 +1,6 @@
 /** L'exercice : un seul Sourd à la fois sur la terrasse, pour apprendre ses coups. On n'y meurt pas et l'on n'y gagne rien. */
 import * as THREE from 'three';
-import type { Answer, AttackKind, Foe, FoeKind, HitResult } from '../core/types';
+import type { Answer, AttackKind, Foe, FoeKind, HitResult, LevelId } from '../core/types';
 import { Drill, pen } from '../game/foebook';
 import type { GameHost, GameMode } from './mode';
 import type { NightMode } from './night';
@@ -13,7 +13,7 @@ const PACE = { first: 2, next: 1.4, calm: 2.5, near: 6.5, far: 12 };
 const STEP: Partial<Record<AttackKind, number>> = { slam: 0.35, leap: 1, arrow: 0.9 };
 
 export class PracticeMode implements GameMode<PracticeOrder> {
-  readonly id = 'essai'; readonly place = 'forge';
+  readonly id = 'essai';
   readonly live: ReadonlySet<string> = new Set(['play']);
   private order: PracticeOrder | null = null; private drill = new Drill();
   private foe: Foe | null = null; private next = 0; private quiet = 0;
@@ -30,17 +30,16 @@ export class PracticeMode implements GameMode<PracticeOrder> {
     bus.on('player:hurt', (e) => { if (on()) this.hurt(e.result, e.amount); });
   }
   get foes(): NightMode['foes'] { return this.night.foes; }
-  prepare(): THREE.Object3D { return this.night.prepare(); }
-  release(): void { this.night.release(); }
+  placeOf(): LevelId { return 'forge'; }
 
   enter(order: PracticeOrder): void {
     const { host } = this;
     this.order = order; this.drill = new Drill(); this.foe = null; this.forget(); this.next = PACE.first; this.quiet = 0;
-    host.progress.bare(); host.place(true); host.phase = 'essai';
+    host.progress.bare(); host.place(true); host.phase = 'essai'; host.ctx.level().seal?.('seuil', true); host.ctx.level().rule?.stop();
     host.ui.show('play');
     host.ctx.bus.emit('practice:start', { kind: order.kind, night: order.night });
   }
-  leave(): void { this.order = null; this.foe = null; this.forget(); this.night.tidy(); }
+  leave(): void { this.order = null; this.foe = null; this.forget(); this.night.tidy(); this.host.ctx.level().seal?.('seuil', false); }
 
   step(dt: number, time: number): void {
     const { order } = this, hero = this.host.ctx.player();

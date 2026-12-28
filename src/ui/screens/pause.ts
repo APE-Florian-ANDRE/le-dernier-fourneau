@@ -31,6 +31,7 @@ export function pauseScreen(env: ScreenEnv): ScreenView {
   else if (inNight && vigil) menu.append(ask('Achever la veille', 'Les vagues tenues sont payées dès la troisième', () => env.actions.toVillage()));
   else if (inNight) menu.append(ask('Rentrer à Val-Tison', 'Abandonner cette nuit', () => env.actions.toVillage()));
   else if (drill) menu.append(...(drill.night ? [gate('Retenter la nuit', 'L’exercice s’arrête', () => env.actions.startNight(drill.night!))] : []), gate('Rentrer à Val-Tison', 'L’exercice s’arrête', () => env.actions.toVillage()));
+  else if (env.road()) menu.append(gate('Rentrer à Val-Tison', 'Sans refaire la route', () => env.actions.rescue()), ask('Revenir au titre', 'La partie est sauvegardée', () => env.actions.toTitle()));
   else menu.append(ask('Revenir au titre', 'La partie est sauvegardée', () => env.actions.toTitle()));
   const pledge = inNight ? env.progress.pledge?.() : null;
   const gear = inNight && h('div', { class: 'pause-kit' }, h('h2', null, `Niveau ${run.level}`),

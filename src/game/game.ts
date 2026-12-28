@@ -5,7 +5,8 @@ import { EventBus } from '../core/events';
 import { mulberry32 } from '../core/math';
 import { weatherAt, weatherOf, type WeatherId } from '../core/weather';
 import { canon, controls, learn } from '../core/controls';
-import type { Audio, Card, Ctx, FoeKind, Fx, GameActions, HeroId, PlayerSystem, Settings } from '../core/types';
+import { isNight } from '../core/route';
+import type { Audio, Card, Ctx, FoeKind, Fx, GameActions, HeroId, NightSpec, PlayerSystem, Settings } from '../core/types';
 import { createAudio } from '../audio';
 import type { Director } from '../foes';
 import { NIGHTS, VIGIL_SPEC } from '../foes/nights';
@@ -17,13 +18,15 @@ import type { DuelMode } from '../modes/duel';
 import { NOBODY, type GameHost, type GameMode, type GameUi, type ModeId, type Mood, type Phase, type UiFactory } from '../modes/mode';
 import type { NightMode } from '../modes/night';
 import type { PracticeMode } from '../modes/practice';
+import type { RoadMode } from '../modes/road';
+import type { Band } from './band';
 import { canDrill } from './foebook';
 import { wornLook } from './looks';
 import { VillageMode } from '../modes/village';
 import { createRenderer } from '../world';
 import { FLOW } from './balance';
 import { Overlay, showFailure } from './overlay';
-import { Places } from './places';
+import { kindsAt, Places } from './places';
 import { PhotoCam, savePicture } from './photo';
 import { Pad } from './pad';
 import { PointerLock } from './pointer';
@@ -31,8 +34,9 @@ import { defaultSettings } from './profile';
 import { createGameProgress, type GameProgress } from './progress';
 import { Timers } from './timers';
 import { stepsFor, TimeWarp } from './timewarp';
+import { Trek } from './trek';
 
-interface Modes { village: VillageMode; night?: NightMode; duel?: DuelMode; essai?: PracticeMode }
+interface Modes { village: VillageMode; route?: RoadMode; night?: NightMode; duel?: DuelMode; essai?: PracticeMode }
 
 export class Game implements GameHost {
   phase: Phase = 'loading';
@@ -41,6 +45,7 @@ export class Game implements GameHost {
   readonly ui: GameUi;
   readonly lock: PointerLock; private readonly pad: Pad;
   readonly places: Places;
+  readonly trek: Trek;
   readonly overlay: Overlay;
   readonly warp = new TimeWarp();
   readonly timers = new Timers();
@@ -66,6 +71,7 @@ export class Game implements GameHost {
   private mood: Mood | null = null;
   private saveIn = 0;
   private lockWait = 0;
+  /** La pause est passée par là depuis que le joueur a eu la main. */ private halted = false;
 
   constructor(private readonly app: HTMLElement, uiRoot: HTMLElement, createUi: UiFactory) {
     const settings = defaultSettings();
@@ -86,8 +92,18 @@ export class Game implements GameHost {
     // La progression d'abord : elle recopie les réglages sauvegardés dans ctx.settings.
     this.progress = createGameProgress(ctx);
     this.gfx = createRenderer(app, settings);
-    this.places = new Places(ctx, assets, this.gfx.renderer, { dress: () => { this.player.setHero(this.progress.profile.hero, wornLook(this.progress.profile)); this.fx.dress(); }, draw: () => this.gfx.render(ctx.scene, ctx.camera, 0) },
+    this.places = new Places(ctx, assets, this.gfx.renderer, { dress: () => { this.player.setHero(this.progress.profile.hero, wornLook(this.progress.profile)); this.fx.dress(); }, draw: () => this.gfx.render(ctx.scene, ctx.camera, 0), arrive: () => this.fx.dress() },
+      {
+        call: async (id) => { if (isNight(id)) await this.need('night'); else if (id === 'arene') await this.need('duel'); else if (id === 'chemin') await this.need('route'); },
+        prepare: (id) => (isNight(id) ? this.modes.night!.band.prepare(kindsAt(id)) : id === 'arene' ? this.modes.duel!.prepare() : null),
+        release: (id) => { if (isNight(id)) { this.fx.clear(); this.modes.night?.band.release(); } else if (id === 'arene') this.modes.duel?.release(); },
+      },
       () => ({ hero: this.progress.profile.hero, look: wornLook(this.progress.profile) }));
+    this.trek = new Trek({
+      ctx, places: this.places,
+      leaving: () => this.band?.tidy(),
+      entered: (from, to) => this.slip(to === 'village' ? 'village' : 'route', to === 'village' ? { back: this.trek.fought, onFoot: true } : { from }),
+    });
     this.audio = createAudio(ctx);
     this.lock = new PointerLock(app, () => { if (this.ui.screen === 'play') this.pause(); });
     this.overlay = new Overlay(app, () => this.lock.insist());
@@ -114,7 +130,10 @@ export class Game implements GameHost {
     // Dans les menus, Espace et les flèches appartiennent à l'interface.
     this.player.setControl(false);
     this.fx = createFx(this.ctx);
-    await this.places.load(this.modes.village, (k) => this.ui.setLoading(Math.max(0.4, k)));
+    await this.places.load('village', (k) => this.ui.setLoading(Math.max(0.4, k)));
+    // Ce que la marche et la première nuit demanderont, pendant que l'écran de lancement est là : en route, il n'y en a plus.
+    try { await this.need('route'); await this.need('night'); await this.ui.rehearse?.(); } catch (e) { console.warn('[jeu] la marche se préparera plus tard', e); }
+    this.foresee();
     this.busy = false;
     this.enterTitle();
     this.ui.setLoading(null);
@@ -125,7 +144,9 @@ export class Game implements GameHost {
     return {
       newGame: () => { if (!this.busy) this.ui.show('hero'); },
       chooseHero: (h: HeroId) => { if (this.busy) return; this.progress.setHero(h); void this.toVillage(); },
-      startNight: (n) => { void this.startNight(n); },
+      startNight: (n) => { if (this.phase === 'village' || this.phase === 'route') this.setGoal(n); else void this.startNight(n); },
+      continueRoad: () => this.walkOn(true), walkHome: () => this.walkOn(false),
+      rescue: () => { if (this.phase === 'route') void this.toVillage(); },
       practice: (kind, night) => { void this.practice(kind, night); },
       toVillage: () => { void this.toVillage(); },
       toTitle: () => { void this.toTitle(); },
@@ -169,14 +190,14 @@ export class Game implements GameHost {
     this.ui.show('play');
     this.lock.request();
   }
-  /** En pleine nuit, le journal et l'équipement ne s'ouvrent que depuis la pause : les fermer y ramène. */
+  /** En pleine nuit, le journal et l'équipement ne s'ouvrent que depuis la pause : les fermer y ramène. En route, ils s'ouvrent des deux façons. */
   closePanel(): void {
     const s = this.ui.screen;
-    if ((this.phase === 'night' || this.phase === 'essai') && (s === 'journal' || s === 'gear' || s === 'carnet' || s === 'faits' || s === 'maitrise')) this.ui.show('pause'); else this.resume();
+    if ((this.phase === 'night' || this.phase === 'essai' || (this.phase === 'route' && this.halted)) && (s === 'journal' || s === 'gear' || s === 'carnet' || s === 'faits' || s === 'maitrise')) this.ui.show('pause'); else this.resume();
   }
   private pause(): void {
     if (this.busy || this.ui.screen !== 'play' || !this.playing) return;
-    this.lock.release();
+    this.lock.release(); this.halted = true;
     this.ui.show('pause');
   }
 
@@ -187,10 +208,12 @@ export class Game implements GameHost {
     if (id === 'night') return (m.night ??= new (await import('../modes/night')).NightMode(this));
     if (id === 'duel') return (m.duel ??= new (await import('../modes/duel')).DuelMode(this));
     if (id === 'essai') { const night = await this.need('night') as NightMode; return (m.essai ??= new (await import('../modes/practice')).PracticeMode(this, night)); }
+    if (id === 'route') return (m.route ??= new (await import('../modes/road')).RoadMode(this));
     return m.village;
   }
+  get band(): Band | null { return this.modes.night?.band ?? null; }
   /** Quitte le mode en cours et charge le lieu du suivant, sans y entrer ; null si un autre voyage est déjà en route. */
-  private async travel(id: ModeId): Promise<GameMode<never> | null> {
+  private async travel(id: ModeId, order?: unknown): Promise<GameMode<never> | null> {
     if (this.busy) return null;
     this.photo.stop();
     this.busy = true;
@@ -203,11 +226,13 @@ export class Game implements GameHost {
     let mode: GameMode<never>;
     for (;;) try {
       mode = await this.need(id);
-      if (!this.places.holds(mode.place)) {
+      const place = (mode as GameMode<unknown>).placeOf(order);
+      if (!this.places.holds(place)) {
         this.ui.setLoading(0.05);
         // Une image de plus pour que l'écran de chargement s'affiche avant le travail lourd.
         await new Promise((r) => { setTimeout(r, 60); });
-        await this.places.load(mode, (k) => this.ui.setLoading(k));
+        await this.places.load(place, (k) => this.ui.setLoading(k));
+        if (place === 'village') this.foresee();
         if (id !== 'village') await this.ui.rehearse?.();
       }
       break;
@@ -216,18 +241,24 @@ export class Game implements GameHost {
       await new Promise<void>((again) => { showFailure('Ce lieu n’a pas pu être chargé. Votre progression est sauvegardée.', e, again); });
       this.lock.request();
     }
-    this.busy = false;
+    this.busy = false; this.trek.reset(); this.trek.dawned = false;
     this.overlay.fade(false);
     this.ui.setLoading(null);
     return mode;
   }
   async go(id: ModeId, order?: unknown): Promise<boolean> {
-    const mode = await this.travel(id);
+    const mode = await this.travel(id, order);
     if (!mode) return false;
     this.mode = mode;
     (mode as GameMode<unknown>).enter(order);
     return true;
   }
+  slip(id: ModeId, order?: unknown): void {
+    const mode = this.modes[id] as GameMode<unknown> | undefined; if (!mode) throw new Error(`Mode pas chargé : ${id}`);
+    this.mode?.leave(); this.mode = mode as GameMode<never>; mode.enter(order);
+  }
+  /** Télécharge d'avance l'arène vers laquelle on marchera. */
+  private foresee(): void { this.places.foresee(this.trek.goal?.place); }
   async idle(): Promise<void> { while (this.busy) await new Promise((r) => { setTimeout(r, 30); }); }
 
   private enterTitle(): void {
@@ -247,16 +278,33 @@ export class Game implements GameHost {
   async toVillage(): Promise<void> {
     if (this.busy || this.mode?.settle?.(false)) return;
     this.lock.request();
-    await this.go('village', this.mode?.id === 'night');
+    await this.go('village', { back: this.mode?.id === 'night' || this.trek.fought, onFoot: false });
   }
 
-  async startNight(n: number, force = false): Promise<void> {
-    if (this.modes.night?.due) return;
+  /** La nuit de ce numéro, si elle est ouverte au joueur. */
+  private specOf(n: number, force = false): NightSpec | null {
     const vigil = n === VIGIL_SPEC.index, daily = n === DAILY.code, spec = vigil ? VIGIL_SPEC : daily ? dailySpec(NIGHTS, dailyPlan(today())) : NIGHTS.find((k) => k.index === n);
     const open = vigil ? this.progress.unlocked('veille') : daily ? this.progress.unlocked('defi') : n <= this.progress.profile.nightsWon + 1;
-    if (this.busy || !spec || (!force && !open)) return;
+    return spec && (force || open) ? spec : null;
+  }
+  /** Droit au feu de l'arène, derrière un écran : nouvel essai, veille, robot. */
+  async startNight(n: number, force = false): Promise<void> {
+    if (this.modes.night?.due) return;
+    const spec = this.specOf(n, force); if (this.busy || !spec) return;
     this.lock.request();
-    await this.go('night', spec);
+    await this.go('night', { spec, onFoot: false });
+  }
+  /** Au village et sur la route, choisir une nuit donne un but : on y va à pied. */
+  private setGoal(n: number): void {
+    const spec = this.specOf(n); if (this.busy || !spec) return;
+    this.trek.aim(spec); this.resume(); if (this.phase === 'village') this.foresee();
+    this.ctx.bus.emit('village:note', { title: spec.name, line: this.phase === 'village' ? 'Le chemin part derrière le portail. Un feu de veille vous attend au bout.' : 'Suivez le chemin. Le feu de veille vous attend au bout.', time: 5 });
+  }
+  /** Bilan d'une nuit tenue à pied d'œuvre : on repart en marchant. */
+  private walkOn(next: boolean): void {
+    if (this.busy || this.phase !== 'report' || this.mode?.id !== 'night') return;
+    const { last } = this.trek; this.trek.aim(next && last ? this.trek.after(last) : null);
+    this.lock.request(); void this.need('route').then(() => { if (this.phase === 'report') this.slip('route', { from: null }); });
   }
 
   /** Un Sourd à la fois, sans enjeu. Jamais depuis une nuit en cours : elle serait perdue. */
@@ -314,11 +362,17 @@ export class Game implements GameHost {
     requestAnimationFrame(this.frame);
     const real = Math.min(FLOW.maxFrame, Math.max(0, (now - this.last) / 1000));
     this.last = now;
+    if (!this.manual) this.image(real, false);
+  };
+  /** Outils de développement : les images se demandent une à une, par `image`. */ manual = false;
+  /** Une image entière : simulation, rendu, puis la part de travail du lieu voisin. */
+  image(real: number, forced: boolean): void {
     this.pad.poll(real);
     this.photo.update(real);
-    this.advance(real, false);
+    this.advance(real, forced);
     if (this.places.id) this.gfx.render(this.ctx.scene, this.ctx.camera, real);
-  };
+    this.places.pacer.beat();
+  }
 
   /** Une image. `forced` : outils de développement, sans attendre la capture de la souris. */
   advance(real: number, forced: boolean): void {
@@ -333,6 +387,7 @@ export class Game implements GameHost {
 
   private simulate(real: number, forced: boolean): void {
     const screen = this.ui.screen; const playing = screen === 'play';
+    if (playing) this.halted = false;
     const ready = forced || this.lock.ready;
     // L'invite n'apparaît que si la capture tarde : d'habitude elle est immédiate.
     this.lockWait = playing && !ready ? this.lockWait + real : 0;
@@ -356,6 +411,7 @@ export class Game implements GameHost {
     this.time += dt;
     const t = this.time;
     this.player.update(dt, t);
+    if (this.phase === 'village' || this.phase === 'route') this.trek.step(dt);
     this.mode?.step(dt, t);
     this.places.current().update(dt, t);
     this.fx.update(dt, t);

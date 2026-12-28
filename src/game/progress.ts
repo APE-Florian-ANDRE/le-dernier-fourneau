@@ -16,7 +16,7 @@ import { QuestBook } from './quests';
 import { applyCard, drawCards, readyUniques, RECIPES, type CardKey } from './cards';
 import { bonusText, chestCost, DUPLICATE_GOLD, DUPLICATE_SHARDS, EVENT_COST, EVENT_DISCOUNT, EVENT_IDS, EVENTS, gearById, gearLevel, gearScale, gearViews, levelCost, REFORGE_COST, reforgeable, rollGear, setCount, setViews, shopItems, sumBonus, SURGE, type Gear } from './economy';
 import { BOONS, CONTRACTS, DOOR_GIFT, doorLine, edgeBoon, giftDoor, MARBLES, posted, type BoonId, type ContractId } from './errands';
-import { browserStore, defaultProfile, defaultVillage, loadSave, writeSave, type Store, type VillageMemory } from './profile';
+import { browserStore, defaultProfile, defaultVillage, loadSave, PURSE, writeSave, type Store, type VillageMemory } from './profile';
 import { claimReceipt, dropReceipt, keepReceipt } from './receipt';
 import { defeatHint, nightNotes, NightWatch } from './report';
 import { arsenalPower, computeStats, type StatsInput, type Surge } from './stats';
@@ -35,6 +35,8 @@ export interface GameProgress extends Progress {
   bare(): void;
   readonly village: Readonly<VillageMemory>;
   /** Heure qu'il est au village, écrite avec la prochaine sauvegarde. */ setHour(h: number): void;
+  /** Déjà pris sur la route ? La bourse revient au retour au village, si une nuit a compté depuis ; un jeton jamais. */ looted(id: string): boolean;
+  /** Verse aussitôt une bourse (`bourse`, en or) ou un jeton (`jeton:<arène>`, en éclats), et sauvegarde. Rend ce qui est versé : zéro si c'était déjà pris. */ takeLoot(id: string, gold: number, shards?: number): { gold: number; shards: number };
   readonly inRun: boolean;
   addXp(n: number): void;
   addGold(n: number): void;
@@ -409,7 +411,7 @@ export class ProgressImpl implements GameProgress {
   }
 
   comeHome(): void {
-    this.lost = null; this.bare();
+    this.lost = null; this.bare(); this.refill();
     const o = this.owed; this.owed = null;
     // Après l'arrivée : changer de lieu vide les annonces.
     if (o) queueMicrotask(() => this.ctx.bus.emit('village:note', { title: 'Veille interrompue', line: `Les vagues tenues ont été payées : ${o.gold} or et ${o.shards} éclat${o.shards > 1 ? 's' : ''}.`, time: 5 }));
@@ -568,6 +570,19 @@ export class ProgressImpl implements GameProgress {
     if (this.inRun || !this.book.accept(id)) return false;
     this.save();
     return true;
+  }
+  looted(id: string): boolean { return this.village.road.taken.includes(id); }
+  /** De retour au village après une nuit qui a compté : une autre bourse se perdra. Enchaîner les arènes à pied n'en donne pas une par nuit. */
+  private refill(): void {
+    const { road, turn } = this.village; if (road.turn === turn) return;
+    road.turn = turn; road.gold = 0; road.taken = road.taken.filter((k) => k !== PURSE.id);
+  }
+  takeLoot(id: string, gold: number, shards = 0): { gold: number; shards: number } {
+    if (this.looted(id)) return { gold: 0, shards: 0 };
+    const { road } = this.village, purse = id === PURSE.id;
+    const got = { gold: purse ? Math.max(0, Math.min(PURSE.max - road.gold, Math.floor(gold))) : 0, shards: purse ? 0 : Math.max(0, Math.floor(shards)) };
+    road.taken.push(id); road.gold += got.gold; this.profile.gold += got.gold; this.profile.shards += got.shards; this.save();
+    this.ctx.bus.emit('road:loot', { id, ...got }); return got;
   }
   claimQuest(id: string): string | null {
     const c = this.inRun ? null : this.book.claim(id);

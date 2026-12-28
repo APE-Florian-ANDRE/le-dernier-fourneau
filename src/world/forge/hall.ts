@@ -17,8 +17,8 @@ export function crucible(k: Kit, x: number, y: number, z: number, s: number): vo
   k.add('metal_calme', new THREE.CircleGeometry(0.68 * s, 20), place(x, y + 0.98 * s, z, 0, -Math.PI / 2));
 }
 
-export function buildHall(k: Kit): void {
-  facade(k); shell(k); works(k); gallery(k);
+export function* buildHall(k: Kit): Generator<void> {
+  facade(k); yield; shell(k); yield; works(k); yield; gallery(k); yield;
 }
 function facade(k: Kit): void {
   k.area('facade').add('roche', archWall(-35.5, 27, H, 3, HOLES), place(0, 0, -8));

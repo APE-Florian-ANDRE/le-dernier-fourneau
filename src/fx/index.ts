@@ -89,6 +89,11 @@ export function createFx(ctx: Ctx): Fx & { dispose(): void } {
     bus.on('player:dodge', () => { impacts.dodge(); body.shake(0.2); }),
     bus.on('player:skill', (e) => impacts.skill(e)),
     bus.on('world:clang', (e) => impacts.clang(e)),
+    // Pièce d'arène : un peu de matière quand elle prévient, davantage quand elle agit ; le fer fait des étincelles.
+    bus.on('place:act', (e) => {
+      const iron = e.what === 'herse' || e.what === 'trappe' || e.what === 'cloche';
+      if (iron) impacts.sparks(e.at, 0, 0.6, 0, e.k ? 22 : 8, 4); else impacts.puff(e.at, e.what === 'mur' ? 'snow' : 'dirt', e.k ? 22 : 8, e.k ? 2.2 : 1.1);
+    }),
     bus.on('foe:spawn', (e) => e.foe.kind === 'fouisseur' ? burrows.open(e.foe) : impacts.puff(e.foe.position, kit.surface(e.foe.position.x, e.foe.position.z), 5, 1)),
     bus.on('telegraph', (e) => {
       tele.open(e);

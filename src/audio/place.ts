@@ -14,7 +14,20 @@ export interface Accent {
   /** Heures du village où il s'entend, bornes comprises, à cheval sur minuit s'il le faut. */ from?: number; to?: number;
   /** Sous la voûte seulement, ou dehors seulement. */ roof?: boolean;
 }
+/** Une arène à découvert : le gel et la pierre, sous n'importe quel ciel. */
+const HEIGHTS: readonly Accent[] = [
+  { name: 'glace', every: [20, 48], far: [18, 32], high: 6, gain: 0.7, reach: 8, roof: false },
+  { name: 'eboulis', every: [45, 110], far: [38, 44], high: 16, gain: 0.8, reach: 12, cut: 1500, roof: false },
+];
 export const ACCENTS: Record<LevelId, readonly Accent[]> = {
+  neige: HEIGHTS, sape: HEIGHTS, fonte: HEIGHTS, cloche: HEIGHTS,
+  chemin: [
+    ...HEIGHTS,
+    { name: 'goutte', every: [3, 8], far: [3, 9], high: 0.3, gain: 0.7, reach: 4, roof: true },
+    { name: 'craquement', every: [18, 44], far: [12, 24], high: 4, gain: 0.7, reach: 6, roof: false },
+    { name: 'corbeau', beast: true, every: [20, 50], far: [18, 32], high: 10, gain: 0.8, reach: 8, from: 6.5, to: 18.5, roof: false },
+    { name: 'loup', beast: true, every: [50, 120], far: [36, 44], high: 14, gain: 1, reach: 14, cut: 2600, from: 21, to: 5, roof: false },
+  ],
   village: [
     { name: 'corbeau', beast: true, every: [14, 38], far: [16, 30], high: 9, gain: 0.8, reach: 7, from: 6.5, to: 18.5 },
     { name: 'chien', beast: true, every: [30, 75], far: [24, 34], high: 1, gain: 0.8, reach: 8, cut: 3800, from: 6, to: 22 },

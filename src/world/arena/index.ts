@@ -4,7 +4,7 @@ import type { Ctx, Level } from '../../core/types';
 import { Mountains } from '../build/terrain';
 import { moltenMaterial } from '../fire/flames';
 import type { SkyState } from '../sky/atmosphere';
-import { commonMaterials, Stage } from '../stage';
+import { commonMaterials, Stage, type BuildOptions } from '../stage';
 import { noiseTexture } from '../tex/surfaces';
 import { treeGeometry } from '../village/houses';
 import { buildArena, ringGround } from './build';
@@ -20,7 +20,7 @@ export const NIGHTFALL: SkyState = { ...DUSK, zenith: 0x16213f, horizon: 0x7d556
 /** Du départ du clip « Frappe » au choc du marteau. */
 const STRIKE = 0.45;
 
-export async function createArena(ctx: Ctx): Promise<Level> {
+export async function createArena(ctx: Ctx, o: BuildOptions = {}): Promise<Level> {
   const fires = [...BRAZIERS.map((a) => { const [x, z] = polar(a, 14.6); return { x, y: LEDGE, z }; }), ...[-1.55, 1.55].map((x) => ({ x, y: GATE.h + 0.26, z: GATE.r0 + 1.4 }))];
   const becs = SPOUTS.map((a) => polar(a, 12.35)), mouth = Math.atan2(polar(SPOUTS[1]!, WALL)[0] - CUPOLA.x, polar(SPOUTS[1]!, WALL)[1] - CUPOLA.z), mx = CUPOLA.x + Math.sin(mouth) * 3.4, mz = CUPOLA.z + Math.cos(mouth) * 3.4;
   const st = await Stage.open(ctx, {
@@ -30,7 +30,7 @@ export async function createArena(ctx: Ctx): Promise<Level> {
     hearths: [...fires.map((f) => ({ x: f.x, y: f.y + 1.9, z: f.z, power: 20, reach: 13 })), ...becs.map(([x, z]) => ({ x, y: 1.1, z, power: 15, reach: 9, color: 0xff7a2a })), { x: mx, y: 5.2, z: mz, power: 24, reach: 12, color: 0xff7a2a }],
     glow: [...becs.map(([x, z]) => ({ x, z, radius: 6.5, power: 0.34 })), ...Array.from({ length: 20 }, (_, i) => { const [x, z] = polar((i / 20) * Math.PI * 2, 12.45); return { x, z, radius: 3.6, power: 0.16 }; }), ...fires.map((f) => ({ x: f.x, z: f.z, radius: 7, power: 0.14 })), { x: mx, z: mz, radius: 7, power: 0.3 }],
     snowTint: 0.3, mist: 0.12, keepMistOut: (x, z) => Math.hypot(x, z) < 20, heightAt, surfaceAt,
-  });
+  }, o);
   const m = st.mats, nz = noiseTexture(); commonMaterials(m, (s) => s === 'crepi');
   m.make('dalles', 'dalles', { snow: 0.8 }); m.make('sol', 'dalles', { ground: true, bump: 1.15 }); m.make('sol_haut', 'paves', { ground: true }); m.make('aiguilles', 'rondins', { color: 0x5f7a5e, snow: 0.95, side: THREE.DoubleSide, bump: 1.6 });
   // Fonte et laiton usés par les pas : assez mats pour rester lisibles au crépuscule.
@@ -60,7 +60,7 @@ export async function createArena(ctx: Ctx): Promise<Level> {
     if (ringing > 0 && gong) { ringing -= dt; gong.mixer.update(dt); }
     crowd.update(dt);
   });
-  const level = st.finish({ col: [RIVAL.clone()] }, [], ['metal_coule', 'metal_chute', 'metal_calme', 'lampe', 'laiton', 'fonte']), base = level.dispose;
+  const level = await st.finish({ col: [RIVAL.clone()] }, [], { noCast: ['metal_coule', 'metal_chute', 'metal_calme', 'lampe', 'laiton', 'fonte'] }), base = level.dispose;
   level.dispose = () => { for (const f of off) f(); crowd.dispose(); base(); };
   return level;
 }

@@ -5,7 +5,8 @@ import type { LevelId } from '../core/types';
 import { scenery, type Scenery } from './data';
 import { h, ScaleCell, TextCell } from './dom';
 
-export const PLACES: Readonly<Record<LevelId, { name: string; line: string; image: Scenery; tips: readonly string[] }>> = {
+interface Card { name: string; line: string; image: Scenery; tips: readonly string[] }
+const CARDS: Readonly<Record<'forge' | 'village' | 'arene', Card>> = {
   forge: {
     name: 'La Porte des Soufflets', line: 'Ils remontent', image: 'nuit',
     tips: [
@@ -41,6 +42,9 @@ export const PLACES: Readonly<Record<LevelId, { name: string; line: string; imag
     ],
   },
 };
+/** Une arène de nuit a son nom, et les conseils de toutes les nuits. Le chemin ne se charge jamais derrière un écran. */
+const night = (name: string): Card => ({ ...CARDS.forge, name });
+export const PLACES: Readonly<Record<LevelId, Card>> = { ...CARDS, chemin: CARDS.village, neige: night('Le Deuxième Poste'), sape: night('Le Poste muet'), fonte: night('La Cour des Moules'), cloche: night('Le Puits de relève') };
 /** Étapes de Places.load : fichiers, décor, puis programmes de rendu. */
 export const stage = (k: number): string => (k < 0.5 ? 'Les modèles arrivent' : k < 0.8 ? 'Le décor se monte' : 'Les lumières se règlent');
 /** Le jeu dit seul quand c'est fini : 100 % ne s'affiche jamais en attendant. */

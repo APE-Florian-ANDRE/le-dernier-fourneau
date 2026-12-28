@@ -1,5 +1,6 @@
 /** Sortie de terre du Fouisseur : le sol se soulève en bourrelet, mottes et poussière jaillissent, puis le terrier s'affaisse. Pure image. */
 import type * as THREE from 'three';
+import { isNight } from '../core/route';
 import type { Foe } from '../core/types';
 import { clamp } from '../core/math';
 import type { FxKit } from './kit';
@@ -14,7 +15,7 @@ export class Burrows {
   constructor(private readonly kit: FxKit) {}
 
   /** Tout est prêt avant la première image : rien ne se compile en plein combat. */
-  dress(): void { if (this.kit.ctx.level().id === 'forge') while (this.holes.length < BURROW.max && this.add()); }
+  dress(): void { if (isNight(this.kit.ctx.level().id)) while (this.holes.length < BURROW.max && this.add()); }
   private add(): Hole | null {
     const m = this.kit.ctx.assets.spawn('p_terrier');
     if (m.placeholder) return null;

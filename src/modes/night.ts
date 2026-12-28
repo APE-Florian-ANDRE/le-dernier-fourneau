@@ -1,29 +1,21 @@
-/** Une nuit à la Porte des Soufflets : vagues, cartes, mort, relève et bilan. Chargé quand on part se battre. */
-import * as THREE from 'three';
+/** Une nuit, dans une arène : vagues, cartes, mort, relève et bilan. Chargé quand on part se battre. */
 import { damp } from '../core/math';
-import type { Card, FoeKind, ModelId, NightSpec } from '../core/types';
-import { createDirector, createFoes, FoeBody, PACE, VIGIL_SPEC, type Foes } from '../foes';
-import { Arsenal } from '../game/arsenal';
+import { isNight } from '../core/route';
+import type { Card, LevelId, NightSpec, PlaceRule } from '../core/types';
+import { createDirector, PACE, VIGIL_SPEC, type Foes } from '../foes';
+import { Band } from '../game/band';
 import { FLOW } from '../game/balance';
-import { haloSample, LOAF_MODEL, Pickups, SLAG_MODEL } from '../game/pickups';
-import type { GameHost, GameMode, Mood } from './mode';
+import type { GameHost, GameMode, Mood, NightOrder } from './mode';
 
-/** Corps des Sourds : leur matière brûle et a donc son propre programme. */
-const BODIES: readonly FoeKind[] = ['rodeur', 'piocheur', 'arbaletrier', 'fouisseur', 'enclume', 'sonneur', 'bouclier', 'lanterne'];
-const WARM: readonly ModelId[] = ['e_plaque', 'e_fers', 'e_hotte', 'e_fanion', 'w_javelot', 'w_fleche', 'p_brasero'];
-
-export class NightMode implements GameMode<NightSpec> {
-  readonly id = 'night'; readonly place = 'forge';
+export class NightMode implements GameMode<NightOrder> {
+  readonly id = 'night';
   readonly live: ReadonlySet<string> = new Set(['play']);
-  readonly foes: Foes;
+  readonly band: Band;
   readonly director: ReturnType<typeof createDirector>;
-  private pickups: Pickups | null = null;
-  /** Gardés jusqu'au départ : le programme partagé reste en mémoire pour le premier Sourd de la nuit. */
-  private samples: FoeBody[] = [];
-  private extras: THREE.Group | null = null;
 
   private night: NightSpec | null = null;
   /** Avancée du ciel vers l'aube : elle glisse, elle ne saute pas d'une vague à l'autre. */ private watch = 0;
+  /** Règle de l'arène, pendant une nuit ordinaire ou un défi du jour. */ private rule: PlaceRule | null = null;
   private levelUps = 0;
   private cardDelay = 0;
   /** Relève de la toute première nuit : encore offerte, puis en cours. */
@@ -38,58 +30,47 @@ export class NightMode implements GameMode<NightSpec> {
 
   constructor(private readonly host: GameHost) {
     this.listen();
-    this.foes = createFoes(host.ctx);
+    this.band = new Band(host.ctx, host.progress);
     this.director = createDirector(host.ctx);
   }
+  get foes(): Foes { return this.band.foes; }
+  placeOf(o: NightOrder): LevelId { return o.spec.place; }
 
-  prepare(): THREE.Object3D {
-    const { ctx, progress } = this.host, { assets } = ctx, extras = this.extras = new THREE.Group();
-    this.pickups = new Pickups(ctx, (xp) => progress.addXp(xp));
-    progress.arm(new Arsenal(ctx, progress.run));
-    for (const m of WARM) extras.add(assets.spawn(m).root);
-    this.samples = BODIES.map((k) => new FoeBody(k, assets));
-    for (const b of this.samples) extras.add(b.root);
-    // Une matière instanciée a son propre programme : on la prépare sous la forme où les prises la dessinent.
-    for (const id of [SLAG_MODEL, LOAF_MODEL] as const) assets.spawn(id).root.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh) extras.add(new THREE.InstancedMesh(m.geometry, m.material, 1)); });
-    extras.add(haloSample());
-    return extras;
-  }
-  release(): void {
-    this.foes.release(); this.host.progress.arm(null);
-    this.pickups?.dispose(); this.pickups = null;
-    // Les échantillons ont pu être dessinés pendant le chargement : leurs tampons partent avec eux.
-    this.extras?.traverse((o) => { if (o instanceof THREE.InstancedMesh) { o.dispose(); o.geometry.dispose(); (o.material as THREE.Material).dispose(); } });
-    for (const b of this.samples) b.dispose();
-    this.samples = []; this.extras = null;
-  }
-
-  enter(spec: NightSpec): void {
-    const { host } = this, { progress } = host;
+  /** À pied, on vient d'allumer le feu : le héros reste où il est, tourné où il veut. */
+  enter({ spec, onFoot }: NightOrder): void {
+    const { host } = this, { progress } = host, level = host.ctx.level();
     progress.startRun(progress.profile.hero, spec.daily);
     this.rescue = spec.index === 1 && progress.profile.nightsWon === 0; this.won = false; this.watch = 0;
-    host.place(true);
-    host.phase = 'night'; this.night = spec;
+    if (onFoot) { const p = host.ctx.player(); p.setCombat(true, true); p.renew(); } else host.place(true);
+    host.phase = 'night'; this.night = spec; host.trek.fought = true; host.trek.last = spec;
+    // Allumé, le feu n'invite plus.
+    const feu = level.interactables.find((i) => i.id === 'feu'); if (feu) feu.hidden = true;
+    level.seal?.('seuil', true); if (onFoot) host.ctx.bus.emit('place:gate', { at: level.doors?.[0]?.at ?? level.spawn.position, shut: true });
     // L'écran d'abord : l'interface se remet à zéro avant d'entendre night:start.
     host.ui.show('play');
     this.director.start(spec);
+    // La veille se joue sans la règle du lieu.
+    level.rule?.stop(); this.rule = spec.next ? null : level.rule ?? null; this.rule?.start();
   }
   leave(): void {
     const { progress } = this.host;
     if (progress.inRun && this.night) progress.endRun(false, this.night.index);
-    this.director.stop(); this.foes.clear(); this.pickups?.clear();
+    this.director.stop(); this.band.tidy(); this.host.ctx.level().seal?.('seuil', false);
+    // Nuit tenue : le lieu reste tel qu'il a fini ; Trek le remet en ordre quand on en est sorti.
+    if (!this.won) this.rule?.stop(); this.rule = null;
     this.night = null; this.levelUps = 0; this.cardDelay = 0; this.settled = this.held = this.rescue = this.rising = false;
     this.offer(false);
   }
 
   /** L'exercice emprunte la population : il la rend vide, butin compris. */
-  tidy(): void { this.foes.clear(); this.pickups?.clear(); }
+  tidy(): void { this.band.tidy(); }
 
   step(dt: number, time: number): void {
-    this.director.update(dt, time);
+    this.director.update(dt, time); this.rule?.step(dt, time);
     if (this.host.ctx.settings.hours) this.host.ctx.level().setWatch?.(this.watch = damp(this.watch, this.director.progress, 0.12, dt));
     this.foes.update(dt, time);
     if (this.host.ctx.player().alive && !this.settled) this.host.progress.update(dt, time);
-    this.pickups?.update(dt, time);
+    this.band.pickups?.update(dt, time);
   }
   late(real: number): void {
     if (this.levelUps > 0 && this.host.phase === 'night' && !this.settled && this.host.ctx.player().alive && (this.cardDelay -= real) <= 0) this.offerCards();
@@ -129,10 +110,13 @@ export class NightMode implements GameMode<NightSpec> {
       warp.slow(FLOW.bossSlow, FLOW.bossHold, FLOW.bossEase);
     });
     b.on('player:death', () => this.onDeath());
-    b.on('wave:end', () => this.pickups?.callAll());
+    b.on('wave:end', () => this.band.pickups?.callAll());
     b.on('night:dawn', () => {
       this.settled = true; this.held ||= host.phase === 'night' && (ctx.player().alive || this.rising);
-      this.levelUps = 0; this.pickups?.callAll();
+      this.levelUps = 0; this.band.pickups?.callAll();
+      // Le jour ouvre la grille : on peut repartir à pied.
+      const level = ctx.level(); if (host.phase !== 'night' || !isNight(level.id)) return;
+      level.seal?.('seuil', false); ctx.bus.emit('place:gate', { at: level.doors?.[0]?.at ?? level.spawn.position, shut: false });
     });
     b.on('night:won', () => timers.after(FLOW.reportAfterWin, () => this.finish(true)));
   }
@@ -189,8 +173,9 @@ export class NightMode implements GameMode<NightSpec> {
     const report = host.progress.endRun(won, this.night.index);
     this.won = won;
     host.phase = 'report';
-    host.lock.release(); host.setControl(false); this.pickups?.clear();
-    host.ui.show('report', report);
+    host.lock.release(); host.setControl(false); this.band.pickups?.clear();
+    const next = won && !this.vigil && !this.night.daily ? host.trek.after(this.night) : null;
+    host.ui.show('report', won && host.ctx.level().doors ? { ...report, onFoot: { next: next !== null } } : report);
   }
 
   /* ---------- cartes ---------- */

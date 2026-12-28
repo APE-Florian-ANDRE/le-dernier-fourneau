@@ -142,7 +142,7 @@ Portraits : `tools/blender/ecrans/rendus.py`, huit rendus depuis les modèles du
 L'air de Val-Tison compte huit mesures fixes ; il ouvre chaque retour au village, puis alterne avec des sections improvisées. Selon les nuits tenues : 0, cordes seules et deux mesures de l'air ; 1, les lames et quatre mesures ; 2, tambour et grelots ; 3, une seconde corde et six mesures ; 4, l'enclume et l'air entier ; 5, le chœur, cordes et lames ensemble. Volume mesuré : 3,6 dB d'écart entre la nuit 0 et la nuit 5. `setMood(climat, nuits)` ; les autres climats n'en dépendent pas.
 
 ### Langues (`src/langue/`)
-Le français reste écrit dans le code. `en.json` associe chaque texte à sa traduction, trous compris (`Manche {0}. {1} à {2}`) ; `page.ts` traduit ce qui s'affiche, avant l'image suivante, et rend le français à la demande. Le lexique ne se télécharge qu'en anglais. Un texte oublié s'affiche en français ; en développement, `__textes().missing` en donne la liste. `tests/langue.test.ts` refuse un texte sans traduction ; seuls les fragments tout en minuscules sans accent peuvent lui échapper. Sourd se dit « Tolled » ; le titre du jeu et les noms propres ne changent pas.
+Le français reste écrit dans le code. `en.json` associe chaque texte à sa traduction, trous compris (`Manche {0}. {1} à {2}`) ; `page.ts` traduit ce qui s'affiche, avant l'image suivante, et rend le français à la demande. Chaque lieu à pied a son fichier, `en/<lot>.json`, que `lexique.ts` réunit au premier ; une phrase n'est écrite que dans un seul. Le lexique ne se télécharge qu'en anglais. Un texte oublié s'affiche en français ; en développement, `__textes().missing` en donne la liste. `tests/langue.test.ts` refuse un texte sans traduction ; seuls les fragments tout en minuscules sans accent peuvent lui échapper. Sourd se dit « Tolled » ; le titre du jeu et les noms propres ne changent pas.
 
 ### Mode photo (`src/game/photo.ts`, `src/ui/screens/photo.ts`)
 Depuis la pause, jamais en ligne puisque le combat y continue. La caméra se promène à 14 m au plus du héros, hors des murs, entre 30 cm du sol et 7 m au-dessus de l'œil. Pas de roulis ni de zoom, comme dans le reste du jeu. `stop` rend position, orientation, focale et bras exactement. L'image est celle du rendu, donc sans interface.
@@ -199,6 +199,29 @@ Une suite de 4 ou 5 quêtes par personnage : Maud, Père Anselin, Lise, Tobin. U
 
 ### Mesurer l'équilibre
 `BILAN=1 npx vitest run tests/nuit.test.ts` fait jouer un robot ; `BILAN=brenna|oric|sifa|ilse` un seul héros. `GRAINES=40` nuits par case (5 par défaut, trop peu pour juger une case seule), `FERVEUR=fonte:2,meute:1` des serments, `TENUE=3` une tenue complète au niveau donné, `VEILLE=1` la veille, `DEFI=1` (ou un héros) seize défis du jour. Une case sur 20 nuits varie de trois ou quatre victoires sans qu'aucun chiffre ait bougé : comparer deux versions sur `GRAINES=100`.
+`DEPUIS=20` prend les graines suivantes : un grand bilan se partage entre plusieurs lancements. Chaque nuit se joue dans son arène réelle, sans image (`bareLevel`, `src/world/plans.ts`) : obstacles, hauteurs, portes et règle du jeu, robot guidé par `Level.steer` dès qu'un mur lui cache sa cible. `LIEU=plat` rend l'ancienne salle vide ; `LIEU=forge` joue toutes les nuits sur la terrasse, `NUITS=3` une seule : de quoi comparer deux lieux à graines égales.
+
+Référence, **les cinq nuits jouées sur la terrasse**, à laquelle se comparent les arènes : 100 nuits par case, une commande par héros et par nuit, `NUITS=3 LIEU=forge BILAN=brenna GRAINES=100 npx vitest run tests/nuit.test.ts -t équilibre`. La même commande redonne exactement les mêmes nuits, une autre découpe non. Une case s'y connaît à dix points près environ : pour trancher un écart de dix points, il en faut 400.
+
+| Nuits tenues sur 100 | 1 | 2 | 3 | 4 | 5 |
+|---|---|---|---|---|---|
+| Brenna | 100 | 92 | 94 | 73 | 64 |
+| Oric | 100 | 98 | 97 | 76 | 59 |
+| Sifa | 100 | 100 | 99 | 81 | 73 |
+| Ilse | 100 | 98 | 100 | 79 | 38 |
+
+Même mesure sans `LIEU` : chaque nuit dans son arène encore grise et sans règle. Aucun chiffre des nuits n'a bougé. Par nuit, tous héros réunis, l'écart va de -1 à +13 victoires sur 400 ; la plus grande case est Sifa en nuit 4, douze de plus. À refaire quand décors et règles seront là.
+
+| Nuits tenues sur 100 | 1 | 2 | 3 | 4 | 5 |
+|---|---|---|---|---|---|
+| Brenna | 100 | 96 | 95 | 72 | 66 |
+| Oric | 100 | 99 | 96 | 74 | 70 |
+| Sifa | 100 | 99 | 100 | 93 | 72 |
+| Ilse | 100 | 100 | 98 | 78 | 39 |
+
+Les premières mesures donnaient la nuit 3 plus dure dans sa sape. La faute en revenait au robot : il voyait un Arbalétrier en contrebas et poussait contre le rebord au lieu de prendre la rampe, parfois dix minutes sous les carreaux. Il la prend maintenant ; toute mesure plus ancienne ne se compare pas à celles-ci.
+
+`tests/empreintes.test.ts` garde les vagues, la dureté et le rythme des cinq nuits, et les départs, portes et ciels de la terrasse et de la Fosse.
 Champions : `DUELS=20 HEROS=sifa npx vitest run tests/bout-en-bout.test.ts -t banc` ; `DISTRAIT=0.5` cache au robot la moitié des annonces, sans quoi il pare tout.
 Les coutures entre systèmes sont vérifiées par `tests/coutures.test.ts`. `tests/bout-en-bout.test.ts` lance le vrai serveur et deux jeux complets : salon, duel, revanche, coupure, abandon, six défis, retour et nuit ; modèles non préchargés, clips absents et écouteurs oubliés l'arrêtent. `REGLES=vraies` y garde les durées réelles. Il faut `npm install` dans `server/`.
 

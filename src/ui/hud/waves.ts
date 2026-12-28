@@ -30,7 +30,7 @@ export class WaveArrows {
         if (n >= MAX || this.pool.some((a) => a.live && a.p.distanceTo(from) < JOIN)) return;
         const a = this.pool[n++]!, gate = e.from.length === e.gates.length ? e.gates[i] : e.gates.length === 1 ? e.gates[0] : undefined;
         a.p.copy(from); a.live = true;
-        a.label.set(gate ? GATES[gate] : '');
+        a.label.set(gate ? ctx.level().gateNames?.[gate] ?? GATES[gate] : '');
         a.el.style.opacity = '1';
       });
     });

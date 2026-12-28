@@ -10,7 +10,7 @@ export class Interactor {
     if (active) {
       const list = this.ctx.level().interactables;
       for (let n = 0; n < list.length; n++) {
-        const i = list[n], k = Math.hypot(i.position.x - at.x, i.position.z - at.z);
+        const i = list[n]; if (i.hidden) continue; const k = Math.hypot(i.position.x - at.x, i.position.z - at.z);
         // Une marge évite que l'invite clignote à la limite du rayon.
         if (k <= i.radius + (i === this.near ? 0.25 : 0) && k < d) { best = i; d = k; }
       }

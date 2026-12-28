@@ -279,7 +279,7 @@ describe('machine à états', () => {
     expect(jeu.quete('prete', 'maud').some((q) => q.npc === 'maud' && q.state === 'prete')).toBe(true); expect(jeu.quete('faite', 'maud').some((q) => q.npc === 'maud' && q.state === 'faite')).toBe(true);
     await jeu.startNight(1); expect(jeu.etat.ferveur).toBe(1); const { mods, rng } = game.ctx; for (const t of ['cuirasse', 'enrage', 'ardent', 'meneur'] as const) expect(jeu.elite(t)).toBe(t); expect(jeu.etat.elites).toBe(4); expect([game.ctx.mods, game.ctx.rng]).toEqual([mods, rng]); await jeu.toVillage(); jeu.serments({ fonte: 0 });
     await jeu.startNight(2, 'brenna'); jeu.god(true); jeu.bot(true);
-    expect(jeu.tick(20)).toMatchObject({ phase: 'night', lieu: 'forge', heros: 'brenna' }); expect(jeu['état'].temps).toBeGreaterThan(5);
+    expect(jeu.tick(20)).toMatchObject({ phase: 'night', lieu: 'neige', heros: 'brenna' }); expect(jeu['état'].temps).toBeGreaterThan(5);
     expect(jeu.tick(600)).toMatchObject({ phase: 'report', ecran: 'report', vivant: true }); expect(h.data).toMatchObject({ won: true, night: 2 });
     expect(game.progress.run.weapons.length + game.progress.run.gifts.length).toBeGreaterThan(1);
     await jeu.startNight(5); jeu.god(false); jeu.bot(false); jeu.tick(9); expect(jeu.killAll()).toBeGreaterThan(0); expect(jeu.etat.victimes).toBeGreaterThan(0);
@@ -320,5 +320,21 @@ describe('mode photo en jeu', () => {
     act().photo.stop(); expect(h.screen).toBe('pause'); expect(cam.position.equals(at)).toBe(true);
     // Changer de lieu depuis la photo ne garde pas la caméra libre.
     act().photo.start(); await game.toVillage(); act().photo.drag(500, 0); const yaw = cam.rotation.y; act().photo.drag(500, 0); expect(cam.rotation.y).toBe(yaw);
+  });
+});
+
+describe('panneaux en route', () => {
+  it('ouvert depuis la pause, le journal y ramène ; ouvert en marchant, il rend la main', async () => {
+    act().chooseHero('brenna'); await vi.waitFor(() => expect(game.phase).toBe('village')); game.slip('route', { from: null }); expect(game.phase).toBe('route'); run(0.1);
+    dispatchKey('KeyJ'); expect(h.screen).toBe('journal'); run(0.1); dispatchKey('KeyJ'); expect(h.screen).toBe('play'); run(0.1);
+    act().pause(); game.ui.show('journal'); run(0.1); dispatchKey('KeyJ'); expect(h.screen).toBe('pause');
+    game.ui.show('gear'); run(0.1); act().closePanel(); expect(h.screen).toBe('pause'); act().resume(); run(0.1); dispatchKey('KeyJ'); run(0.1); dispatchKey('Escape'); expect(h.screen).toBe('play');
+  });
+});
+
+describe('lieu périmé', () => {
+  it('une nouvelle partie depuis un village d’une autre partie le reconstruit, sans se bloquer', async () => {
+    act().chooseHero('brenna'); await vi.waitFor(() => expect(game.phase).toBe('village')); const old = game.ctx.level(), n = h.levels.length; old.stale = () => true;
+    await game.toVillage(); expect(game.phase).toBe('village'); expect(game.ctx.level()).not.toBe(old); expect(h.levels.slice(n)).toEqual(['village']);
   });
 });

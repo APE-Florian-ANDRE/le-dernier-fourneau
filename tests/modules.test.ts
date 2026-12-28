@@ -60,7 +60,7 @@ describe('modules', () => {
   it('le lancement ne porte ni la nuit, ni l’arène, ni les outils de développement', () => {
     const start = closure('main.ts'); expect(start.has('modes/village.ts')).toBe(true); expect(start.has('world/village/index.ts')).toBe(true);
     // Le registre des nuits n'est que du texte et des nombres : le village s'en sert.
-    const heavy = /^(foes\/(?!nights\.ts)|modes\/(night|duel)\.ts|game\/(arsenal\/|pickups|dev|bot)|world\/(forge|arena)\/|net\/|duel\/)/;
+    const heavy = /^(foes\/(?!nights\.ts)|modes\/(night|duel|road)\.ts|game\/(arsenal\/|pickups|band|road\/|dev|bot)|world\/(forge|arena|chemin|voyageurs|neige|sape|fonte|cloche)\/|net\/|duel\/)/;
     expect([...start].filter((f) => heavy.test(f))).toEqual([]);
     expect(links.filter((l) => /^game\/(dev|bot)\.ts$/.test(l.to) && l.how !== 'type' && l.from !== 'game/dev.ts').map((l) => l.from)).toEqual(['main.ts']);
   });

@@ -38,6 +38,21 @@ export function worldCues(k: Kit): { update(dt: number): void; dispose(): void }
     if (near && m.steel > 0) voices.play('acier', { at: point, gain: m.steel, prio: 2, gap: 0.06 });
   }));
 
+  // La herse : la chaîne file, puis la fonte touche le sol, ou s'arrête en haut.
+  off.push(bus.on('place:gate', ({ at, shut }) => {
+    voices.play('chaine', { at, rate: shut ? 0.7 : 0.85, gain: 1.4, prio: 3, send: 0.6 });
+    voices.play('fonte', { at, rate: shut ? 0.55 : 0.8, gain: shut ? 1.5 : 0.8, delay: shut ? 0.35 : 0.7, prio: 3, send: 0.7 });
+  }));
+  // Les pièces d'une arène : un son qui prévient, un son qui conclut, tous déjà connus.
+  off.push(bus.on('place:act', ({ what, at, k }) => {
+    if (what === 'mur') voices.play('mou', { at, rate: k ? 0.7 : 1, gain: k ? 1.5 : 1, prio: 3 });
+    else if (what === 'plancher') voices.play(k ? 'chute_gravats' : 'bois', { at, rate: k ? 0.85 : 0.6, gain: 1.5, prio: 4, send: 0.6 });
+    else if (what === 'cloche') voices.play('cloche_choc', { at, reach: 12, rate: 1.35, gain: k ? 1.5 : 0.6, prio: 4, gap: 0, send: 1 });
+    else { voices.play('chaine', { at, rate: what === 'trappe' ? 1.1 : 0.7, gain: 1.2, prio: 3, send: 0.5 }); if (k) voices.play('fonte', { at, rate: what === 'trappe' ? 0.75 : 0.55, gain: 1.4, delay: 0.12, prio: 4, send: 0.7 }); }
+  }));
+  off.push(bus.on('road:loot', ({ shards }) => { flat('or', 0.9); if (shards) flat('butin_commun', 0.6, 0.2); }));
+  // On change de lieu sous terre : les zones annoncées au sol appartenaient à l'autre.
+  off.push(bus.on('place:cross', () => { slams.length = 0; }));
   off.push(bus.on('projectile', (e) => {
     const p = e.object.position;
     if (e.kind === 'bolt') voices.play('arbalete', { at: p, prio: 3, gap: 0.04, max: 4 });

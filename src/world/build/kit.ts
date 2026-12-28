@@ -108,13 +108,15 @@ export class Kit {
     }
     return this;
   }
-  build(group: THREE.Group, mats: Materials, noCast: readonly string[] = []): void {
+  build(group: THREE.Group, mats: Materials, noCast: readonly string[] = []): void { for (const _ of this.steps(group, mats, noCast)) { /* d'un trait */ } }
+  /** Un maillage fusionné par étape. */
+  *steps(group: THREE.Group, mats: Materials, noCast: readonly string[] = []): Generator<void> {
     for (const [k, l] of this.parts) {
       const key = k.slice(k.indexOf('|') + 1), g = mergeGeometries(l);
       if (!g) throw new Error(`fusion impossible : ${k}`);
       for (const p of l) p.dispose();
       const m = new THREE.Mesh(g, mats.get(key)); m.name = k; m.castShadow = !noCast.includes(key); m.receiveShadow = true;
-      m.matrixAutoUpdate = false; group.add(m); this.meshes.push(m);
+      m.matrixAutoUpdate = false; group.add(m); this.meshes.push(m); yield;
     }
     this.parts.clear();
   }

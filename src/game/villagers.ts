@@ -24,7 +24,7 @@ const TOBIN = [
 const LISE = [
   'Ils sortent par le col et par la galerie. Des Rôdeurs, des Piocheurs. Regardez leur bras : il dit où le coup va tomber.',
   'J’ai vu des arbalètes sur la crête. Quand un trait rouge court sur la neige, n’y restez pas.',
-  'Le sol a bougé sous la halle. Quelque chose creuse, et ça ne voit rien. Ça bondit au bruit.',
+  'Le sol a bougé sous le Poste muet. Quelque chose creuse, et ça ne voit rien. Ça sent chaque pas.',
   'Des pas lourds, cette fois. Ils traînent une enclume au bout d’une chaîne. Le cercle rouge, vous en sortez, vous ne le gardez pas.',
   'Elle sonne tout près, maintenant. Celui qui la porte monte avec eux. Il s’appelait Vorgar.',
   'La montagne est calme. Vous pouvez y remonter, si vous aimez vérifier.',
@@ -38,7 +38,7 @@ export const NEWS_LINES: Readonly<Record<Teller, Readonly<Record<News, string>>>
     avis: 'L’avis est payé, à ce qu’on dit. Ici, une parole tenue vaut une bonne trempe.',
   },
   lise: {
-    tenue: 'J’ai vu le jour se lever sur la Porte. Vous y étiez encore.',
+    tenue: 'J’ai vu le jour se lever sur votre feu. Vous y étiez encore.',
     perdue: 'J’ai perdu votre lanterne de vue, cette nuit. Je suis contente de m’être trompée.',
     avis: 'Nuit tenue, promesse tenue. Je l’ai noté au registre.',
   },

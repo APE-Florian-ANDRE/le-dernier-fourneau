@@ -31,7 +31,7 @@ export class Ahead {
     for (const id of ids) {
       if (this.had.has(id)) continue;
       // Réseau perdu ou départ : on s'arrête sans bruit, le chargement normal s'en occupera.
-      try { const r = await fetch(`models/${id}.glb`, { signal: me.signal, priority: 'low' } as RequestInit); if (!r.ok) return; await r.arrayBuffer(); } catch { return; }
+      try { const r = await fetch(`models/${id}.glb`, { signal: me.signal, priority: 'low' } as RequestInit); if (r.status === 404) continue; if (!r.ok) return; await r.arrayBuffer(); } catch { return; }
       if (me.signal.aborted) return;
       this.had.add(id);
     }
