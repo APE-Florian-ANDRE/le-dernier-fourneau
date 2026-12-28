@@ -1,6 +1,6 @@
 /** Direction de nuit : vagues, répits, chef, aube. */
 import type * as THREE from 'three';
-import type { Ctx, Foe, FoeKind, GateId, NightDirector, NightSpec, WaveSpec } from '../core/types';
+import type { Ctx, Foe, FoeKind, GateId, NightDirector, NightSpec, PlaceRule, WaveSpec } from '../core/types';
 import { stream } from '../core/math';
 import { modsOf } from '../core/mods';
 import { BOSS, SPECS } from './specs';
@@ -136,6 +136,7 @@ export class Director implements NightDirector {
       const e = this.queue.find((q, i) => q.kind !== 'sonneur' && i >= this.queue.length / 3);
       if (e) e.elite = true;
     }
+    this.rule(n)?.wave?.(this.wave);
     this.ctx.bus.emit('wave:start', { index: this.wave, total: n.next ? 0 : n.waves.length, title: w.title, line: w.line });
   }
 
@@ -144,9 +145,9 @@ export class Director implements NightDirector {
     // Terrasse vide : la suite de la vague arrive sans attendre.
     if (this.head < this.queue.length && foes.aliveCount() === 0 && this.queue[this.head].at > this.t + PACE.callLead) this.t = this.queue[this.head].at - PACE.callLead;
     while (this.head < this.queue.length && this.queue[this.head].at <= this.t && foes.aliveCount() < cap) {
-      const at = this.door();
-      if (!at) break;
-      const e = this.queue[this.head++], hard = n.hardness * (n.next ? vigilHardness(this.wave) : 1 + this.wave * PACE.waveRamp);
+      const gate = this.door();
+      if (!gate) break;
+      const e = this.queue[this.head++], at = this.rule(n)?.entry?.(e.kind, gate, this.ctx.player().position) ?? gate, hard = n.hardness * (n.next ? vigilHardness(this.wave) : 1 + this.wave * PACE.waveRamp);
       const foe = e.elite ? (foes as Foes).spawn(e.kind, at, hard, true) : foes.spawn(e.kind, at, hard);
       // Veille : le chef passe au milieu d'une vague, et la nuit continue après lui.
       if (e.kind === 'sonneur') { this.guest = foe; this.ctx.bus.emit('boss:start', { foe, name: SPECS[e.kind].name }); }
@@ -197,6 +198,9 @@ export class Director implements NightDirector {
     const g = this.ctx.level().gates, ok = want.filter((k) => g[k]?.length);
     return ok.length ? ok : ALL.filter((k) => g[k]?.length);
   }
+
+  /** La règle du lieu. La veille se joue sans elle, où que ce soit. */
+  private rule(n: NightSpec): PlaceRule | undefined { return n.next ? undefined : this.ctx.level().rule; }
 
   /** Porte libre suivante, à tour de rôle ; null si toutes viennent de servir. */
   private door(): THREE.Vector3 | null {

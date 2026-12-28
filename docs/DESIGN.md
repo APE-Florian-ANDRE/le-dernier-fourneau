@@ -48,13 +48,15 @@ Démarche : le pas joué suit la direction réelle du déplacement (Walk, Back, 
 - Impact : arrêt sur image 40-80 ms, recul, secousse réglable, sang.
 - Aucun raccourci avec Ctrl (Ctrl+W ferme l'onglet).
 
-## Nuits (5), lieu « La Porte des Soufflets »
-Terrasse fortifiée : au nord la halle des forges (intérieur jouable, coulées de métal, enclumes, soufflets géants), au sud le col enneigé. Portes d'entrée des vagues : `col`, `galerie`, `corniche`.
-1. La Première Cloche : 5 vagues, rodeur et piocheur. Apprentissage, « Encore debout » une fois, tant qu'aucune nuit n'a été tenue.
-2. Neige rouge : 6 vagues, + arbaletrier.
-3. Ce qui creuse : 6 vagues, + fouisseur.
-4. Le poids de la fonte : 6 vagues, + enclume.
-5. Le Sonneur : 6 vagues, puis Vorgar.
+## Nuits (5), chacune dans son arène
+On y va à pied : voir `CHEMINS.md`, qui décrit les quatre autres lieux et leurs règles. Nuit 1, veille et exercice se jouent à La Porte des Soufflets. Terrasse fortifiée : au nord la halle des forges (intérieur jouable, coulées de métal, enclumes, soufflets géants), au sud le col enneigé. Portes d'entrée des vagues : `col`, `galerie`, `corniche`.
+1. La Première Cloche, La Porte des Soufflets : 5 vagues, rodeur et piocheur. Apprentissage, « Encore debout » une fois, tant qu'aucune nuit n'a été tenue.
+2. Neige rouge, Le Deuxième Poste : 6 vagues, + arbaletrier.
+3. Ce qui creuse, Le Poste muet : 6 vagues, + fouisseur.
+4. Le poids de la fonte, La Cour des Moules : 6 vagues, + enclume.
+5. Le Sonneur, Le Puits de relève : 6 vagues, puis Vorgar.
+- **La herse de la nuit 1** (`src/world/forge/rule.ts`) : dès la 3e vague, frapper le taquet au pied de la tour ouest la fait tomber 20 s, une seule fois par nuit. Ceux du col font le tour par la brèche. Elle attend tant qu'un corps est dessous. Ni la veille ni l'exercice ne l'ont.
+
 Répit de 9 s sans soin. Flèche ambre 4 s avant la vague. Aube après la dernière. 12-28 ennemis vivants au plus. Une nuit dure 4 à 8 min.
 - **Appeler la vague** (touche G, `Director.hasten`) : au répit, avant l'annonce, saute l'attente ; les 4 s d'annonce restent entières, chef compris. +2 or (`PACE.callGold`) entre deux vagues, rien à la mise en place. Mêmes vagues, mêmes tirages.
 - **Faire venir la suite** (même touche, en pleine vague) : s'il reste un groupe à venir et au plus deux Sourds debout, renforts en route compris, il arrive une seconde plus tard (`PACE.callLead`, `callAlive`). Les écarts entre groupes suivants, la composition et les tirages ne changent pas ; aucun or. Refusé contre le chef, y compris Vorgar de passage en veille. La ligne ne paraît qu'après 1 s de calme et si l'appel gagne au moins 2,5 s (`callWorth`) ; la touche, elle, répond dès qu'il y a quelque chose à avancer.
@@ -142,7 +144,7 @@ Portraits : `tools/blender/ecrans/rendus.py`, huit rendus depuis les modèles du
 L'air de Val-Tison compte huit mesures fixes ; il ouvre chaque retour au village, puis alterne avec des sections improvisées. Selon les nuits tenues : 0, cordes seules et deux mesures de l'air ; 1, les lames et quatre mesures ; 2, tambour et grelots ; 3, une seconde corde et six mesures ; 4, l'enclume et l'air entier ; 5, le chœur, cordes et lames ensemble. Volume mesuré : 3,6 dB d'écart entre la nuit 0 et la nuit 5. `setMood(climat, nuits)` ; les autres climats n'en dépendent pas.
 
 ### Langues (`src/langue/`)
-Le français reste écrit dans le code. `en.json` associe chaque texte à sa traduction, trous compris (`Manche {0}. {1} à {2}`) ; `page.ts` traduit ce qui s'affiche, avant l'image suivante, et rend le français à la demande. Le lexique ne se télécharge qu'en anglais. Un texte oublié s'affiche en français ; en développement, `__textes().missing` en donne la liste. `tests/langue.test.ts` refuse un texte sans traduction ; seuls les fragments tout en minuscules sans accent peuvent lui échapper. Sourd se dit « Tolled » ; le titre du jeu et les noms propres ne changent pas.
+Le français reste écrit dans le code. `en.json` associe chaque texte à sa traduction, trous compris (`Manche {0}. {1} à {2}`) ; `page.ts` traduit ce qui s'affiche, avant l'image suivante, et rend le français à la demande. Chaque lieu à pied a son fichier, `en/<lot>.json`, que `lexique.ts` réunit au premier ; une phrase n'est écrite que dans un seul. Le lexique ne se télécharge qu'en anglais. Un texte oublié s'affiche en français ; en développement, `__textes().missing` en donne la liste. `tests/langue.test.ts` refuse un texte sans traduction ; seuls les fragments tout en minuscules sans accent peuvent lui échapper. Sourd se dit « Tolled » ; le titre du jeu et les noms propres ne changent pas.
 
 ### Mode photo (`src/game/photo.ts`, `src/ui/screens/photo.ts`)
 Depuis la pause, jamais en ligne puisque le combat y continue. La caméra se promène à 14 m au plus du héros, hors des murs, entre 30 cm du sol et 7 m au-dessus de l'œil. Pas de roulis ni de zoom, comme dans le reste du jeu. `stop` rend position, orientation, focale et bras exactement. L'image est celle du rendu, donc sans interface.
@@ -199,6 +201,46 @@ Une suite de 4 ou 5 quêtes par personnage : Maud, Père Anselin, Lise, Tobin. U
 
 ### Mesurer l'équilibre
 `BILAN=1 npx vitest run tests/nuit.test.ts` fait jouer un robot ; `BILAN=brenna|oric|sifa|ilse` un seul héros. `GRAINES=40` nuits par case (5 par défaut, trop peu pour juger une case seule), `FERVEUR=fonte:2,meute:1` des serments, `TENUE=3` une tenue complète au niveau donné, `VEILLE=1` la veille, `DEFI=1` (ou un héros) seize défis du jour. Une case sur 20 nuits varie de trois ou quatre victoires sans qu'aucun chiffre ait bougé : comparer deux versions sur `GRAINES=100`.
+`DEPUIS=20` prend les graines suivantes : un grand bilan se partage entre plusieurs lancements. Chaque nuit se joue dans son arène réelle, sans image (`bareLevel`, `src/world/plans.ts`) : obstacles, hauteurs, portes et règle du jeu, robot guidé par `Level.steer` dès qu'un mur lui cache sa cible. `LIEU=plat` rend l'ancienne salle vide ; `LIEU=forge` joue toutes les nuits sur la terrasse, `NUITS=3` une seule : de quoi comparer deux lieux à graines égales.
+
+Référence, **les cinq nuits jouées sur la terrasse**, à laquelle se comparent les arènes : 100 nuits par case, une commande par héros et par nuit, `NUITS=3 LIEU=forge BILAN=brenna GRAINES=100 npx vitest run tests/nuit.test.ts -t équilibre`. La même commande redonne exactement les mêmes nuits, une autre découpe non. Une case s'y connaît à dix points près environ : pour trancher un écart de dix points, il en faut 400.
+
+| Nuits tenues sur 100 | 1 | 2 | 3 | 4 | 5 |
+|---|---|---|---|---|---|
+| Brenna | 100 | 92 | 94 | 73 | 64 |
+| Oric | 100 | 98 | 97 | 76 | 59 |
+| Sifa | 100 | 100 | 99 | 81 | 73 |
+| Ilse | 100 | 98 | 100 | 79 | 38 |
+
+Les arènes finies, décors et règles en place, à graines égales avec la terrasse. « Sans » : personne n'actionne la règle. « Avec » : elle sert. Vagues, points de vie, dégâts et délais n'ont pas bougé.
+
+| Nuits tenues | Nuits par case | Brenna | Oric | Sifa | Ilse |
+|---|---|---|---|---|---|
+| 1, sans herse | 100 | 100 | 100 | 100 | 100 |
+| 1, avec herse | 100 | 100 | 100 | 100 | 100 |
+| 1 durcie par des serments, sans herse | 100 | 81 | 91 | 84 | 96 |
+| 1 durcie par des serments, avec herse | 100 | 89 | 89 | 87 | 94 |
+| 2, neige, murs laissés | 400 | 373 | 381 | 400 | 398 |
+| 2, neige, murs frappés | 400 | 373 | 384 | 400 | 398 |
+| 3, sape, trappes laissées | 400 | 370 | 397 | 398 | 391 |
+| 3, sape, trappes proches fermées | 400 | 370 | 398 | 399 | 395 |
+| 3, sape, trappes lointaines fermées | 400 | 361 | 388 | 395 | 393 |
+| 4, terrasse | 400 | 291 | 300 | 326 | 314 |
+| 4, fonte, planchers laissés | 400 | 303 | 293 | 370 | 322 |
+| 4, fonte, planchers rompus | 400 | 303 | 295 | 370 | 320 |
+| 5, terrasse | 400 | 245 | 252 | 293 | 156 |
+| 5, cloche, sans volée | 400 | 230 | 237 | 317 | 130 |
+| 5, cloche, avec volée | 400 | 226 | 248 | 294 | 133 |
+
+- Aucune règle n'ajoute dix points. Le plus grand gain est de 8 points, Brenna en nuit 1 durcie, sur 100 nuits seulement : c'est dans le bruit.
+- Sifa gagne 11 points en nuit 4 (370 contre 326 sur 400), règle ou non : cela vient du lieu, dont les allées dégagées servent l'arc. À surveiller avec des joueurs.
+- La nuit 1 est saturée à 100, d'où la mesure durcie : `FERVEUR=fonte:3,tranchant:3,hate:2,fragile:2,meute:2`.
+- `TAQUET=1` actionne la règle du lieu à distance, dès qu'il reste plus de trois Sourds : le plus grand secours qu'elle puisse donner, sans le trajet jusqu'à la pièce.
+- Le robot ne tire aucun plan de ces règles. Ces chiffres disent qu'elles ne cassent rien, pas qu'elles servent.
+
+Les premières mesures donnaient la nuit 3 plus dure dans sa sape. La faute en revenait au robot : il voyait un Arbalétrier en contrebas et poussait contre le rebord au lieu de prendre la rampe, parfois dix minutes sous les carreaux. Il la prend maintenant ; toute mesure plus ancienne ne se compare pas à celles-ci.
+
+`tests/empreintes.test.ts` garde les vagues, la dureté et le rythme des cinq nuits, et les départs, portes et ciels de la terrasse et de la Fosse.
 Champions : `DUELS=20 HEROS=sifa npx vitest run tests/bout-en-bout.test.ts -t banc` ; `DISTRAIT=0.5` cache au robot la moitié des annonces, sans quoi il pare tout.
 Les coutures entre systèmes sont vérifiées par `tests/coutures.test.ts`. `tests/bout-en-bout.test.ts` lance le vrai serveur et deux jeux complets : salon, duel, revanche, coupure, abandon, six défis, retour et nuit ; modèles non préchargés, clips absents et écouteurs oubliés l'arrêtent. `REGLES=vraies` y garde les durées réelles. Il faut `npm install` dans `server/`.
 

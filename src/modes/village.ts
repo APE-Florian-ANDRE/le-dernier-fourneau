@@ -1,18 +1,21 @@
 /** Val-Tison entre les nuits. */
 import type * as THREE from 'three';
+import { mouthOf, PASSAGES } from '../core/route';
 import { later } from '../game/hours';
 import { VillageTalk } from '../game/village';
-import type { GameHost, GameMode } from './mode';
+import type { LevelId } from '../core/types';
+import type { GameHost, GameMode, VillageOrder } from './mode';
 
 /** Secondes de jeu avant l'accueil, et patience quand le salon de l'arène se charge. */
 const GREET = 0.8, LOUNGE = 6;
+/** À pied, l'accueil attend que le héros soit sorti de la galerie et entré de huit mètres dans le village : Lise est alors en vue. */
+const INSIDE = mouthOf(PASSAGES.portail, 'village')[1] + 8;
 
-/** `back` : on rentre d'une nuit. */
-export class VillageMode implements GameMode<boolean> {
-  readonly id = 'village'; readonly place = 'village';
+export class VillageMode implements GameMode<VillageOrder> {
+  readonly id = 'village';
   readonly live: ReadonlySet<string> = new Set(['play', 'dialog', 'shop', 'chest', 'nights', 'anvil', 'gear', 'journal', 'carnet', 'faits', 'maitrise', 'arena']);
   private readonly talk: VillageTalk;
-  /** Secondes de jeu avant l'accueil ; négatif : déjà fait. */ private due = -1;
+  /** Secondes de jeu avant l'accueil ; négatif : déjà fait. */ private due = -1; /** Encore dans la galerie, ou à peine sorti. */ private walkingIn = false;
   /** Banc où le héros s'est assis. */ private seat: THREE.Vector3 | null = null;
 
   constructor(private readonly host: GameHost) {
@@ -26,14 +29,18 @@ export class VillageMode implements GameMode<boolean> {
     });
   }
 
-  enter(back: boolean): void {
+  placeOf(): LevelId { return 'village'; }
+
+  /** À pied, on sort de la galerie : rien ne bouge, et l'accueil attend la place. */
+  enter({ back, onFoot }: VillageOrder): void {
     const { host } = this;
+    host.trek.fought = false;
     if (back) host.progress.rollVillageEvent();
     this.seat = null;
     this.talk.tidy();
-    host.place(false);
+    if (onFoot) host.ctx.player().setCombat(false, true); else host.place(false);
     host.phase = 'village';
-    this.due = GREET;
+    this.due = GREET; this.walkingIn = onFoot;
     host.ui.show('play');
   }
   leave(): void { /* rien à ranger */ }
@@ -44,6 +51,8 @@ export class VillageMode implements GameMode<boolean> {
     progress.setHour(later(progress.village.hour, dt, !!this.seat));
     if (this.due < 0) { if (this.host.ui.screen === 'play') this.talk.rise(); return; }
     if (this.host.ui.screen !== 'play') { this.due = Math.min(this.due, GREET); return; }
+    if (this.walkingIn && at.z < INSIDE) return;
+    this.walkingIn = false;
     if ((this.due -= dt) < 0) this.talk.arrive();
   }
   mood(): 'village' { return 'village'; }

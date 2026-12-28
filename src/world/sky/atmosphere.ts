@@ -1,16 +1,12 @@
 /** Ciel, astre, ambiance et brouillard d'un lieu, avec passage continu d'un état à l'autre (nuit → aube). */
 import * as THREE from 'three';
 import type { Ctx } from '../../core/types';
+import type { SkyState } from '../../core/sky';
 import { WEATHER, type Air } from '../../core/weather';
 import type { Mountains } from '../build/terrain';
 import type { WorldQuality } from '../quality';
 
-export interface SkyState {
-  zenith: number; horizon: number; glow: number; stars: number; clouds: number;
-  /** Direction vers l'astre. */ sun: [number, number, number]; disc: number; sunColor: number; sunPower: number;
-  hemiSky: number; hemiGround: number; hemiPower: number; env: number;
-  fog: number; density: number; rim: number; rimPower: number; haze: number;
-}
+export type { SkyState };
 const SKY_V = 'varying vec3 vD; void main(){ vD = position; vec4 p = projectionMatrix * mat4(mat3(modelViewMatrix)) * vec4(position, 1.0); gl_Position = p.xyww; }';
 const SKY_F = `varying vec3 vD; uniform vec3 uZen, uHor, uGlow, uSun, uDisc; uniform float uStars, uCloud, uTime, uMoon;
 float h(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
@@ -53,6 +49,8 @@ export function mixSky(a: SkyState, b: SkyState, k: number, out: SkyState): SkyS
   for (let i = 0; i < 3; i++) out.sun[i] = a.sun[i]! + (b.sun[i]! - a.sun[i]!) * k;
   return out;
 }
+/** Secondes pour passer d'une lumière à l'autre : moins que le temps de sortir de la galerie. */
+const GLIDE = 2;
 const shine = (c: THREE.Color): number => 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b;
 const blend = (out: THREE.Color, a: number, b: number, k: number) => out.copy(cA.setHex(a)).lerp(cB.setHex(b), k);
 
@@ -62,6 +60,8 @@ export class Atmosphere {
   private fog: THREE.FogExp2; private sky: THREE.ShaderMaterial; private env: THREE.DataTexture; private dir = new THREE.Vector3(); private span: number;
   private sunDirs: [THREE.Vector3, THREE.Vector3]; k = -1; private even = false;
   /** Temps qu'il fait. */ private air: Readonly<Air> = WEATHER.calme;
+  /** Scène dont ce ciel règle l'air ; null : lieu endormi. */ private scene: THREE.Scene | null = null; private envPower = 1;
+  /** Lumière du lieu quitté, qui s'efface dans la galerie : 1 à l'échange, 0 deux secondes plus tard. */ private from: SkyState | null = null; private left = 0; private last = -1;
   constructor(private ctx: Ctx, private a: SkyState, private b: SkyState, q: WorldQuality, private mountains: Mountains) {
     this.span = q.shadowSpan; this.sunDirs = [new THREE.Vector3(...a.sun).normalize(), new THREE.Vector3(...b.sun).normalize()];
     const color = () => ({ value: new THREE.Color() });
@@ -77,8 +77,25 @@ export class Atmosphere {
     this.rim = new THREE.DirectionalLight(0xffffff, 0); this.hemi = new THREE.HemisphereLight(0xffffff, 0xffffff, 1);
     this.group.add(dome, this.sun, this.sun.target, this.rim, this.rim.target, this.hemi, mountains.mesh);
     this.fog = new THREE.FogExp2(0x000000, 0.01); this.env = this.makeEnv();
-    ctx.scene.fog = this.fog; ctx.scene.background = null; ctx.scene.environment = this.env;
     this.set(0);
+  }
+  get haze(): THREE.FogExp2 { return this.fog; }
+  attach(scene: THREE.Scene): void { this.scene = scene; scene.fog = this.fog; scene.background = null; scene.environment = this.env; scene.environmentIntensity = this.envPower; }
+  detach(): void { const s = this.scene; this.scene = null; if (!s) return; if (s.fog === this.fog) s.fog = null; if (s.environment === this.env) s.environment = null; }
+  /** Ce que la lumière est à cet instant, temps qu'il fait compris. */
+  now(): SkyState {
+    const u = this.sky.uniforms, hex = (n: string): number => (u[n]!.value as THREE.Color).getHex(), { a } = this;
+    return { ...a, zenith: hex('uZen'), horizon: hex('uHor'), stars: u.uStars.value as number, clouds: u.uCloud.value as number, sun: [this.dir.x, this.dir.y, this.dir.z],
+      sunColor: this.sun.color.getHex(), sunPower: this.sun.intensity, hemiSky: this.hemi.color.getHex(), hemiGround: this.hemi.groundColor.getHex(), hemiPower: this.hemi.intensity, env: this.envPower,
+      fog: this.fog.color.getHex(), density: this.fog.density, rim: this.rim.color.getHex(), rimPower: this.rim.intensity, haze: (this.mountains.mat.uniforms.uHaze.value as THREE.Color).getHex() };
+  }
+  /** Part de la lumière d'un autre lieu ; l'astre, lui, prend sa place tout de suite : dans la galerie, on ne le voit pas. */
+  glide(from: SkyState | undefined): void { this.from = from ?? null; this.left = from ? 1 : 0; this.last = -1; const { k } = this; this.k = -1; this.set(k, this.even); }
+  get drift(): number { return this.left * this.left * (3 - 2 * this.left); }
+  private soften(f: SkyState): void {
+    const k = this.drift, to = (c: THREE.Color, hex: number): void => { c.lerp(cB.setHex(hex), k); }, l = (a: number, b: number): number => a + (b - a) * k;
+    to(this.hemi.color, f.hemiSky); to(this.hemi.groundColor, f.hemiGround); this.hemi.intensity = l(this.hemi.intensity, f.hemiPower); to(this.rim.color, f.rim); this.rim.intensity = l(this.rim.intensity, f.rimPower);
+    to(this.fog.color, f.fog); this.fog.density = l(this.fog.density, f.density); this.envPower = l(this.envPower, f.env); to(this.sun.color, f.sunColor); this.sun.intensity = l(this.sun.intensity, f.sunPower);
   }
   /** Reflet du ciel, neutre : un dégradé, une lune diffuse, un horizon plus clair. */
   private makeEnv(): THREE.DataTexture {
@@ -111,7 +128,7 @@ export class Atmosphere {
     blend(u.uGlow.value as THREE.Color, a.glow, b.glow, e).multiplyScalar(same ? 1 : first ? w : 0.3 + 0.7 * w);
     blend(this.hemi.color, a.hemiSky, b.hemiSky, e); blend(this.hemi.groundColor, a.hemiGround, b.hemiGround, e); this.hemi.intensity = l(a.hemiPower, b.hemiPower);
     blend(this.rim.color, a.rim, b.rim, e); this.rim.intensity = l(a.rimPower, b.rimPower);
-    blend(this.fog.color, a.fog, b.fog, e); this.fog.density = l(a.density, b.density); this.ctx.scene.environmentIntensity = l(a.env, b.env);
+    blend(this.fog.color, a.fog, b.fog, e); this.fog.density = l(a.density, b.density); this.envPower = l(a.env, b.env);
     (u.uZen.value as THREE.Color).lerp(cB.copy(u.uHor.value as THREE.Color).multiplyScalar(0.85), air.grey);
     u.uStars.value *= air.stars; u.uCloud.value = Math.min(1, Math.max(0, u.uCloud.value + air.clouds)); this.fog.density *= air.fog;
     // Astre voilé : ce qu'il perd revient par le ciel, un corps debout reçoit autant de lumière.
@@ -119,11 +136,14 @@ export class Atmosphere {
     if (u.uMoon.value > 0) (u.uDisc.value as THREE.Color).multiplyScalar(1 - 0.6 * air.veil); else (u.uDisc.value as THREE.Color).multiplyScalar(1 - air.veil);
     const m = this.mountains.mat.uniforms; (m.uSun.value as THREE.Vector3).copy(this.dir); (m.uSunCol.value as THREE.Color).copy(this.sun.color).multiplyScalar(this.sun.intensity);
     (m.uSky.value as THREE.Color).copy(this.hemi.color).multiplyScalar(this.hemi.intensity * 0.32); blend(m.uHaze.value as THREE.Color, a.haze, b.haze, e);
+    if (this.from && this.left > 0) this.soften(this.from);
+    if (this.scene) this.scene.environmentIntensity = this.envPower;
   }
   /** L'air a changé : même heure, autre temps. */
   tune(air: Readonly<Air>): void { this.air = air; const { k } = this; this.k = -1; this.set(k, this.even); }
   update(time: number): void {
     this.sky.uniforms.uTime.value = time;
+    if (this.left > 0) { this.left = Math.max(0, this.left - (this.last < 0 ? 0 : Math.min(0.1, Math.max(0, time - this.last))) / GLIDE); this.last = time; const { k } = this; this.k = -1; this.set(k, this.even); if (this.left === 0) this.from = null; }
     const cam = this.ctx.camera; cam.getWorldPosition(eye); cam.getWorldDirection(fwd); fwd.y = 0; fwd.normalize();
     // Ombres centrées devant le regard, calées sur les texels pour ne pas scintiller.
     const c = tmp.copy(eye).addScaledVector(fwd, this.span * 0.27); c.y = 1;
@@ -135,7 +155,7 @@ export class Atmosphere {
     this.rim.target.position.copy(eye); this.rim.position.copy(eye).addScaledVector(fwd, 20); this.rim.position.y += 9;
   }
   dispose(): void {
-    const s = this.ctx.scene; if (s.fog === this.fog) s.fog = null; if (s.environment === this.env) s.environment = null;
+    this.detach();
     this.env.dispose(); this.sky.dispose(); this.mountains.mat.dispose(); this.sun.dispose(); this.rim.dispose(); this.hemi.dispose();
   }
 }

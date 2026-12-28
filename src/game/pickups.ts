@@ -40,8 +40,9 @@ export class Pickups {
   private readonly halo: THREE.InstancedMesh;
   private readonly shardAt = new THREE.Matrix4(); private readonly loafAt = new THREE.Matrix4();
   private readonly spare: THREE.BufferGeometry[] = [];
-  private readonly group = new THREE.Group();
+  readonly group = new THREE.Group();
   private calling = false;
+  /** Les Sourds qui tombent ne laissent rien. */ mute = false;
   private readonly off: () => void;
   private readonly offBoss: () => void;
 
@@ -75,6 +76,7 @@ export class Pickups {
   /** Une provision sûre à chaque phase du chef, et une pour qui brise sa cloche, même sous serment de disette. */
   private feed(at: THREE.Vector3, height: number): void { this.add(true, PICKUP.foodHeal, at, height); }
   private drop(xp: number, at: THREE.Vector3, height: number): void {
+    if (this.mute) return;
     // Quelques braises suffisent, même pour un chef.
     const n = Math.min(xp, 6);
     for (let i = 0; i < n; i++) this.add(false, Math.floor(xp / n) + (i < xp % n ? 1 : 0), at, height);

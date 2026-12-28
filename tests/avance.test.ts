@@ -2,7 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ModelId } from '../src/core/types';
 import { Ahead, PATIENCE, worthIt } from '../src/game/ahead';
-import { MODELS } from '../src/game/places';
+import { modelsOf } from '../src/game/places';
 
 const IDS: ModelId[] = ['f_rodeur', 'f_enclume', 'p_terrier'];
 let asked: string[], live: number, most: number, fail: string | null;
@@ -35,5 +35,5 @@ describe('téléchargement d’avance', () => {
     expect(worthIt()).toBe(true); page('jeu:'); expect(worthIt()).toBe(false); page('https:', { saveData: true }); expect(worthIt()).toBe(false);
     page('https:', { effectiveType: '2g' }); expect(worthIt()).toBe(false); page('https:', { effectiveType: '4g' }); expect(worthIt()).toBe(true);
   });
-  it('la nuit a bien des modèles que le village n’a pas', () => { expect(MODELS.forge.filter((m) => !MODELS.village.includes(m)).length).toBeGreaterThan(8); });
+  it('la nuit a bien des modèles que le village n’a pas', () => { expect(modelsOf('forge').filter((m) => !modelsOf('village').includes(m)).length).toBeGreaterThan(8); });
 });

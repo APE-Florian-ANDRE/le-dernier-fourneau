@@ -1,14 +1,15 @@
 /** Ce qu'une façon de jouer doit au jeu, et ce que le jeu lui prête. */
-import type * as THREE from 'three';
-import type { Audio, Ctx, Foe, FoeSystem, GameActions, HeroStats, LevelId, Progress, Ui } from '../core/types';
+import type { Audio, Ctx, Foe, FoeSystem, GameActions, HeroStats, LevelId, NightSpec, Progress, Ui } from '../core/types';
 import type { Overlay } from '../game/overlay';
 import type { PointerLock } from '../game/pointer';
 import type { GameProgress } from '../game/progress';
+import type { Band } from '../game/band';
 import type { Timers } from '../game/timers';
 import type { TimeWarp } from '../game/timewarp';
+import type { Trek } from '../game/trek';
 
-/** `essai` : l'exercice contre un Sourd. */
-export type ModeId = 'village' | 'night' | 'duel' | 'essai';
+/** `essai` : l'exercice contre un Sourd. `route` : à pied, sur le chemin ou dans une arène au calme. */
+export type ModeId = 'village' | 'route' | 'night' | 'duel' | 'essai';
 export type Phase = 'loading' | 'title' | 'report' | ModeId;
 export type Mood = Parameters<Audio['setMood']>[0];
 
@@ -16,15 +17,25 @@ export type Mood = Parameters<Audio['setMood']>[0];
 export interface GameUi extends Ui {
   /** En pleine vague, la touche G ferait venir le groupe suivant. À appeler au changement seulement. */
   callNext?(on: boolean): void;
+  /** À pied, hors du village et hors d'une nuit : ni vagues, ni flèches. */
+  road?(on: boolean): void;
   /** Prépare l'affichage de combat derrière l'écran de chargement. Sans effet après la première fois. */
   rehearse?(): Promise<void>;
 }
 export type UiFactory = (root: HTMLElement, ctx: Ctx, progress: Progress, actions: GameActions) => GameUi;
 
+/** `onFoot` : on y est déjà, sans fondu ni nouvelle place. */
+export interface NightOrder { spec: NightSpec; onFoot: boolean }
+/** `back` : on rentre d'une nuit. */
+export interface VillageOrder { back: boolean; onFoot: boolean }
+/** `from` : le lieu quitté ; null, on n'a pas bougé. */
+export interface RoadOrder { from: LevelId | null }
+
 /** `O` : ce qu'on demande en entrant (la nuit choisie, l'adversaire…). Un mode vit jusqu'à la fermeture du jeu ; ses écouteurs vérifient `host.phase`. */
 export interface GameMode<O = void> {
   readonly id: ModeId;
-  readonly place: LevelId;
+  /** Lieu où cette demande se joue. */
+  placeOf(order: O): LevelId;
   /** Écrans derrière lesquels le lieu continue de vivre. */
   readonly live: ReadonlySet<string>;
   /** Quelqu'un d'autre partage ce temps : aucun ralenti ne s'y applique. L'arrêt sur image reste. */
@@ -33,10 +44,6 @@ export interface GameMode<O = void> {
   readonly foes?: FoeSystem;
   /** Fiche du héros propre à ce mode ; sinon celle de la progression. */
   stats?(): HeroStats;
-  /** Modèles du lieu chargés : construit ce qui en dépend. Rend de quoi préparer les programmes de rendu avant la première apparition. */
-  prepare?(): THREE.Object3D | null;
-  /** On change de lieu : rend tout ce qui tient à ses modèles, qui vont être libérés. */
-  release?(): void;
   enter(order: O): void;
   leave(): void;
   /** Un pas de simulation, entre le héros et le décor. */
@@ -66,6 +73,10 @@ export interface GameHost {
   closePanel(): void;
   /** Change de mode, donc de lieu, puis y entre. false : un autre voyage est en cours, rien n'a bougé. */
   go(id: ModeId, order?: unknown): Promise<boolean>;
+  /** Change de mode sur place, dans l'image : ni écran, ni fondu, ni pose. Le code du mode est déjà là. */
+  slip(id: ModeId, order?: unknown): void;
+  /** But, lieu voisin et passages. */ readonly trek: Trek;
+  /** Sourds, prises et arsenal ; null tant qu'aucune nuit n'a été préparée. */ readonly band: Band | null;
   /** Tenu une fois le voyage en cours achevé. */
   idle(): Promise<void>;
   openArena(): void;

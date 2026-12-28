@@ -33,6 +33,7 @@
  */
 import { armsOf } from '../core/looks';
 import { wornLook } from '../game/looks';
+import { isNight } from '../core/route';
 import type { Card, Ctx, GameActions, LevelId, Progress, Screen } from '../core/types';
 import type { GameUi } from '../modes/mode';
 import { type ScreenEnv, type ScreenView, isObj } from './data';
@@ -43,6 +44,7 @@ import { cycle, moveFocus, typing } from './focus';
 import { Hud } from './hud';
 import { Loading, warmScenery } from './loading';
 import { KINDS } from './hud/texts';
+import { NIGHTS } from '../foes/nights';
 import { DAILY, nightName, VIGIL } from './names';
 import { loadScreens, SCREENS } from './registry';
 import { dummy, kits, rehearse } from './rehearse';
@@ -75,7 +77,7 @@ const HAND: readonly Card[] = (['weapon', 'gift', 'unique'] as const).map((kind)
 export function createUi(root: HTMLElement, ctx: Ctx, progress: Progress, asked: GameActions): GameUi {
   let screen: Screen = 'title', from: Screen = 'title', view: ScreenView | null = null, lastData: unknown;
   /** La veille ne se quitte pas comme une nuit écrite, ni une nuit déjà tenue comme une nuit en cours. */
-  let vigil = false, held = false, drill: ReturnType<ScreenEnv['drill']> = null;
+  let vigil = false, held = false, road = false, drill: ReturnType<ScreenEnv['drill']> = null;
   let trail: { screen: Screen; data: unknown; over: Screen }[] = [];
   /** Lancement : pas encore montré, à l'écran, ou passé. `loaded` : plus rien à attendre du jeu. */
   let launch: 'avant' | 'pendant' | 'fini' = 'avant', loaded = true, part = 0;
@@ -89,8 +91,8 @@ export function createUi(root: HTMLElement, ctx: Ctx, progress: Progress, asked:
   const aim = (place: LevelId, line?: string): void => { bound = { place, line }; };
   const actions: GameActions = {
     ...asked,
-    startNight: (n) => { const d = n === DAILY ? progress.daily() : null; aim('forge', d ? `Défi du jour : ${nightName(d.night)}` : `${n === VIGIL.n ? '' : `Nuit ${n} : `}${nightName(n)}`); asked.startNight(n); },
-    chooseHero: (id) => { aim('village'); asked.chooseHero(id); }, toVillage: () => { aim('village'); asked.toVillage(); }, toTitle: () => { aim('village'); asked.toTitle(); },
+    startNight: (n) => { if ((levelId() === 'village' && screen !== 'title') || road) { asked.startNight(n); return; } const d = n === DAILY ? progress.daily() : null; aim(NIGHTS.find((k) => k.index === (d?.night ?? n))?.place ?? 'forge', d ? `Défi du jour : ${nightName(d.night)}` : `${n === VIGIL.n ? '' : `Nuit ${n} : `}${nightName(n)}`); asked.startNight(n); },
+    chooseHero: (id) => { aim('village'); asked.chooseHero(id); }, toVillage: () => { aim('village'); asked.toVillage(); }, toTitle: () => { aim('village'); asked.toTitle(); }, rescue: () => { aim('village'); asked.rescue(); },
     practice: (kind, night) => { aim('forge', `Exercice : ${KINDS[kind]}`); asked.practice(kind, night); },
     // La page se ferme avec la fenêtre : on sauvegarde d'abord.
     quit: asked.quit ?? (window.bureau ? () => { progress.save(); window.bureau?.quitter(); } : undefined),
@@ -118,11 +120,12 @@ export function createUi(root: HTMLElement, ctx: Ctx, progress: Progress, asked:
   };
   const env: ScreenEnv = {
     ctx, progress, say, actions, from: () => from, cardsNote: () => hud.guide.cardsNote(),
-    night: () => ({ on: levelId() === 'forge' && !drill, vigil, held: held && ctx.player().alive }),
+    night: () => ({ on: isNight(levelId()) && !drill && !road, vigil, held: held && ctx.player().alive }),
     openSettings: () => ui.show('settings'),
     openGear: (slot) => ui.show('gear', slot && { slot }),
     openJournal: () => ui.show('journal'), openCredits: () => ui.show('credits'), openFeedback: () => ui.show('avis'), openFeats: () => ui.show('faits'), openArts: () => ui.show('maitrise'), openFoes: (kind) => ui.show('carnet', kind && { kind }),
-    drill: () => (levelId() === 'forge' ? drill : null),
+    road: () => road,
+    drill: () => (isNight(levelId()) && !road ? drill : null),
     // Le jeu, lui, ouvre le registre par show() : sans origine, le refermer rend la main au village.
     openNights: (data) => { trail = [{ screen, data: lastData, over: 'nights' }]; render('nights', data); },
     openHero: () => { trail.push({ screen, data: lastData, over: 'hero' }); render('hero', undefined); },
@@ -186,6 +189,7 @@ export function createUi(root: HTMLElement, ctx: Ctx, progress: Progress, asked:
 
   const ui: GameUi = {
     callNext: (on) => hud.callNext(on),
+    road(on) { road = on; if (on) drill = null; hud.setPlace(levelId()); hud.setRoad(on); },
     async rehearse() {
       if (rehearsed) return;
       rehearsed = true;

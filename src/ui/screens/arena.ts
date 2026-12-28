@@ -27,7 +27,7 @@ function choice(env: ScreenEnv, d: ArenaData): ScreenView {
   const way = (n: string, img: 'nuit' | 'arene', name: string, line: string, state: string, open: string, fn: () => void): HTMLButtonElement =>
     h('button', { class: 'way', type: 'button', 'data-open': open, onclick: fn }, h('img', { src: scenery(img), alt: '' }),
       h('span', { class: 'way-in' }, h('strong', null, name), h('span', null, line), h('small', null, key(n), state)));
-  const night = way('1', 'nuit', 'Monter en nuit', 'Tenir la Porte des Soufflets jusqu’à l’aube.', p.nightsWon >= 5 ? 'Les cinq nuits sont tenues' : `${p.nightsWon} nuit${p.nightsWon > 1 ? 's' : ''} tenue${p.nightsWon > 1 ? 's' : ''} sur 5`, 'nights', () => env.openNights(d.nights));
+  const night = way('1', 'nuit', 'Monter en nuit', 'Tenir le feu jusqu’à l’aube.', p.nightsWon >= 5 ? 'Les cinq nuits sont tenues' : `${p.nightsWon} nuit${p.nightsWon > 1 ? 's' : ''} tenue${p.nightsWon > 1 ? 's' : ''} sur 5`, 'nights', () => env.openNights(d.nights));
   const pit = way('2', 'arene', 'Descendre à l’arène', 'Un contre un, à forces égales, dans la Fosse aux étincelles.', 'Champions, entraînement ou duel en ligne', 'pit', () => env.goArena());
   const out = h('button', { class: 'iron', type: 'button', onclick: () => env.back() }, 'Rester à Val-Tison', key('Échap'));
   return {

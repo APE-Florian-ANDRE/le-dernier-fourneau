@@ -9,10 +9,13 @@ interface Arrow {
   shot: number; pierce: boolean; bounce: boolean; last: number;
   /** Riposte à porter : vaut pour la première cible seulement. */
   riposte: boolean;
+  /** A déjà fait sonner une pièce du décor. */ rang: boolean;
   /** Sourds à achever repérés au départ du geste ; seuls les `marks` premiers valent. */
   readonly prey: Int32Array; marks: number;
 }
 const UP = new THREE.Vector3(0, 1, 0);
+/** Mètres : au-delà, une flèche n'actionne plus une pièce du décor. */
+const FAR = 12;
 const prev = new THREE.Vector3(), d = new THREE.Vector3(), stop = new THREE.Vector3();
 
 export class Arrows {
@@ -27,7 +30,7 @@ export class Arrows {
     a.object.quaternion.setFromUnitVectors(UP, d);
     a.object.visible = true;
     a.velocity.copy(d).multiplyScalar(speed);
-    a.state = 'fly'; a.life = BOW.life; a.damage = damage; a.pierce = pierce; a.bounce = bounce; a.last = last; a.riposte = riposte;
+    a.state = 'fly'; a.life = BOW.life; a.damage = damage; a.pierce = pierce; a.bounce = bounce; a.last = last; a.riposte = riposte; a.rang = false;
     a.marks = prey ? Math.min(prey.length, a.prey.length) : 0;
     for (let n = 0; n < a.marks; n++) a.prey[n] = prey![n]!;
     if (a.object.parent !== this.ctx.scene) this.ctx.scene.add(a.object);
@@ -43,7 +46,7 @@ export class Arrows {
     if (old && this.all.length >= BOW.pool) return old;
     const object = this.ctx.assets.spawn('w_fleche').root;
     object.name = 'hero_arrow';
-    const a: Arrow = { object, velocity: new THREE.Vector3(), state: 'free', life: 0, damage: 0, shot: 0, pierce: false, bounce: false, last: -1, riposte: false, prey: new Int32Array(BOW.marks), marks: 0 };
+    const a: Arrow = { object, velocity: new THREE.Vector3(), state: 'free', life: 0, damage: 0, shot: 0, pierce: false, bounce: false, last: -1, riposte: false, rang: false, prey: new Int32Array(BOW.marks), marks: 0 };
     this.all.push(a);
     return a;
   }
@@ -66,6 +69,7 @@ export class Arrows {
     const wall = !level.lineOfSight(prev, p);
     if (wall) this.bisect(prev, p);
     if (this.touch(a, prev, p)) return;
+    if (!a.rang) this.ring(a, prev, p);
     const ground = level.heightAt(p.x, p.z);
     if (wall || p.y <= ground + 0.02) {
       if (!wall) p.y = ground + 0.02;
@@ -77,6 +81,17 @@ export class Arrows {
       return;
     }
     a.object.quaternion.setFromUnitVectors(UP, d.copy(a.velocity).normalize());
+  }
+  /** Le trait passe contre une pièce du décor, assez près du tireur. Il n'en est pas arrêté : le mur derrière s'en charge. */
+  private ring(a: Arrow, from: THREE.Vector3, to: THREE.Vector3): void {
+    const { targets } = this.ctx.level(); if (!targets) return;
+    const h = this.ctx.player().position;
+    for (let n = 0; n < targets.length; n++) {
+      const t = targets[n]!; if (!t.enabled || Math.hypot(t.at.x - h.x, t.at.z - h.z) > FAR) continue;
+      d.subVectors(to, from); const l2 = d.lengthSq(), k = l2 > 1e-8 ? Math.min(1, Math.max(0, stop.subVectors(t.at, from).dot(d) / l2)) : 0;
+      if (stop.copy(from).addScaledVector(d, k).distanceTo(t.at) > t.radius) continue;
+      a.rang = true; t.struck(); return;
+    }
   }
   /** Ramène `b` au dernier point visible depuis `a`. */
   private bisect(a: THREE.Vector3, b: THREE.Vector3): void {

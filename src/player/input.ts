@@ -71,6 +71,8 @@ export class PlayerInput {
   setEnabled(on: boolean): void { if (on !== this.enabled) { this.enabled = on; this.forget(); } }
   /** Oublie tout, y compris ce qui est tenu. */
   clear(): void { this.down.clear(); this.guard = false; this.guardButton = -1; this.forget(); }
+  /** L'arme sort : le coup demande un nouveau clic, la marche et le regard continuent. */
+  arm(): void { const { lookX, lookY } = this; this.forget(); this.lookX = lookX; this.lookY = lookY; }
   private forget(): void {
     this.attack = false; this.lookX = this.lookY = 0; this.trail.clear();
     const p = this.pressed;

@@ -1,10 +1,12 @@
 /** Une nuit entière sans écran : vrai héros, vrais Sourds, vraie progression, joués par le robot de développement. */
+// @ts-expect-error — les types de Node ne sont pas installés ; vitest, lui, tourne bien dans Node.
+import { readFileSync } from 'node:fs';
 import * as THREE from 'three';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { AssetLibrary } from '../src/core/assets';
 import { EventBus } from '../src/core/events';
 import { mulberry32 } from '../src/core/math';
-import type { ArtId, Ctx, DailyPlan, FoeSystem, HeroId, NpcId, OathId, PlayerSystem, Progress, QuestView } from '../src/core/types';
+import type { NightPlace, ArtId, Ctx, DailyPlan, FoeSystem, HeroId, NpcId, OathId, PlayerSystem, Progress, QuestView } from '../src/core/types';
 import { createDirector, createFoes, NIGHTS, VIGIL_SPEC } from '../src/foes';
 import { Arsenal } from '../src/game/arsenal';
 import { Bot } from '../src/game/bot';
@@ -16,7 +18,10 @@ import { dailyPlan } from '../src/game/daily';
 import { createPlayer } from '../src/player';
 import { PACE } from '../src/foes/director';
 import { ARTS } from '../src/game/arts';
+import { ORIGIN } from '../src/core/route';
 import { errands } from '../src/ui/hud/texts';
+import { bareLevel, PLANS } from '../src/world/plans';
+import type { ArenaPlan } from '../src/world/build/arena-plan';
 import { FakeFoe, fakeWorld, flatLevel, MemoryStore } from './aide';
 import { type El, fakeDocument } from './fauxdom';
 
@@ -30,11 +35,17 @@ const ONLY = ENV['BILAN'] ?? (ENV['VEILLE'] ? '1' : undefined), VEILLE = !!ENV['
 const BILAN = !!ONLY;
 const OATHS = (ENV['FERVEUR'] ?? '').split(',').filter(Boolean).map((s) => { const [id, n] = s.split(':'); return [id as OathId, Number(n ?? 1)] as const; });
 const ACTS = { 'player:execute': 'achevés', 'player:perfect': 'parfaites', 'player:shove': 'bourrades', 'elite:spawn': 'élites' } as const;
-/** GRAINES=40 : nuits jouées par case, 5 par défaut. TENUE=3 : une tenue complète, au niveau donné. */
-const SEEDS = Array.from({ length: Number(ENV['GRAINES'] ?? 5) }, (_, i) => i + 1), WORN = Number(ENV['TENUE'] ?? 0);
+/** GRAINES=40 : nuits jouées par case, 5 par défaut ; DEPUIS=40 : graines suivantes, pour partager un grand bilan. TENUE=3 : une tenue complète, au niveau donné. */
+const SEEDS = Array.from({ length: Number(ENV['GRAINES'] ?? 5) }, (_, i) => i + 1 + Number(ENV['DEPUIS'] ?? 0)), WORN = Number(ENV['TENUE'] ?? 0);
+/** LIEU=plat : le banc d'avant, une salle vide de 44 m ; LIEU=forge (ou une autre arène) : toutes les nuits s'y jouent, pour comparer deux lieux. Sinon le bilan se joue sur les vrais obstacles, hauteurs et portes. NUITS=3 : ces nuits seulement. */
+/** TAQUET=1 : la règle du lieu est actionnée dès qu'elle peut l'être, sans aller jusqu'à la pièce : le plus grand secours qu'elle puisse donner. */
+const STRUCK = !!ENV['TAQUET'];
+const REAL = BILAN && ENV['LIEU'] !== 'plat';
 const DRESS = { arme: 'eclat_mere_fonte', torse: 'plaque_ancienne', mains: 'gants_suie', ceinture: 'ceinture_mineur', pieds: 'sabots_plombes', talisman: 'insigne_garde' };
 /** Achats plausibles à la dernière nuit. */
 const LAST = { trempe: 3, plastron: 3, rivets: 1, soufflet: 1 };
+/** Chaque nuit se juge dans son arène. */
+const GROUNDS = Object.fromEntries(await Promise.all(Object.entries(PLANS).map(async ([id, load]) => [id, await load()] as const))) as Record<NightPlace, ArenaPlan>;
 let clock = 0;
 beforeAll(() => {
   vi.stubGlobal('window', new EventTarget()); vi.stubGlobal('KeyboardEvent', Key); vi.stubGlobal('MouseEvent', Mouse);
@@ -43,11 +54,14 @@ beforeAll(() => {
 afterAll(() => { vi.unstubAllGlobals(); vi.restoreAllMocks(); });
 
 function play(hero: HeroId, night: number, seed: number, god: boolean, bought: Record<string, number> = {}, duel = 0, oaths: typeof OATHS = [], daily?: DailyPlan, arts: readonly ArtId[] = []) {
-  const rng = mulberry32(seed); const level = flatLevel(); let player: PlayerSystem; let foes: FoeSystem; let progress: ProgressImpl;
+  const rng = mulberry32(seed); let level = flatLevel(); let player: PlayerSystem; let foes: FoeSystem; let progress: ProgressImpl;
   const ctx: Ctx = {
     scene: new THREE.Scene(), camera: new THREE.PerspectiveCamera(), bus: new EventBus(), assets: new AssetLibrary(), settings: defaultSettings(),
     level: () => level, player: () => player, foes: () => foes, stats: () => progress.stats(), rng, mods: () => progress.mods(),
   };
+  // Les essais où le héros ne craint rien gardent leur salle vide : un bilan ne change pas ce qu'ils vérifient.
+  const spec = [...NIGHTS, VIGIL_SPEC].find((n) => n.index === night); if (!spec) throw new Error('nuit inconnue');
+  if (REAL && !god) { level = bareLevel(ctx, GROUNDS[(ENV['LIEU'] as NightPlace | undefined) ?? spec.place]); level.seal!('seuil', true); }
   progress = new ProgressImpl(ctx, new MemoryStore()); progress.arm(new Arsenal(ctx, progress.run)); Object.assign(progress.profile.upgrades, bought);
   if (WORN) { progress.profile.gear.push(...Object.values(DRESS)); Object.assign(progress.profile.equipped, DRESS); for (const id of Object.values(DRESS)) progress.profile.gearLevels[id] = WORN; }
   if (arts.length) { progress.profile.held[hero] = 99; for (const a of arts) if (!progress.setArt(hero, a)) throw new Error(`geste refusé : ${a}`); }
@@ -56,17 +70,16 @@ function play(hero: HeroId, night: number, seed: number, god: boolean, bought: R
   const director = createDirector(ctx); const pickups = new Pickups(ctx, (n) => progress.addXp(n));
   ctx.bus.on('wave:end', () => pickups.callAll()); ctx.bus.on('night:dawn', () => pickups.callAll());
   const bot = new Bot({ phase: 'night', ctx } as unknown as Game); bot.enable(true);
-  const seen = { won: false, dead: false, peak: 0, results: {} as Record<string, number>, levels: 0, acts: {} as Record<string, number>, tier: 0, arts: 0 };
+  const seen = { won: false, dead: false, peak: 0, hurt: 0, results: {} as Record<string, number>, levels: 0, acts: {} as Record<string, number>, tier: 0, arts: 0 };
   ctx.bus.on('player:art', () => { seen.arts++; });
   for (const k of Object.keys(ACTS) as (keyof typeof ACTS)[]) ctx.bus.on(k, () => { seen.acts[ACTS[k]] = (seen.acts[ACTS[k]] ?? 0) + 1; });
   ctx.bus.on('player:combo', (e) => { seen.tier = Math.max(seen.tier, e.tier); });
   ctx.bus.on('night:won', () => { seen.won = true; }); ctx.bus.on('player:death', () => { seen.dead = true; }); ctx.bus.on('level:up', () => { seen.levels++; });
-  ctx.bus.on('player:hurt', (e) => { seen.results[e.result] = (seen.results[e.result] ?? 0) + 1; });
+  ctx.bus.on('player:hurt', (e) => { seen.hurt += e.amount; seen.results[e.result] = (seen.results[e.result] ?? 0) + 1; });
   if (god) player.receiveHit = () => 'ignored';
   progress.startRun(hero, daily); player.setHero(hero); player.setCombat(true); player.teleport(level.spawn.position, 0); player.setControl(true);
-  const spec = [...NIGHTS, VIGIL_SPEC].find((n) => n.index === night); if (!spec) throw new Error('nuit inconnue');
   // Duel seul : aucune vague, mais la renommée qu'elles auraient donnée.
-  director.start(duel ? { ...spec, waves: [] } : spec);
+  director.start(duel ? { ...spec, waves: [] } : spec); const rule = spec.next ? undefined : level.rule; rule?.start();
   if (duel) progress.addXp(duel);
   const fight = { from: 0, windups: {} as Record<string, number>, open: 0, hp: 1 };
   ctx.bus.on('boss:start', () => { fight.from = t; });
@@ -74,7 +87,8 @@ function play(hero: HeroId, night: number, seed: number, god: boolean, bought: R
   const dt = 1 / 60; let t = 0; let cards = 0;
   while (!seen.won && !seen.dead && t < (night === VIGIL_SPEC.index ? 3600 : 1500)) {
     t += dt; clock += dt;
-    player.update(dt, t); director.update(dt, t); foes.update(dt, t); progress.update(dt, t); pickups.update(dt, t); bot.step(dt);
+    if (STRUCK && rule && foes.aliveCount() > 3) level.targets?.find((x) => x.enabled)?.struck();
+    level.update(dt, t); player.update(dt, t); director.update(dt, t); rule?.step(dt, t); foes.update(dt, t); progress.update(dt, t); pickups.update(dt, t); bot.step(dt);
     const chief = foes.list.find((f) => f.kind === 'sonneur'); if (chief) { fight.hp = chief.hp / chief.maxHp; if ((chief as unknown as { state: string }).state === 'stagger') fight.open += dt; }
     seen.peak = Math.max(seen.peak, foes.aliveCount());
     while (cards < seen.levels) { const c = bot.choose(progress.draw()); if (c) progress.pick(c); cards++; }
@@ -92,6 +106,15 @@ describe('nuit simulée', () => {
     if (BILAN) console.log(hero, night, r);
     expect(r.won).toBe(true); expect(r.peak).toBeLessThanOrEqual(28); expect(r.levels).toBeGreaterThanOrEqual(5);
     expect(r.report).toMatchObject({ won: true, night }); expect(r.report.kills).toBeGreaterThan(30);
+  }, 60_000);
+  it('au Poste muet, un Sourd vu d’en haut se rejoint par une rampe, sans pousser contre le rebord', () => {
+    const { ctx, foes } = fakeWorld(), level = bareLevel(ctx, GROUNDS.sape), [ox, oz] = ORIGIN.sape; ctx.level = () => level; let player: PlayerSystem;
+    const progress = new ProgressImpl(ctx, new MemoryStore()); ctx.stats = () => progress.stats(); ctx.player = () => player;
+    player = createPlayer(ctx, new EventTarget() as unknown as HTMLElement); player.setHero('brenna'); player.setCombat(true); player.teleport(new THREE.Vector3(ox, 0, oz - 18.5), 0); player.setControl(true);
+    const foe = new FakeFoe(ctx.bus, ox, oz - 9); foe.position.y = -1.7; foes.push(foe); const bot = new Bot({ phase: 'night', ctx } as unknown as Game); bot.enable(true);
+    expect(level.lineOfSight(player.eye, foe.position.clone().setY(-0.3))).toBe(true); let t = 0;
+    while (!foe.hits.length && t < 25) { t += 1 / 60; clock += 1 / 60; level.update(1 / 60, t); player.update(1 / 60, clock); bot.step(1 / 60); }
+    bot.enable(false); player.dispose(); expect(foe.hits.length).toBeGreaterThan(0); expect(player.position.y).toBeCloseTo(-1.7, 1);
   }, 60_000);
   it('un héros mortel peut perdre ou gagner, sans blocage', () => {
     const r = play('brenna', 2, 5, false);
@@ -136,8 +159,9 @@ describe('nuit simulée', () => {
     // Achats plausibles avec l'or des nuits précédentes.
     const shop: Record<string, number>[] = [{}, { trempe: 1 }, { trempe: 2, plastron: 1 }, { trempe: 2, plastron: 2, rivets: 1 }, LAST];
     for (const h of (['brenna', 'oric', 'sifa', 'ilse'] as const).filter((x) => ONLY === '1' || ONLY === x)) for (let n = 1; n <= 5; n++) {
+      if (ENV['NUITS'] && !ENV['NUITS'].split(',').includes(String(n))) continue;
       const l = SEEDS.map((s) => play(h, n, s * 7, false, shop[n - 1], 0, OATHS));
-      console.log('TOTAL', h, n, `${l.filter((r) => r.won).length}/${l.length}`);
+      console.log('TOTAL', h, n, `${l.filter((r) => r.won).length}/${l.length}`, `reçu ${Math.round(l.reduce((k, r) => k + r.hurt, 0) / l.length)}`, `${Math.round(l.reduce((k, r) => k + r.t, 0) / l.length)}s`);
       console.log(h, n, l.map((r) => `${r.won ? 'GAGNE' : 'mort'} v${r.wave + 1} ${Math.round(r.t)}s niv${r.levels + 1} élan${r.tier} ${JSON.stringify({ ...r.results, ...r.acts })}`).join(' | '));
     }
   }, 3_000_000);
@@ -155,7 +179,7 @@ describe('affichage en jeu', () => {
     const progress = { run: { level: 1, xp: 0, xpNext: 4, weapons: [], gifts: [] }, profile: { gold: 12, shards: 3, seenGuide: false }, quests: read, save: () => undefined } as unknown as Progress;
     const { Hud } = await import('../src/ui/hud'), hud: Hud = new Hud(ctx, progress, (t) => said.push(t)), el = hud.el as unknown as El;
     const box = { offsetLeft: 2 * rem, offsetTop: 0.34 * tall, offsetWidth: 21 * rem, offsetHeight: 7.6 * rem }; Object.assign(hud.guide.el, box);
-    return { ctx, foes, hud, list, read, rem, win, el, q: (s: string): El => el.querySelector(s)!, go: (s: number): void => { for (let i = Math.round(s * 60); i > 0; i--) hud.update(1 / 60); } };
+    return { ctx, foes, hud, progress, list, read, rem, win, el, q: (s: string): El => el.querySelector(s)!, go: (s: number): void => { for (let i = Math.round(s * 60); i > 0; i--) hud.update(1 / 60); } };
   }
   const quest = (npc: NpcId, state: QuestView['state']): Partial<QuestView> => ({ id: `${npc}_1`, npc, state, title: 't', goalText: 'g', count: 0, goal: 1 });
 
@@ -189,7 +213,23 @@ describe('affichage en jeu', () => {
     root.dataset['screen'] = 'journal'; w.win.dispatchEvent(new Event('keydown')); go(0.1); expect(lines()).not.toContain('J : journal');
     w.read.mockClear(); hud.setPlace('forge'); hud.setPlace('village'); go(1); expect(w.read).toHaveBeenCalledOnce();
   });
+  it('avant la toute première nuit, une ligne dit par où partir à pied ; plus jamais ensuite', async () => {
+    const line = 'Au-delà du grand feu, le portail : l’arène est au bout du chemin, à pied';
+    for (const [nightsWon, seenGuide, told] of [[0, false, true], [0, true, false], [1, false, false]] as const) {
+      const w = await stage([quest('maud', 'offerte')]); Object.assign(w.progress.profile, { nightsWon, seenGuide }); w.hud.setPlace('village'); w.go(1);
+      const lines = w.el.querySelectorAll('.errand').filter((k) => k.classes.includes('on')).map((k) => k.textContent); expect(lines.includes(line)).toBe(told); expect(lines).toContain('Maud a quelque chose à vous demander');
+    }
+  });
   const q0 = (e: El): { parentElement: object } => { const p = e as unknown as { parentElement: object }; p.parentElement = {}; return p; };
+  it('en route, un Sourd dans le dos s’annonce et les dégâts se lisent ; ni vagues, ni arsenal', async () => {
+    const { ctx, hud, el, go } = await stage(), { bus } = ctx, foe = new FakeFoe(bus, 0, 6), lit = (sel: string): number => el.querySelectorAll(sel).filter((k) => k.style['opacity'] === '1').length;
+    ctx.settings.damageNumbers = true; hud.setPlace('chemin'); hud.setRoad(true); expect(el.classes).toContain('is-road'); expect(el.classes).not.toContain('is-night');
+    bus.emit('foe:windup', { foe, dir: 'left', kind: 'light', time: 0.6 } as never); go(0.1); expect(lit('.chev')).toBe(1); go(1); expect(lit('.chev')).toBe(0);
+    bus.emit('foe:hit', { foe, amount: 12, source: 'hero', point: new THREE.Vector3(0, 1.4, -3) } as never); go(0.1); expect(el.querySelector('.numbers')!.textContent).toContain('12'); go(1); expect(lit('.numbers')).toBe(0);
+    // La feuille de style cache par défaut : la route doit figurer dans la bonne exception.
+    const css: string = readFileSync('src/ui/styles/hud.css', 'utf8'), rule = (k: string): string => css.split('\n').flatMap((l) => l.split(', .lf')).find((l) => l.includes(':not(') && l.includes(k))!;
+    for (const k of ['.vitals', '.chevrons', '.numbers']) expect(rule(k), k).toContain('.is-road'); for (const k of ['.kit', '.wave', '.guide']) expect(rule(k), k).not.toContain('.is-road');
+  });
   it('phrases des quatre personnages', () => {
     const all = (s: QuestView['state']): string[] => errands((['maud', 'anselin', 'lise', 'tobin'] as const).map((n) => quest(n, s) as QuestView), 9);
     expect(all('prete')).toEqual(['À rendre : Maud, à la forge', 'À rendre : Père Anselin, près du chariot', 'À rendre : Lise, au tableau', 'À rendre : Tobin, près du foyer']);

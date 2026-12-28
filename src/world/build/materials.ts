@@ -1,5 +1,6 @@
 /** Matériaux du décor : MeshStandardMaterial enrichi (anti-répétition, neige sur les dessus, lueur chaude précalculée). */
 import * as THREE from 'three';
+import { HURRY, type Pacer } from '../../core/pace';
 import { noiseTexture, type SurfaceId, type SurfaceTex } from '../tex/surfaces';
 
 export interface MatOptions {
@@ -13,6 +14,7 @@ export interface MatOptions {
 export interface Shared {
   uNoise: { value: THREE.Texture }; uSnowMap: { value: THREE.Texture }; uSnowNormal: { value: THREE.Texture };
   /** Zone couverte (minX, minZ, maxX, maxZ) sans neige, et sa hauteur. */ uRoof: { value: THREE.Vector4 }; uRoofTop: { value: number };
+  /** Galeries de passage : ni neige ni lueur, le même sol des deux côtés. */ uCave: { value: readonly THREE.Vector4[] }; uCaveTop: { value: THREE.Vector2 };
   uGlow: { value: THREE.Texture }; uGlowBox: { value: THREE.Vector3 }; uGlowK: { value: number };
 }
 
@@ -27,8 +29,8 @@ const VERT = `
     vSnow = aSnow;
   #endif
 `;
-const FRAG_HEAD = `uniform sampler2D uNoise, uSnowMap, uSnowNormal, uGlow; uniform vec4 uRoof; uniform float uRoofTop, uSnowK, uTile, uGlowK; uniform vec3 uGlowBox;
-float gRough, gSnow, gMix; vec3 gW, gNor;
+const FRAG_HEAD = `uniform sampler2D uNoise, uSnowMap, uSnowNormal, uGlow; uniform vec4 uRoof, uCave[2]; uniform vec2 uCaveTop; uniform float uRoofTop, uSnowK, uTile, uGlowK; uniform vec3 uGlowBox;
+float gRough, gSnow, gMix, gCave; vec3 gW, gNor;
 `;
 const FRAG_MAP = `
   gNor = normalize(vWn) * (gl_FrontFacing ? 1.0 : -1.0);
@@ -55,7 +57,9 @@ const FRAG_MAP = `
     gSnow = uSnowK * smoothstep(0.42, 0.78, gNor.y + (nB.g - 0.5) * 0.55);
   #endif
   float covered = step(uRoof.x, vWp.x) * step(vWp.x, uRoof.z) * step(uRoof.y, vWp.z) * step(vWp.z, uRoof.w) * step(vWp.y, uRoofTop);
-  gSnow *= 1.0 - covered;
+  gCave = max(step(uCave[0].x, vWp.x) * step(vWp.x, uCave[0].z) * step(uCave[0].y, vWp.z) * step(vWp.z, uCave[0].w) * step(vWp.y, uCaveTop.x),
+    step(uCave[1].x, vWp.x) * step(vWp.x, uCave[1].z) * step(uCave[1].y, vWp.z) * step(vWp.z, uCave[1].w) * step(vWp.y, uCaveTop.y));
+  gSnow *= 1.0 - max(covered, gCave);
   if (gSnow > 0.003) {
     vec4 sn = mix(texture2D(uSnowMap, vWp.xz * 0.167), texture2D(uSnowMap, vWp.zx * 0.119 + 0.31), 0.5);
     tex = mix(tex, vec4(sn.rgb * mix(0.86, 1.06, nA.r), sn.a), gSnow);
@@ -84,15 +88,21 @@ const FRAG_NORMAL = `
 `;
 const FRAG_GLOW = `
   vec3 gl = texture2D(uGlow, (vWp.xz - uGlowBox.xy) * uGlowBox.z).rgb;
-  totalEmissiveRadiance += diffuseColor.rgb * gl * gl * (3.2 * uGlowK) / (1.0 + max(vWp.y - 0.5, 0.0) * max(vWp.y - 0.5, 0.0) * 0.07);
+  totalEmissiveRadiance += diffuseColor.rgb * gl * gl * (3.2 * uGlowK * (1.0 - gCave)) / (1.0 + max(vWp.y - 0.5, 0.0) * max(vWp.y - 0.5, 0.0) * 0.07);
 `;
+
+/** Rectangle qui ne couvre rien. */
+export const NOWHERE = new THREE.Vector4(1e4, 1e4, -1e4, -1e4);
+/** Emprises couvertes par des galeries, dans le monde, et hauteur de leur plafond : deux au plus par lieu. */
+export interface Caves { at: readonly [THREE.Vector4, THREE.Vector4]; top: THREE.Vector2 }
+export const NO_CAVES: Caves = { at: [NOWHERE, NOWHERE], top: new THREE.Vector2() };
 
 export class Materials {
   readonly shared: Shared; private made = new Map<string, THREE.Material>();
-  constructor(private tex: Record<SurfaceId, SurfaceTex>, glow: THREE.Texture, glowBox: THREE.Vector3, roof: THREE.Vector4, roofTop: number) {
+  constructor(private tex: Record<SurfaceId, SurfaceTex>, glow: THREE.Texture, glowBox: THREE.Vector3, roof: THREE.Vector4, roofTop: number, caves: Caves = NO_CAVES) {
     this.shared = {
       uNoise: { value: noiseTexture() }, uSnowMap: { value: tex.neige.map }, uSnowNormal: { value: tex.neige.normalMap },
-      uRoof: { value: roof }, uRoofTop: { value: roofTop }, uGlow: { value: glow }, uGlowBox: { value: glowBox }, uGlowK: { value: 1 },
+      uRoof: { value: roof }, uRoofTop: { value: roofTop }, uCave: { value: caves.at }, uCaveTop: { value: caves.top }, uGlow: { value: glow }, uGlowBox: { value: glowBox }, uGlowK: { value: 1 },
     };
   }
   make(key: string, surface: SurfaceId, o: MatOptions = {}): THREE.MeshStandardMaterial {
@@ -126,9 +136,9 @@ export class Materials {
 
 export interface GlowSource { x: number; z: number; radius: number; power: number; color?: THREE.Color }
 /** Carte de lueur au sol : l'éclairage chaud des feux, gratuit à l'image. */
-export function bakeGlow(half: number, sources: readonly GlowSource[], visible: (x0: number, z0: number, x1: number, z1: number) => boolean): THREE.DataTexture {
+export async function bakeGlow(half: number, sources: readonly GlowSource[], visible: (x0: number, z0: number, x1: number, z1: number) => boolean, pace: Pacer = HURRY): Promise<THREE.DataTexture> {
   const n = 160, d = new Uint8Array(n * n * 4), warm = new THREE.Color(1, 0.46, 0.17);
-  for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
+  for (let j = 0; j < n; j++) { await pace.rest(); for (let i = 0; i < n; i++) {
     const x = ((i + 0.5) / n) * half * 2 - half, z = ((j + 0.5) / n) * half * 2 - half; let r = 0, g = 0, b = 0;
     for (const s of sources) {
       const q = ((x - s.x) ** 2 + (z - s.z) ** 2) / (s.radius * s.radius); if (q >= 1) continue;
@@ -137,6 +147,6 @@ export function bakeGlow(half: number, sources: readonly GlowSource[], visible: 
       const c = s.color ?? warm; r += c.r * e; g += c.g * e; b += c.b * e;
     }
     const k = (j * n + i) * 4; d[k] = Math.min(255, Math.sqrt(r) * 200); d[k + 1] = Math.min(255, Math.sqrt(g) * 200); d[k + 2] = Math.min(255, Math.sqrt(b) * 200); d[k + 3] = 255;
-  }
+  } }
   const t = new THREE.DataTexture(d, n, n); t.magFilter = t.minFilter = THREE.LinearFilter; t.needsUpdate = true; return t;
 }

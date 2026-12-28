@@ -1,13 +1,13 @@
 /** Vrais modèles dans les tests : les GLB de public/models, sans leurs images, rangés dans la bibliothèque. */
 // @ts-expect-error — les types de Node ne sont pas installés ; vitest, lui, tourne bien dans Node.
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import type * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import type { Ctx, ModelId } from '../src/core/types';
 
 interface Entry { scene: THREE.Object3D; clips: THREE.AnimationClip[]; placeholder: boolean }
 const JSON_CHUNK = 0x4e4f534a, HEAD = 20;
-const parsed = new Map<ModelId, Promise<Entry>>();
+const parsed = new Map<ModelId, Promise<Entry | null>>();
 
 /** Hors navigateur, rien ne décode une image : seuls comptent ici la forme, les os et les clips. */
 function bare(file: Uint8Array): ArrayBuffer {
@@ -21,15 +21,17 @@ function bare(file: Uint8Array): ArrayBuffer {
   out.set(head, HEAD); out.set(rest, HEAD + head.length);
   return out.buffer;
 }
-const bytes = (id: ModelId): Uint8Array => readFileSync(new URL(`../public/models/${id}.glb`, import.meta.url)) as Uint8Array;
+const file = (id: ModelId): URL => new URL(`../public/models/${id}.glb`, import.meta.url);
+const bytes = (id: ModelId): Uint8Array => readFileSync(file(id)) as Uint8Array;
 /** Poids du fichier, en octets. */
 export const modelSize = (id: ModelId): number => bytes(id).byteLength;
-async function read(id: ModelId): Promise<Entry> {
+async function read(id: ModelId): Promise<Entry | null> {
+  if (!existsSync(file(id))) return null;
   const g = await new GLTFLoader().parseAsync(bare(bytes(id)), '');
   return { scene: g.scene, clips: g.animations, placeholder: false };
 }
-/** Range les vrais modèles dans la bibliothèque du monde de test. */
+/** Range les vrais modèles dans la bibliothèque du monde de test. Un modèle pas encore livré garde sa forme de remplacement, comme dans le jeu. */
 export async function realModels(ctx: Ctx, ids: ModelId[]): Promise<void> {
   const { cache } = ctx.assets as unknown as { cache: Map<ModelId, Entry> };
-  for (const id of ids) { if (!parsed.has(id)) parsed.set(id, read(id)); cache.set(id, await parsed.get(id)!); }
+  for (const id of ids) { if (!parsed.has(id)) parsed.set(id, read(id)); const e = await parsed.get(id)!; if (e) cache.set(id, e); }
 }

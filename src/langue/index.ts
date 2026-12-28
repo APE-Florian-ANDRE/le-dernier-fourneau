@@ -12,7 +12,7 @@ export async function followLanguage(ctx: Pick<Ctx, 'bus' | 'settings'>, root: H
     const want = ctx.settings.language; if (want === now) return;
     now = want;
     if (want === 'en' && !page) {
-      try { tr = new Translator((await import('./en.json')).default); page = new PageLanguage(root, tr); } catch (e) { console.warn('[langue] lexique indisponible', e); now = 'fr'; return; }
+      try { tr = new Translator((await import('./lexique')).default); page = new PageLanguage(root, tr); } catch (e) { console.warn('[langue] lexique indisponible', e); now = 'fr'; return; }
       // Le joueur a pu changer d'avis pendant le chargement.
       if (now !== 'en') return;
     }

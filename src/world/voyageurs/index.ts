@@ -1,0 +1,101 @@
+/** Corps des passants et objets à ramasser, posés sur le chemin. La route décide qui est là ; ici, on les montre et on les fait vivre. */
+import * as THREE from 'three';
+import type { Ctx, Interactable, ModelId, ModelInstance, NpcClip, RoadSpot } from '../../core/types';
+import type { Stage } from '../stage';
+import { bundle, lumignon, token, type Bundle } from './objets';
+
+export interface Wayfarers {
+  /** Rendus au chemin avec `hidden` : `show` les fait paraître. */ interactables: Interactable[];
+  /** Coordonnées locales du chemin ; null cache. */ show(id: RoadSpot, at: readonly [x: number, z: number] | null): void;
+  update(dt: number): void;
+}
+/** `pace` : vitesse du clip Walk (tools/blender/models). `beat` : aller et retour, en mètres depuis sa place ; sans lui, on attend sur place. `yaw` : où il regarde quand personne ne vient. */
+interface Role { readonly id: RoadSpot; readonly model: ModelId; readonly label: string; readonly yaw: number; readonly pace: number; readonly r: number; readonly beat?: readonly [x: number, z: number]; readonly gear?: Bundle }
+export const ROLES: readonly Role[] = [
+  { id: 'passant:hughes', model: 'n_hughes', label: 'Parler à Hughes', yaw: 1.9, pace: 0.95, r: 0.4, gear: 'bat' },
+  // Elle compte les pas d'une lanterne à l'autre : elle les fait vraiment.
+  { id: 'passant:thecle', model: 'n_thecle', label: 'Parler à Thècle', yaw: 0.5, pace: 1, r: 0.36, beat: [5.2, 0.4], gear: 'echelle' },
+  { id: 'passant:lise', model: 'n_lise', label: 'Parler à Lise', yaw: -2.6, pace: 1.15, r: 0.36 },
+  { id: 'passant:tobin', model: 'n_tobin', label: 'Écouter Tobin', yaw: -2.4, pace: 1.1, r: 0.3 },
+];
+/** Mètres : il remarque le héros, lui parle, retourne à ses affaires, l'aura oublié. */
+const NOTICE = 6.5, CHAT = 3.1, LEAVE = 8, FORGET = 24, SEEN = 40;
+const turn = (from: number, to: number): number => Math.atan2(Math.sin(to - from), Math.cos(to - from));
+
+interface Folk { role: Role; m: ModelInstance; spot: Interactable; gear: THREE.Group | null; home: THREE.Vector2; yaw: number; clip: NpcClip | ''; /** Fin du geste en cours. */ left: number; met: boolean; near: boolean; /** Marche : vers le bout ou vers la place, et pause avant de repartir. */ away: boolean; wait: number; speed: number }
+interface Thing { root: THREE.Object3D; spot: Interactable | null }
+
+export function placeWayfarers(st: Stage, ctx: Ctx): Wayfarers {
+  const [ox, oz] = st.origin, eye = new THREE.Vector3(), interactables: Interactable[] = [], things = new Map<RoadSpot, Thing>(), y = (x: number, z: number): number => st.plan.heightAt(x, z);
+  const spotOf = (id: RoadSpot, label: string, radius: number): Interactable => { const s: Interactable = { id, label, position: new THREE.Vector3(), radius, hidden: true }; interactables.push(s); return s; };
+  const folk = ROLES.map((role): Folk => {
+    const m = ctx.assets.spawn(role.model), gear = role.gear ? bundle(role.gear, st.mats) : null;
+    // Les modèles sont partagés par la bibliothèque : dans ce groupe-là, le lieu ne libère pas leur géométrie.
+    m.root.visible = false; st.props.group.add(m.root); if (gear) { gear.visible = false; st.ground.add(gear); }
+    return { role, m, gear, spot: spotOf(role.id, role.label, 2.6), home: new THREE.Vector2(), yaw: role.yaw, clip: '', left: 0, met: false, near: false, away: false, wait: 0, speed: 0 };
+  });
+  const purse = ctx.assets.spawn('p_bourse'); purse.root.visible = false; purse.root.scale.multiplyScalar(1.3); st.props.group.add(purse.root);
+  things.set('butin:bourse', { root: purse.root, spot: spotOf('butin:bourse', 'Ramasser la bourse', 1.9) });
+  for (const id of ['forge', 'neige', 'sape', 'fonte', 'cloche'] as const) { const root = token(st.mats); root.visible = false; st.ground.add(root); things.set(`butin:jeton:${id}`, { root, spot: spotOf(`butin:jeton:${id}`, 'Prendre le jeton', 1.9) }); }
+  const lamp = lumignon(st.mats); lamp.visible = false; st.ground.add(lamp); things.set('butin:lumignon', { root: lamp, spot: null });
+
+  // On ne traverse pas quelqu'un : le héros et les Sourds en sont écartés, comme au village.
+  const { solids } = st.plan, walls = solids.push.bind(solids);
+  solids.push = (p, radius) => {
+    for (const f of folk) {
+      if (!f.m.root.visible) continue; const at = f.m.root.position, dx = p.x - at.x, dz = p.z - at.z, m = f.role.r + radius, d = Math.hypot(dx, dz);
+      if (d < m) { const k = d > 1e-4 ? m / d : 0; p.x = at.x + (k ? dx * k : m); p.z = at.z + dz * k; }
+    }
+    return walls(p, radius);
+  };
+
+  const has = (f: Folk, clip: NpcClip): number => { for (const c of f.m.clips) if (c.name === clip) return c.duration; return 0; };
+  const loop = (f: Folk, clip: NpcClip, fade = 0.35): void => { if (clip !== f.clip) { f.clip = clip; f.m.play(clip, { fade }); } };
+  const put = (f: Folk, x: number, z: number): void => { const h = y(x, z); f.m.root.position.set(x, h, z); f.spot.position.set(x + ox, h, z + oz); };
+  /** Un aller et retour au pas de son clip ; vrai tant qu'on marche. */
+  const stroll = (f: Folk, dt: number): boolean => {
+    const { beat, pace } = f.role; if (!beat) return false; if (f.wait > 0) { f.wait -= dt; return false; }
+    const p = f.m.root.position, dx = f.home.x + (f.away ? beat[0] : 0) - p.x, dz = f.home.y + (f.away ? beat[1] : 0) - p.z, d = Math.hypot(dx, dz);
+    if (d < 0.08) { f.away = !f.away; f.wait = 3.2; f.speed = 0; return false; }
+    const want = Math.atan2(dx, dz), off = Math.abs(turn(f.yaw, want)); f.yaw += turn(f.yaw, want) * (1 - Math.exp(-4.5 * dt));
+    // On se tourne d'abord, puis on part ; on ralentit pour s'arrêter. La cadence du clip suit : les pieds ne glissent pas.
+    const goal = off > 0.6 ? 0 : Math.min(1, 0.35 + d); f.speed += (goal - f.speed) * (1 - Math.exp(-6 * dt)); const s = Math.min(d, pace * f.speed * dt); put(f, p.x + (dx / d) * s, p.z + (dz / d) * s);
+    return f.speed > 0.05;
+  };
+  return {
+    interactables,
+    show(id, at) {
+      const f = folk.find((k) => k.role.id === id);
+      if (f) {
+        const same = !!at && f.m.root.visible && f.home.x === at[0] && f.home.y === at[1]; if (same) return;
+        f.m.root.visible = !!at; f.spot.hidden = !at; if (f.gear) f.gear.visible = !!at; if (!at) return;
+        f.home.set(at[0], at[1]); f.yaw = f.role.yaw; f.met = f.near = f.away = false; f.left = f.speed = 0; f.wait = 1; f.clip = ''; put(f, at[0], at[1]); f.m.root.rotation.y = f.yaw; loop(f, 'Idle', 0); f.m.mixer.update(0);
+        if (f.gear) f.gear.position.set(at[0], y(at[0], at[1]), at[1]);
+        return;
+      }
+      const t = things.get(id); if (!t) return;
+      t.root.visible = !!at; if (t.spot) t.spot.hidden = !at; if (!at) return;
+      const h = y(at[0], at[1]); t.root.position.set(at[0], h, at[1]);
+      // Un jeton regarde le sentier ; une bourse tombe comme elle veut.
+      t.root.rotation.y = id.startsWith('butin:jeton') ? Math.sin(at[0]) * 0.4 : at[0] * 1.7;
+      t.spot?.position.set(at[0] + ox, h, at[1] + oz);
+    },
+    update(dt) {
+      ctx.camera.getWorldPosition(eye); const ex = eye.x - ox, ez = eye.z - oz;
+      for (const f of folk) {
+        const { root } = f.m; if (!root.visible) continue;
+        const p = root.position, dx = ex - p.x, dz = ez - p.z, d = Math.hypot(dx, dz); if (d > FORGET) f.met = false; f.near = d < (f.near ? LEAVE : NOTICE);
+        if (f.left > 0) f.left -= dt;
+        if (f.near) {
+          f.speed = 0; f.yaw += turn(f.yaw, Math.atan2(dx, dz)) * (1 - Math.exp(-4.2 * dt));
+          if (!f.met && f.left <= 0) { f.met = true; const s = has(f, 'Greet'); if (s) { f.left = s - 0.25; f.clip = 'Greet'; f.m.play('Greet', { fade: 0.25, loop: false, restart: true }); } }
+          if (f.left <= 0) loop(f, d < (f.clip === 'Talk' ? CHAT + 0.6 : CHAT) ? 'Talk' : 'Idle');
+        } else if (f.left <= 0) {
+          const walking = stroll(f, dt); if (!walking && !f.role.beat) f.yaw += turn(f.yaw, f.role.yaw) * (1 - Math.exp(-2.5 * dt));
+          loop(f, walking ? 'Walk' : 'Idle', 0.25);
+        }
+        root.rotation.y = f.yaw; if (d < SEEN) f.m.mixer.update(f.clip === 'Walk' ? dt * f.speed : dt);
+      }
+    },
+  };
+}

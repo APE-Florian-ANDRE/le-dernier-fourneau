@@ -1,6 +1,6 @@
 /** Applique l'arc du tranchant au monde : chaque Sourd touché une fois par coup, murs respectés. */
 import * as THREE from 'three';
-import type { Ctx, Foe, HeroStats } from '../core/types';
+import type { Ctx, Foe, HeroStats, Strikeable } from '../core/types';
 import { clamp } from '../core/math';
 import { blow } from './combo';
 import { ART, EXECUTE, GUARD, LUNGE, type WeaponTuning } from './tuning';
@@ -9,6 +9,8 @@ import { bladeAngle, sweepHits, type Sweep, type SwingMachine, type Target } fro
 
 const mid = new THREE.Vector3(), tip = new THREE.Vector3(), probe = new THREE.Vector3();
 const BURN = 3;
+/** Pièce du décor : au plus cet écart au regard. */
+const AIM = 35 * Math.PI / 180;
 
 export interface StrikeHooks {
   /** Premier contact du coup, puis contacts suivants. */
@@ -21,6 +23,7 @@ export class Striker {
   /** Sourds à achever repérés au départ du geste : le chancellement peut finir avant que l'arme n'arrive. */
   private readonly marked: number[] = [];
   private clanged = false;
+  /** Une seule pièce du décor par geste. */ private rang = false;
   private riposte = false;
   /** Le premier touché ne l'a été que par la hampe. */ shafted = false;
   /** Ronde : le coup de côté fait tout le tour du héros. */ private round = false;
@@ -31,7 +34,7 @@ export class Striker {
   constructor(private readonly ctx: Ctx, private readonly hooks: StrikeHooks) {}
   /** Le geste s'engage. `reach` : allonge du coup, à laquelle s'ajoute `beyond`, l'appel du pied. */
   begin(riposte: boolean, eye: THREE.Vector3, yaw: number, reach: number, beyond: number = LUNGE.beyond, round = false): void {
-    this.touched.length = this.marked.length = 0; this.clanged = false; this.riposte = riposte; this.round = round; this.yaw = yaw;
+    this.touched.length = this.marked.length = 0; this.clanged = this.rang = false; this.riposte = riposte; this.round = round; this.yaw = yaw;
     const list = this.ctx.foes().list;
     for (let n = 0; n < list.length; n++) {
       const f = list[n];
@@ -63,6 +66,8 @@ export class Striker {
       if (!this.ctx.level().lineOfSight(eye, mid)) continue;
       this.hit(f, m, w, st, power, eye, yaw, pitch, d);
     }
+    // Au bout du geste seulement : un Sourd touché en chemin prend le coup pour lui.
+    if (!this.rang && m.to >= 1 && this.touched.length === 0) this.ring(reach, eye, yaw);
     if (!this.clanged && this.touched.length === 0) this.wall(m, w, reach, eye, yaw, pitch);
   }
   private hit(f: Foe, m: SwingMachine, w: WeaponTuning, st: HeroStats, power: number, eye: THREE.Vector3, yaw: number, pitch: number, d: number): void {
@@ -86,6 +91,19 @@ export class Striker {
     });
     if (first) this.shafted = near !== null; if (daze && first) this.ctx.bus.emit('player:art', { id: 'talon', at: point.clone(), radius: 0.5 });
     this.hooks.contact(first, !f.alive, this.riposte, f, finish && !f.alive, point);
+  }
+  /** Pièce du décor à portée, dans l'axe du regard et en vue : la plus proche. */
+  private ring(reach: number, eye: THREE.Vector3, yaw: number): void {
+    const level = this.ctx.level(), { targets } = level; if (!targets) return;
+    let best: Strikeable | null = null, near = Infinity;
+    for (let n = 0; n < targets.length; n++) {
+      const t = targets[n]!, d = Math.hypot(t.at.x - eye.x, t.at.z - eye.z); if (!t.enabled || d >= near || d - t.radius > reach) continue;
+      if (d > t.radius && Math.abs(bearing(eye.x, eye.z, yaw, t.at.x, t.at.z)) > AIM) continue;
+      // Son propre poteau ne la cache pas : on regarde jusqu'à son bord.
+      if (!level.lineOfSight(eye, probe.lerpVectors(eye, t.at, d > t.radius ? 1 - t.radius / d : 0))) continue;
+      best = t; near = d;
+    }
+    if (best) { this.rang = true; best.struck(); }
   }
   /** La pointe rencontre la pierre. */
   private wall(m: SwingMachine, w: WeaponTuning, reach: number, eye: THREE.Vector3, yaw: number, pitch: number): void {

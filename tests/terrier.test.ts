@@ -5,7 +5,7 @@ import type { Ctx } from '../src/core/types';
 import { createFx } from '../src/fx';
 import { BURROW } from '../src/fx/burrows';
 import { Foes } from '../src/foes/system';
-import { MODELS } from '../src/game/places';
+import { modelsOf } from '../src/game/places';
 import { fakeWorld } from './aide';
 import { modelSize, realModels } from './modeles';
 
@@ -45,5 +45,5 @@ describe('terrier', () => {
     const { ctx } = fakeWorld(3), fx = createFx(ctx), foe = new Foes(ctx).spawn('fouisseur', new THREE.Vector3(0, 0, 5));
     expect(foe.alive).toBe(true); expect(mounds(ctx)).toHaveLength(0); fx.dispose();
   });
-  it('est chargé avec la forge et reste léger', () => { expect(MODELS.forge).toContain('p_terrier'); expect(modelSize('p_terrier')).toBeLessThan(4e5); });
+  it('est chargé avec la forge et reste léger', () => { expect(modelsOf('forge')).toContain('p_terrier'); expect(modelSize('p_terrier')).toBeLessThan(4e5); });
 });

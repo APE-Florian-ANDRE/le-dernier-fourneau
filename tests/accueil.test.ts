@@ -6,6 +6,7 @@ import { createGameProgress } from '../src/game/progress';
 import { WELCOME } from '../src/game/villagers';
 import type { GameHost } from '../src/modes/mode';
 import { VillageMode } from '../src/modes/village';
+import { mouthOf, PASSAGES } from '../src/core/route';
 import { cleanName as sentName, readToServer } from '../src/net/verify';
 import type { ScreenEnv } from '../src/ui/data';
 import { fakeWorld, flatLevel, MemoryStore } from './aide';
@@ -38,7 +39,7 @@ describe('nom', () => {
 
 describe('titre et pause', () => {
   const env = (o: Partial<Profile>, mode: string | null = null, resume = vi.fn(), goArena = vi.fn()): ScreenEnv => ({
-    progress: { profile: { ...defaultProfile(), ...o }, run: { kills: 0, level: 1, weapons: [], gifts: [] }, quests: () => [] }, from: () => 'title', night: () => ({ on: false, vigil: false, held: false }), drill: () => null, place: () => (mode ? 'arene' : 'village'),
+    progress: { profile: { ...defaultProfile(), ...o }, run: { kills: 0, level: 1, weapons: [], gifts: [] }, quests: () => [] }, from: () => 'title', night: () => ({ on: false, vigil: false, held: false }), drill: () => null, road: () => false, place: () => (mode ? 'arene' : 'village'),
     actions: { resume, arena: { state: () => ({ mode }) } }, goArena,
   }) as unknown as ScreenEnv;
   it('une quête acceptée ou un duel joué ouvre « Reprendre »', async () => {
@@ -64,19 +65,27 @@ describe('accueil au village', () => {
     const { ctx } = fakeWorld(); const progress = createGameProgress(ctx, new MemoryStore()); progress.profile.nightsWon = won;
     const level = flatLevel(); ctx.level = () => level;
     const said: string[] = [], ui = { screen: 'title' as Screen, show(s: Screen, d?: unknown) { ui.screen = s; if (s === 'dialog') said.push((d as { text: string }).text); } };
-    const host = { ctx, progress, ui, phase: 'title', lock: { release: () => undefined }, place: () => undefined, openArena: () => undefined } as unknown as GameHost, mode = new VillageMode(host);
+    const host = { ctx, progress, ui, phase: 'title', lock: { release: () => undefined }, place: () => undefined, trek: { fought: false }, openArena: () => undefined } as unknown as GameHost, mode = new VillageMode(host);
     return { ctx, ui, said, mode, progress, run: (s: number) => { for (let i = Math.round(s * 60); i > 0; i--) mode.step(1 / 60); } };
   }
   it('titre, arène, Échap : Lise attend, puis parle une seule fois', () => {
-    const v = village(); v.mode.enter(false); v.ctx.bus.emit('interact:use', { id: 'arene' });
+    const v = village(); v.mode.enter({ back: false, onFoot: false }); v.ctx.bus.emit('interact:use', { id: 'arene' });
     // Le salon met deux secondes à venir.
     v.run(2); expect(v.said).toEqual([]); v.ui.show('arena'); v.run(5); expect(v.said).toEqual([]);
     v.ui.show('play'); v.run(0.5); expect(v.said).toEqual([]); v.run(0.5); expect(v.said).toEqual([WELCOME]); v.ui.show('play'); v.run(10); expect(v.said).toHaveLength(1);
-    v.mode.enter(false); v.run(3); expect(v.said).toHaveLength(1);
+    v.mode.enter({ back: false, onFoot: false }); v.run(3); expect(v.said).toHaveLength(1);
   });
   it('sans détour, l’accueil vient à 0,8 s ; la nouvelle du registre survit aussi à un écran ouvert', () => {
-    const v = village(); v.mode.enter(false); v.run(0.75); expect(v.said).toEqual([]); v.run(0.1); expect(v.said).toHaveLength(1);
-    const w = village(1); w.progress.takeOpened = vi.fn(() => ['serments'] as never); w.mode.enter(false); w.ui.show('journal'); w.run(3); expect(w.said).toEqual([]); w.ui.show('play'); w.run(1); expect(w.said).toHaveLength(1); expect(w.progress.takeOpened).toHaveBeenCalledOnce();
+    const v = village(); v.mode.enter({ back: false, onFoot: false }); v.run(0.75); expect(v.said).toEqual([]); v.run(0.1); expect(v.said).toHaveLength(1);
+    const w = village(1); w.progress.takeOpened = vi.fn(() => ['serments'] as never); w.mode.enter({ back: false, onFoot: false }); w.ui.show('journal'); w.run(3); expect(w.said).toEqual([]); w.ui.show('play'); w.run(1); expect(w.said).toHaveLength(1); expect(w.progress.takeOpened).toHaveBeenCalledOnce();
+  });
+  it('à pied, personne ne parle tant que le héros est dans la galerie ; sur la place, si', () => {
+    const v = village(), { position: at } = v.ctx.player(), { portail } = PASSAGES, [mx, mz] = mouthOf(portail, 'village');
+    Object.assign(v.ctx.player(), { setCombat: () => undefined }); at.set(portail.at[0] - 0.7, 1, portail.at[1]); v.mode.enter({ back: true, onFoot: true }); v.run(5); expect(v.said).toEqual([]);
+    at.set(mx, 1, portail.at[1]); v.run(5); at.set(mx, 1, mz); v.run(5); expect(v.said).toEqual([]);
+    at.set(0, 1, -19); v.run(0.7); expect(v.said).toEqual([]); v.run(0.2); expect(v.said).toEqual([WELCOME]);
+    // Entré, il peut reculer d'un pas : l'attente ne repart pas.
+    const w = village(); Object.assign(w.ctx.player(), { setCombat: () => undefined }).position.set(0, 1, -19); w.mode.enter({ back: true, onFoot: true }); w.run(0.5); w.ctx.player().position.z = -22; w.run(0.5); expect(w.said).toHaveLength(1);
   });
 });
 

@@ -1,19 +1,25 @@
 /** Obstacles : cercles et boîtes orientées, rangés dans une grille. Aucune allocation après `seal`. */
 import type * as THREE from 'three';
 
-interface Solid { box: boolean; x: number; z: number; r: number; hx: number; hz: number; c: number; s: number; bottom: number; top: number }
+/** `ghost` : ignoré par la navigation, qui passe comme s'il était ouvert. */
+export interface SolidTag { name?: string; ghost?: boolean }
+interface Solid { box: boolean; x: number; z: number; r: number; hx: number; hz: number; c: number; s: number; bottom: number; top: number; name: string; ghost: boolean; on: boolean }
 const CELL = 4, REACH = 1.6;
 export class Solids {
   readonly list: Solid[] = [];
   private cells: Solid[][] = []; private n = 0;
   constructor(readonly half: number) {}
-  circle(x: number, z: number, r: number, top: number, bottom = -5): void { this.list.push({ box: false, x, z, r, hx: r, hz: r, c: 1, s: 0, bottom, top }); }
+  circle(x: number, z: number, r: number, top: number, bottom = -5, tag: SolidTag = {}): void { this.list.push({ box: false, x, z, r, hx: r, hz: r, c: 1, s: 0, bottom, top, name: tag.name ?? '', ghost: tag.ghost ?? false, on: true }); }
   /** w selon x local, d selon z local ; ry = rotation.y de three. */
-  box(x: number, z: number, w: number, d: number, ry: number, top: number, bottom = -5): void {
-    this.list.push({ box: true, x, z, r: 0, hx: w / 2, hz: d / 2, c: Math.cos(ry), s: Math.sin(ry), bottom, top });
+  box(x: number, z: number, w: number, d: number, ry: number, top: number, bottom = -5, tag: SolidTag = {}): void {
+    this.list.push({ box: true, x, z, r: 0, hx: w / 2, hz: d / 2, c: Math.cos(ry), s: Math.sin(ry), bottom, top, name: tag.name ?? '', ghost: tag.ghost ?? false, on: true });
   }
   /** Boîte alignée donnée par ses bords. */
-  rect(x0: number, x1: number, z0: number, z1: number, top: number): void { this.box((x0 + x1) / 2, (z0 + z1) / 2, x1 - x0, z1 - z0, 0, top); }
+  rect(x0: number, x1: number, z0: number, z1: number, top: number, tag?: SolidTag): void { this.box((x0 + x1) / 2, (z0 + z1) / 2, x1 - x0, z1 - z0, 0, top, -5, tag); }
+  /** Met ou retire les obstacles de ce nom : une herse qui tombe, un plancher qui cède. */
+  toggle(name: string, on: boolean): void { for (const o of this.list) if (o.name === name) o.on = on; }
+  /** Change leur hauteur : un mur de neige qui se tasse. */
+  lift(name: string, top: number): void { for (const o of this.list) if (o.name === name) o.top = top; }
   seal(): void {
     this.n = Math.ceil((this.half * 2) / CELL);
     this.cells = Array.from({ length: this.n * this.n }, () => []);
@@ -24,11 +30,11 @@ export class Solids {
     }
   }
   private ix(v: number): number { return Math.min(this.n - 1, Math.max(0, Math.floor((v + this.half) / CELL))); }
-  /** Distance signée au plus proche obstacle (négative à l'intérieur), bornée à REACH. */
+  /** Distance signée au plus proche obstacle (négative à l'intérieur), bornée à REACH ; pour la navigation. */
   distance(x: number, z: number): number {
     const cell = this.cells[this.ix(z) * this.n + this.ix(x)]; let best = REACH;
     for (let k = 0; k < cell.length; k++) {
-      const o = cell[k], dx = x - o.x, dz = z - o.z; let d: number;
+      const o = cell[k], dx = x - o.x, dz = z - o.z; let d: number; if (o.ghost || !o.on) continue;
       if (!o.box) d = Math.sqrt(dx * dx + dz * dz) - o.r;
       else {
         const ax = Math.abs(dx * o.c - dz * o.s) - o.hx, az = Math.abs(dx * o.s + dz * o.c) - o.hz;
@@ -45,7 +51,7 @@ export class Solids {
       left = 0;
       const cell = this.cells[this.ix(p.z) * this.n + this.ix(p.x)];
       for (let k = 0; k < cell.length; k++) {
-        const o = cell[k], dx = p.x - o.x, dz = p.z - o.z;
+        const o = cell[k], dx = p.x - o.x, dz = p.z - o.z; if (!o.on) continue;
         if (!o.box) {
           const m = o.r + r, q = dx * dx + dz * dz;
           if (q >= m * m) continue;
@@ -76,7 +82,7 @@ export class Solids {
   clear(a: THREE.Vector3, b: THREE.Vector3): boolean {
     const dx = b.x - a.x, dy = b.y - a.y, dz = b.z - a.z;
     for (let k = 0; k < this.list.length; k++) {
-      const o = this.list[k], ex = a.x - o.x, ez = a.z - o.z; let t0 = 0, t1 = 1;
+      const o = this.list[k], ex = a.x - o.x, ez = a.z - o.z; let t0 = 0, t1 = 1; if (!o.on) continue;
       if (!o.box) {
         const A = dx * dx + dz * dz, B = ex * dx + ez * dz, C = ex * ex + ez * ez - o.r * o.r;
         if (A < 1e-9) { if (C > 0) continue; } else {

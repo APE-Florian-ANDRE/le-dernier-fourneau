@@ -1,6 +1,8 @@
 /** Traduction : lexique complet, trous respectés, phrases recomposées. */
 import { describe, expect, it } from 'vitest';
-import lexicon from '../src/langue/en.json';
+// @ts-expect-error — les types de Node ne sont pas installés ; vitest, lui, tourne bien dans Node.
+import { readdirSync, readFileSync } from 'node:fs';
+import lexicon, { PARTS } from '../src/langue/lexique';
 import { guess } from '../src/langue';
 import { Translator } from '../src/langue/translate';
 import { cleanSettings } from '../src/game/profile';
@@ -8,13 +10,21 @@ import neutral from '../tools/langue/neutres.json';
 // @ts-expect-error outil en JavaScript, sans types
 import { texts } from '../tools/langue/extraire.mjs';
 
-const words = lexicon as Record<string, string>, tr = new Translator(words), holes = (s: string): string[] => [...new Set(s.match(/\{[^{}]*\}/g) ?? [])].sort();
+/** Identifiants relevés à tort : le fichier commun, puis un par lot. */
+const lots = readdirSync('tools/langue/neutres') as string[], ignored = [...neutral, ...lots.flatMap((f) => JSON.parse(readFileSync(`tools/langue/neutres/${f}`, 'utf8')) as string[])];
+const words = lexicon, tr = new Translator(words), holes = (s: string): string[] => [...new Set(s.match(/\{[^{}]*\}/g) ?? [])].sort();
 
 describe('lexique anglais', () => {
   it('contient chaque texte français du code', () => {
-    const known = new Set([...Object.keys(words), ...neutral.map((s) => s.trim())]);
-    // Un texte nouveau se traduit dans src/langue/en.json ; un identifiant se range dans tools/langue/neutres.json.
+    const known = new Set([...Object.keys(words), ...ignored.map((s) => s.trim())]);
+    // Un texte nouveau se traduit dans src/langue/en.json, ou dans en/<lot>.json ; un identifiant se range dans tools/langue/neutres.json, ou neutres/<lot>.json.
     expect([...(texts() as Map<string, string>)].filter(([s]) => !known.has(s.trim())).map(([s, f]) => `${f} : ${s}`)).toEqual([]);
+  });
+  it('n’écrit une phrase que dans un seul fichier, et lit tous les fichiers', () => {
+    const seen = new Map<string, string>(), twice: string[] = [];
+    for (const [f, part] of Object.entries(PARTS)) for (const k of Object.keys(part)) { if (seen.has(k)) twice.push(`${k} : ${seen.get(k)} et ${f}`); seen.set(k, f); }
+    expect(twice).toEqual([]);
+    expect(Object.keys(PARTS).slice(1).map((l) => `${l}.json`).sort()).toEqual(readdirSync('src/langue/en').sort()); expect([...lots].sort()).toEqual(readdirSync('src/langue/en').sort());
   });
   it('n’invente aucun trou et ne garde pas de ponctuation française', () => {
     const plural = /parfaite|vague|éclat|nuit|vague|pièce|duel|mise|point|abattu/;

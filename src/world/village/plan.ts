@@ -1,10 +1,16 @@
 /** Plan de Val-Tison : place au centre, portail au nord, maisons en couronne. */
 import * as THREE from 'three';
+import { ORIGIN, PASSAGES } from '../../core/route';
 import type { Surface } from '../../core/types';
+import { footprint, within } from '../build/body';
+import { gallerySolids } from '../build/gallery';
 import { Solids } from '../build/collide';
-import { fbm3, noise3, smooth } from '../tex/noise';
+import { fbm3, mix, noise3, smooth } from '../tex/noise';
 
-export const HALF = 33, RING = 28.6;
+/** La grille va jusqu'au bout de la galerie du portail ; lueur et brume gardent l'emprise du village. */
+export const HALF = 44, REACH = 33, RING = 28.6;
+/** Emprise de la galerie du portail, et ses abords où aucun sapin ne pousse. */
+export const CAVE = footprint(PASSAGES.portail, ORIGIN.village), CLEARING = footprint(PASSAGES.portail, ORIGIN.village, 1.6);
 export const HEARTH = { x: 0, z: 1.5 }, PORTAL = { x: 0, z: -26.6 };
 export interface House { x: number; z: number; w: number; d: number; ry: number; wall: number; kind: 0 | 1 | 2; smoke: boolean }
 const toward = (x: number, z: number, turn = 0) => Math.atan2(-x, HEARTH.z - z) + turn;
@@ -38,7 +44,7 @@ export const TREES: readonly (readonly [number, number, number])[] = (() => {
   const t: [number, number, number][] = [];
   for (let i = 0; i < 190; i++) {
     const a = i * 2.39996, r = 30.5 + ((i * 7919) % 100) * 0.27 + noise3(i, 0, 0) * 4, x = Math.sin(a) * r, z = Math.cos(a) * r;
-    if (Math.abs(x) < 6 && z < 0) continue; if (Math.abs(x) < 3.5 && z > 0) continue;
+    if (Math.abs(x) < 6 && z < 0) continue; if (Math.abs(x) < 3.5 && z > 0) continue; if (within(CLEARING, x, z)) continue;
     t.push([x, z, 0.75 + noise3(i, 5, 0) * 0.75]);
   }
   return t;
@@ -51,7 +57,9 @@ export const NPC_AT = {
 
 export function heightAt(x: number, z: number): number {
   const r = Math.hypot(x, z), rise = smooth(18, 29, -z) * Math.exp(-(x * x) / 60) * 1.1;
-  return rise + (fbm3(x * 0.13, 7, z * 0.13, 3) - 0.35) * 0.55 * smooth(23.5, 28, r);
+  const y = rise + (fbm3(x * 0.13, 7, z * 0.13, 3) - 0.35) * 0.55 * smooth(23.5, 28, r);
+  // Derrière le portail, le sol rejoint à plat celui de la galerie.
+  return mix(y, PASSAGES.portail.floor, smooth(26.4, 27.9, -z) * (1 - smooth(3.5, 6, Math.abs(x))));
 }
 const PATHS: readonly (readonly [number, number, number, number, number])[] = [[0, 24, 0, 8, 1.7], [0, -5, 0, -30, 1.9], ...HOUSES.map((h) => { const [a, b] = local(h, 0, h.d / 2); return [a, b, a * 0.25, HEARTH.z + (b - HEARTH.z) * 0.25, 1.15] as const; }), [SMITHY.x, SMITHY.z, 3, 0, 2.4], [WAGON.x, WAGON.z, -3, 0, 2], [BOARD.x, BOARD.z, 0, -13, 1.6], [...local(PORCH, 0, 0.6), -4, 0, 1.7]];
 export function snowAt(x: number, z: number): number {
@@ -67,8 +75,9 @@ export const surfaceAt = (x: number, z: number): Surface => (snowAt(x, z) > 0.5 
 /** `stall` : l'étal est monté (troisième nuit tenue). */
 export function solids(stall = true, works: readonly { x: number; z: number; r: number }[] = []): Solids {
   const s = new Solids(HALF), n = 28;
-  // Ceinture : talus, clôtures et sapins, sans trou
-  for (let i = 0; i < n; i++) { const a = ((i + 0.5) / n) * Math.PI * 2; s.box(Math.sin(a) * (RING + 1.2), Math.cos(a) * (RING + 1.2), 2 * (RING + 1.2) * Math.tan(Math.PI / n) + 1, 2.4, a, 1.6); }
+  // Ceinture : talus, clôtures et sapins, ouverte sur la galerie du portail que ferme le rocher
+  for (let i = 0; i < n; i++) { const a = ((i + 0.5) / n) * Math.PI * 2, x = Math.sin(a) * (RING + 1.2), z = Math.cos(a) * (RING + 1.2); if (z < -28 && Math.abs(x) < 4) continue; s.box(x, z, 2 * (RING + 1.2) * Math.tan(Math.PI / n) + 1, 2.4, a, 1.6); }
+  gallerySolids(s, PASSAGES.portail, ORIGIN.village); s.rect(-13.6, CAVE.x, -52, -28.2, 9); s.rect(CAVE.z, 13.6, -52, -28.2, 9);
   for (const h of HOUSES) { s.box(h.x, h.z, h.w + 0.5, h.d + 0.5, h.ry, h.wall + 2.5); const [px, pz] = local(h, h.w / 2 + 0.75, -0.4); s.box(px, pz, 1.1, 2.6, h.ry, 1.3); }
   const { w, d, ry } = SMITHY, wall = (lx: number, lz: number, a: number, b: number, top: number) => { const [x, z] = local(SMITHY, lx, lz); s.box(x, z, a, b, ry, top); };
   wall(0, -d / 2, w + 0.4, 0.5, 4); wall(-w / 2, -0.6, 0.5, d - 1.2, 4); wall(w / 2, -0.6, 0.5, d - 1.2, 4); wall(1.7, -1.3, 2.2, 1.7, 4); wall(-w / 2, d / 2, 0.45, 0.45, 3.2); wall(w / 2, d / 2, 0.45, 0.45, 3.2);

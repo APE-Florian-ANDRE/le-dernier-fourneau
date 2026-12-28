@@ -9,8 +9,10 @@ import { PlaceSounds } from './place';
 
 interface Layer { src: AudioBufferSourceNode; tone: BiquadFilterNode; gain: GainNode }
 /** Niveaux par lieu. */
+const HEIGHTS = { wind: 0.5, windTone: 620, whistle: 0.1, rumble: 0.55, fire: 0.16 };
 const PLACE = {
-  forge: { wind: 0.5, windTone: 620, whistle: 0.1, rumble: 0.55, fire: 0.16 },
+  forge: HEIGHTS, neige: HEIGHTS, sape: HEIGHTS, fonte: HEIGHTS, cloche: HEIGHTS,
+  chemin: { wind: 0.34, windTone: 520, whistle: 0.06, rumble: 0.12, fire: 0 },
   village: { wind: 0.17, windTone: 420, whistle: 0.02, rumble: 0, fire: 0.05 },
   arene: { wind: 0.2, windTone: 380, whistle: 0.03, rumble: 0.9, fire: 0.13 },
   none: { wind: 0.2, windTone: 380, whistle: 0.02, rumble: 0.12, fire: 0 },
@@ -75,7 +77,7 @@ export class Ambience {
     if (level.id === 'forge') {
       this.bellows -= dt;
       if (this.bellows <= 0) { this.bellows = this.voices.range(5.4, 6.4); this.voices.play('soufflet', { at: this.forge, bus: 'ambience', reach: 6, gain: 1.3, prio: 1, gap: 2, spread: 0.04, send: 0.8 }); }
-    } else if (level.id !== 'village' || this.strokes > 0 || (hour >= WORK[0] && hour <= WORK[1] && (!this.smith || Math.hypot(this.smith.x - this.anvil.x / FAR, this.smith.z - this.anvil.z / FAR) < BESIDE))) {
+    } else if (level.id === 'arene' || level.id === 'village' && (this.strokes > 0 || (hour >= WORK[0] && hour <= WORK[1] && (!this.smith || Math.hypot(this.smith.x - this.anvil.x / FAR, this.smith.z - this.anvil.z / FAR) < BESIDE)))) {
       this.hammer -= dt;
       if (this.hammer <= 0) {
         // Une série de coups réguliers, puis le forgeron remet la pièce au feu.

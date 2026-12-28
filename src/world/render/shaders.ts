@@ -1,9 +1,11 @@
 /** Passes plein écran : occlusion ambiante, flou, lueur, image finale. */
 export const QUAD_V = 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0., 1.); }';
 
+/** Position vue d’un point de l’image. La passe est en demi-résolution : le centre de ses pixels tombe pile entre quatre texels de profondeur, et l’arrondi prenait l’un ou l’autre
+ *  par bandes entières. On place donc le point au centre du texel réellement lu, sinon les surfaces planes se couvrent de rectangles sombres. */
 const DEPTH = `uniform sampler2D tDepth; uniform vec2 uNF; uniform vec4 uProj;
-float viewZ(vec2 uv){ float d = texture2D(tDepth, uv).x; return (uNF.x * uNF.y) / ((uNF.y - uNF.x) * d - uNF.y); }
-vec3 viewPos(vec2 uv){ float z = viewZ(uv); return vec3((uv * 2. - 1. + uProj.zw) * uProj.xy * -z, z); }`;
+vec3 viewPos(vec2 uv){ vec2 size = vec2(textureSize(tDepth, 0)), t = floor(uv * size + .01);
+  float d = texelFetch(tDepth, ivec2(clamp(t, vec2(0.), size - 1.)), 0).x, z = (uNF.x * uNF.y) / ((uNF.y - uNF.x) * d - uNF.y); return vec3(((t + .5) / size * 2. - 1. + uProj.zw) * uProj.xy * -z, z); }`;
 
 /** Occlusion par horizons, normales reconstruites depuis la profondeur. r = occlusion, g = profondeur pour le flou. */
 export const AO_F = `varying vec2 vUv; uniform vec2 uTexel; uniform float uRadius, uScale; ${DEPTH}
@@ -19,11 +21,13 @@ void main(){
   for (int s = 0; s < SLICES; s++) {
     float phi = (float(s) + jit) * 3.14159265 / float(SLICES); vec2 dir = vec2(cos(phi), sin(phi)); vec3 dv = vec3(dir, 0.);
     vec3 ortho = dv - dot(dv, v) * v, axis = normalize(cross(dv, v)), pn = n - axis * dot(n, axis); float pl = length(pn) + 1e-5;
+    vec3 slide = (axis - n * dot(n, axis)) / max(.05, 1. - dot(n, axis) * dot(n, axis));
     float gam = sign(dot(ortho, pn)) * acos(clamp(dot(pn, v) / pl, -1., 1.));
     float h0 = -1., h1 = -1.; vec2 off = dir * vec2(uTexel.x / uTexel.y, 1.) * rad;
     for (int i = 0; i < STEPS; i++) {
-      float k = (float(i) + .35 + jit2 * .65) / float(STEPS); k *= k;
-      vec3 a = viewPos(vUv + off * k) - p, c = viewPos(vUv - off * k) - p; float la = length(a), lc = length(c);
+      float k = (float(i) + .35 + jit2 * .65) / float(STEPS); k = max(k * k, uTexel.y * 1.2 / rad);
+      // L’arrondi au texel écarte le point de la coupe : on l’y ramène en glissant le long de la surface, sinon un sol plat vu de loin s’ombre lui-même.
+      vec3 a = viewPos(vUv + off * k) - p, c = viewPos(vUv - off * k) - p; a -= slide * dot(a, axis); c -= slide * dot(c, axis); float la = length(a), lc = length(c);
       h0 = max(h0, mix(-1., dot(a / la, v), clamp(1.6 - la / uRadius, 0., 1.))); h1 = max(h1, mix(-1., dot(c / lc, v), clamp(1.6 - lc / uRadius, 0., 1.)));
     }
     float a1 = gam + min(acos(clamp(h0, -1., 1.)) - gam, 1.5708), a0 = gam + max(-acos(clamp(h1, -1., 1.)) - gam, -1.5708);

@@ -1,5 +1,8 @@
 /** Outils de développement : `window.__jeu`. Jamais inclus dans la version livrée. */
-import type { Card, EliteId, FoeKind, HeroId, NpcId, OathId, Oaths, OathView, QuestState, QuestView } from '../core/types';
+import type { Card, EliteId, FoeKind, HeroId, NightPlace, NightSpec, NpcId, OathId, Oaths, OathView, QuestState, QuestView } from '../core/types';
+import { Vector3 } from 'three';
+import { PASSAGES } from '../core/route';
+import { NIGHTS } from '../foes/nights';
 import { Bot } from './bot';
 import type { Game } from './game';
 
@@ -20,6 +23,8 @@ export interface DevApi {
   /** Avance la simulation de `seconds` sans rien afficher. Rend la main à l'écran suivant si le robot est éteint. */
   tick(seconds: number): DevState;
   bot(on: boolean): void;
+  /** Le héros marche au clavier vers ce point du monde ; sans point, il s'arrête. Un seul nombre, de 1 à 5 : du lieu où l'on est au feu de cette nuit, puis au village. */
+  marcher(x?: number, z?: number): void;
   /** true : jouer sans capturer la souris (navigateur piloté). */
   sansCapture(on: boolean): void;
   graine(n: number): void;
@@ -49,7 +54,20 @@ const round = (v: number): number => Math.round(v * 100) / 100;
 
 export function install(game: Game): void {
   const bot = new Bot(game);
-  game.onStep = (dt) => bot.step(dt);
+  /** Tournée en cours : jusqu'au feu de `to`, puis retour. */ let tour: { spec: NightSpec; to: NightPlace; back: boolean } | null = null;
+  const next = new Vector3();
+  const guide = (): void => {
+    if (!tour) return;
+    // Arriver au village efface le but : on le redit.
+    if (!tour.back && game.trek.goal !== tour.spec) game.trek.aim(tour.spec);
+    const level = game.places.current(), { id } = level, at = game.ctx.player().position, feu = level.interactables.find((i) => i.id === 'feu');
+    if (!tour.back && id === tour.to && feu && Math.hypot(at.x - feu.position.x, at.z - feu.position.z) < feu.radius) tour.back = true;
+    if (tour.back && id === 'village') { tour = null; bot.head(null); return; }
+    if (id === tour.to && !tour.back) { bot.head(next.copy(feu!.position)); return; }
+    const p = PASSAGES[id === 'village' ? 'portail' : id === 'chemin' ? (tour.back ? 'portail' : tour.to) : (id as NightPlace)];
+    bot.head(next.set(p.at[0] + (p.a === id ? 1.5 : -1.5), 0, p.at[1]));
+  };
+  game.onStep = (dt) => { guide(); bot.step(dt); };
   let frames = 0; let god = false;
   const count = (): void => { frames++; requestAnimationFrame(count); };
   requestAnimationFrame(count);
@@ -110,6 +128,9 @@ export function install(game: Game): void {
       return state();
     },
     bot(on) { bot.enable(on); if (on) game.lock.ignored = true; },
+    marcher(x, z) {
+      if (x !== undefined && z === undefined) { const spec = NIGHTS[x - 1]; if (!spec) return; game.lock.ignored = true; game.progress.profile.nightsWon = Math.max(game.progress.profile.nightsWon, x - 1); tour = { spec, to: spec.place, back: false }; return; }
+      tour = null; bot.head(x === undefined || z === undefined ? null : new Vector3(x, 0, z)); },
     sansCapture(on) { game.lock.ignored = on; },
     graine(n) { game.seed(n); },
     or(n) { game.progress.profile.gold += n; game.progress.save(); },

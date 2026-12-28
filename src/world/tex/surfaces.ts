@@ -168,8 +168,12 @@ export function noiseTexture(): THREE.DataTexture {
   for (let i = 0; i < s * s; i++) for (let c = 0; c < 4; c++) d[i * 4 + c] = Math.min(255, Math.max(0, ((ch[c][i] - 0.5) * 1.5 + 0.5) * 255));
   return (noiseTex = wrapTex(d, s, false, 1));
 }
-/** Libère la mémoire vidéo ; les pixels restent en cache et repartent seuls au prochain usage. */
+/** Lieux qui se servent des surfaces en ce moment : à pied, il y en a deux. */
+let users = 0;
+export function holdTextures(): void { users++; }
+/** Le dernier lieu parti libère la mémoire vidéo ; les pixels restent en cache et repartent seuls au prochain usage. */
 export function releaseTextures(): void {
+  users = Math.max(0, users - 1); if (users > 0) return;
   for (const t of cache.values()) { t.map.dispose(); t.normalMap.dispose(); }
   noiseTex?.dispose();
 }

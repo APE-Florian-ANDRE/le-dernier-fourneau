@@ -1,4 +1,4 @@
-/** Les cinq nuits de la Porte des Soufflets. delay : secondes après le début de la vague. */
+/** Les cinq nuits, chacune dans son arène. delay : secondes après le début de la vague. */
 import { mulberry32 } from '../core/math';
 import type { FoeKind, GateId, NightSpec, WaveSpec } from '../core/types';
 
@@ -6,7 +6,7 @@ const g = (kind: FoeKind, count: number, delay = 0): WaveSpec['groups'][number] 
 
 export const NIGHTS: NightSpec[] = [
   {
-    index: 1, name: 'La Première Cloche', hardness: 0.85,
+    index: 1, place: 'forge', name: 'La Première Cloche', hardness: 0.85,
     intro: 'Elle a sonné sous la roche, une seule fois. Les équipes du fond ne sont pas remontées. Pas comme des hommes.',
     waves: [
       { title: 'Les premiers pas', line: 'Des lampes éteintes montent du col.', gates: ['col'], groups: [g('rodeur', 3), g('rodeur', 4, 12), g('rodeur', 4, 24)] },
@@ -17,23 +17,23 @@ export const NIGHTS: NightSpec[] = [
     ],
   },
   {
-    index: 2, name: 'Neige rouge', hardness: 0.95,
+    index: 2, place: 'neige', name: 'Neige rouge', hardness: 0.95,
     intro: 'La neige a gardé la trace d’hier. Ce soir, certains se tiendront loin et viseront longtemps.',
     waves: [
       { title: 'Traces fraîches', line: 'Ils reviennent par le même chemin.', gates: ['col'], groups: [g('rodeur', 4), g('piocheur', 3, 6), g('rodeur', 5, 20)] },
       { title: 'Le trait rouge', line: 'Quand la ligne vous touche, ne restez pas dessus.', gates: ['corniche', 'col'], groups: [g('arbaletrier', 2), g('piocheur', 3, 5), g('rodeur', 4, 14), g('piocheur', 3, 28)] },
-      { title: 'Tenir la terrasse', line: 'Ceux de la corniche couvrent ceux du col.', gates: ['corniche', 'col'], groups: [g('rodeur', 5), g('arbaletrier', 2, 5), g('piocheur', 4, 12), g('rodeur', 5, 26)] },
+      { title: 'Tenir la crête', line: 'Ceux de la banquette couvrent les autres.', gates: ['corniche', 'col'], groups: [g('rodeur', 5), g('arbaletrier', 2, 5), g('piocheur', 4, 12), g('rodeur', 5, 26)] },
       { title: 'Le souffle court', line: 'Ramassez vos provisions pendant qu’ils se regroupent.', gates: ['col', 'galerie'], groups: [g('piocheur', 5), g('rodeur', 5, 10), g('piocheur', 4, 26)] },
-      { title: 'Dos à la halle', line: 'La galerie s’ouvre derrière vous.', gates: ['galerie', 'col'], groups: [g('piocheur', 5), g('rodeur', 5, 8), g('arbaletrier', 2, 16), g('piocheur', 4, 30)] },
+      { title: 'Dos au poste', line: 'La fente s’ouvre derrière vous.', gates: ['galerie', 'col'], groups: [g('piocheur', 5), g('rodeur', 5, 8), g('arbaletrier', 2, 16), g('piocheur', 4, 30)] },
       { title: 'Neige rouge', line: 'Encore une charge, et le jour se lève.', gates: ['col', 'galerie', 'corniche'], groups: [g('rodeur', 6), g('piocheur', 5, 6), g('arbaletrier', 2, 16), g('rodeur', 6, 26), g('piocheur', 5, 40)] },
     ],
   },
   {
-    index: 3, name: 'Ce qui creuse', hardness: 1.04,
+    index: 3, place: 'sape', name: 'Ce qui creuse', hardness: 1.04,
     intro: 'Le sol tremble par petites secousses. Ils ont lâché leurs bêtes de sape, et elles n’ont pas mangé.',
     waves: [
       { title: 'Sous les dalles', line: 'Quelque chose tourne avant de sauter.', gates: ['galerie'], groups: [g('fouisseur', 1), g('rodeur', 4, 6), g('fouisseur', 2, 16), g('rodeur', 4, 26)] },
-      { title: 'La meute aveugle', line: 'Elles vous entendent courir.', gates: ['galerie', 'col'], groups: [g('piocheur', 4), g('fouisseur', 2, 9), g('rodeur', 5, 20), g('piocheur', 4, 32)] },
+      { title: 'La meute aveugle', line: 'Elles sentent chacun de vos pas.', gates: ['galerie', 'col'], groups: [g('piocheur', 4), g('fouisseur', 2, 9), g('rodeur', 5, 20), g('piocheur', 4, 32)] },
       { title: 'Au-dessus, en dessous', line: 'Des carreaux d’en haut, des griffes d’en bas.', gates: ['corniche', 'galerie'], groups: [g('arbaletrier', 2), g('fouisseur', 3, 7), g('piocheur', 5, 18), g('rodeur', 4, 30)] },
       { title: 'Terre molle', line: 'Le sol se tait. Profitez-en.', gates: ['col', 'galerie'], groups: [g('rodeur', 6), g('piocheur', 4, 10), g('fouisseur', 2, 24), g('rodeur', 4, 34)] },
       { title: 'La sape', line: 'Ils ont creusé jusqu’à nous.', gates: ['col', 'galerie'], groups: [g('rodeur', 6), g('piocheur', 5, 8), g('fouisseur', 3, 20), g('arbaletrier', 2, 32)] },
@@ -41,7 +41,7 @@ export const NIGHTS: NightSpec[] = [
     ],
   },
   {
-    index: 4, name: 'Le poids de la fonte', hardness: 1.02,
+    index: 4, place: 'fonte', name: 'Le poids de la fonte', hardness: 1.02,
     intro: 'Ils ont volé nos enclumes et trouvé des dos assez larges pour les porter jusqu’ici.',
     waves: [
       { title: 'Chaînes traînées', line: 'Écoutez : ça racle la pierre.', gates: ['col'], groups: [g('rodeur', 6), g('piocheur', 4, 6)] },
@@ -53,11 +53,11 @@ export const NIGHTS: NightSpec[] = [
     ],
   },
   {
-    index: 5, name: 'Le Sonneur', hardness: 1.08, boss: 'sonneur',
+    index: 5, place: 'cloche', name: 'Le Sonneur', hardness: 1.08, boss: 'sonneur',
     intro: 'La cloche ne sonne plus sous la montagne. Elle marche.',
     waves: [
       { title: 'L’avant-garde', line: 'Ils avancent au pas. On bat la mesure pour eux.', gates: ['col', 'galerie'], groups: [g('rodeur', 5), g('piocheur', 5, 8), g('rodeur', 5, 22)] },
-      { title: 'Les tireurs du glas', line: 'La corniche est noire de monde.', gates: ['corniche', 'col'], groups: [g('arbaletrier', 2), g('rodeur', 6, 5), g('fouisseur', 2, 16), g('piocheur', 4, 28)] },
+      { title: 'Les tireurs du glas', line: 'La brèche est noire de monde.', gates: ['corniche', 'col'], groups: [g('arbaletrier', 2), g('rodeur', 6, 5), g('fouisseur', 2, 16), g('piocheur', 4, 28)] },
       { title: 'Le cortège', line: 'Les porteurs ouvrent la marche.', gates: ['col', 'galerie'], groups: [g('enclume', 1), g('piocheur', 5, 6), g('rodeur', 6, 16)] },
       { title: 'Tous les trous', line: 'La montagne n’a plus de porte fermée.', gates: ['galerie', 'corniche', 'col'], groups: [g('fouisseur', 3), g('piocheur', 5, 8), g('arbaletrier', 2, 18), g('rodeur', 6, 28)] },
       { title: 'Fonte et chair', line: 'Gardez du souffle. Il n’est pas encore là.', gates: ['col', 'galerie', 'corniche'], groups: [g('enclume', 1), g('rodeur', 8, 6), g('fouisseur', 4, 18), g('piocheur', 5, 28), g('enclume', 1, 38)] },
@@ -110,4 +110,4 @@ function vigilWave(wave: number): WaveSpec {
 }
 
 /** Veille sans fin : une page de plus au registre, ouverte après la nuit 5. */
-export const VIGIL_SPEC: NightSpec = { index: 6, name: 'La veille sans fin', hardness: 0.95, intro: 'La cloche s’est tue. La montagne, elle, n’a pas fini de se vider.', waves: [], next: vigilWave };
+export const VIGIL_SPEC: NightSpec = { index: 6, place: 'forge', name: 'La veille sans fin', hardness: 0.95, intro: 'La cloche s’est tue. La montagne, elle, n’a pas fini de se vider.', waves: [], next: vigilWave };

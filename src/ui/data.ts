@@ -11,6 +11,7 @@ export interface ShopData { note?: string }
 export interface ChestData { loot?: ChestLoot; note?: string; /** Identifiants des pièces que les coffres peuvent contenir. */ pool?: string[] }
 export interface ReportData extends NightReport {
   /** Pages du registre ouvertes par cette nuit. */ opened?: ('serments' | 'defi' | 'veille')[];
+  /** Nuit tenue : on peut repartir à pied. `next` : la suivante se joue ailleurs. */ onFoot?: { next: boolean };
   /** Nuit perdue avec des préparatifs, conservés pour un nouvel essai immédiat. */ prepared?: boolean;
 }
 /** `choice` : demander d'abord « nuit ou arène » ; `nights` : ce que recevra alors le registre. `fault` : refus du serveur à dire au salon. `ask` : demande en ligne à relancer dès l'ouverture, une seule fois. */
@@ -45,6 +46,8 @@ export interface ScreenEnv {
   from(): Screen;
   /** Nuit en cours : veille sans fin, ou nuit déjà tenue. */
   night(): { on: boolean; vigil: boolean; held: boolean };
+  /** À pied, hors du village et hors d'une nuit. */
+  road(): boolean;
   /** Exercice en cours : le Sourd, et la nuit perdue d'où l'on vient. */
   drill(): { kind: FoeKind; night?: number } | null;
   /** Lieu courant ; null s'il n'y en a pas encore. */

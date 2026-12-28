@@ -8,7 +8,7 @@ import type { Materials } from './materials';
 export type PropId = Exclude<Extract<ModelId, `p_${string}`>, 'p_scorie' | 'p_miche' | 'p_terrier'>;
 export interface PropAt { x: number; y: number; z: number; ry?: number; scale?: number }
 /** Taille visée : [axe mesuré, mètres]. Le modèle garde ses proportions. */
-const FIT: Record<PropId, ['x' | 'y' | 'z', number]> = { p_enclume: ['y', 0.95], p_coffre: ['x', 1.1], p_brasero: ['y', 1.15], p_soufflet: ['y', 1.25], p_tonneau: ['y', 1.0], p_charrette: ['y', 1.5], p_etal: ['y', 2.58], p_aieule: ['y', 0.925], p_memorial: ['y', 2.082], p_cairn: ['y', 1.041], p_lanterne: ['y', 2.268], p_ruban: ['y', 1.412], p_wagonnet: ['y', 0.94], p_mannequin: ['y', 1.85], p_gradin: ['y', 2.184], p_banniere: ['y', 3.416], p_gong: ['y', 2.531], p_ratelier: ['y', 1.673] };
+const FIT: Record<PropId, ['x' | 'y' | 'z', number]> = { p_enclume: ['y', 0.95], p_coffre: ['x', 1.1], p_brasero: ['y', 1.15], p_soufflet: ['y', 1.25], p_tonneau: ['y', 1.0], p_charrette: ['y', 1.5], p_etal: ['y', 2.58], p_aieule: ['y', 0.925], p_memorial: ['y', 2.082], p_cairn: ['y', 1.041], p_lanterne: ['y', 2.268], p_ruban: ['y', 1.412], p_wagonnet: ['y', 0.94], p_mannequin: ['y', 1.85], p_trappe: ['x', 1.7], p_cloche: ['y', 2.6], p_bourse: ['x', 0.26], p_gradin: ['y', 2.184], p_banniere: ['y', 3.416], p_gong: ['y', 2.531], p_ratelier: ['y', 1.673] };
 
 function fallback(id: PropId, kit: Kit): void {
   const ring = (r: number, y: number, t = 0.03) => { const g = new THREE.TorusGeometry(r, t, 6, 20); kit.add('fer', g, place(0, y, 0, 0, Math.PI / 2)); };
@@ -42,10 +42,16 @@ function fallback(id: PropId, kit: Kit): void {
       kit.box('bois', 2.5, 0.05, 1.1, 0, 0.87, 0).box('bois', 2.4, 0.5, 0.04, 0, 0.47, 0.55).box('toile', 2.6, 0.03, 1.4, 0, 2.3, 0, 0, 0, 0.4); for (const x of [-1.16, 1.16]) for (const z of [-0.5, 0.5]) kit.box('rondins', 0.08, 2.1, 0.08, x, 1.05, z); break;
     case 'p_aieule': kit.box('moellons', 0.6, 0.45, 0.45, 0, 0.23, 0).box('fer', 0.95, 0.4, 0.2, 0, 0.7, 0); break;
     case 'p_memorial': for (const x of [-0.66, 0.66]) kit.box('rondins', 0.11, 2.08, 0.11, x, 1.04, 0); kit.box('bois', 1.6, 0.12, 0.07, 0, 1.98, 0).box('bois', 1.4, 0.12, 0.07, 0, 1.52, 0); for (const x of [-0.4, 0, 0.4]) kit.box('fer', 0.2, 0.32, 0.1, x, 1.56, 0.08); break;
-    case 'p_cairn': kit.cyl('moellons', 0.12, 0.58, 1, 0, 0.5, 0, 9); break;
+    case 'p_cairn': kit.cyl('moellons', 0.58, 0.12, 1, 0, 0.5, 0, 9); break;
     case 'p_lanterne': kit.box('rondins', 0.1, 2.26, 0.1, 0, 1.13, 0).box('lampe', 0.13, 0.24, 0.13, 0, 1.8, 0.45); break;
     case 'p_ruban': kit.box('bois', 0.2, 1.4, 0.03, 0, 0.7, 0.1); break;
     case 'p_wagonnet': kit.box('bois', 0.75, 0.55, 1.2, 0, 0.65, 0); break;
+    case 'p_trappe': kit.box('fer', 1.7, 0.08, 1.7, 0, 0.05, 0); for (const x of [-0.5, 0, 0.5]) kit.box('fer', 0.1, 0.05, 1.6, x, 0.11, 0); break;
+    case 'p_cloche': {
+      kit.box('rondins', 0.16, 2.6, 0.16, -0.55, 1.3, 0).box('rondins', 1.3, 0.14, 0.14, 0, 2.5, 0);
+      const g = new THREE.LatheGeometry([[0, 0.72], [0.16, 0.7], [0.24, 0.5], [0.28, 0.2], [0.38, 0], [0.33, 0]].map(([x, y]) => new THREE.Vector2(x, y)), 18); g.computeVertexNormals(); kit.add('fer', g, place(0.15, 1.65, 0)); break;
+    }
+    case 'p_bourse': kit.add('cuir', new THREE.SphereGeometry(0.12, 12, 8), place(0, 0.09, 0)).add('cuir', cylGeo(0.05, 0.03, 0.07, 8), place(0, 0.2, 0)); break;
     case 'p_charrette':
       kit.box('bois', 1.3, 0.09, 2.3, 0, 0.78, 0); for (const x of [-0.64, 0.64]) kit.box('bois', 0.06, 0.45, 2.3, x, 1.03, 0);
       kit.box('bois', 1.3, 0.45, 0.06, 0, 1.03, -1.12);

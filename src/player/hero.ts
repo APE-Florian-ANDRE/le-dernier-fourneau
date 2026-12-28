@@ -192,9 +192,9 @@ export class Hero implements PlayerSystem {
     // Au village, un dialogue ou une boutique range l'arme ; en nuit, le geste reprend après la pause.
     if (!on) { this.release(); if (!this.combat) this.view.hush(); }
   }
-  setCombat(on: boolean): void {
+  setCombat(on: boolean, keepMoving = false): void {
     if (on === this.combat) return;
-    this.combat = on; this.input.clear();
+    this.combat = on; if (keepMoving) this.input.arm(); else this.input.clear();
     if (!on) { this.release(); this.swing.cancel(); this.anvil.clear(); this.haul.clear(); this.crash.clear(); this.arrows.clear(); this.endRally(); this.combo.reset(); this.dazed = 0; }
   }
   teleport(p: THREE.Vector3, yaw: number): void {
@@ -220,6 +220,11 @@ export class Hero implements PlayerSystem {
     this.refill(this.ctx.stats());
     this.sitting = false; this.seat = 0;
     this.placeEye();
+  }
+  /** Le feu de veille rend tout, sans toucher à la marche ni au regard. */
+  renew(): void {
+    this.alive = true; this.safe = false; this.endRally(); this.skill.cooldown = 0; this.riposte = this.mercy = this.dazed = 0; this.combo.reset();
+    this.refill(this.ctx.stats()); this.fill = true;
   }
   private refill(st: HeroStats): void { this.hp = st.maxHp; this.breath.reset(st.maxStamina); this.lungs.reset(); }
   /** Lâche tout sans rien déclencher. */

@@ -1,5 +1,6 @@
 /** HUD en jeu. Ne reçoit jamais la souris (pointer-events: none dans hud.css). */
 import { modsOf } from '../../core/mods';
+import { isNight } from '../../core/route';
 import type { Ctx, EliteId, LevelId, NpcId, Progress } from '../../core/types';
 import { featOf } from '../../game/feats';
 import { DRILL_GOAL } from '../../game/foebook';
@@ -29,7 +30,7 @@ export class Hud {
   private vitals: Vitals; private kit: Kit; private reticle: Reticle; private news: Announcer; private boss: BossBar; private arrows: WaveArrows;
   private combo: ComboGauge; private marks: FoeMarks; private quests: QuestTrack; private errands: Errands; private call: CallHint; private duel: DuelBar; private arena: FlagCell;
   /** Exercice en cours, et ce que valait la dernière réponse. */ private drill: FlagCell; private answer = '';
-  private night: FlagCell; private wave: TextCell; private foes: TextCell; private poll = 0;
+  private night: FlagCell; private road: FlagCell; /** À pied, au calme. */ private walking = false; private wave: TextCell; private foes: TextCell; private poll = 0;
   /** Index de la première vague de la nuit : le compte s'affiche juste que le directeur parte de 0 ou de 1. */
   private firstWave = -1;
   /** Veille sans fin : le compte des vagues reste affiché, chef compris. */
@@ -60,7 +61,7 @@ export class Hud {
       this.vitals.edge, this.marks.el, this.numbers.el, this.arrows.el, this.chevrons.el, this.reticle.el,
       this.vitals.el, this.combo.el, this.kit.el, this.vitals.fame, this.vitals.purse,
       h('div', { class: 'wave' }, w, f), this.call.el, this.quests.el, this.errands.el, this.boss.el, this.duel.el, this.news.el, this.guide.el, this.prompt);
-    this.night = new FlagCell(this.el, 'is-night'); this.arena = new FlagCell(this.el, 'is-duel'); this.drill = new FlagCell(this.el, 'is-drill');
+    this.night = new FlagCell(this.el, 'is-night'); this.road = new FlagCell(this.el, 'is-road'); this.arena = new FlagCell(this.el, 'is-duel'); this.drill = new FlagCell(this.el, 'is-drill');
     this.listen();
   }
 
@@ -112,7 +113,9 @@ export class Hud {
     b.on('quest:accepted', (e) => this.news.push(1, 'Quête acceptée', e.title, 2.4, true));
     b.on('quest:claimed', (e) => this.news.push(1, 'Quête accomplie', e.reward ? `${e.title}. ${e.reward}` : e.title, 3.4, true));
     b.on('unique:forged', (e) => this.news.push(3, e.name, 'Pièce unique forgée.', 3));
-    b.on('village:note', (e) => { this.news.clear(); this.news.push(1, e.title, e.line, e.time ?? 3.2); });
+    b.on('village:note', (e) => { if (!isNight(this.place)) this.news.clear(); this.news.push(1, e.title, e.line, e.time ?? 3.2); });
+    b.on('place:wait', (e) => { if (e.on) this.news.push(1, 'La herse est baissée', e.failed ? 'La herse ne répond pas. Reculez, puis revenez.' : 'La herse est prise par le gel. Encore un instant.', 4); });
+    b.on('road:loot', (e) => { if (e.gold || e.shards) this.news.push(1, e.shards ? 'Un jeton de descente' : 'Une bourse perdue', e.shards ? `+${e.shards} éclat${e.shards > 1 ? 's' : ''} de fonte` : `+${e.gold} or`, 3); });
     b.on('night:dawn', () => { this.arrows.clear(); this.book.clear(); this.wave.set('L’aube'); this.news.push(4, 'L’aube se lève', 'Les Sourds reculent.', 4); });
     b.on('player:hurt', (e) => { if (e.result === 'hit') this.vitals.hurt(e.amount / Math.max(1, this.ctx.stats().maxHp)); });
     b.on('player:death', () => { this.arrows.clear(); this.book.clear(); });
@@ -136,18 +139,25 @@ export class Hud {
   setPlace(id: LevelId | null): void {
     if (id === this.place) return;
     this.place = id;
-    this.night.set(id === 'forge'); this.arena.set(id === 'arene');
+    this.night.set(isNight(id) && !this.walking); this.arena.set(id === 'arene');
     if (id !== 'arene') this.duel.clear();
-    if (id !== 'forge') { this.drill.set(false); this.near = null; this.reset(); this.errands.refresh(); } else this.promptOn.set(false);
+    if (!isNight(id)) { this.drill.set(false); this.near = null; this.reset(); this.errands.refresh(); } else this.promptOn.set(false);
+  }
+
+  /** Entre deux nuits, à pied : la vie, le viseur, les attaques annoncées et les dégâts ; rien de ce qui se compte en vagues. */
+  setRoad(on: boolean): void {
+    if (on === this.walking) return;
+    this.walking = on; this.road.set(on); this.night.set(isNight(this.place) && !on); if (on) { this.drill.set(false); this.reset(); }
   }
 
   /** La touche G ferait venir le groupe suivant de la vague. */
   callNext(on: boolean): void { this.call.next(on); }
 
   update(dt: number): void {
-    const night = this.place === 'forge', duel = this.place === 'arene';
-    this.vitals.update(dt, night || duel);
+    const night = isNight(this.place) && !this.walking, duel = this.place === 'arene';
+    this.vitals.update(dt, night || duel || this.walking);
     this.news.update(dt);
+    if (this.walking) { this.pj.begin(); this.book.update(dt); this.reticle.update(dt); this.chevrons.update(); this.numbers.update(dt); return; }
     if (!night && !duel) { if (this.place === 'village') this.errands.update(); return; }
     this.pj.begin();
     this.book.update(dt);

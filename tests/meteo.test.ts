@@ -37,7 +37,7 @@ const shine = (c: THREE.Color): number => 0.2126 * c.r + 0.7152 * c.g + 0.0722 *
 function sky(a: SkyState, b: SkyState): { at: Atmosphere; ctx: Ctx; light(): number; fog(): number } {
   const { ctx } = fakeWorld(), v = (): { value: unknown } => ({ value: new THREE.Color() }), mat = { uniforms: { uSun: { value: new THREE.Vector3() }, uSunCol: v(), uSky: v(), uHaze: v() }, dispose: () => undefined };
   const at = new Atmosphere(ctx, a, b, QUALITY.low, { mesh: new THREE.Object3D(), mat } as unknown as Mountains), hemi = at.group.children.find((o) => o instanceof THREE.HemisphereLight) as THREE.HemisphereLight;
-  return { at, ctx, light: () => at.sun.intensity * shine(at.sun.color) + hemi.intensity * shine(hemi.color), fog: () => (ctx.scene.fog as THREE.FogExp2).density };
+  return { at, ctx, light: () => at.sun.intensity * shine(at.sun.color) + hemi.intensity * shine(hemi.color), fog: () => at.haze.density };
 }
 describe('lisibilité', () => {
   it('par tous les temps et à toute heure, un corps reçoit autant de lumière', () => {

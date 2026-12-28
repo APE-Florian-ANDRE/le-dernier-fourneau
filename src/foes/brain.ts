@@ -7,6 +7,8 @@ import type { FoeUnit } from './unit';
 
 const eye = new THREE.Vector3(), dir = new THREE.Vector3(), sep = new THREE.Vector3(), goal = new THREE.Vector3();
 const PERSONAL = 1.7;
+/** Mètres : arrivé si près du point qui l'attire, le Sourd revient au héros. */
+const LURED = 2.2;
 
 /** Écarte des voisins ; d'autant plus fort qu'ils sont proches. */
 function separate(u: FoeUnit): void {
@@ -31,8 +33,14 @@ function go(u: FoeUnit, x: number, z: number, speed: number, spread: number): vo
   u.wishSpeed = speed * Math.min(1, l);
 }
 
+/** Une règle du lieu l'attire ailleurs : écrit la direction de ce point. Ses attaques, elles, ne regardent que le héros. */
+function lured(u: FoeUnit): boolean {
+  const level = u.pack.ctx.level(), at = level.rule?.lure?.(u.kind, u.position); if (!at || distXZ(at, u.position) <= LURED) return false;
+  level.steer(u.position, at, dir); return true;
+}
 /** Direction vers le héros : droite si la voie est libre, sinon par la navigation. */
 function toHero(u: FoeUnit, dist: number): void {
+  if (lured(u)) return;
   const h = u.pack.ctx.player().position;
   if (u.seesHero && dist < 5) dir.set((h.x - u.position.x) / (dist || 1), 0, (h.z - u.position.z) / (dist || 1));
   else u.pack.ctx.level().steer(u.position, h, dir);
@@ -95,6 +103,7 @@ function engage(u: FoeUnit, dist: number): boolean {
 function circle(u: FoeUnit, dist: number, time: number): void {
   const s = u.spec, beast = u.kind === 'fouisseur';
   if (u.orbitFor <= 0) { u.orbitFor = u.rand(1.8, 4.5); if (u.pack.ctx.rng() < 0.45) u.orbit = -u.orbit; }
+  if (lured(u)) { u.faceHero = false; go(u, dir.x, dir.z, s.run, 0.9); return; }
   toHero(u, dist);
   if (!u.seesHero || dist > s.ring + 3) {
     // Les rôdeurs débordent par le côté dès que la voie est libre.
@@ -114,6 +123,7 @@ function circle(u: FoeUnit, dist: number, time: number): void {
 function shoot(u: FoeUnit, dist: number): void {
   const s = u.spec;
   if (u.orbitFor <= 0) { u.orbitFor = u.rand(1.5, 3.5); u.orbit = u.pack.ctx.rng() < 0.5 ? -1 : 1; }
+  if (lured(u)) { u.faceHero = false; go(u, dir.x, dir.z, s.run, 0.8); return; }
   toHero(u, dist);
   u.faceHero = u.seesHero;
   if (!u.seesHero || dist > 16) { u.faceHero = false; go(u, dir.x, dir.z, s.run, 0.8); }

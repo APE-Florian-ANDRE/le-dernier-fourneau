@@ -14,13 +14,16 @@ done
 if (( ! ${#ids} )); then
   ids=(w_epee w_bouclier fps_arms f_piocheur f_rodeur f_arbaletrier f_fouisseur f_bouclier f_lanterne f_enclume f_sonneur
        d_brenna d_oric d_sifa d_ilse
-       w_marteau w_arc w_fleche w_dague w_javelot w_lance w_grappin w_maillon n_maud n_anselin n_lise n_tobin
+       w_marteau w_arc w_fleche w_dague w_javelot w_lance w_grappin w_maillon n_maud n_anselin n_lise n_tobin n_hughes n_thecle
        p_enclume p_coffre p_brasero p_soufflet p_tonneau p_charrette p_mannequin p_scorie p_miche p_terrier
        p_gradin p_banniere p_gong p_ratelier p_etal p_aieule p_memorial p_cairn p_lanterne p_ruban p_wagonnet
+       p_bourse p_trappe p_cloche
        a_chien a_corbeau a_corbeau_vol
        e_plaque e_fers e_hotte e_fanion)
 fi
 for m in "${ids[@]}"; do
+  # Modèle annoncé mais pas encore écrit : le jeu en montre une forme de remplacement.
+  if [[ ! -f "models/$m.py" ]]; then echo "== $m : pas encore de source, passé"; continue; fi
   echo "== $m"
   frames=()
   case $m in
@@ -32,7 +35,8 @@ for m in "${ids[@]}"; do
     d_*) frames=(--frames "Walk:.25;Swing_Left:.32,.47;Guard_Up:0;Death:1") ;;
     fps_arms) frames=(--frames "Swing_Left:.3,.5;Block:.5;Bow_Draw:1" --fps --r w_epee --l w_bouclier) ;;
     p_soufflet) frames=(--frames "Souffle:.5") ;;
-    p_gong) frames=(--frames "Frappe:.1,.15") ;;
+    p_trappe) frames=(--frames "Rabat:0,.5,1") ;;
+    p_gong|p_cloche) frames=(--frames "Frappe:.1,.15") ;;
   esac
   ./run.sh "$m" "${fast[@]}" -- "${frames[@]}"
 done
