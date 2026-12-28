@@ -56,10 +56,10 @@ describe('plans des arènes', () => {
   it('la règle vide se range deux fois sans rien changer', () => { for (const id of NIGHT_PLACES) { const l = bare(plans[id]); expect(() => { l.rule!.stop(); l.rule!.start(); l.rule!.step(0.1, 0); l.rule!.stop(); l.rule!.stop(); }).not.toThrow(); } });
 });
 
-describe('arènes grises', () => {
+describe('arènes bâties', () => {
   it('le jeu les bâtit sur le plan du banc : départ, portes, hauteurs, feu, règle, noms ; tout se rend', async () => {
     for (const id of NEW) {
-      const { ctx } = fakeWorld(), l = await createLevel(id, ctx), b = bareLevel(ctx, plans[id]); expect(l.spawn).toEqual(b.spawn); expect(l.gates).toEqual(b.gates); expect(l.gateNames).toEqual(plans[id].gateNames); expect(l.rule).toBeTruthy(); expect(l.targets).toEqual([]);
+      const { ctx } = fakeWorld(), l = await createLevel(id, ctx), b = bareLevel(ctx, plans[id]); expect(l.spawn).toEqual(b.spawn); expect(l.gates).toEqual(b.gates); expect(l.gateNames).toEqual(plans[id].gateNames); expect(l.rule).toBeTruthy(); expect(l.targets!.map((t) => t.id)).toEqual(b.targets!.map((t) => t.id)); expect(l.targets!.every((t) => !t.enabled)).toBe(true);
       const o = l.spawn.position; for (let x = -30; x <= 30; x += 7.3) for (let z = -30; z <= 30; z += 7.3) expect(l.heightAt(o.x + x, o.z + z)).toBe(b.heightAt(o.x + x, o.z + z));
       const feu = l.interactables.find((i) => i.id === 'feu')!; expect(feu.hidden).toBe(true); expect(feu.position.distanceTo(at(plans[id], b, plans[id].fire.x, plans[id].fire.z).setY(plans[id].fire.y))).toBeLessThan(0.01);
       expect(() => { l.setWatch!(0.5); l.setDawn(1); l.setDawn(0); l.seal!('seuil', true); for (let i = 0; i < 90; i++) l.update(1 / 60, i / 60); l.dispose(); }).not.toThrow();

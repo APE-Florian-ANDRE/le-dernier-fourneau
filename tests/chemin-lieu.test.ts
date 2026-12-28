@@ -62,8 +62,9 @@ describe('portes du chemin', () => {
 describe('décor du chemin', () => {
   it('chaque porte a sa pièce, sous les plafonds, sans volume invalide ni chute sous le sol', async () => {
     const { level } = await road(5); let triangles = 0, meshes = 0; const names = new Set<string>();
-    level.group.traverse((o) => {
-      const m = o as THREE.Mesh; if (!m.isMesh || !m.visible) return; meshes++; names.add(m.name.split('|')[0]!); const g = m.geometry, many = (m as THREE.InstancedMesh).isInstancedMesh ? (m as THREE.InstancedMesh).count : 1;
+    // Passants absents et butin déjà pris sont là, mais cachés : seul ce qui se dessine compte.
+    level.group.traverseVisible((o) => {
+      const m = o as THREE.Mesh; if (!m.isMesh) return; meshes++; names.add(m.name.split('|')[0]!); const g = m.geometry, many = (m as THREE.InstancedMesh).isInstancedMesh ? (m as THREE.InstancedMesh).count : 1;
       triangles += ((g.index?.count ?? g.attributes.position!.count) / 3) * many; const { array } = g.attributes.position!; for (let i = 0; i < array.length; i++) if (!Number.isFinite(array[i]!)) throw new Error(`sommet invalide : ${m.name}`);
     });
     for (const i of BAYS.keys()) expect(names, `porte ${i}`).toContain(`porte${i}`); for (const n of ['portail', 'lavoir', 'voie', 'murets', 'talus_sud', 'talus_nord', 'eperons']) expect(names).toContain(n);

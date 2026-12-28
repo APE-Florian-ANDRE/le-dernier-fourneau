@@ -93,9 +93,11 @@ export function solids(): Solids {
   for (const [x, z, k] of TREES) s.circle(x, z, 0.3 * k + 0.12, 7);
   return s;
 }
+/** Passants, bourse et lumignons du lot des rencontres : aucun sapin au-dessus d'eux. */
+const SPOTS = [[-21, -11.6], [-15.8, -11.2], [11.9, 26.4], [-38, 24], [-16.6, 9.2], [20.4, -1.2]] as const;
 /** Sapins, à l'écart des sentiers, des bouches et de ceux que l'on rencontre. Serrés au milieu du chemin, clairsemés en haut. */
 export const TREES: readonly (readonly [number, number, number])[] = (() => {
-  const out: [number, number, number][] = [], busy: readonly (readonly [number, number, number])[] = [...LANTERNS.map(([x, z]) => [x, z, 1.8] as const), ...BOULDERS.map(([x, z, r]) => [x, z, r + 0.9] as const), ...KEEP.map(([x, z, r]) => [x, z, r + 0.8] as const), ...CAIRNS.map(([x, z]) => [x, z, 1.6] as const),
+  const out: [number, number, number][] = [], busy: readonly (readonly [number, number, number])[] = [...SPOTS.map(([x, z]) => [x, z, 3.5] as const), ...LANTERNS.map(([x, z]) => [x, z, 1.8] as const), ...BOULDERS.map(([x, z, r]) => [x, z, r + 0.9] as const), ...KEEP.map(([x, z, r]) => [x, z, r + 0.8] as const), ...CAIRNS.map(([x, z]) => [x, z, 1.6] as const),
     ...WAGONS.map(([x, z]) => [x, z, 2.4] as const), ...LOW.flatMap(([x, z, w]) => [[x - w / 4, z, w / 4 + 1.2] as const, [x + w / 4, z, w / 4 + 1.2] as const]), ...BARRELS.map(([x, z]) => [x, z, 1.4] as const), [CART.x, CART.z, 4], [WASH.x, WASH.z, 4.6], [-34.3, 28.7, 4], [5, -17.2, 7]];
   for (let i = 0; i < 1400 && out.length < 88; i++) {
     const x = (((i * 7919) % 10007) / 10007 - 0.5) * 85, z = -14 + ((i * 4211) % 9973) / 9973 * 44, wood = z > -1 && z < 13;

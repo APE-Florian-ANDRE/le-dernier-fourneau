@@ -151,7 +151,8 @@ export class Stage {
         this.fires.update(time, this.smoke, plan.open === 2 ? this.air.wind : 1, this.puff); this.props.update(dt);
         for (let i = 0; i < this.ticks.length; i++) this.ticks[i]!(dt, time);
       },
-      dispose: () => this.dispose(),
+      // Une règle encore en marche resterait abonnée au bus, et jouerait dans la nuit suivante.
+      dispose: () => { o.rule?.stop(); this.dispose(); },
     };
   }
   private dispose(): void {
