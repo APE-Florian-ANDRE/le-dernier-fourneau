@@ -1,7 +1,10 @@
-/** Ce qui vit sur la route : passants, butin, Sourds en travers du chemin. Emplacement du lot « rencontres » : personne encore. */
-import type { Ctx, LevelId, NightSpec, RoadSpot } from '../../core/types';
+/** Ce qui vit sur la route : passants, butin, Sourds en travers du chemin. Les passants renseignent, ils n'arment pas : rien ici ne change une nuit. */
+import { NIGHT_PLACES, ORIGIN } from '../../core/route';
+import type { Ctx, FoeKind, LevelId, NightSpec, RoadSpot } from '../../core/types';
 import type { Band } from '../band';
 import type { GameProgress } from '../progress';
+import { Guet } from './guet';
+import { HUGHES, LISE, THECLE, TOBIN, type Moment } from './lines';
 
 export interface RoadLife {
   /** On arrive sur le chemin, par la porte de `from`. */ enter(goal: NightSpec | null, from: LevelId): void;
@@ -15,4 +18,102 @@ export interface RoadHost {
   /** Les Sourds, dès que leurs modèles sont là ; ils partent avec l'arène voisine, donc jamais gardés d'un pas à l'autre. */ band(): Band | null;
   /** Un dialogue par-dessus la route. Le jeu continue derrière, sauf si un Sourd est éveillé. */ open(d: { speaker: string; text: string; choices?: string[]; onChoice?: (i: number) => void }): void;
 }
-export const createRoadLife = (_h: RoadHost): RoadLife => ({ awake: false, enter: () => undefined, step: () => undefined, use: () => undefined, leave: () => undefined });
+type At = readonly [x: number, z: number];
+/** Couchant, levant. */
+export type Side = 0 | 1;
+/** Où chacun se tient, en local du chemin. Thècle marche au bord du sentier haut, Tobin reste sous la lanterne du portail. */
+export const SPOTS = {
+  hughes: [2, 23.2], thecle: [-21, -11.6], lise: [19, -13], tobin: [11.9, 26.4],
+  foes: [[-34, 6], [34, 6]], purse: [[-38, 6], [40, 6]], alone: [-38, 24],
+  /** Le lumignon : au bord du sentier, là où l'on verrait les Sourds en levant la tête. */ mark: [[-16.6, 9.2], [20.4, -1.2]],
+} as const satisfies Record<string, At | readonly At[]>;
+/** Fond de chaque baie, à l'opposé de la bouche. */
+export const TOKENS: readonly At[] = [[-31.4, -30.2], [-13.4, -30.2], [4.6, -30.2], [22.6, -30.2], [40.6, -30.2]];
+/** Qui barre la route de la nuit 2, 3, 4 ; ensuite, et pour une nuit rejouée, la dernière troupe. */
+const TROOPS: readonly (readonly FoeKind[])[] = [['rodeur'], ['rodeur', 'rodeur'], ['piocheur', 'piocheur'], ['piocheur', 'rodeur', 'rodeur']];
+export const troop = (goal: NightSpec | null, won: number): readonly FoeKind[] => (won < 1 || !goal ? [] : goal.index === won + 1 ? TROOPS[Math.min(3, Math.max(0, goal.index - 2))]! : TROOPS[3]!);
+/** Or d'une bourse : 8 au premier trajet, 16 pour la veille. */
+export const purseOf = (goal: NightSpec | null, won: number): number => Math.min(16, 6 + 2 * (goal ? goal.index : Math.max(1, won)));
+/** Mètres : hors de vue, celui qui a dit qu'il rentrait n'est plus là. */
+const GONE = 24;
+
+type Who = 'hughes' | 'thecle' | 'lise' | 'tobin';
+const NAMES: Readonly<Record<Who, string>> = { hughes: 'Hughes', thecle: 'Thècle', lise: 'Lise', tobin: 'Tobin' };
+
+class Life implements RoadLife {
+  private readonly guet: Guet;
+  private now: Moment = { goal: 0, won: 0 }; private spec: NightSpec | null = null;
+  /** Le côté des Sourds pour ce tour, et ce tour-là. */ private side: Side = 0; private tour = ''; private turn = -1;
+  /** Ce que Hughes a promis de dégager, au prochain tour. */ private clear: Side | null = null;
+  /** Phrases déjà dites par chacun depuis qu'on est là. */ private readonly said: Record<Who, number> = { hughes: 0, thecle: 0, lise: 0, tobin: 0 };
+  /** Ceux qui rentrent dès qu'on ne les voit plus. */ private readonly leaving = new Map<Who, At>();
+  private planted = false;
+  constructor(private readonly host: RoadHost) { this.guet = new Guet(host.ctx, () => host.band()); }
+  get awake(): boolean { return this.guet.awake; }
+  private show(id: RoadSpot, at: At | null): void { this.host.ctx.level().road?.show(id, at); }
+
+  enter(goal: NightSpec | null, from: LevelId): void {
+    const { ctx, progress } = this.host, won = ctx.won?.() ?? 0, { turn } = progress.village, out = from === 'village';
+    this.spec = goal; this.now = { goal: goal?.index ?? 0, won }; this.planted = false; this.leaving.clear(); for (const k of Object.keys(this.said) as Who[]) this.said[k] = 0;
+    // Hughes tient parole au tour suivant ; sans lui, ils changent de côté à chaque retour au village.
+    if (this.clear !== null) { this.side = this.clear === 0 ? 1 : 0; this.clear = null; this.turn = turn; this.tour = ''; } else if (this.turn !== turn) { this.side = turn % 2 === 0 ? 0 : 1; this.turn = turn; }
+    // Repasser par ici dans le même tour ne relève pas ceux qui sont tombés.
+    const kinds = troop(goal, won), tour = `${turn}:${this.side}:${kinds.join()}`;
+    if (tour !== this.tour) { this.tour = tour; const [x, z] = SPOTS.foes[this.side]; this.guet.post(kinds, x, z); } else this.guet.back();
+
+    this.show('passant:hughes', SPOTS.hughes);
+    this.show('passant:thecle', this.now.goal >= 2 || (!goal && won >= 1) ? SPOTS.thecle : null);
+    // Lise monte à l'aube voir le feu d'une nuit tenue ; Tobin suit le héros jusqu'à la première lanterne. Le reste du temps, ils sont au village.
+    this.show('passant:lise', !out && !goal && won >= 1 ? SPOTS.lise : null); this.show('passant:tobin', out && goal && won >= 1 ? SPOTS.tobin : null);
+    this.show('butin:lumignon', null); this.show('butin:bourse', progress.looted('bourse') ? null : this.purse);
+    NIGHT_PLACES.forEach((id, i) => this.show(`butin:jeton:${id}`, progress.looted(`jeton:${id}`) ? null : TOKENS[i]!));
+  }
+  /** Derrière les Sourds s'il y en a, sinon à l'écart. */
+  private get purse(): At { return troop(this.spec, this.now.won).length ? SPOTS.purse[this.side] : SPOTS.alone; }
+  step(dt: number): void {
+    this.guet.step(dt); if (!this.leaving.size) return;
+    const p = this.host.ctx.player().position; for (const [who, [x, z]] of this.leaving) if (Math.hypot(p.x - ORIGIN.chemin[0] - x, p.z - ORIGIN.chemin[1] - z) > GONE) { this.leaving.delete(who); this.show(`passant:${who}`, null); }
+  }
+  leave(): void { this.guet.leave(); }
+
+  use(id: RoadSpot): void {
+    // On ne cause pas avec un Sourd dans le dos.
+    if (id.startsWith('butin:')) this.take(id); else if (!this.awake) this.talk(id.slice(8) as Who);
+  }
+  private take(id: RoadSpot): void {
+    const { progress } = this.host, loot = id.slice(6); if (loot === 'lumignon' || progress.looted(loot)) return;
+    if (loot === 'bourse') progress.takeLoot(loot, purseOf(this.spec, this.now.won)); else progress.takeLoot(loot, 0, 1);
+    this.show(id, null);
+  }
+  private say(who: Who, text: string): void { this.host.open({ speaker: NAMES[who], text }); }
+  /** La phrase suivante ; la dernière se répète. */
+  private next(who: Who, lines: readonly string[]): void { this.say(who, lines[Math.min(this.said[who]++, lines.length - 1)]!); }
+  private talk(who: Who): void {
+    const { now } = this;
+    switch (who) {
+      case 'hughes': {
+        if (!now.goal) { this.say(who, HUGHES.back(now)); return; }
+        const lines = HUGHES.first(now); if (this.said.hughes < lines.length) { this.next(who, lines); return; }
+        if (this.clear !== null) { this.say(who, HUGHES.after[this.clear]); return; }
+        this.host.open({ speaker: NAMES.hughes, text: HUGHES.ask, choices: [...HUGHES.sides], onChoice: (i) => { this.clear = i === 1 ? 1 : 0; this.say('hughes', HUGHES.reply); } }); return;
+      }
+      case 'thecle': {
+        if (!now.goal) { this.next(who, THECLE.back(now)); return; }
+        const lines = THECLE.first(now); if (this.said.thecle < lines.length) { this.next(who, lines); return; }
+        if (this.planted) { this.say(who, THECLE.after); return; }
+        this.host.open({ speaker: NAMES.thecle, text: THECLE.ask, choices: [...THECLE.where], onChoice: (i) => this.say('thecle', i === 1 ? this.glint() : this.warn()) }); return;
+      }
+      case 'lise': this.next(who, LISE.back(now)); if (this.said.lise > 1) this.leaving.set(who, SPOTS.lise); return;
+      case 'tobin': this.next(who, TOBIN.first(now)); if (this.said.tobin > 2) this.leaving.set(who, SPOTS.tobin);
+    }
+  }
+  private plant(at: At): void { this.planted = true; this.show('butin:lumignon', at); }
+  private warn(): string { if (!this.guet.some) return THECLE.nobody; this.plant(SPOTS.mark[this.side]); return THECLE.foes[this.side]; }
+  /** Ce qu'il reste à ramasser : la bourse d'abord, puis le jeton de la nuit qui vient, puis les autres. */
+  private glint(): string {
+    const { progress } = this.host; if (!progress.looted('bourse')) { const [x, z] = this.purse; this.plant([x + (this.side ? -0.9 : 0.9), z + 1.1]); return THECLE.purse[this.side]; }
+    const here = NIGHT_PLACES.findIndex((p) => p === this.spec?.place), left = (i: number): boolean => i >= 0 && !progress.looted(`jeton:${NIGHT_PLACES[i]}`), i = left(here) ? here : NIGHT_PLACES.findIndex((_, k) => left(k));
+    if (i < 0) return THECLE.nothing; const [x, z] = TOKENS[i]!; this.plant([x - 1, z + 0.5]); return THECLE.tokens[i]!;
+  }
+}
+export const createRoadLife = (h: RoadHost): RoadLife => new Life(h);
