@@ -12,6 +12,8 @@ import { BLADES, bladeOf, SHARDS } from '../src/game/road/armes';
 import { computeStats } from '../src/game/stats';
 import { Nav } from '../src/world/build/nav';
 import * as road from '../src/world/chemin/plan';
+import { WORN } from '../src/fx/body';
+import { GEAR } from '../src/game/economy';
 import { ARMS, SHAPES } from '../src/core/looks';
 import { SwingMachine } from '../src/player/swing';
 import { ViewModel } from '../src/player/viewmodel';
@@ -87,6 +89,11 @@ describe('la silhouette', () => {
       for (const arm of ARM_IDS) { const now = go(arm); expect(now[1]! / forged[1]!, `${hero} ${arm}`).toBeCloseTo(SHAPES[arm][1], 1); expect(now).not.toEqual(forged); expect(measure(other())).toEqual(left); }
       go().forEach((n, i) => expect(n).toBeCloseTo(forged[i]!, 6)); expect(ARMS[hero][0]).toBeTruthy();
     }
+  });
+  it('chaque pièce portée aux mains se voit sur les bras, et s’en va avec elle', () => {
+    expect(Object.keys(WORN).sort()).toEqual(GEAR.filter((g) => g.slot === 'mains').map((g) => g.id).sort());
+    const { p } = trip(), out = {} as HeroStats, i = { hero: 'brenna' as const, run: p.run, upgrades: {}, gearLevels: {}, blessed: false };
+    expect(computeStats(out, { ...i, equipped: { mains: 'gants_suie' } }).hands).toBe('gants_suie'); expect('hands' in computeStats(out, { ...i, equipped: {} })).toBe(false);
   });
   it('la nuit finie, les chiffres ne portent plus d’arme', () => {
     const { p } = trip(), out = {} as HeroStats, i = { hero: 'brenna' as const, run: p.run, upgrades: {}, equipped: {}, gearLevels: {}, blessed: false };

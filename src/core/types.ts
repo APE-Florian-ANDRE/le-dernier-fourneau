@@ -237,6 +237,7 @@ export interface HeroStats {
   runCost: number; flaming: boolean; skillCooldown: number;
   /** Gestes de maîtrise portés, de nuit et à l'exercice. Absent en arène : les duels restent à armes égales. */ arts?: readonly ArtId[];
   /** Arme trouvée en route, maniée cette nuit : elle change la silhouette de l'arme en main. */ arm?: ArmId;
+  /** Pièce d'équipement portée aux mains : elle se voit sur les bras. Absente en arène. */ hands?: string;
 }
 /** Armes trouvées en route : un avantage, un défaut, une nuit. */
 export type ArmId = 'arme_lourde' | 'arme_limee' | 'arme_longue' | 'arme_epaisse';

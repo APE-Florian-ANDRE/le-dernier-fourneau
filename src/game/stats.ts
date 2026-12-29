@@ -13,6 +13,7 @@ export interface StatsInput { hero: HeroId; run: RunState; upgrades: Record<stri
 export function computeStats(out: HeroStats, i: StatsInput): HeroStats {
   Object.assign(out, HERO_BASE[i.hero]);
   if (i.arts?.length) out.arts = i.arts; else delete out.arts; delete out.arm;
+  if (i.equipped.mains) out.hands = i.equipped.mains; else delete out.hands;
   const b = sumBonus(i.upgrades, i.equipped, i.gearLevels);
   const g = (id: Parameters<typeof giftLevel>[1]) => giftLevel(i.run, id);
   const s = i.surge, on = (id: Parameters<typeof setCount>[1]) => setCount(i.equipped, id) >= 3;

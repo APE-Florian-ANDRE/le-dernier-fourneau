@@ -9,12 +9,15 @@ import { M } from './recipes';
 
 /** Part de la manche couverte au plus ; secondes pour s'en couvrir, pour fondre à l'abri ; durée de la suie. */
 export const SLEEVE = { snow: 0.5, gather: 45, melt: 14, soot: 0.6, fade: 100 };
+/** Ce que chaque pièce portée aux mains change sur les bras : métal cuivré, gants noircis, fil enroulé au poignet. */
+export const WORN: Readonly<Record<string, readonly [copper: number, soot: number, thread: number]>> = { brassard_cuivre: [1, 0, 0], gants_suie: [0, 1, 0], fil_argent: [0, 0, 1] };
+const PLAIN = [0, 0, 0] as const;
 const VERT = /* glsl */`
 #include <begin_vertex>
 vBody = position;`;
 const HEAD = /* glsl */`
 #include <common>
-varying vec3 vBody; uniform float uSnow; uniform float uSoot;${NOISE}`;
+varying vec3 vBody; uniform float uSnow; uniform float uSoot; uniform vec3 uWorn;${NOISE}`;
 const COLOR = /* glsl */`
 #include <color_fragment>
 float bdN = fxN(vBody * 70.0) * 0.45 + fxN(vBody * 230.0 + 3.0) * 0.33 + fxN(vBody * 700.0 + 9.0) * 0.22;
@@ -29,11 +32,19 @@ const ROUGH = /* glsl */`
 roughnessFactor = mix(roughnessFactor, 0.9, max(bdW, bdS));`;
 const METAL = /* glsl */`
 #include <metalnessmap_fragment>
-metalnessFactor *= 1.0 - max(bdW, bdS * 0.7);`;
+metalnessFactor *= 1.0 - max(bdW, bdS * 0.7);
+// Bras tendu vers -Z au repos : le poignet est vers -0.38, les doigts au-delà.
+float bdL = dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11));
+float bdC = uWorn.x * smoothstep(0.35, 0.75, metalnessFactor);
+diffuseColor.rgb = mix(diffuseColor.rgb, vec3(1.4, 0.58, 0.29) * (bdL * 1.25 + 0.05), bdC);
+float bdG = uWorn.y * smoothstep(-0.36, -0.4, vBody.z) * (0.75 + 0.25 * bdN);
+diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.018, 0.016, 0.015) + bdL * 0.12, bdG); roughnessFactor = mix(roughnessFactor, 0.95, bdG);
+float bdT = uWorn.z * smoothstep(-0.402, -0.399, vBody.z) * smoothstep(-0.366, -0.369, vBody.z) * smoothstep(0.42, 0.2, abs(fract(vBody.z * 260.0 + vBody.x * 14.0) - 0.5)) * (1.0 - bdW);
+diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.66, 0.68, 0.72), bdT); metalnessFactor = mix(metalnessFactor, 0.95, bdT); roughnessFactor = mix(roughnessFactor, 0.28, bdT);`;
 const was = new THREE.Vector3(), vel = new THREE.Vector3();
 
 export class BodyFx {
-  private readonly u = { snow: { value: 0 }, soot: { value: 0 } };
+  private readonly u = { snow: { value: 0 }, soot: { value: 0 }, worn: { value: new THREE.Vector3() } };
   private arms: THREE.Object3D | null = null;
   private readonly worn = new Map<THREE.Material, THREE.Material>();
   private seek = 0; private known = false;
@@ -54,7 +65,7 @@ export class BodyFx {
     const c = src.clone(); this.worn.set(src, c);
     src.addEventListener('dispose', () => { this.worn.delete(src); c.dispose(); });
     c.onBeforeCompile = (s) => {
-      s.uniforms.uSnow = this.u.snow; s.uniforms.uSoot = this.u.soot;
+      s.uniforms.uSnow = this.u.snow; s.uniforms.uSoot = this.u.soot; s.uniforms.uWorn = this.u.worn;
       s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vBody;').replace('#include <begin_vertex>', VERT);
       s.fragmentShader = s.fragmentShader.replace('#include <common>', HEAD).replace('#include <color_fragment>', COLOR).replace('#include <roughnessmap_fragment>', ROUGH).replace('#include <metalnessmap_fragment>', METAL);
     };
@@ -83,6 +94,7 @@ export class BodyFx {
 
   update(dt: number): void {
     this.acquire(dt);
+    this.u.worn.value.fromArray(WORN[this.kit.ctx.stats().hands ?? ''] ?? PLAIN);
     if (dt <= 0) return;
     const { ctx, eye } = this.kit, level = ctx.level(), p = ctx.player().position;
     if (this.known) vel.subVectors(p, was).divideScalar(dt); if (!this.known || vel.lengthSq() > 400) vel.set(0, 0, 0);
