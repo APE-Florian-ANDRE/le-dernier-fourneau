@@ -19,6 +19,7 @@ import { letterDue, letterText, PACT_TRAIT, pactKept, pactLine } from './pacte';
 import { CONTE_GOAL, conteLine, CONTES, finOf } from './contes';
 import { burnt, CLEAN, cleanHands, keptNoire, NOIRE, noireCard, noireDue, noireLine, omen, settle } from './noires';
 import { engrave, graveLine, graveOf, tally } from './gravure';
+import { inHand, reforge, refonteLine, tried } from './refonte';
 import { flipPass, takePass } from './passes';
 import { Cibles, LOST, type Verdict } from './cibles';
 import { SAISONS, seasoned, type SaisonId } from './saisons';
@@ -91,7 +92,7 @@ export interface GameProgress extends Progress {
   /** Qui habite la maison de l'entrée ; qui en demande la clé, vide si elle est donnée ou s'il est trop tôt. */ readonly tenant: TenantId | null; /** La clé est sur la porte. */ readonly keyed: boolean; readonly askers: readonly TenantId[];
   /** La lettre laissée sous les pierres par l'hiver d'avant ; null : rien, ou déjà lue. */ readonly letter: string | null; promise(way: 0 | 1): boolean;
   /** Un hiver recommence, et l'on n'a pas dit lequel. */ readonly seasonDue: boolean; setSeason(id: SaisonId): boolean;
-  /** Tour de main : null, rien à montrer encore ; vrai s'il peut en changer à ce retour. */ readonly tourOpen: boolean | null; learnTour(on: TourWhen, what: TourWhat): boolean; /** Fait graver l'arme du héros. */ engrave(kind: FoeKind, how: GraveHow): boolean;
+  /** Tour de main : null, rien à montrer encore ; vrai s'il peut en changer à ce retour. */ readonly tourOpen: boolean | null; learnTour(on: TourWhen, what: TourWhat): boolean; /** Fait graver l'arme du héros. */ engrave(kind: FoeKind, how: GraveHow): boolean; /** Fait refaire l'arme du héros sur une forme essayée. */ recast(arm: ArmId): boolean;
   /** Sorte de Sourd dont le héros mené garde la blessure ouverte ; null : rien à fermer. */ readonly wounded: FoeKind | null;
   /** La caisse des avis a disparu, et l'affaire n'est pas close. */ readonly theft: boolean; /** Regarde un indice, ou ouvre seulement l'affaire. */ inspect(i?: number): string;
   /** Une seule accusation ; vrai si c'était bien cette personne. */ accuse(who: Suspect): boolean; /** Ce que l'on fait d'un aveu. */ settle(end: 'tu' | 'dit'): boolean; /** Remet la somme et clôt l'affaire. */ topUp(): boolean;
@@ -316,6 +317,7 @@ export class ProgressImpl implements GameProgress {
       if (won && !trial && !trip) p.nightsWon = Math.min(NIGHT_COUNT, Math.max(p.nightsWon, night));
       const opened = shut.filter((w) => this.unlocked(w));
       if (opened.length) { report.opened = opened; this.opened.push(...opened); }
+      if (won && !trial) tried(p, this.hero, this.boons);
       this.lost = died && !vigil && (this.boons.length > 0 || this.blessed) ? { boons: this.boons, blessed: this.blessed } : null;
       if (this.lost) report.prepared = true;
       this.counted = won || r.kills >= REAL_NIGHT_KILLS;
@@ -458,7 +460,7 @@ export class ProgressImpl implements GameProgress {
 
   private recompute(): void {
     const { upgrades, equipped, gearLevels } = this.profile;
-    const input: StatsInput = { hero: this.hero, run: this.run, upgrades, equipped, gearLevels, blessed: this.blessed, boons: this.boons, mods: this.rules, surge: this.surge, arts: wornArts(this.profile, this.hero), voie: wornVoie(this.profile, this.hero), trait: wornTrait(this.profile, this.hero), kept: rootOf(this.profile, this.hero), pli: this.borrowed ?? wornPli(this.profile, this.hero), scar: scarStat(this.profile, this.hero), tour: tourOf(this.profile, this.hero), noire: this.run.noire ?? keptNoire(this.profile, this.hero), skill: passOf(this.profile, this.hero), grave: graveOf(this.profile, this.hero) };
+    const input: StatsInput = { hero: this.hero, run: this.run, upgrades, equipped, gearLevels, blessed: this.blessed, boons: inHand(this.profile, this.hero, this.boons), mods: this.rules, surge: this.surge, arts: wornArts(this.profile, this.hero), voie: wornVoie(this.profile, this.hero), trait: wornTrait(this.profile, this.hero), kept: rootOf(this.profile, this.hero), pli: this.borrowed ?? wornPli(this.profile, this.hero), scar: scarStat(this.profile, this.hero), tour: tourOf(this.profile, this.hero), noire: this.run.noire ?? keptNoire(this.profile, this.hero), skill: passOf(this.profile, this.hero), grave: graveOf(this.profile, this.hero) };
     computeStats(this.cached, input);
     const p = arsenalPower(input);
     this.arsenal?.setPower(p.damage, p.area);
@@ -484,6 +486,7 @@ export class ProgressImpl implements GameProgress {
   setTwin(h: HeroId, tier: 0 | 1): boolean { if (this.inRun || !pickTwin(this.profile, h, tier)) return false; this.recompute(); this.save(); return true; }
   unfold(h: HeroId): boolean { if (this.inRun || !smooth(this.profile, h)) return false; this.recompute(); this.save(); return true; }
   get tourOpen(): boolean | null { return this.inRun || !tourReady(this.profile, this.hero) ? null : tourFree(this.profile, this.hero, this.village.turn); }
+  recast(arm: ArmId): boolean { if (this.inRun || !reforge(this.profile, this.hero, arm)) return false; this.recompute(); this.save(); return true; }
   engrave(kind: FoeKind, how: GraveHow): boolean { if (this.inRun || !engrave(this.profile, this.hero, kind, how)) return false; this.recompute(); this.save(); return true; }
   learnTour(on: TourWhen, what: TourWhat): boolean { if (this.inRun || !learnTour(this.profile, this.hero, on, what, this.village.turn)) return false; this.recompute(); this.save(); return true; }
   /** L'aventure a reçu son nom : on peut la refermer. */ get pageDue(): boolean { return !this.inRun && !this.trip && this.profile.nightsWon >= VEILLEE_FROM && this.legend() !== null; }
@@ -529,7 +532,7 @@ export class ProgressImpl implements GameProgress {
   saison(): { name: string; text: string } | null { const id = this.village.saison; return id && { name: SAISONS[id].name, text: finOf(id, this.village.tale.conte)?.now ?? SAISONS[id].text }; }
   past(): ReturnType<Progress['past']> { return this.village.winters.map((w) => ({ name: NAMES[w.name].name, told: NAMES[w.name].told, hero: w.hero, saison: w.saison ? SAISONS[w.saison].name : null, voices: voicesOf(w) })); }
   legend(): { name: string; told: string; voices: Voice[] } | null { const id = this.village.tale.noms?.[this.hero]; return id ? { name: NAMES[id].name, told: NAMES[id].told, voices: voicesOf(this.memory) } : null; }
-  tale(): TaleLine[] { const w = woundLine(this.profile, this.hero), l = taleLines(this.village.tale, this.village.road.turn, this.hero, this.village.lot); const g = glasLine(this.village.chosen.glas), t = tourLine(this.profile, this.hero), m = graveLine(this.profile, this.hero), n = pactLine(this.before, this.village.chosen, this.village.tale.pacte); const c = conteLine(this.village.saison, this.village.tale.conte); const e = noireLine(this.profile, this.hero); return [...(c ? [c] : []), ...(e ? [e] : []), ...(n ? [n] : []), ...(w ? [w] : []), ...(t ? [t] : []), ...(m ? [m] : []), ...l, ...(g ? [g] : [])]; }
+  tale(): TaleLine[] { const w = woundLine(this.profile, this.hero), l = taleLines(this.village.tale, this.village.road.turn, this.hero, this.village.lot); const g = glasLine(this.village.chosen.glas), t = tourLine(this.profile, this.hero), m = graveLine(this.profile, this.hero), r = refonteLine(this.profile, this.hero), n = pactLine(this.before, this.village.chosen, this.village.tale.pacte); const c = conteLine(this.village.saison, this.village.tale.conte); const e = noireLine(this.profile, this.hero); return [...(c ? [c] : []), ...(e ? [e] : []), ...(n ? [n] : []), ...(w ? [w] : []), ...(t ? [t] : []), ...(m ? [m] : []), ...(r ? [r] : []), ...l, ...(g ? [g] : [])]; }
   word(who: FolkId): string | null {
     const own = this.village.tale.propre?.[this.hero], d = OWN[this.hero]; if (own?.step !== 'dit' || own.said || d.who !== who) { const w = pileWord(this.village.tale.restes, who); if (w) this.save(); return w; }
     own.said = true; this.save(); return d.answers[own.did ?? 0].word;

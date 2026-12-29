@@ -427,6 +427,7 @@ export interface Profile { version: 1; gold: number; hero: HeroId; nightsWon: nu
   /** Braises noires prises, et la dernière. `kept` : gardée pour toujours, ou rendue au feu. À lire par `game/noires.ts`. */ noires: Partial<Record<HeroId, { n: number; last: NoireId; kept?: boolean }>>;
   /** Blessure laissée par une chute, puis la façon dont elle s'est fermée. À lire par `woundOf` et `scarOf`. */ scars: Partial<Record<HeroId, { kind: FoeKind; way?: 0 | 1 }>>;
   /** Palier dont on porte les deux gestes, contre le dernier. À lire par `twinOf`. */ twin: Partial<Record<HeroId, 0 | 1>>;
+  /** Armes de garde avec lesquelles chaque héros a tenu une nuit, et la forme que Maud a donnée à la sienne. */ refaites: Partial<Record<HeroId, { n: number; tried: ArmId[]; kept?: ArmId }>>;
   /** Sourds abattus par chaque héros, et le nom gravé sur son arme. */ graves: Partial<Record<HeroId, { n: Partial<Record<FoeKind, number>>; on?: Grave }>>;
   /** Compétence apprise d'un autre héros ; `on` : il s'en sert. À lire par `passOf` et `learntPass`. */ passes: Partial<Record<HeroId, { by: HeroId; on: boolean }>>;
   /** Geste appris d'un autre héros, pour toujours, à la place du premier palier. À lire par `lessonOf`. */ learned: Partial<Record<HeroId, ArtId>>;

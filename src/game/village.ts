@@ -15,6 +15,7 @@ import { ASK, SAISON_IDS, SAISONS } from './saisons';
 import { PAGE, winterName } from './hivers';
 import { EMBER, NOIRES } from './noires';
 import { GRAVE, HOW_IDS, HOWS, marksOf } from './gravure';
+import { formOf, formsOf, REFONTE } from './refonte';
 import { TOUR, tourOf, WHAT_IDS, WHATS, WHEN_IDS, WHENS } from './tour';
 import { inPocket } from './lettres';
 import { BACK, FLAMES, GIVEN, HAND, HOUSE, HOUSE_ASK, HOUSE_NAME, HOUSE_NEWS, HOUSE_ONCE, HOUSE_OPEN, HOUSE_WAIT, LEAVE, MARKS, NO_THANKS, PILES, RISEN_LAST, SHARE, TENANT, WALL } from './logis';
@@ -271,7 +272,7 @@ export class VillageTalk {
   }
   /** Boutique ou coffre : ouverts aussitôt, sauf s'il y a une quête à proposer ou à rendre. */
   /** On a de quoi montrer : une réplique de plus, chez tout le monde. `back` : retour au personnage. */
-  private oddments(npc: FolkId, back: () => void): Reply[] { return [...this.theft(npc, back), ...this.mail(npc, back), ...this.trinkets(npc, back), ...(npc === 'maud' ? this.graving(back) : [])]; }
+  private oddments(npc: FolkId, back: () => void): Reply[] { return [...this.theft(npc, back), ...this.mail(npc, back), ...this.trinkets(npc, back), ...(npc === 'maud' ? [...this.graving(back), ...this.recasting(back)] : [])]; }
   /** La gravure : le nom, puis ce qu'il fait. Une seule fois par arme. */
   private graving(back: () => void): Reply[] {
     const { progress } = this, { profile } = progress, marks = marksOf(profile, profile.hero); if (!marks.length) return [];
@@ -279,6 +280,12 @@ export class VillageTalk {
     const how = (kind: FoeKind, name: string): void => this.menu('maud', [name, GRAVE.how, ...HOW_IDS.map((id) => `${HOWS[id].name} : ${HOWS[id].text} ${HOWS[id].cost}`), GRAVE.once].join('\n'), [
       ...HOW_IDS.map((id): Reply => [HOWS[id].say, () => { if (!progress.engrave(kind, id)) return; this.ctx.bus.emit('hero:gesture', { what: 'reach' }); this.ctx.bus.emit('village:act', { what: 'ring' }); this.menu('maud', GRAVE.done, [[GRAVE.thanks]]); }]), [GRAVE.back, who]]);
     return [[GRAVE.ask, who]];
+  }
+  /** La refonte : une des formes essayées, une seule fois. */
+  private recasting(back: () => void): Reply[] {
+    const { progress } = this, { profile } = progress, forms = formsOf(profile, profile.hero); if (!forms.length) return [];
+    return [[REFONTE.ask, () => this.menu('maud', [...REFONTE.who, ...forms.map((a) => `${BOONS[a].name} : ${BOONS[a].text}`), REFONTE.once].join('\n'), [
+      ...forms.map((a): Reply => [BOONS[a].name, () => { if (!progress.recast(a)) return; this.ctx.bus.emit('hero:gesture', { what: 'reach' }); this.ctx.bus.emit('village:act', { what: 'ring' }); this.menu('maud', REFONTE.done, [[REFONTE.thanks]]); }]), [REFONTE.later, back]])]];
   }
   /** Une personne que l'on a accusée ne dit plus que cela. */
   private mute(who: Suspect): string | null { const { village: v } = this.progress; return hushed(v.tale.enquete, v.turn, who) ? PEOPLE[who].mute : null; }
@@ -396,7 +403,7 @@ export class VillageTalk {
   private tenant(): void {
     const { progress } = this, who = progress.tenant; if (!who) return; const { name, line, done } = TENANT[who], given = (ok: boolean): void => { if (ok) this.menuAs(name, GIVEN[who], [['Merci']]); };
     if (progress.looted('logis')) { this.menuAs(name, done, [['Merci']]); return; }
-    if (who === 'aubin') this.menuAs(name, [line, ...WALL.map((a) => (a === 'arme_longue' ? `Arme rallongée : ${BOONS[a].text}.` : `Arme épaisse : ${BOONS[a].text}.`)), ...(progress.village.boons.some(isArm) ? ['Elle remplacera celle que vous avez déjà trouvée.'] : [])].join('\n'), [...WALL.map((a): Reply => [BOONS[a].name, () => given(progress.takeArm('logis', a))]), [NO_THANKS]]);
+    if (who === 'aubin') this.menuAs(name, [line, ...WALL.map((a) => (a === 'arme_longue' ? `Arme rallongée : ${BOONS[a].text}.` : `Arme épaisse : ${BOONS[a].text}.`)), ...(progress.village.boons.some(isArm) ? ['Elle remplacera celle que vous avez déjà trouvée.'] : formOf(progress.profile, progress.profile.hero) ? [REFONTE.rack] : [])].join('\n'), [...WALL.map((a): Reply => [BOONS[a].name, () => given(progress.takeArm('logis', a))]), [NO_THANKS]]);
     else if (who === 'mathurin') this.menuAs(name, line, [...PILES.map(([m, say]): Reply => [say, () => given(progress.takeMatter('logis', { [m]: SHARE }))]), [NO_THANKS]]);
     else this.menuAs(name, line, [...MARKS.filter((m) => !progress.looted(m)).map((m): Reply => [FLAMES[m], () => given(progress.mark(m))]), [NO_THANKS]]);
   }

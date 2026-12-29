@@ -9,6 +9,7 @@ import { bonusText } from '../economy';
 import { lodesOf, packOf, SCRAP, spoilOf, type Lode } from '../matter';
 import type { GameProgress } from '../progress';
 import { ARM_LINES, BOONS, isArm } from '../errands';
+import { formOf, REFONTE } from '../refonte';
 import { bladeOf, SHARDS } from './armes';
 import { Guet } from './guet';
 import { pisteOf, type Piste } from './piste';
@@ -125,7 +126,7 @@ class Life implements RoadLife {
     const { host } = this, { progress } = host, found = bladeOf(progress.roadFate, this.now.won); if (this.awake || !found) return;
     const { name, text } = BOONS[found.arm], line = `Prochaine nuit : ${text}.`;
     host.open({
-      speaker: name, text: [ARM_LINES[found.arm], line, 'Elle ne tiendra pas plus d’une nuit.', ...(progress.village.boons.some(isArm) ? ['Elle remplacera celle que vous avez déjà trouvée.'] : [])].join('\n'),
+      speaker: name, text: [ARM_LINES[found.arm], line, 'Elle ne tiendra pas plus d’une nuit.', ...(progress.village.boons.some(isArm) ? ['Elle remplacera celle que vous avez déjà trouvée.'] : formOf(progress.profile, progress.profile.hero) ? [REFONTE.rack] : [])].join('\n'),
       choices: ['L’emporter', 'La briser pour la ferraille', 'La laisser'],
       onChoice: (i) => {
         if (i === 0 && progress.takeArm('arme', found.arm)) { this.took('butin:arme', true); host.ctx.bus.emit('village:note', { title: name, line, time: 4.5 }); }
