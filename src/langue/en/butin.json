@@ -103,5 +103,9 @@
  "dégâts +8 %, coups 7 % plus lents": "damage +8%, strikes 7% slower",
  "coups 10 % plus vifs, dégâts réduits de 9 %": "strikes 10% quicker, damage 9% lower",
  "fenêtre de parade allongée de 0,03 s, dégâts réduits de 5 %": "parry window 0.03 s longer, damage 5% lower",
- "Prochaine nuit : {0}.": "Next night: {0}."
+ "Prochaine nuit : {0}.": "Next night: {0}.",
+ "À pied, en abandonnant cette nuit": "On foot, giving up on this night",
+ "La nuit est perdue": "The night is lost",
+ "Ravivez le feu pour la retenter, ou redescendez au village par la grille.": "Stoke the fire to retry it, or walk back to the village through the gate.",
+ "La grille est levée. Redescendez au village quand vous voulez.": "The gate is up. Walk back to the village whenever you like."
 }

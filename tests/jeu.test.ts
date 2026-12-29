@@ -323,6 +323,29 @@ describe('mode photo en jeu', () => {
   });
 });
 
+describe('nuit perdue : on redescend à pied', () => {
+  const rise = async (): Promise<void> => { act().walkHome(); await vi.waitFor(() => expect(game.phase).toBe('route')); run(0.2); };
+  const fire = () => game.ctx.level().interactables.find((i) => i.id === 'feu')!;
+  /** Le décor factice n'a ni grille ni feu : on les lui donne. */
+  const furnish = (): void => { const l = game.ctx.level(); Object.assign(l, { doors: [{ id: 'seuil', at: l.spawn.position.clone() }] }); if (!fire()) l.interactables.push({ id: 'feu', label: 'Feu', position: l.spawn.position.clone(), radius: 2 }); };
+  it('tombé, on se relève au même endroit, sans Sourds, et le feu peut se rallumer', async () => {
+    game.progress.profile.nightsWon = 1; await game.startNight(1); furnish(); run(9); const p = game.ctx.player(); p.position.x += 3; run(0.1); hurt(999); run(4);
+    expect(h.data).toMatchObject({ won: false, onFoot: { next: false } }); const { x, z } = p.position, { disposed } = h, n = disposed.length;
+    await rise(); expect([p.alive, h.screen]).toEqual([true, 'play']); expect(p.hp).toBe(game.progress.stats().maxHp); expect(Math.hypot(p.position.x - x, p.position.z - z)).toBeLessThan(0.05);
+    expect(disposed).toHaveLength(n); expect(game.ctx.foes().aliveCount()).toBe(0); expect(game.progress.inRun).toBe(false); expect(game.progress.profile.nightsWon).toBe(1); expect(game.trek.goal).toBeNull();
+    expect(fire().hidden).toBeFalsy(); game.ctx.bus.emit('interact:use', { id: 'feu' }); expect(game.phase).toBe('night'); expect(game.progress.inRun).toBe(true);
+  });
+  it('abandonnée depuis la pause, elle est perdue une seule fois, même en insistant', async () => {
+    game.progress.profile.nightsWon = 1; await game.startNight(1); furnish(); run(9); const end = vi.spyOn(game.progress, 'endRun'); act().walkHome(); expect(game.busy).toBe(false);
+    act().pause(); act().walkHome(); act().walkHome(); act().toVillage(); await vi.waitFor(() => expect(game.phase).toBe('route'));
+    expect(end).toHaveBeenCalledOnce(); expect(end.mock.calls[0]![0]).toBe(false); run(1); expect(h.screen).toBe('play');
+  });
+  it('déjà tenue, la nuit passe par son bilan et le jour reste levé', async () => {
+    await game.startNight(1); furnish(); for (let i = 0; i < 400 && h.screen !== 'report'; i++) { if (h.screen === 'cards') act().pick((h.data as { cards: Parameters<Game['pick']>[0][] }).cards[0]!); run(0.5); killAll(); }
+    await rise(); expect(game.trek.dawned).toBe(true); expect(fire().hidden).toBe(true);
+  });
+});
+
 describe('panneaux en route', () => {
   it('ouvert depuis la pause, le journal y ramène ; ouvert en marchant, il rend la main', async () => {
     act().chooseHero('brenna'); await vi.waitFor(() => expect(game.phase).toBe('village')); game.slip('route', { from: null }); expect(game.phase).toBe('route'); run(0.1);

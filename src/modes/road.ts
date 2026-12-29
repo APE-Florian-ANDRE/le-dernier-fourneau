@@ -29,14 +29,15 @@ export class RoadMode implements GameMode<RoadOrder> {
   /** On n'y vient qu'en marchant : le lieu est déjà là. */
   placeOf(): LevelId { return this.host.ctx.level().id; }
 
-  enter({ from }: RoadOrder): void {
+  enter({ from, lost }: RoadOrder): void {
     const { host } = this, p = host.ctx.player();
     // Au bout d'une nuit tenue, plus rien ne menace : l'arme se range, la vie revient.
-    if (from === null) { host.trek.dawned = true; p.renew(); }
+    if (from === null) { host.trek.dawned = !lost; if (lost) { p.teleport(p.position.clone(), p.yaw); host.ctx.level().setWatch?.(0); } p.renew(); }
     p.setCombat(false, true); host.phase = 'route'; this.armed = false; this.fallen = -1;
     // L'affichage d'abord : en changeant de lieu il s'efface, et ce que la route annonce en entrant doit rester à l'écran.
     host.ui.road?.(true); this.out = host.ctx.level().id === 'chemin'; if (this.out && from) this.life.enter(host.trek.goal, from);
     if (host.ui.screen !== 'play') host.ui.show('play');
+    if (lost) host.ctx.bus.emit('village:note', { title: 'La nuit est perdue', line: host.trek.last?.daily ? 'La grille est levée. Redescendez au village quand vous voulez.' : 'Ravivez le feu pour la retenter, ou redescendez au village par la grille.', time: 6 });
   }
   leave(): void {
     if (this.out) { this.life.leave(); this.host.band?.tidy(); this.out = false; }

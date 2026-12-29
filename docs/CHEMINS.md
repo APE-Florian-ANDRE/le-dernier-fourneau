@@ -36,9 +36,10 @@ Au premier départ, avant toute nuit vécue, une ligne du village dit où est le
 - Tous les lieux partagent un repère (`ORIGIN`). Deux au plus en mémoire, **un seul** affiché et simulé.
 - Une galerie en Z, bâtie à l'identique des deux côtés, cache l'échange : ni héros, ni caméra, ni particule ne bouge.
 - Voisin pas prêt : herse baissée dans la galerie, et une ligne le dit au bout de 3 s. Jamais d'écran.
+- **Nuit perdue ou abandonnée** : sous un voile court, les Sourds s'en vont et l'on se relève au même endroit. La grille est levée ; on ravive le feu pour la retenter, ou l'on redescend à pied.
 - **Le feu de veille lance la nuit** : la grille `seuil` tombe au même instant. À l'aube elle se relève.
 - La lumière change dans la galerie. L'arène quittée se remet en ordre hors de vue (`rule.stop()`).
-- Restent derrière un fondu, parce que ce sont des secours : retenter après une défaite, « Rentrer à Val-Tison » dans la pause, la veille et l'exercice ; et la porte de la Fosse, en bas de son escalier : un voile d'un quart de seconde, car l'arène est déjà prête, et le village reste en réserve pendant le duel. Une chute en route se relève sur place, sous un voile court.
+- Restent derrière un fondu, parce que ce sont des secours : retenter depuis le bilan, « Rentrer à Val-Tison » dans la pause d'une marche, la veille et l'exercice ; et la porte de la Fosse, en bas de son escalier : un voile d'un quart de seconde, car l'arène est déjà prête, et le village reste en réserve pendant le duel. Une chute en route se relève sur place, sous un voile court.
 
 ## Écrire une arène
 

@@ -40,7 +40,7 @@ export function reportScreen(env: ScreenEnv, data: unknown): ScreenView {
   const again = h('button', { class: 'ink strong', type: 'button', onclick: () => env.actions.startNight(r.daily ? DAILY : r.night) }, vigil ? 'Veiller encore' : r.daily ? 'Retenter le défi' : 'Retenter cette nuit');
   const home = h('button', { class: `ink${r.won && !r.onFoot ? ' strong' : ''}`, type: 'button', onclick: () => env.actions.toVillage() }, 'Rentrer à Val-Tison');
   // Nuit tenue : le jour ouvre la grille, et l'on repart à pied.
-  const walk = r.won && r.onFoot ? h('button', { class: 'ink strong', type: 'button', onclick: () => env.actions.walkHome() }, 'Redescendre au village') : null;
+  const walk = r.onFoot ? h('button', { class: `ink${r.won ? ' strong' : ''}`, type: 'button', onclick: () => env.actions.walkHome() }, 'Redescendre au village') : null;
   const onward = r.won && r.onFoot?.next ? h('button', { class: 'ink strong', type: 'button', onclick: () => env.actions.continueRoad() }, 'Continuer vers le lieu suivant') : null;
   // Enchaîner sans détour par le village : serments, équipement et toutes les nuits ouvertes sont au registre.
   const book = r.won || vigil ? h('button', { class: 'ink', type: 'button', 'data-open': 'nights', onclick: () => env.openNights() }, 'Ouvrir le registre') : null;
@@ -72,7 +72,7 @@ export function reportScreen(env: ScreenEnv, data: unknown): ScreenView {
       r.hint ? h('p', { class: 'hint' }, r.hint) : null,
       h('div', { class: 'stamp', 'aria-hidden': 'true' }, vigil ? 'Veillée' : r.won ? 'Tenue' : 'Perdue'),
       news.length ? h('div', { class: 're-open' }, icon('heat'), h('div', null, ...news.map(([what, why]) => h('p', null, h('strong', null, what), why)))) : null,
-      h('footer', { class: 'page-f' }, ...(r.won ? [onward, walk, home, book] : [again, train, book, home])),
+      h('footer', { class: 'page-f' }, ...(r.won ? [onward, walk, home, book] : [again, train, book, walk ?? home])),
       h('button', { class: 're-say', type: 'button', 'data-open': 'avis', onclick: () => env.openFeedback() }, 'Un mot sur cette nuit ? Donner votre avis'),
       r.prepared && !r.won ? h('p', { class: 're-kept' }, 'Vos préparatifs tiennent encore si vous repartez aussitôt.') : null));
   return { el, focus: r.won ? onward ?? walk ?? home : again };

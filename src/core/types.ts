@@ -380,7 +380,7 @@ export type Screen = 'title' | 'hero' | 'nights' | 'play' | 'pause' | 'cards' | 
 /** Tout ce que l'interface peut demander au jeu. */
 export interface GameActions {
   newGame(): void; chooseHero(h: HeroId): void; startNight(n: number): void; toVillage(): void; toTitle(): void;
-  /** Nuit tenue, à pied : le but devient la suivante. */ continueRoad(): void; /** Nuit tenue, à pied : le but devient le village. */ walkHome(): void;
+  /** Nuit tenue, à pied : le but devient la suivante. */ continueRoad(): void; /** À pied, le but devient le village : nuit tenue, perdue, ou abandonnée depuis la pause. */ walkHome(): void;
   /** Depuis la pause, sur la route : retour direct à Val-Tison, avec un fondu. */ rescue(): void;
   /** Exercice contre un Sourd déjà vu ; `night` : la nuit à proposer en sortant. */ practice(kind: FoeKind, night?: number): void;
   /** Mode photo, depuis la pause : la caméra quitte le héros, `stop` la rend et ramène à la pause. */

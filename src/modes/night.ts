@@ -34,6 +34,7 @@ export class NightMode implements GameMode<NightOrder> {
     this.director = createDirector(host.ctx);
   }
   get foes(): Foes { return this.band.foes; }
+  /** Le bilan affiché est celui d'une nuit gagnée. */ get tenue(): boolean { return this.won; }
   placeOf(o: NightOrder): LevelId { return o.spec.place; }
 
   /** À pied, on vient d'allumer le feu : le héros reste où il est, tourné où il veut. */
@@ -175,7 +176,8 @@ export class NightMode implements GameMode<NightOrder> {
     host.phase = 'report';
     host.lock.release(); host.setControl(false); this.band.pickups?.clear();
     const next = won && !this.vigil && !this.night.daily ? host.trek.after(this.night) : null;
-    host.ui.show('report', won && host.ctx.level().doors ? { ...report, onFoot: { next: next !== null } } : report);
+    // Perdue, on se relève où l'on est tombé et l'on redescend. La veille garde son retour direct.
+    host.ui.show('report', !this.vigil && host.ctx.level().doors ? { ...report, onFoot: { next: next !== null } } : report);
   }
 
   /* ---------- cartes ---------- */
