@@ -176,8 +176,8 @@ export class NightMode implements GameMode<NightOrder> {
     host.phase = 'report';
     host.lock.release(); host.setControl(false); this.band.pickups?.clear();
     const next = won && !this.vigil && !this.night.daily ? host.trek.after(this.night) : null;
-    // Perdue, on se relève où l'on est tombé et l'on redescend. La veille garde son retour direct.
-    host.ui.show('report', !this.vigil && host.ctx.level().doors ? { ...report, onFoot: { next: next !== null } } : report);
+    // Perdue, ou veille achevée : on se relève où l'on est et l'on redescend.
+    host.ui.show('report', host.ctx.level().doors ? { ...report, onFoot: { next: next !== null } } : report);
   }
 
   /* ---------- cartes ---------- */

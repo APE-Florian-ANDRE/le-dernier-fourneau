@@ -37,7 +37,8 @@ export class RoadMode implements GameMode<RoadOrder> {
     // L'affichage d'abord : en changeant de lieu il s'efface, et ce que la route annonce en entrant doit rester à l'écran.
     host.ui.road?.(true); this.out = host.ctx.level().id === 'chemin'; if (this.out && from) this.life.enter(host.trek.goal, from);
     if (host.ui.screen !== 'play') host.ui.show('play');
-    if (lost) host.ctx.bus.emit('village:note', { title: 'La nuit est perdue', line: host.trek.last?.daily ? 'La grille est levée. Redescendez au village quand vous voulez.' : 'Ravivez le feu pour la retenter, ou redescendez au village par la grille.', time: 6 });
+    if (!lost) return; const { last } = host.trek, vigil = !!last?.next;
+    host.ctx.bus.emit('village:note', { title: vigil ? 'La veille est finie' : 'La nuit est perdue', line: vigil || last?.daily ? 'La grille est levée. Redescendez au village quand vous voulez.' : 'Ravivez le feu pour la retenter, ou redescendez au village par la grille.', time: 6 });
   }
   leave(): void {
     if (this.out) { this.life.leave(); this.host.band?.tidy(); this.out = false; }

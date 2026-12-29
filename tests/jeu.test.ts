@@ -335,6 +335,11 @@ describe('nuit perdue : on redescend à pied', () => {
     expect(disposed).toHaveLength(n); expect(game.ctx.foes().aliveCount()).toBe(0); expect(game.progress.inRun).toBe(false); expect(game.progress.profile.nightsWon).toBe(1); expect(game.trek.goal).toBeNull();
     expect(fire().hidden).toBeFalsy(); game.ctx.bus.emit('interact:use', { id: 'feu' }); expect(game.phase).toBe('night'); expect(game.progress.inRun).toBe(true);
   });
+  it('veille achevée : on la quitte à pied, et aucun mot ne parle de nuit perdue', async () => {
+    game.progress.profile.nightsWon = 5; await game.startNight(6); furnish(); run(9); const said: string[] = [], off = game.ctx.bus.on('village:note', (e) => { said.push(e.title); });
+    await game.toVillage(); expect(h.screen).toBe('report'); expect(h.data).toMatchObject({ won: false, onFoot: { next: false } }); const { x, z } = game.ctx.player().position;
+    await rise(); expect([game.phase, h.screen]).toEqual(['route', 'play']); expect(Math.hypot(game.ctx.player().position.x - x, game.ctx.player().position.z - z)).toBeLessThan(0.05); expect(said).toEqual(['La veille est finie']); off();
+  });
   it('retentée depuis le bilan, elle reprend sur place ; devant une porte, elle repart du feu', async () => {
     game.progress.profile.nightsWon = 1; await game.startNight(1); furnish(); run(9); const p = game.ctx.player(), l = game.ctx.level(), gate = Object.values(l.gates)[0]![0]!;
     const fall = (): void => { hurt(999); run(4); expect(h.screen).toBe('report'); }, retry = async (): Promise<void> => { act().startNight(1); act().startNight(1); await vi.waitFor(() => expect(game.phase).toBe('night')); };
