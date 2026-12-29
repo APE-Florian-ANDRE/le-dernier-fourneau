@@ -4,6 +4,7 @@ import { clock, h, num } from '../dom';
 import type { NightNotes } from '../../core/types';
 import { KINDS } from '../hud/texts';
 import { canDrill, pageOf } from '../../game/foebook';
+import { PLIS } from '../../game/pli';
 import { rememberNight } from '../feedback';
 import { icon } from '../icons';
 import { DAILY, nightName } from '../names';
@@ -48,8 +49,9 @@ export function reportScreen(env: ScreenEnv, data: unknown): ScreenView {
   // Perdre dit quoi travailler : l'exercice s'ouvre sur celui qui a fait tomber le héros.
   const foe = !r.won && r.killer && canDrill(env.progress.profile, r.killer) ? r.killer : null;
   const train = foe && h('button', { class: 'ink', type: 'button', onclick: () => env.actions.practice(foe, r.daily ? DAILY : r.night) }, `S’exercer : ${pageOf(foe).name}`);
-  const news = (r.opened ?? []).flatMap((o) => (OPENED[o] ? [OPENED[o]] : []));
+  const news: [string, ...(string | undefined)[]][] = (r.opened ?? []).flatMap((o) => (OPENED[o] ? [OPENED[o]] : []));
   if (r.signe) news.unshift([`« ${r.signe} » : la nuit est faite.`, ' Retournez voir, sur le chemin.']);
+  if (r.pli) { const f = PLIS[r.pli]; news.unshift([`Pli : ${f.name}.`, ` ${f.from}`, ` ${f.text}`, ` ${f.cost}`, ' On s’en défait dans la maîtrise.']); }
   if (r.voie) news.unshift([`Voie ouverte : ${r.voie}.`, ' Vous la suivez déjà. Tout se change dans la maîtrise.']);
   const last = r.won && r.night === 5;
   const lines = [
@@ -75,7 +77,7 @@ export function reportScreen(env: ScreenEnv, data: unknown): ScreenView {
       r.quests?.length ? h('div', { class: 're-quests' }, h('h2', null, 'Quêtes'), h('ul', null, ...r.quests.map((q) => h('li', { class: q.ready ? 're-ready' : '' }, q.ready ? icon('check') : null, h('span', null, q.title), h('b', null, q.ready ? 'à rendre' : `${num(q.count)} sur ${num(q.goal)}`))))) : null,
       r.hint ? h('p', { class: 'hint' }, r.hint) : null,
       h('div', { class: 'stamp', 'aria-hidden': 'true' }, vigil ? 'Veillée' : r.won ? 'Tenue' : 'Perdue'),
-      news.length ? h('div', { class: 're-open' }, icon('heat'), h('div', null, ...news.map(([what, why]) => h('p', null, h('strong', null, what), why)))) : null,
+      news.length ? h('div', { class: 're-open' }, icon('heat'), h('div', null, ...news.map(([what, ...why]) => h('p', null, h('strong', null, what), ...why)))) : null,
       h('footer', { class: 'page-f' }, ...(r.won ? [onward, walk, home, book] : [r.trip ? null : again, train, book, walk ?? home])),
       h('button', { class: 're-say', type: 'button', 'data-open': 'avis', onclick: () => env.openFeedback() }, 'Un mot sur cette nuit ? Donner votre avis'),
       r.prepared && !r.won ? h('p', { class: 're-kept' }, 'Vos préparatifs tiennent encore si vous repartez aussitôt.') : null));

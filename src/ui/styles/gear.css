@@ -230,6 +230,9 @@
 .lf .ar-tier h2 { display: flex; align-items: baseline; justify-content: space-between; gap: .6rem; margin-bottom: .3rem; }
 .lf .ar-tier h2:has(.ar-twin) { gap: .3rem; font-size: 1.28rem; white-space: nowrap; }
 .lf .ar-tier h2:has(.ar-twin) .jr-state:empty { display: none; }
+.lf .ar-fold { display: flex; flex-wrap: wrap; align-items: baseline; gap: .1rem .7rem; font-style: normal; }
+.lf .ar-fold[hidden] { display: none; }
+.lf .ar-fold .ink { padding: .05rem .5rem; font-size: .92rem; }
 .lf .ar-twin { padding: .1rem .5rem; font-size: .92rem; font-weight: 400; white-space: nowrap; }
 .lf .ar-twin[aria-pressed="true"] { color: var(--oxide); text-decoration: underline; text-underline-offset: .25em; }
 .lf .page-h:has(+ .ar-tiers) { margin-bottom: .4rem; }

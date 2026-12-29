@@ -2,7 +2,8 @@
 import * as THREE from 'three';
 import { isChief } from '../core/chief';
 import type { DuelAnim } from '../core/duel';
-import type { ArtId, Ctx, Dir, Foe, HeroEmote, HeroId, HeroStats, HitResult, IncomingHit, Look, OutgoingHit, PlayerSystem, TrempeId, VoieId } from '../core/types';
+import { faceKill } from '../core/visage';
+import type { ArtId, Ctx, Dir, Foe, HeroEmote, HeroId, HeroStats, HitResult, IncomingHit, Look, OutgoingHit, PlayerSystem, PliId, TrempeId, VoieId } from '../core/types';
 import { HUSH } from '../core/hush';
 import { clamp } from '../core/math';
 import { modsOf } from '../core/mods';
@@ -23,7 +24,7 @@ import { Lungs } from './lungs';
 import { Stamina } from './stamina';
 import { chill, Striker } from './strike';
 import { SwingMachine, type SwingKind } from './swing';
-import { AIM, ART, TREMPE, VOIE, BOW, BUFFER, CHASE, COMBO, EXECUTE, GUARD, HAUL, HARD_TARGET, HITSTOP_MAX, LUNGE, MOVE, PERFECT, SHOVE, SKILL, STAMINA, STEADY, WEAPONS, type WeaponTuning } from './tuning';
+import { AIM, ART, PLI, TREMPE, VOIE, BOW, BUFFER, CHASE, COMBO, EXECUTE, GUARD, HAUL, HARD_TARGET, HITSTOP_MAX, LUNGE, MOVE, PERFECT, SHOVE, SKILL, STAMINA, STEADY, WEAPONS, type WeaponTuning } from './tuning';
 import { ViewModel, type ViewState } from './viewmodel';
 
 /** Distance au banc, en mètres, après laquelle le héros est tout à fait debout. */
@@ -148,7 +149,7 @@ export class Hero implements PlayerSystem {
     this.crash = new AnvilStrike(ctx, () => this.shake(0.3), (_first, foe, finished, at) => { if (finished) this.execute(foe, at); });
     this.shove = new Shove(ctx, (hits) => this.shoved(hits));
     this.off.push(ctx.bus.on('shake', (e) => this.rig.shake(e.power)), ctx.bus.on('hero:gesture', (e) => this.view.act(e.what)), ctx.bus.on('hero:sit', (e) => { this.sitting = true; this.sink = e.slow ? 0 : 1; this.seat = this.sink; this.seatAt.copy(this.position); this.placeEye(); }),
-      ctx.bus.on('wave:end', () => this.combo.rest()), ctx.bus.on('wave:start', () => this.combo.arrive()), ctx.bus.on('boss:start', () => this.combo.arrive()),
+      ctx.bus.on('foe:hit', (e) => { if (faceKill(e)) this.fold('visage'); }), ctx.bus.on('wave:end', () => this.combo.rest()), ctx.bus.on('wave:start', () => this.combo.arrive()), ctx.bus.on('boss:start', () => this.combo.arrive()),
       ctx.bus.on('night:dawn', () => { this.safe = true; if (this.alive) this.emote('victory'); }),
       ctx.bus.on('hero:emote', (e) => this.view.emote(e.what)), ctx.bus.on('night:start', () => this.emote('unsheathe')),
       ctx.bus.on('duel:round', (e) => { this.emote('unsheathe'); this.greet = e.round <= 1 ? 1.2 : 0; }),
@@ -270,6 +271,8 @@ export class Hero implements PlayerSystem {
   }
   private has(id: ArtId): boolean { return this.ctx.stats().arts?.includes(id) === true; }
   private walks(id: VoieId): boolean { return this.ctx.stats().voie === id; }
+  /** Le geste dont le corps a pris le pli rend du souffle. */
+  private fold(id: PliId): void { if (this.ctx.stats().pli === id) this.breath.refund(PLI[id]); }
   private tempered(id: TrempeId): boolean { return this.ctx.stats().trempe === id; }
   private art(id: ArtId | VoieId | TrempeId, radius: number, at: THREE.Vector3 = this.position): void { this.ctx.bus.emit('player:art', { id, at: at.clone(), radius }); }
   private endRally(): void { this.skill.active = 0; this.breath.free = false; }
@@ -470,6 +473,7 @@ export class Hero implements PlayerSystem {
     this.riposte = GUARD.riposteWindow; this.combo.gain(COMBO.parry);
     this.view.parried(); this.brieve('parry', 0.35); this.shake(0.28);
     this.ctx.bus.emit('hitstop', { ms: 70 });
+    this.fold('parade');
     if (this.tempered('trempe_huile')) { this.breath.refund(TREMPE.huile); this.art('trempe_huile', 0.8); }
     if (this.walks('rempart')) this.jolt('rempart', this.position, VOIE.rempart);
     // Une flèche déviée ne fait pas chanceler un tireur à l'autre bout de la terrasse.
@@ -519,7 +523,7 @@ export class Hero implements PlayerSystem {
   private perfect(source: number): void {
     this.dodgeAge = Infinity;
     this.riposte = GUARD.riposteWindow;
-    this.breath.refund(this.dodgePaid);
+    this.breath.refund(this.dodgePaid); this.fold('esquive');
     if (this.dodgeDrained) this.breath.exhausted = false;
     this.combo.gain(COMBO.dodge);
     if (this.walks('volante')) { const f = this.foe(source); if (f) this.sendBack(f, 'volante', VOIE.volante); }
@@ -616,6 +620,7 @@ export class Hero implements PlayerSystem {
   }
   private shoved(hits: number): void {
     if (hits > 0) this.ctx.bus.emit('hitstop', { ms: SHOVE.hitstop });
+    if (hits > 0) this.fold('bourrade');
     this.ctx.bus.emit('player:shove', { hits });
   }
   private shootBow(dt: number, st: HeroStats): void {
@@ -744,7 +749,7 @@ export class Hero implements PlayerSystem {
   private execute(foe: Foe, point: THREE.Vector3, shot = false): void {
     const hp = this.hp;
     this.view.finish(shot);
-    this.heal(EXECUTE.heal); this.breath.refund(EXECUTE.stamina);
+    this.heal(EXECUTE.heal * (this.ctx.stats().pli === 'coup' ? PLI.heal : 1)); this.breath.refund(EXECUTE.stamina); this.fold('coup');
     if (this.skill.active > 0 && this.has('serment')) { this.skill.active = Math.min(ART.serment.most, this.skill.active + ART.serment.more); this.art('serment', 1.5); }
     this.reap = VOIE.faucheuse; if (this.walks('seisme')) this.jolt('seisme', foe.position, VOIE.seisme);
     if (this.tempered('trempe_braise')) this.kindle(foe);

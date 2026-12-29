@@ -1,6 +1,7 @@
 /** Maîtrise : trois paliers de deux gestes, puis la voie où ils mènent, et les traits rapportés du chemin. Se choisit au calme, se change quand on veut ; se lit pendant la nuit. */
 import type { ArtId, HeroId, TraitId, VoieId } from '../../core/types';
 import { ART_WAVES, ARTS, canTwin, openTiers, TWIN_WAVES, twinOf, wornArts } from '../../game/arts';
+import { PLIS, wornPli } from '../../game/pli';
 import { suits, TRAITS, wornTrait } from '../../game/traits';
 import { VOIE_ARTS, VOIE_WAVES, VOIES, leaning, voieState, type VoieState } from '../../game/voies';
 import type { ScreenEnv, ScreenView } from '../data';
@@ -15,11 +16,12 @@ const PATH: Record<VoieState, string> = { scellee: 'Scellée', gestes: '', libre
 export function artsScreen(env: ScreenEnv): ScreenView {
   const p = env.progress.profile, still = env.night().on;
   let hero: HeroId = p.hero, cards: HTMLElement[] = [];
-  const body = h('div', { class: 'ar-tiers' }), sub = h('p', null), marks = h('div', { class: 'ar-marks' });
+  const body = h('div', { class: 'ar-tiers' }), sub = h('p', null), fold = h('p', { class: 'ar-fold' }), marks = h('div', { class: 'ar-marks' });
   const first = (id: HeroId): string => heroOf(id).name.split(' ')[0]!;
   const tabs = HEROES.map((x) => h('button', { class: 'ink', type: 'button', 'data-hero': x.id, onclick: () => { hero = x.id; paint(); } }, first(x.id)));
   const pick = (id: ArtId): void => { if (!still && env.progress.setArt(hero, id)) { paint(); body.querySelector<HTMLElement>(`[data-art="${id}"]`)?.focus(); } };
   const pair = (tier: 0 | 1): void => { if (!still && env.progress.setTwin(hero, tier)) again(`[data-twin="${tier}"]`); };
+  const unfold = (): void => { if (!still && env.progress.unfold(hero)) again(`[data-hero="${hero}"]`); };
   const again = (sel: string): void => { paint(); el.querySelector<HTMLElement>(sel)?.focus(); };
   const follow = (id: VoieId): void => { if (!still && env.progress.setVoie(hero, id)) again(`[data-voie="${id}"]`); };
   const bend = (id: TraitId): void => { if (!still && env.progress.setTrait(hero, id)) again(`[data-trait="${id}"]`); };
@@ -52,6 +54,9 @@ export function artsScreen(env: ScreenEnv): ScreenView {
     const held = p.held[hero] ?? 0, open = openTiers(p, hero), worn = wornArts(p, hero), twin = twinOf(p, hero), able = canTwin(p, hero);
     tabs.forEach((t) => t.setAttribute('aria-pressed', String(t.dataset['hero'] === hero)));
     sub.textContent = still ? 'Vos gestes de cette nuit. Ils se changent au village.' : open === 0 ? `Tenez cinq vagues avec ${first(hero)} pour apprendre un premier geste.` : able ? 'Un geste par palier, ou les deux gestes d’un palier contre le dernier. Ils ne servent pas dans l’arène.' : open === 3 ? `Un geste par palier. À ${TWIN_WAVES} vagues, un palier pourra porter les deux. Vous en êtes à ${held}.` : 'Un geste par palier. Changez-en quand vous voulez, au village. Ils ne servent pas dans l’arène.';
+    // Ce que le corps a retenu : on le lit, on s'en défait, on ne le choisit pas.
+    const id = wornPli(p, hero), pli = id && PLIS[id]; fold.hidden = !pli; sub.hidden = !!pli && open > 0;
+    if (pli) fold.replaceChildren(h('strong', null, `Pli : ${pli.name}`), h('span', { title: pli.from }, pli.text), h('span', { class: 'ar-cost' }, pli.cost), still ? '' : h('button', { class: 'ink', type: 'button', 'data-unfold': '', onclick: unfold }, 'S’en défaire'));
     cards = [];
     body.replaceChildren(...ARTS[hero].map((t, i) => {
       const left = twin !== null && i === 2, shut = i >= open || left, both = twin === i;
@@ -73,7 +78,7 @@ export function artsScreen(env: ScreenEnv): ScreenView {
   const quit = h('button', { class: 'ink', type: 'button', onclick: () => env.back() }, 'Refermer', key('Échap'));
   const el = h('section', { class: 'scr ledger', 'aria-label': 'Maîtrise' },
     h('div', { class: 'page wide' },
-      h('header', { class: 'page-h split' }, h('div', null, h('h1', null, 'Maîtrise'), sub), h('div', { class: 'ar-heroes', role: 'group', 'aria-label': 'Héros' }, ...tabs)),
+      h('header', { class: 'page-h split' }, h('div', null, h('h1', null, 'Maîtrise'), sub, fold), h('div', { class: 'ar-heroes', role: 'group', 'aria-label': 'Héros' }, ...tabs)),
       body, marks, h('footer', { class: 'page-f' }, quit)));
   paint();
   return {

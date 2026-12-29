@@ -3,6 +3,7 @@ import { HOURS, wrap } from './hours';
 import { ARTS, wornArts, WAVES_PER_NIGHT } from './arts';
 import { cleanTale, type Tale } from './tale';
 import { TRAIT_IDS } from './traits';
+import { cleanPlis } from './pli';
 import { VOIES } from './voies';
 import { CHOICE_IDS, type Chosen } from './choices';
 import { emptyRecord } from './daily';
@@ -51,7 +52,7 @@ export const defaultSettings = (): Settings => ({
 });
 export const defaultProfile = (settings: Settings = defaultSettings()): Profile => ({
   version: 1, gold: 0, hero: 'brenna', nightsWon: 0, best: {}, upgrades: {}, gear: [], seenGuide: false, settings,
-  equipped: {}, gearLevels: {}, shards: 0, matter: { fer: 0, cuir: 0, resine: 0 }, curios: [], oaths: {}, heatBest: {}, bestVigil: 0, bestTrip: 0, daily: emptyRecord(), foes: {}, feats: {}, aim: null, arena: { beaten: [], won: 0, lost: 0, cups: 0 }, looks: {}, held: {}, arts: {}, voies: {}, twin: {}, traits: [], bent: {}, quests: {},
+  equipped: {}, gearLevels: {}, shards: 0, matter: { fer: 0, cuir: 0, resine: 0 }, curios: [], oaths: {}, heatBest: {}, bestVigil: 0, bestTrip: 0, daily: emptyRecord(), foes: {}, feats: {}, aim: null, arena: { beaten: [], won: 0, lost: 0, cups: 0 }, looks: {}, held: {}, arts: {}, voies: {}, twin: {}, plis: {}, traits: [], bent: {}, quests: {},
 });
 export const defaultVillage = (): VillageMemory => ({ event: null, last: null, discount: false, blessed: false, freeChests: 0, turn: 0, used: [], boons: [], contract: null, marbles: [], marblesPaid: false, news: null, risen: 0, hour: HOURS.first, sky: 0, chosen: {}, road: { turn: 0, taken: [], gold: 0 }, tale: {} });
 
@@ -137,6 +138,7 @@ export function cleanSave(v: unknown): SaveData {
     profile.arts[h] = ARTS[h].flatMap((t) => t.arts.map((a) => a.id)).filter((a) => l.includes(a));
     profile.arts[h] = wornArts(profile, h);
   }
+  profile.plis = cleanPlis(raw.plis, HERO_IDS);
   if (isObj(raw.twin)) for (const h of HERO_IDS) { const n = raw.twin[h]; if (n === 0 || n === 1) profile.twin[h] = n; }
   if (isObj(raw.voies)) for (const h of HERO_IDS) {
     const v = raw.voies[h]; if (!isObj(v)) continue; const mine = VOIES[h].map((k) => k.id), { open } = v, got = Array.isArray(open) ? mine.filter((k) => open.includes(k)) : [];

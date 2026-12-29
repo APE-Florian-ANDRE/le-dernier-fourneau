@@ -2,6 +2,7 @@
 import { fill } from '../core/controls';
 import type { EventBus } from '../core/events';
 import type { FoeKind, NightNotes, RunState } from '../core/types';
+import { faceKill } from '../core/visage';
 
 export interface NightLog {
   taken: number; blocked: number; wrongSide: number; parried: number; dodged: number;
@@ -9,9 +10,10 @@ export interface NightLog {
   /** Part de vie la plus basse atteinte. */ low: number;
   /** Vagues tenues, plus long élan, mises à mort. */ waves: number; combo: number; executions: number;
   /** Parades de suite sans blessure : en cours, et au mieux. */ parries: number; bestParries: number;
+  /** Abattus au visage, et repoussés d'une bourrade. */ faces: number; shoved: number;
   /** Esquives parfaites. */ perfect: number; /** PV perdus par espèce ; `null` : origine inconnue. */ wounds: Map<FoeKind | null, number>;
 }
-export const emptyLog = (): NightLog => ({ taken: 0, blocked: 0, wrongSide: 0, parried: 0, dodged: 0, exhausted: 0, refused: 0, killer: null, skills: 0, low: 1, waves: 0, combo: 0, executions: 0, parries: 0, bestParries: 0, perfect: 0, wounds: new Map() });
+export const emptyLog = (): NightLog => ({ taken: 0, blocked: 0, wrongSide: 0, parried: 0, dodged: 0, exhausted: 0, refused: 0, killer: null, skills: 0, low: 1, waves: 0, combo: 0, executions: 0, parries: 0, bestParries: 0, faces: 0, shoved: 0, perfect: 0, wounds: new Map() });
 
 /** Carnet du bilan ; rien si la nuit s'est passée sans un coup échangé. */
 export function nightNotes(l: NightLog): NightNotes | undefined {
@@ -57,6 +59,7 @@ export class NightWatch {
       // Une esquive compte au geste, pas à chaque coup qu'elle évite.
       bus.on('player:dodge', () => { this.log.dodged++; }),
       bus.on('player:perfect', () => { this.log.perfect++; }),
+      bus.on('player:shove', (e) => { this.log.shoved += e.hits; }), bus.on('foe:hit', (e) => { if (faceKill(e)) this.log.faces++; }),
       bus.on('player:exhausted', () => { this.log.exhausted++; }),
       bus.on('player:refused', () => { this.log.refused++; }),
       bus.on('player:skill', () => { this.log.skills++; }),

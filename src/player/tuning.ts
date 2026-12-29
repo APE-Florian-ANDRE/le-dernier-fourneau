@@ -142,6 +142,8 @@ export const TREMPE = {
   /** Souffle rendu par une parade. */ huile: 14,
   /** Secondes de feu autour d'une mise à mort. */ braise: { radius: 4.5, burn: 5 },
 };
+/** Souffle rendu par le geste dont le corps a pris le pli ; `heal` : ce qu'il reste des PV d'une mise à mort. Le prix des autres est dans `game/pli.ts`. */
+export const PLI = { /** Le prix exact d'une parade. */ parade: STAMINA.parry, esquive: 10, visage: 8, bourrade: 9, coup: 12, heal: 0.5 };
 export const VOIE = {
   rempart: { radius: 3.2, stagger: 0.8 },
   /** Élan donné au coup porté en courant, sous celui de la Fente. */ fer_de_lance: { step: 8, stagger: 0.7 },

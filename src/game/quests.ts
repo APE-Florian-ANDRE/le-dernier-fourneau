@@ -1,4 +1,5 @@
 /** Suites de quêtes des personnages : données, avancement, récompenses. */
+import { faceKill } from '../core/visage';
 import type { EventBus } from '../core/events';
 import type { FoeKind, NpcId, Profile, QuestView } from '../core/types';
 import { VIGIL_SPEC } from '../foes/nights';
@@ -127,12 +128,7 @@ export class QuestBook {
   constructor(private readonly bus: EventBus, private readonly profile: Profile, private readonly inRun: () => boolean) {
     this.off.push(
       bus.on('foe:death', (e) => { this.add('kill', 1, e.foe.kind); if (e.foe.elite) this.add('elite', 1); if (e.foe.bearer) this.add('thief', 1); }),
-      bus.on('foe:hit', (e) => {
-        if (!e.killed || e.source !== 'hero' || e.foe.height <= 1.2) return;
-        // Une flèche au visage suit le même seuil que l'arc ; une lame, tenue à hauteur d'yeux, doit viser un peu plus haut.
-        const up = (e.point.y - e.foe.position.y) / e.foe.height;
-        if (e.kind === 'arrow' ? up > 0.82 : (e.kind === 'light' || e.kind === 'heavy' || e.kind === 'thrust') && up > 0.88) this.add('head', 1);
-      }),
+      bus.on('foe:hit', (e) => { if (faceKill(e)) this.add('head', 1); }),
       bus.on('player:hurt', (e) => { if (e.result === 'parried') this.add('parry', 1); }),
       bus.on('player:perfect', () => this.add('perfect', 1)),
       bus.on('player:shove', (e) => this.add('shove', e.hits)),

@@ -250,6 +250,7 @@ export interface HeroStats {
   /** Gestes de maîtrise portés, de nuit et à l'exercice. Absent en arène : les duels restent à armes égales. */ arts?: readonly ArtId[];
   /** Voie portée, avec le geste qu'elle ajoute. Absente en arène. */ voie?: VoieId;
   /** Arme trouvée en route, maniée cette nuit : elle change la silhouette de l'arme en main. */ arm?: ArmId;
+  /** Pli pris à force de se battre d'une même façon. Absent en arène. */ pli?: PliId;
   /** Trempe choisie à l'enclume, avec le geste qu'elle donne à l'arme cette nuit. Absente en arène. */ trempe?: TrempeId;
   /** Pièce d'équipement portée aux mains : elle se voit sur les bras. Absente en arène. */ hands?: string;
 }
@@ -262,6 +263,8 @@ export type TraitId = 'pas_de_guet' | 'sang_froid' | 'dos_tourne' | 'fer_brise' 
   /* laissés par la quête propre à chaque héros */ | 'trois_lattes' | 'garde_relevee' | 'marque_tenue' | 'fer_refondu' | 'signe_tenu' | 'fleche_reprise' | 'croc_laisse' | 'corde_renouee';
 /** Voies : l'évolution d'une classe, deux par héros. */
 export type VoieId = 'rempart' | 'fer_de_lance' | 'seisme' | 'enclume' | 'tireuse' | 'volante' | 'faucheuse' | 'haleuse';
+/** Plis : ce que le corps prend du geste que l'on fait le plus. */
+export type PliId = 'parade' | 'esquive' | 'visage' | 'bourrade' | 'coup';
 /** Une ligne de l'aventure, pour le journal. */
 export interface TaleLine { title: string; text: string; state: 'encours' | 'tenue' | 'manquee' | 'unique' }
 /** Maîtrises : deux gestes par palier et par héros, un seul des deux à la fois. */
@@ -371,6 +374,7 @@ export interface Progress {
   /** Établi : pièces que l'on n'a pas encore. */ recipes(): RecipeView[]; craft(id: string): boolean; /** Matière contre un éclat. */ melting(): { need: Matters; ready: boolean }; melt(): boolean;
   /** Porte un geste de maîtrise, ou le retire s'il l'est déjà ; faux si son palier est fermé ou pendant une nuit. */ setArt(h: HeroId, id: ArtId): boolean;
   /** Porte les deux gestes d'un palier, contre le dernier ; ou y renonce. */ setTwin(h: HeroId, tier: 0 | 1): boolean;
+  /** Se défait du pli de ce héros ; faux s'il n'en a pas, ou pendant une nuit. */ unfold(h: HeroId): boolean;
   /** Accepte l'épreuve d'une voie, la porte ou la quitte ; jamais pendant une nuit. */ setVoie(h: HeroId, id: VoieId): boolean;
   /** Porte un trait, ou le retire ; jamais pendant une nuit. */ setTrait(h: HeroId, id: TraitId): boolean;
   /** Rencontres du chemin et ronde du jour. */ tale(): TaleLine[];
@@ -389,6 +393,7 @@ export interface Profile { version: 1; gold: number; hero: HeroId; nightsWon: nu
   /** Arène : champions battus, duels gagnés et perdus. */ arena: { beaten: string[]; won: number; lost: number; /** Coupes gagnées. */ cups: number };
   /** Parure choisie pour chaque héros. À lire par `wornLook`. */ looks: Partial<Record<HeroId, Look>>;
   /** Maîtrise : vagues tenues avec chaque héros, et gestes choisis. À lire par `wornArts`. */ held: Partial<Record<HeroId, number>>; arts: Partial<Record<HeroId, ArtId[]>>;
+  /** Gestes retenus par le corps de chaque héros, et le pli qu'ils ont marqué. À lire par `wornPli`. */ plis: Partial<Record<HeroId, { n: Partial<Record<PliId, number>>; on?: PliId }>>;
   /** Palier dont on porte les deux gestes, contre le dernier. À lire par `twinOf`. */ twin: Partial<Record<HeroId, 0 | 1>>;
   /** Voies ouvertes, celle que l'on porte, et l'épreuve acceptée. À lire par `wornVoie`. */ voies: Partial<Record<HeroId, { open: VoieId[]; worn?: VoieId; trial?: VoieId }>>;
   /** Traits reçus en route, et celui de chaque héros. À lire par `wornTrait`. */ traits: TraitId[]; bent: Partial<Record<HeroId, TraitId>>;
@@ -397,7 +402,7 @@ export interface Profile { version: 1; gold: number; hero: HeroId; nightsWon: nu
 export interface ShopItem { id: string; name: string; text: string; price: number; level: number; max: number }
 export interface ChestLoot { id: string; name: string; text: string; rarity: 'commun' | 'rare' | 'précieux'; slot?: GearSlot; /** Éclats rendus par un doublon. */ shards?: number }
 export interface VillageEvent { id: VillageEventId; speaker: string; text: string; choices: string[] }
-export interface NightReport { won: boolean; night: number; time: number; kills: number; level: number; gold: number; record: boolean; /** Voie que cette nuit vient d'ouvrir. */ voie?: string; /** Quête propre au héros dont la nuit est faite : son titre. */ signe?: string; hint?: string;
+export interface NightReport { won: boolean; night: number; time: number; kills: number; level: number; gold: number; record: boolean; /** Voie que cette nuit vient d'ouvrir. */ voie?: string; /** Pli que cette nuit vient de marquer. */ pli?: PliId; /** Quête propre au héros dont la nuit est faite : son titre. */ signe?: string; hint?: string;
   /** Avis du tableau accepté avant la nuit. */ contract?: { text: string; done: boolean; gold: number };
   /** Ferveur de la nuit et première fois qu'elle est tenue. */ heat?: number; heatRecord?: boolean;
   /** Éclats gagnés. */ shards?: number; /** Veille sans fin : vagues tenues. */ vigil?: number; /** Expédition : feux tenus. */ trip?: { held: number; of: number }; daily?: NightOutcomeDaily;
