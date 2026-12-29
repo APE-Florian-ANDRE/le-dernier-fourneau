@@ -257,6 +257,7 @@ export interface HeroStats {
   /** Arme trouvée en route, maniée cette nuit : elle change la silhouette de l'arme en main. */ arm?: ArmId;
   /** Pli pris à force de se battre d'une même façon. Absent en arène. */ pli?: PliId;
   /** Cicatrice : ce que cette sorte de Sourds inflige et encaisse, en multiplicateurs. Absente en arène. */ scar?: { readonly kind: FoeKind; readonly hurts: number; readonly deals: number };
+  /** Tour de main composé par le joueur. Absent en arène. */ tour?: Tour;
   /** Trempe choisie à l'enclume, avec le geste qu'elle donne à l'arme cette nuit. Absente en arène. */ trempe?: TrempeId;
   /** Pièce d'équipement portée aux mains : elle se voit sur les bras. Absente en arène. */ hands?: string;
 }
@@ -271,6 +272,10 @@ export type TraitId = 'pas_de_guet' | 'sang_froid' | 'dos_tourne' | 'fer_brise' 
 export type VoieId = 'rempart' | 'fer_de_lance' | 'seisme' | 'enclume' | 'tireuse' | 'volante' | 'faucheuse' | 'haleuse';
 /** Plis : ce que le corps prend du geste que l'on fait le plus. */
 export type PliId = 'parade' | 'esquive' | 'visage' | 'bourrade' | 'coup';
+/** Tour de main : le moment, et ce qu'il déclenche. `turn` : le retour au village où il a été montré. */
+export type TourWhen = 'parade' | 'esquive' | 'bourrade' | 'coup' | 'blessure';
+export type TourWhat = 'ecart' | 'braises' | 'elan' | 'ecorce' | 'reprise';
+export interface Tour { on: TourWhen; what: TourWhat; turn: number }
 /** Une ligne de l'aventure, pour le journal. */
 export interface TaleLine { title: string; text: string; state: 'encours' | 'tenue' | 'manquee' | 'unique' }
 /** Maîtrises : deux gestes par palier et par héros, un seul des deux à la fois. */
@@ -405,6 +410,7 @@ export interface Profile { version: 1; gold: number; hero: HeroId; nightsWon: nu
   /** Parure choisie pour chaque héros. À lire par `wornLook`. */ looks: Partial<Record<HeroId, Look>>;
   /** Maîtrise : vagues tenues avec chaque héros, et gestes choisis. À lire par `wornArts`. */ held: Partial<Record<HeroId, number>>; arts: Partial<Record<HeroId, ArtId[]>>;
   /** Gestes retenus par le corps de chaque héros, et le pli qu'ils ont marqué. À lire par `wornPli`. */ plis: Partial<Record<HeroId, { n: Partial<Record<PliId, number>>; on?: PliId }>>;
+  /** Tour de main de chaque héros. */ tours: Partial<Record<HeroId, Tour>>;
   /** Blessure laissée par une chute, puis la façon dont elle s'est fermée. À lire par `woundOf` et `scarOf`. */ scars: Partial<Record<HeroId, { kind: FoeKind; way?: 0 | 1 }>>;
   /** Palier dont on porte les deux gestes, contre le dernier. À lire par `twinOf`. */ twin: Partial<Record<HeroId, 0 | 1>>;
   /** Geste appris d'un autre héros, pour toujours, à la place du premier palier. À lire par `lessonOf`. */ learned: Partial<Record<HeroId, ArtId>>;

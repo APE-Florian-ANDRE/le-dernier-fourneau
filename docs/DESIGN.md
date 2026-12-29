@@ -444,6 +444,18 @@ Trois paliers par héros, deux gestes par palier, un seul porté (`src/game/arts
 
   Les armes automatiques et l’arène n’en tiennent pas compte.
 
+- **Le tour de main** (`src/game/tour.ts`, `TOUR` dans `src/player/tuning.ts`, joué par `knack` dans `src/player/hero.ts`) : Brémond le montre à un héros qui a tenu vingt vagues. On choisit le moment, puis l’effet ; un autre se montre au retour suivant, et l’ancien s’oublie. Absent de l’arène.
+
+  | Moment | Retour | | Effet | Ce qu’il fait | Prix |
+  |---|---|---|---|---|---|
+  | Parade | 7 s | | Les faire reculer | recul et bref chancellement à 4 m | dégâts − 3 % |
+  | Esquive parfaite | 7 s | | Jeter des braises | feu de 4 s à 4 m | 4 PV |
+  | Bourrade qui porte | 9 s | | Filer | marche et course + 25 % pendant 4 s | garde − 6 % |
+  | Mise à mort | 6 s | | Serrer les dents | le prochain coup, dans les 3,5 s, ne fait rien | souffle − 4 % |
+  | Coup reçu | 11 s | | Reprendre ses forces | compétence avancée de 4 s | endurance − 3 |
+
+  Ni recul ni feu ne prennent sur les chefs, et le Porte-enclume ne chancelle pas.
+
 - **Mathurin au feu** (`src/foes/companion.ts`, `HOLD` dans `src/foes/specs.ts`, `SIDE` et `sideDue` dans `src/game/tale.ts`, `src/game/renfort.ts`) : il propose sur le chemin, deux tours après qu’on lui a montré où aller, dès trois nuits tenues, puis un tour sur deux.
 
   | Moment | Règle |

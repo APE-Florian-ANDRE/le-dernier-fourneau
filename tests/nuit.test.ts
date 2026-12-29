@@ -6,7 +6,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { AssetLibrary } from '../src/core/assets';
 import { EventBus } from '../src/core/events';
 import { mulberry32 } from '../src/core/math';
-import type { Renown, NightPlace, ArtId, Ctx, DailyPlan, FoeKind, FoeSystem, HeroId, NpcId, OathId, PlayerSystem, PliId, TraitId, Progress, QuestView, NightSpec, TrempeId, VoieId } from '../src/core/types';
+import type { Renown, NightPlace, ArtId, Ctx, DailyPlan, FoeKind, FoeSystem, HeroId, NpcId, OathId, PlayerSystem, TourWhat, TourWhen, PliId, TraitId, Progress, QuestView, NightSpec, TrempeId, VoieId } from '../src/core/types';
 import { Companion, createDirector, createFoes, NIGHTS, VIGIL_SPEC } from '../src/foes';
 import { Arsenal } from '../src/game/arsenal';
 import { Bot } from '../src/game/bot';
@@ -40,6 +40,7 @@ class Mouse extends Event { button: number; movementX: number; movementY: number
  * PLI=parade, esquive, visage, bourrade ou coup : le pli du corps ; le bilan dit aussi quels gestes le robot a faits.
  * RENFORT=1 : Mathurin tient le feu avec le héros.
  * GLAS=0 : la grande cloche pendue au village ; 1 : rendue au fond.
+ * TOUR=parade:ecart : le tour de main, moment puis effet.
  * CICATRICE=piocheur:0 : la cicatrice serrée (0) ou ouverte (1) laissée par cette sorte de Sourds.
  * LECON=belier : le geste appris d'un autre héros, à la place du premier palier.
  * TRAITS=dos_tourne,main_lourde : le trait porté, puis celui que l'on a gardé.
@@ -86,6 +87,7 @@ function play(hero: HeroId, night: number, seed: number, god: boolean, bought: R
   if (trempe) progress.village.boons.push(trempe);
   if (arts.length) { progress.profile.held[hero] = 99; for (const a of arts) if (!progress.setArt(hero, a)) throw new Error(`geste refusé : ${a}`); }
   if (ENV['PLI']) progress.profile.plis[hero] = { n: { [ENV['PLI']]: 50 }, on: ENV['PLI'] as PliId };
+  if (ENV['TOUR']) { const [on, what] = ENV['TOUR'].split(':'); progress.profile.tours[hero] = { on: on as TourWhen, what: what as TourWhat, turn: 0 }; progress.setHero(hero); }
   if (ENV['CICATRICE']) { const [kind, way] = ENV['CICATRICE'].split(':'); progress.profile.scars[hero] = { kind: kind as FoeKind, way: Number(way) as 0 | 1 }; progress.setHero(hero); }
   if (ENV['LECON']) { progress.profile.held[hero] = 99; progress.profile.learned[hero] = ENV['LECON'] as ArtId; progress.setHero(hero); }
   if (ENV['TRAITS']) { const [worn, kept] = ENV['TRAITS'].split(',') as TraitId[]; progress.profile.traits.push(...[worn!, kept!].filter(Boolean)); progress.profile.bent[hero] = worn!; if (kept) progress.profile.roots[hero] = { n: 20, kept }; }

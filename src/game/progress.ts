@@ -3,7 +3,7 @@ import { turns } from '../core/weather';
 import { HOURS } from './hours';
 import { stream } from '../core/math';
 import { NEUTRAL } from '../core/mods';
-import type { FoeKind, PliId, Renown, TenantId, TrempeId, ArmId, ArtId, FolkId, TaleLine, TraitId, VoieId, Card, ChestLoot, Ctx, DailyPlan, DailyView, Foe, GearSetId, GearState, HeroId, HeroStats, Look, CurioId, Matters, NightMods, NightReport, OathId, OathView, Profile, Progress, QuestView, RecipeView, RunState, ShopItem, VillageEvent } from '../core/types';
+import type { FoeKind, PliId, Renown, TenantId, TrempeId, ArmId, ArtId, FolkId, TaleLine, TourWhat, TourWhen, TraitId, VoieId, Card, ChestLoot, Ctx, DailyPlan, DailyView, Foe, GearSetId, GearState, HeroId, HeroStats, Look, CurioId, Matters, NightMods, NightReport, OathId, OathView, Profile, Progress, QuestView, RecipeView, RunState, ShopItem, VillageEvent } from '../core/types';
 import type { Arsenal } from './arsenal';
 import { BANISHES, ELITE_GOLD, GOLD_BY_KIND, HERO_BASE, NIGHT_COUNT, REROLLS, nightBonus, xpToNext } from './balance';
 import { computeMods, isOath, nightShards, oathRank, oathViews, VIGIL, VIGIL_PAYS, vigilGold, vigilShards } from './challenge';
@@ -15,6 +15,7 @@ import { mend, scarStat, wound, woundLine, woundOf } from './cicatrices';
 import { HOLDS } from './renfort';
 import { GLAS_FROM, glasLine } from './glas';
 import { crease, smooth, wornPli } from './pli';
+import { learnTour, tourFree, tourLine, tourOf, tourReady } from './tour';
 import { culprit, openCase, payFor, readClue, REFILL, type Suspect } from './enquete';
 import { learn } from './lecons';
 import { lentPli, lesson, relayOf } from './releve';
@@ -80,6 +81,7 @@ export interface GameProgress extends Progress {
   /** La veillée des noms est due à ce héros ; null sinon. */ readonly veillee: Veillee | null; /** Reçoit l'un des deux noms proposés, une fois pour toutes. */ christen(id: NameId): void;
   /** Ce que les Sourds savent du héros, pendant une nuit. */ readonly renown: Renown | null; /** Un mort ne condamne plus les suivants. */ readonly forgiven: boolean;
   /** Qui habite la maison de l'entrée ; qui en demande la clé, vide si elle est donnée ou s'il est trop tôt. */ readonly tenant: TenantId | null; /** La clé est sur la porte. */ readonly keyed: boolean; readonly askers: readonly TenantId[];
+  /** Tour de main : null, rien à montrer encore ; vrai s'il peut en changer à ce retour. */ readonly tourOpen: boolean | null; learnTour(on: TourWhen, what: TourWhat): boolean;
   /** Sorte de Sourd dont le héros mené garde la blessure ouverte ; null : rien à fermer. */ readonly wounded: FoeKind | null;
   /** La caisse des avis a disparu, et l'affaire n'est pas close. */ readonly theft: boolean; /** Regarde un indice, ou ouvre seulement l'affaire. */ inspect(i?: number): string;
   /** Une seule accusation ; vrai si c'était bien cette personne. */ accuse(who: Suspect): boolean; /** Ce que l'on fait d'un aveu. */ settle(end: 'tu' | 'dit'): boolean; /** Remet la somme et clôt l'affaire. */ topUp(): boolean;
@@ -436,7 +438,7 @@ export class ProgressImpl implements GameProgress {
 
   private recompute(): void {
     const { upgrades, equipped, gearLevels } = this.profile;
-    const input: StatsInput = { hero: this.hero, run: this.run, upgrades, equipped, gearLevels, blessed: this.blessed, boons: this.boons, mods: this.rules, surge: this.surge, arts: wornArts(this.profile, this.hero), voie: wornVoie(this.profile, this.hero), trait: wornTrait(this.profile, this.hero), kept: rootOf(this.profile, this.hero), pli: this.borrowed ?? wornPli(this.profile, this.hero), scar: scarStat(this.profile, this.hero) };
+    const input: StatsInput = { hero: this.hero, run: this.run, upgrades, equipped, gearLevels, blessed: this.blessed, boons: this.boons, mods: this.rules, surge: this.surge, arts: wornArts(this.profile, this.hero), voie: wornVoie(this.profile, this.hero), trait: wornTrait(this.profile, this.hero), kept: rootOf(this.profile, this.hero), pli: this.borrowed ?? wornPli(this.profile, this.hero), scar: scarStat(this.profile, this.hero), tour: tourOf(this.profile, this.hero) };
     computeStats(this.cached, input);
     const p = arsenalPower(input);
     this.arsenal?.setPower(p.damage, p.area);
@@ -461,6 +463,8 @@ export class ProgressImpl implements GameProgress {
   }
   setTwin(h: HeroId, tier: 0 | 1): boolean { if (this.inRun || !pickTwin(this.profile, h, tier)) return false; this.recompute(); this.save(); return true; }
   unfold(h: HeroId): boolean { if (this.inRun || !smooth(this.profile, h)) return false; this.recompute(); this.save(); return true; }
+  get tourOpen(): boolean | null { return this.inRun || !tourReady(this.profile, this.hero) ? null : tourFree(this.profile, this.hero, this.village.turn); }
+  learnTour(on: TourWhen, what: TourWhat): boolean { if (this.inRun || !learnTour(this.profile, this.hero, on, what, this.village.turn)) return false; this.recompute(); this.save(); return true; }
   get wounded(): FoeKind | null { return this.inRun ? null : woundOf(this.profile, this.hero); }
   mend(way: 0 | 1): boolean { if (this.inRun || !mend(this.profile, this.hero, way)) return false; this.recompute(); this.save(); return true; }
   setVoie(h: HeroId, id: VoieId): boolean { if (this.inRun || !pickVoie(this.profile, h, id)) return false; this.recompute(); this.save(); return true; }
@@ -486,7 +490,7 @@ export class ProgressImpl implements GameProgress {
   mark(at: MarkId): boolean { const { road } = this.village; if (this.tenant !== 'thecle' || this.looted('logis') || this.looted(at)) return false; road.taken.push('logis'); this.retell((t) => { t.logis!.mark = { at, turn: road.turn }; }); return true; }
   christen(id: NameId): void { if (this.veillee?.names.includes(id)) this.retell((t) => { (t.noms ??= {})[this.hero] = id; }); }
   legend(): { name: string; told: string; voices: Voice[] } | null { const id = this.village.tale.noms?.[this.hero]; return id ? { name: NAMES[id].name, told: NAMES[id].told, voices: voicesOf(this.memory) } : null; }
-  tale(): TaleLine[] { const w = woundLine(this.profile, this.hero), l = taleLines(this.village.tale, this.village.road.turn, this.hero, this.village.lot); const g = glasLine(this.village.chosen.glas); return [...(w ? [w] : []), ...l, ...(g ? [g] : [])]; }
+  tale(): TaleLine[] { const w = woundLine(this.profile, this.hero), l = taleLines(this.village.tale, this.village.road.turn, this.hero, this.village.lot); const g = glasLine(this.village.chosen.glas), t = tourLine(this.profile, this.hero); return [...(w ? [w] : []), ...(t ? [t] : []), ...l, ...(g ? [g] : [])]; }
   word(who: FolkId): string | null {
     const own = this.village.tale.propre?.[this.hero], d = OWN[this.hero]; if (own?.step !== 'dit' || own.said || d.who !== who) { const w = pileWord(this.village.tale.restes, who); if (w) this.save(); return w; }
     own.said = true; this.save(); return d.answers[own.did ?? 0].word;

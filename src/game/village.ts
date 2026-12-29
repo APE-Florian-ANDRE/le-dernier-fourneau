@@ -1,6 +1,6 @@
 /** Interactions de Val-Tison : qui parle, et quel écran s'ouvre. */
 import type * as THREE from 'three';
-import type { Ctx, FolkId, NpcId, QuestView, Ui } from '../core/types';
+import type { TourWhen, Ctx, FolkId, NpcId, QuestView, Ui } from '../core/types';
 import { NIGHTS, VIGIL_SPEC } from '../foes/nights';
 import { CURIO_SHRUG, curioById, priceFor } from './curios';
 import { MARKS_LEFT, MEND, MENDS, REBOUTEUSE, type Way } from './cicatrices';
@@ -9,6 +9,7 @@ import { bonusText, CHEST_GEAR, gearById } from './economy';
 import { CHOICES, isChoice } from './choices';
 import { BENCH_LINES, DOG_LINES, RISEN_LINES, STALL_LINES, BOONS, CONTRACTS, hotSpots, isArm, MARBLES, tempersFor, TREMPE_LINES } from './errands';
 import { BREMOND_DONE, bremondLine, MINE_ASK, SKY_ASK, skyLine, mineAnswer, NEIGHBOUR_NAME, odileLine, outLine } from './neighbours';
+import { TOUR, tourOf, WHAT_IDS, WHATS, WHEN_IDS, WHENS } from './tour';
 import { inPocket } from './lettres';
 import { BACK, FLAMES, GIVEN, HAND, HOUSE, HOUSE_ASK, HOUSE_NAME, HOUSE_NEWS, HOUSE_ONCE, HOUSE_OPEN, HOUSE_WAIT, LEAVE, MARKS, NO_THANKS, PILES, RISEN_LAST, SHARE, TENANT, WALL } from './logis';
 import { NAMES as EPITHETS, type NameId } from './noms';
@@ -312,13 +313,27 @@ export class VillageTalk {
     const { nightsWon: won } = this.progress.profile, text = this.news('bremond'), say = (i: number): void => this.menu('bremond', mineAnswer(won, i) ?? bremondLine(won), [['Merci']]);
     // Le temps ne compte pas pour sa question.
     const sky = skyLine(this.ctx.weather?.() ?? 'calme');
-    const more = [...(sky ? [[SKY_ASK, () => this.menu('bremond', sky, [['Merci', () => this.bremond()]])] as Reply] : []), ...this.oddments('bremond', () => undefined)];
+    const more = [...(sky ? [[SKY_ASK, () => this.menu('bremond', sky, [['Merci', () => this.bremond()]])] as Reply] : []), ...this.oddments('bremond', () => undefined), ...this.knack()];
     if (mineAnswer(won, 0) === null) { this.menu('bremond', text ?? bremondLine(won), [...more, ['Reposez-vous']]); return; }
     const told = this.progress.mine;
     if (told !== null) { this.menu('bremond', text ?? BREMOND_DONE, [['Redites-le-moi', () => say(told)], ...more, ['À plus tard']]); return; }
     this.menu('bremond', [text, bremondLine(won)].filter(Boolean).join('\n'), [...MINE_ASK.map((q, i): Reply => [q, () => { this.progress.askMine(i); say(i); }]), ...more, ['Plus tard']]);
   }
 
+  /** Le tour de main : quand, puis quoi. */
+  private knack(): Reply[] {
+    const open = this.progress.tourOpen; if (open === null) return [];
+    return [[TOUR.ask, () => (open ? this.knackWhen() : this.menu('bremond', TOUR.same, [[TOUR.thanks]]))]];
+  }
+  private knackWhen(): void {
+    const { profile } = this.progress, had = tourOf(profile, profile.hero);
+    this.menu('bremond', [...TOUR.when, ...(had ? [`${WHENS[had.on].text} : ${WHATS[had.what].text}`, TOUR.now] : [])].join('\n'), [...WHEN_IDS.map((id): Reply => [WHENS[id].say, () => this.knackWhat(id)]), [TOUR.later]]);
+  }
+  private knackWhat(on: TourWhen): void {
+    this.menu('bremond', [TOUR.what, ...WHAT_IDS.map((id) => `${WHATS[id].say} : ${WHATS[id].text} ${WHATS[id].cost}`)].join('\n'), [
+      ...WHAT_IDS.map((id): Reply => [WHATS[id].say, () => { if (this.progress.learnTour(on, id)) { this.ctx.bus.emit('hero:gesture', { what: 'reach' }); this.menu('bremond', TOUR.done, [[TOUR.thanks]]); } else this.menu('bremond', TOUR.same, [[TOUR.thanks]]); }]),
+      [TOUR.back, () => this.knackWhen()]]);
+  }
   /** La maison de l'entrée : à qui la donner. Faux tant que personne ne la demande. */
   private house(): boolean {
     const { progress } = this, { logis } = progress.village.tale, list = progress.askers; if (logis) { this.note(HOUSE_NAME, progress.tenant ? HOUSE_OPEN : HOUSE_WAIT, 5); return true; }

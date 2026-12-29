@@ -121,7 +121,11 @@ export class Impacts {
     if (e.id === 'fracas') this.slam(e.at, e.radius * 0.8, false);
     else if (e.id === 'defi' || e.id === 'rempart' || e.id === 'seisme') this.slam(e.at, e.radius);
     else if (e.id === 'ronde' || e.id === 'couronne' || e.id === 'moulinet' || e.id === 'faucheuse') this.ring(e.at, e.radius);
-    else if (e.id === 'trempe_braise') { this.kit.matter.emit(M.shockFire, e.at.x, e.at.y + 0.08, e.at.z, 0, 0, 0, e.radius, 0.9); this.sparks(e.at, 0, 0.8, 0, 16, 4); }
+    else if (e.id === 'tour_ecart') { this.slam(e.at, e.radius, false); this.puff(e.at, s, 10, 1.4); }
+    else if (e.id === 'tour_ecorce') this.motes(e.at, 16, 0.9, M.ember);
+    else if (e.id === 'tour_reprise') this.motes(e.at, 12, 0.7);
+    else if (e.id === 'tour_elan') this.puff(e.at, s, 10, 1.4);
+    else if (e.id === 'trempe_braise' || e.id === 'tour_braises') { this.kit.matter.emit(M.shockFire, e.at.x, e.at.y + 0.08, e.at.z, 0, 0, 0, e.radius, 0.9); this.sparks(e.at, 0, 0.8, 0, 16, 4); }
     else if (e.id === 'trempe_huile') this.motes(e.at, 9, 0.6);
     else if (e.id === 'serment') this.motes(e.at, 12, 0.8);
     else if (e.id === 'percee' || e.id === 'bond' || e.id === 'belier' || e.id === 'repli' || e.id === 'fer_de_lance' || e.id === 'enclume') this.puff(e.at, s, 10, 1.4);

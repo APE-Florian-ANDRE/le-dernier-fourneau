@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { isChief } from '../core/chief';
 import type { DuelAnim } from '../core/duel';
 import { faceKill } from '../core/visage';
-import type { ArtId, Ctx, Dir, Foe, HeroEmote, HeroId, HeroStats, HitResult, IncomingHit, Look, OutgoingHit, PlayerSystem, PliId, TrempeId, VoieId } from '../core/types';
+import type { ArtId, Ctx, Dir, Foe, HeroEmote, HeroId, HeroStats, HitResult, IncomingHit, Look, OutgoingHit, PlayerSystem, PliId, TourWhat, TourWhen, TrempeId, VoieId } from '../core/types';
 import { HUSH } from '../core/hush';
 import { clamp } from '../core/math';
 import { modsOf } from '../core/mods';
@@ -24,7 +24,7 @@ import { Lungs } from './lungs';
 import { Stamina } from './stamina';
 import { chill, Striker } from './strike';
 import { SwingMachine, type SwingKind } from './swing';
-import { AIM, ART, PLI, TREMPE, VOIE, BOW, BUFFER, CHASE, COMBO, EXECUTE, GUARD, HAUL, HARD_TARGET, HITSTOP_MAX, LUNGE, MOVE, PERFECT, SHOVE, SKILL, STAMINA, STEADY, WEAPONS, type WeaponTuning } from './tuning';
+import { AIM, ART, PLI, TOUR, TREMPE, VOIE, BOW, BUFFER, CHASE, COMBO, EXECUTE, GUARD, HAUL, HARD_TARGET, HITSTOP_MAX, LUNGE, MOVE, PERFECT, SHOVE, SKILL, STAMINA, STEADY, WEAPONS, type WeaponTuning } from './tuning';
 import { ViewModel, type ViewState } from './viewmodel';
 
 /** Distance au banc, en mètres, après laquelle le héros est tout à fait debout. */
@@ -108,6 +108,7 @@ export class Hero implements PlayerSystem {
   private dodgePaid = 0;
   private dodgeDrained = false;
   private mercy = 0;
+  /** Tour de main : attente avant le prochain, course vive, coup qui ne fera rien. */ private knackWait = 0; private fleet = 0; private bark = 0;
   /** Secondes d'étourdissement restantes ; ne doit rien au souffle. */
   private dazed = 0;
   private nearWall = false;
@@ -219,7 +220,7 @@ export class Hero implements PlayerSystem {
     this.alive = true; this.fill = true; this.safe = false;
     this.release(); this.swing.cancel(); this.anvil.clear(); this.haul.clear(); this.crash.clear(); this.arrows.clear(); this.carry = this.nimble = this.reap = 0; this.keen = this.charge = false;
     this.endRally(); this.skill.cooldown = 0;
-    this.riposte = this.mercy = this.briefFor = this.dazed = 0; this.lowered = 9; this.dodgedFrom = -1; this.dodgeAge = Infinity;
+    this.riposte = this.mercy = this.briefFor = this.dazed = this.knackWait = this.fleet = this.bark = 0; this.lowered = 9; this.dodgedFrom = -1; this.dodgeAge = Infinity;
     this.shove.reset(); this.combo.reset();
     this.move.reset(); this.rig.reset();
     this.refill(this.ctx.stats());
@@ -229,7 +230,7 @@ export class Hero implements PlayerSystem {
   /** Le feu de veille rend tout, sans toucher à la marche ni au regard. */
   renew(wounded = false): void {
     const { hp } = this;
-    this.alive = true; this.safe = false; this.endRally(); this.skill.cooldown = 0; this.riposte = this.mercy = this.dazed = 0; this.combo.reset();
+    this.alive = true; this.safe = false; this.endRally(); this.skill.cooldown = 0; this.riposte = this.mercy = this.dazed = this.knackWait = this.fleet = this.bark = 0; this.combo.reset();
     this.refill(this.ctx.stats()); this.fill = !wounded; if (wounded) this.hp = Math.min(this.hp, Math.max(1, hp));
   }
   private refill(st: HeroStats): void { this.hp = st.maxHp; this.breath.reset(st.maxStamina); this.lungs.reset(); }
@@ -272,9 +273,9 @@ export class Hero implements PlayerSystem {
   private has(id: ArtId): boolean { return this.ctx.stats().arts?.includes(id) === true; }
   private walks(id: VoieId): boolean { return this.ctx.stats().voie === id; }
   /** Le geste dont le corps a pris le pli rend du souffle. */
-  private fold(id: PliId): void { if (this.ctx.stats().pli === id) this.breath.refund(PLI[id]); }
+  private fold(id: PliId): void { if (this.ctx.stats().pli === id) this.breath.refund(PLI[id]); if (id !== 'visage') this.knack(id); }
   private tempered(id: TrempeId): boolean { return this.ctx.stats().trempe === id; }
-  private art(id: ArtId | VoieId | TrempeId, radius: number, at: THREE.Vector3 = this.position): void { this.ctx.bus.emit('player:art', { id, at: at.clone(), radius }); }
+  private art(id: ArtId | VoieId | TrempeId | `tour_${TourWhat}`, radius: number, at: THREE.Vector3 = this.position): void { this.ctx.bus.emit('player:art', { id, at: at.clone(), radius }); }
   private endRally(): void { this.skill.active = 0; this.breath.free = false; }
   private shake(power: number): void { this.ctx.bus.emit('shake', { power }); }
 
@@ -333,7 +334,7 @@ export class Hero implements PlayerSystem {
     if (this.swing.phase !== 'active' && !this.casting) { this.dodgePress -= dt; this.skillPress -= dt; }
     this.dodgeAge += dt; this.shovePress -= dt; this.briefFor -= dt; this.combo.update(dt);
     this.guardPress -= dt; this.mercy -= dt; this.riposte -= dt; this.dazed -= dt;
-    this.nimble -= dt; this.reap -= dt; this.lowered += dt; if (this.guard.up) this.guardAge += dt;
+    this.nimble -= dt; this.reap -= dt; this.knackWait -= dt; this.fleet -= dt; this.bark -= dt; this.lowered += dt; if (this.guard.up) this.guardAge += dt;
     if (this.skill.active > 0) { this.skill.active -= dt; if (this.skill.active <= 0) this.endRally(); }
     else this.skill.cooldown = Math.max(0, this.skill.cooldown - dt);
   }
@@ -412,6 +413,7 @@ export class Hero implements PlayerSystem {
       return 'dodged';
     }
     if (d.result === 'hit' && this.mercy > 0) return 'ignored';
+    if (d.result === 'hit' && this.bark > 0) { this.bark = 0; this.mercy = GUARD.mercy; this.shake(0.2); this.art('tour_ecorce', 0.8); return 'ignored'; }
     const heavy = clamp(hit.amount / 30, 0.35, 1.3);
     if (d.result === 'parried') this.parry(hit);
     else {
@@ -434,7 +436,7 @@ export class Hero implements PlayerSystem {
       } else { this.view.hush(); if (hit.amount >= 18) { this.view.staggered(0.4); this.brieve('stagger', 0.4); } }
     }
     this.hurtEvent(hit, d.damage, d.result);
-    if (this.hp <= 0) this.die(hit.sourceId);
+    if (this.hp <= 0) this.die(hit.sourceId); else if (d.result === 'hit' && d.damage > 0) this.knack('blessure');
     return d.result;
   }
   /** Hérisson : qui frappe la garde du bon côté s'embroche. */
@@ -756,15 +758,38 @@ export class Hero implements PlayerSystem {
     this.ctx.bus.emit('hitstop', { ms: HITSTOP_MAX });
     this.ctx.bus.emit('player:execute', { foe, point, heal: this.hp - hp });
   }
-  /** Trempe à la braise : le feu saute du corps à ceux qui l'entourent. Le chef n'y prend pas. */
-  private kindle(dead: Foe): void {
-    const list = this.ctx.foes().list, at = dead.position; let caught = false;
+  /** Le tour de main du joueur, si c'est son moment et qu'il est revenu. */
+  private knack(on: TourWhen): void {
+    const t = this.ctx.stats().tour; if (!t || t.on !== on || this.knackWait > 0 || !this.alive) return;
+    this.knackWait = TOUR.rest[on];
+    if (t.what === 'ecart') { this.clear(); this.art('tour_ecart', TOUR.ecart.radius); }
+    else if (t.what === 'braises') { this.ignite(this.position, TOUR.braises, -1); this.art('tour_braises', TOUR.braises.radius); }
+    else if (t.what === 'elan') { this.fleet = TOUR.elan.time; this.art('tour_elan', 1); }
+    else if (t.what === 'ecorce') { this.bark = TOUR.ecorce; this.art('tour_ecorce', 1); }
+    else { this.skill.cooldown = Math.max(0, this.skill.cooldown - TOUR.reprise); this.art('tour_reprise', 1); }
+  }
+  /** Écarte ceux qui serrent le héros, sans mal ni mise à mort. Le chef ne bouge pas ; le poids des autres borne leur recul. */
+  private clear(): void {
+    const list = this.ctx.foes().list, p = this.position, { radius, push, stagger } = TOUR.ecart;
+    for (let n = 0; n < list.length; n++) {
+      const f = list[n], x = f.position.x - p.x, z = f.position.z - p.z, l = Math.hypot(x, z);
+      if (!f.alive || isChief(f.kind) || l - f.radius > radius || !this.ctx.level().lineOfSight(this.eye, probe.set(f.position.x, f.position.y + f.height * 0.65, f.position.z))) continue;
+      const nx = l > 0.05 ? x / l : -Math.sin(this.yaw), nz = l > 0.05 ? z / l : -Math.cos(this.yaw);
+      f.takeHit({ amount: 0, dir: 'up', kind: 'area', source: 'arsenal', point: new THREE.Vector3(f.position.x - nx * f.radius, f.position.y + f.height * 0.6, f.position.z - nz * f.radius), push: new THREE.Vector3(nx * push, 0, nz * push) });
+      if (f.kind !== 'enclume') f.stagger(stagger);
+    }
+  }
+  /** Trempe à la braise : le feu saute du corps à ceux qui l'entourent. */
+  private kindle(dead: Foe): void { if (this.ignite(dead.position, TREMPE.braise, dead.id)) this.art('trempe_braise', TREMPE.braise.radius, dead.position); }
+  /** Met le feu autour d'un point. Le chef n'y prend pas. */
+  private ignite(at: THREE.Vector3, { radius, burn }: { radius: number; burn: number }, skip: number): boolean {
+    const list = this.ctx.foes().list; let caught = false;
     for (let n = 0; n < list.length; n++) {
       const f = list[n];
-      if (!f.alive || f.id === dead.id || isChief(f.kind) || Math.hypot(f.position.x - at.x, f.position.z - at.z) - f.radius > TREMPE.braise.radius) continue;
-      f.takeHit({ amount: 0, dir: 'up', kind: 'area', source: 'hero', burn: TREMPE.braise.burn, point: new THREE.Vector3(f.position.x, f.position.y + f.height * 0.6, f.position.z), push: new THREE.Vector3() }); caught = true;
+      if (!f.alive || f.id === skip || isChief(f.kind) || Math.hypot(f.position.x - at.x, f.position.z - at.z) - f.radius > radius) continue;
+      f.takeHit({ amount: 0, dir: 'up', kind: 'area', source: 'hero', burn, point: new THREE.Vector3(f.position.x, f.position.y + f.height * 0.6, f.position.z), push: new THREE.Vector3() }); caught = true;
     }
-    if (caught) this.art('trempe_braise', TREMPE.braise.radius, at);
+    return caught;
   }
   /** Trempe à la fonte : la riposte coule, et il ne faut pas rester là. */
   private melt(foe: Foe): void { if (this.tempered('trempe_fonte')) this.ctx.bus.emit('hero:pour', { at: foe.position.clone() }); }
@@ -790,7 +815,7 @@ export class Hero implements PlayerSystem {
   /* --- déplacement et rendu --- */
   private walk(dt: number, st: HeroStats, active: boolean): void {
     const i = this.intent, k = this.input, tired = this.combat && this.breath.exhausted;
-    i.strafe = active ? k.strafe : 0; i.forward = active ? k.forward : 0; i.speed = st.speed * k.pace;
+    i.strafe = active ? k.strafe : 0; i.forward = active ? k.forward : 0; i.speed = st.speed * k.pace * (this.fleet > 0 ? TOUR.elan.speed : 1);
     const held = this.dazed > 0 || this.guard.up || this.swing.busy || this.bow.drawing || this.casting;
     i.run = active && k.run && !held && !tired;
     if (active && !this.combat && k.soft) { i.run = false; i.speed = Math.min(i.speed * MOVE.softFactor, HUSH * 0.9); }

@@ -61,7 +61,11 @@ export function heroCues(k: Kit): { update(dt: number): void; dispose(): void } 
     else if (id === 'rempart' || id === 'enclume') voices.play('bourrade', { at, prio: 3, rate: 0.8, gain: 0.9, send: 0.2 });
     else if (id === 'trempe_eau') voices.play('acier', { at, prio: 2, gap: 0.08, rate: 1.5, gain: 0.5 });
     else if (id === 'trempe_huile') voices.play('instant', { at, prio: 2, rate: 0.8, gain: 0.4 });
-    else if (id === 'trempe_braise') voices.play('soufflet', { at, prio: 3, rate: 1.4, gain: 0.8 });
+    else if (id === 'tour_ecart') voices.play('bourrade', { at, prio: 3, rate: 0.75, gain: 0.9, send: 0.25 });
+    else if (id === 'tour_ecorce') voices.play('garde', { prio: 3, rate: 0.75, gain: 0.8, send: 0.2 });
+    else if (id === 'tour_reprise') voices.play('instant', { prio: 2, rate: 0.8, gain: 0.4 });
+    else if (id === 'tour_elan') voices.play('esquive', { prio: 2, gain: 0.6 });
+    else if (id === 'trempe_braise' || id === 'tour_braises') voices.play('soufflet', { at, prio: 3, rate: 1.4, gain: 0.8 });
     else if (id === 'moulinet' || id === 'faucheuse') voices.play('whoosh_lance', { prio: 3, rate: 0.9, rateTo: 1.15 });
     else if (id === 'herisson') voices.play('chair_pointe', { at, prio: 3, gap: 0.08, gain: 0.7 });
     else if (id === 'talon') voices.play('manche', { at, prio: 3, gap: 0.08, gain: 0.8 });

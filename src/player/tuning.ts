@@ -144,6 +144,14 @@ export const TREMPE = {
 };
 /** Souffle rendu par le geste dont le corps a pris le pli ; `heal` : ce qu'il reste des PV d'une mise à mort. Le prix des autres est dans `game/pli.ts`. */
 export const PLI = { /** Le prix exact d'une parade. */ parade: STAMINA.parry, esquive: 10, visage: 8, bourrade: 9, coup: 12, heal: 0.5 };
+/** Tour de main : ce que fait chaque effet, et le temps qu'il lui faut pour revenir selon le moment choisi. Plus le moment est rare ou voulu, plus il revient vite. */
+export const TOUR = {
+  rest: { parade: 7, esquive: 7, bourrade: 9, coup: 6, blessure: 11 },
+  ecart: { radius: 4, push: 6, stagger: 0.5 }, braises: { radius: 4, burn: 4 },
+  /** Marche et course, et pendant combien de temps. */ elan: { speed: 1.25, time: 4 },
+  /** Secondes où le prochain coup ne fait rien. */ ecorce: 3.5,
+  /** Secondes gagnées sur la compétence. */ reprise: 4,
+} as const;
 export const VOIE = {
   rempart: { radius: 3.2, stagger: 0.8 },
   /** Élan donné au coup porté en courant, sous celui de la Fente. */ fer_de_lance: { step: 8, stagger: 0.7 },
