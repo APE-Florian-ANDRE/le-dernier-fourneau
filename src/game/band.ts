@@ -36,7 +36,7 @@ export class Band {
     progress.arm(new Arsenal(ctx, progress.run));
     for (const m of WARM) { const { root } = assets.spawn(m); if (m === 'p_terrier') root.traverse((o) => { o.receiveShadow = true; o.castShadow = false; }); extras.add(root); }
     if (kinds.includes('fondeuse') || this.ctx.chosen?.()['maud_6'] === 0) extras.add(assets.spawn('p_coulee').root);
-    this.samples = kinds.map((k) => new FoeBody(k, assets));
+    this.samples = kinds.map((k) => new FoeBody(k, assets)); if (this.ctx.guest?.()) this.samples.push(new FoeBody('piocheur', assets, 'n_mathurin'));
     for (const b of this.samples) extras.add(b.root);
     // Une matière instanciée a son propre programme : on la prépare sous la forme où les prises la dessinent.
     for (const id of [SLAG_MODEL, LOAF_MODEL] as const) assets.spawn(id).root.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh) extras.add(new THREE.InstancedMesh(m.geometry, m.material, 1)); });

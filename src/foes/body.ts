@@ -1,7 +1,7 @@
 /** Corps visible d'un Sourd : modèle, mixer, pose procédurale. Réutilisé d'un Sourd à l'autre. */
 import * as THREE from 'three';
 import { isChief } from '../core/chief';
-import type { Assets, Dir, EliteId, FoeClip, FoeKind, ModelInstance } from '../core/types';
+import type { Assets, Dir, EliteId, FoeClip, FoeKind, ModelId, ModelInstance } from '../core/types';
 import { dropSkeletons } from '../core/assets';
 import { clamp, damp } from '../core/math';
 import { coalsOf, LOOK, regalia, sack } from './elites';
@@ -107,9 +107,9 @@ export class FoeBody {
   private worn: THREE.Object3D | null = null;
   private wardrobe = new Map<EliteId, THREE.Object3D>();
 
-  constructor(readonly kind: FoeKind, private readonly assets: Assets) {
+  constructor(readonly kind: FoeKind, private readonly assets: Assets, /** Un autre corps que celui de son espèce. */ readonly guise: ModelId = SPECS[kind].model) {
     this.spec = SPECS[kind]; this.fire.value.w = this.spec.height;
-    this.model = assets.spawn(this.spec.model);
+    this.model = assets.spawn(guise);
     this.root = this.model.root;
     this.root.rotation.order = 'YXZ';
     this.root.traverse((o) => {
@@ -325,13 +325,13 @@ export class FoeBody {
 }
 
 export class BodyPool {
-  private free = new Map<FoeKind, FoeBody[]>();
+  private free = new Map<ModelId, FoeBody[]>();
   constructor(private assets: Assets, private scene: THREE.Scene) {}
-  take(kind: FoeKind): FoeBody {
-    let b = this.free.get(kind)?.pop();
+  take(kind: FoeKind, guise: ModelId = SPECS[kind].model): FoeBody {
+    let b = this.free.get(guise)?.pop();
     // Un corps créé avant l'arrivée du vrai modèle n'est pas réutilisé : le GLB a pu être chargé depuis.
     if (b?.model.placeholder) { b.dispose(); b = undefined; }
-    b ??= new FoeBody(kind, this.assets);
+    b ??= new FoeBody(kind, this.assets, guise);
     b.reset();
     this.scene.add(b.root);
     return b;
@@ -339,7 +339,7 @@ export class BodyPool {
   drain(): void { for (const l of this.free.values()) for (const b of l) b.dispose(); this.free.clear(); }
   give(b: FoeBody): void {
     b.root.removeFromParent();
-    const l = this.free.get(b.kind);
-    if (l) l.push(b); else this.free.set(b.kind, [b]);
+    const l = this.free.get(b.guise);
+    if (l) l.push(b); else this.free.set(b.guise, [b]);
   }
 }

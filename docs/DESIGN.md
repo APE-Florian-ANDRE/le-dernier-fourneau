@@ -352,6 +352,18 @@ Une fois la quête rendue, le personnage demande de trancher (`src/game/choices.
 | Tobin, « Le ruban bleu » | Le ruban flotte en haut du mât | Le wagonnet de son père attend près du feu |
 | Odile, sans quête, dès que son étal est monté | Une maie de pain près du foyer | La même maie au portail, pour ceux du fond |
 
+### Mathurin, l'homme sans masque
+
+Après deux nuits tenues, un homme sans masque ni pioche entre à la deuxième vague (à la troisième si une quête surprise tombe ce soir-là). Il marche jusqu'au feu, s'y chauffe, et repart une fois la vague finie. Jamais en veille, au défi du jour ni en expédition. La vague ne l'attend pas, les armes seules ne le visent pas, et seul un coup du héros le blesse.
+
+| Ce que l'on fait | Suite |
+|---|---|
+| L'abattre | Trait « Main lourde » : dégâts +5 %, souffle 8 % moins vite. Il ne revient pas |
+| L'épargner | Il attend sur le chemin, sourd et muet ; ce qu'il montre dépend du sort fait au masque ôté |
+| … puis lui montrer les lumières | Sous la dernière lanterne, il change deux mesures contre une autre |
+| … ou le chemin | À la demande, il écarte les dormeurs du prochain trajet, et ce qu'ils gardent avec eux |
+| … ou la mine | Un tour sur deux, il repasse se chauffer et laisse deux mesures ; on peut encore l'abattre |
+
 « Je veux y réfléchir » laisse la question ouverte. Une partie qui avait déjà rendu ces quêtes la retrouve chez le personnage. La réponse donnée est définitive.
 
 ## Maîtrise

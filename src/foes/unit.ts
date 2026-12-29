@@ -5,7 +5,7 @@ import type { AttackKind, Dir, EliteId, Foe, FoeClip, FoeKind, OutgoingHit } fro
 import { damp } from '../core/math';
 import { modsOf } from '../core/mods';
 import { EXECUTE } from '../player/tuning';
-import { PACK, SPECS, BOSS, SMELTER, DOOR, DETOUR, LANTERN, type AttackSpec, type FoeSpec } from './specs';
+import { PACK, SPECS, BOSS, SMELTER, DOOR, DETOUR, GUEST, LANTERN, type AttackSpec, type FoeSpec } from './specs';
 import type { FoeBody } from './body';
 import { ELITE, LOOK } from './elites';
 import { wrap, type Pack } from './shared';
@@ -56,6 +56,7 @@ export class FoeUnit implements Foe {
   /** Règles de la nuit et trait d'élite, figés à l'apparition : allure, durée des annonces, force. */
   readonly pace: number; readonly windupK: number; private readonly might: number;
   /** Pillard : il ne se bat pas, il traverse les lieux de porte en porte, puis s'en va. */ bearer = false; /** Portes qu'il lui reste à gagner après celle-ci. */ readonly legs: THREE.Vector3[] = [];
+  /** L'homme sans masque : il va au feu, s'y chauffe, et s'en va. */ mild = false; /** Secondes passées devant le feu ; -1 tant qu'il n'y est pas. */ warmed = -1; /** La vague est finie : il peut partir. */ dismissed = false; private readonly fire = new THREE.Vector3();
   /** La plaque du cuirassé tient encore. */
   plated: boolean;
 
@@ -171,7 +172,7 @@ export class FoeUnit implements Foe {
   }
 
   takeHit(h: OutgoingHit): number {
-    if (!this.alive) return 0;
+    if (!this.alive || (this.mild && h.source !== 'hero')) return 0;
     if (this.wards(h)) {
       const k = DOOR.firm / this.spec.mass; this.knock.x += h.push.x * k; this.knock.z += h.push.z * k;
       this.jolt(h.push, 1.6, 0);
@@ -195,7 +196,7 @@ export class FoeUnit implements Foe {
     const bus = this.pack.ctx.bus;
     bus.emit('foe:hit', { foe: this, amount: dealt, point: h.point, push: h.push, dir: h.dir, kind: h.kind, crit: (h.crit ?? false) || (this.open && h.source === 'hero'), killed, source: h.source });
     if (killed) { this.die(h.point, h); return dealt; }
-    if (h.burn) this.burn = Math.max(this.burn, h.burn);
+    if (h.burn && !this.mild) this.burn = Math.max(this.burn, h.burn);
     const vat = this.attack?.shape === 'draw';
     if ((vat || this.attack?.shape === 'bell') && this.state === 'windup') {
       const need = (vat ? SMELTER.spill : BOSS.bellBreak) * this.hardness;
@@ -278,6 +279,12 @@ export class FoeUnit implements Foe {
     this.enter('rout', span); this.thinkIn = 0; this.arriving = false;
   }
 
+  /** Entre les mains vides : `at`, sa place devant le feu. */
+  visit(at: THREE.Vector3, fire: THREE.Vector3): void { this.mild = true; this.aim.copy(at); this.fire.copy(fire); this.enter('rout', GUEST.span); this.thinkIn = 0; this.arriving = false; }
+  /** Il a fini de se chauffer, et reprend le chemin de cette porte. */
+  part(gate: THREE.Vector3): void { this.warmed = -1; this.dismissed = false; this.aim.copy(gate); this.legs.length = 0; this.t = 0; this.thinkIn = 0; this.leaving = true; }
+  leaving = false;
+
   private burnStep(dt: number): void {
     if (this.burn <= 0) return;
     this.burn -= dt; this.burnTick += dt;
@@ -332,7 +339,8 @@ export class FoeUnit implements Foe {
   }
   private turn(dt: number): void {
     const hero = this.pack.ctx.player().position;
-    if (this.faceHero && this.state === 'move') this.turnTo(Math.atan2(hero.x - this.position.x, hero.z - this.position.z), this.spec.turn, dt);
+    if (this.warmed >= 0) this.turnTo(Math.atan2(this.fire.x - this.position.x, this.fire.z - this.position.z), 2.4, dt);
+    else if (this.faceHero && this.state === 'move') this.turnTo(Math.atan2(hero.x - this.position.x, hero.z - this.position.z), this.spec.turn, dt);
     else if (this.vel.x * this.vel.x + this.vel.z * this.vel.z > 0.09) this.turnTo(Math.atan2(this.vel.x, this.vel.z), this.spec.turn, dt);
   }
 
@@ -343,8 +351,8 @@ export class FoeUnit implements Foe {
       // Au départ, l'élan se prend en moins d'une seconde ; ensuite, ralentir rend la main aux pas ordinaires.
       if (this.arriving) this.arriving = this.state === 'move' && (sp >= run || this.t < 0.8) && b.enter(sp, dt);
       if (this.arriving) { /* l'entrée mène le corps */ }
-      else if (sp < 0.3) b.loop('Idle');
-      else if (sp < run) b.walk(wrap(Math.atan2(this.vel.x, this.vel.z) - this.heading), sp, { Walk: s.clipWalk, Back: s.clipBack, Side_L: s.clipSide, Side_R: s.clipSide });
+      else if (sp < 0.3) b.loop(this.warmed >= 0 ? 'Warm' : 'Idle', 1, this.warmed >= 0 ? 0.6 : 0.18);
+      else if (sp < run) b.walk(wrap(Math.atan2(this.vel.x, this.vel.z) - this.heading), sp, { Walk: this.mild ? GUEST.clip : s.clipWalk, Back: s.clipBack, Side_L: s.clipSide, Side_R: s.clipSide });
       else b.loop('Run', Math.min(1.6, sp / b.size / s.clipRun));
       b.pose(0, 0, 'up');
     } else this.arriving = false;

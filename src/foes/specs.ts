@@ -155,6 +155,9 @@ export const DETOUR = 1.5;
 /** Pillard : portes traversées avant de sortir, vie, allure (part de la course), distance où il s'écarte et de combien, secondes au plus. */
 export const PREY = { legs: 2, hp: 1.6, pace: 1.14, shy: 5, veer: 0.7, span: 50 };
 
+/** L'homme sans masque : allure de son pas et vitesse du clip (tools/blender/models/n_mathurin.py), mètres entre lui et le feu, secondes au moins à s'y chauffer. */
+export const GUEST = { model: 'n_mathurin', walk: 1.5, clip: 1.15, near: 2.3, warm: 5, span: 240 } as const;
+
 /** Règles communes au groupe. */
 export const PACK = {
   /** Jetons d'attaque, chef compris. */

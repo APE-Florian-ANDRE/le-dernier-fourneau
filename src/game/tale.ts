@@ -8,7 +8,17 @@ export interface AubinTale { did: 0 | 1 | 2; turn: number; thanked?: true }
 export type RoundId = 'cairns' | 'compter' | 'menage';
 /** Ronde acceptée. `lit` : cairns rallumés. `over` : finie, ou manquée. */
 export interface Round { id: RoundId; turn: number; lit: number[]; over?: 'tenue' | 'manquee' }
-export interface Tale { aubin?: AubinTale; /** 0 brisé, 1 tourné vers la vallée, 2 gardé. */ masque?: 0 | 1 | 2; round?: Round; /** Quête propre à chaque héros. */ propre?: Owns; /** Lettres prises, par destinataire. */ lettres?: Mail }
+/** L'homme sans masque. `did` : 0 le portail, 1 le chemin, 2 la mine. `lead` : tour pour lequel il écarte les dormeurs. */
+export interface Doux { step: 'epargne' | 'dit' | 'abattu'; did?: 0 | 1 | 2; turn: number; lead?: number }
+/** Ce qu'il prend pour une mesure rendue. */
+export const SWAP = 2;
+/** Nuits tenues avant qu'il se montre. */
+export const DOUX_FROM = 2;
+/** Peut-il entrer cette nuit ? La première fois, tant que rien n'est joué ; redescendu, un tour sur deux. */
+export const guestDue = (d: Doux | undefined, won: number, turn: number): boolean => (!d ? won >= DOUX_FROM : d.step === 'dit' && d.did === 2 && turn > d.turn && (turn - d.turn) % 2 === 1);
+/** Ce qu'il laisse près du feu, à chaque passage. */
+export const LEAVES: readonly Partial<Matters>[] = [{ fer: 2 }, { resine: 2 }, { cuir: 2 }];
+export interface Tale { doux?: Doux; aubin?: AubinTale; /** 0 brisé, 1 tourné vers la vallée, 2 gardé. */ masque?: 0 | 1 | 2; round?: Round; /** Quête propre à chaque héros. */ propre?: Owns; /** Lettres prises, par destinataire. */ lettres?: Mail }
 
 /** Ce que chaque issue apprend au héros. */
 export const LEFT: Readonly<Record<'aubin' | 'masque', readonly [TraitId, TraitId, TraitId]>> = { aubin: ['pas_de_guet', 'sang_froid', 'dos_tourne'], masque: ['fer_brise', 'face_vallee', 'masque_garde'] };
@@ -25,6 +35,7 @@ export const CAIRN_COUNT = 3;
 export const roundsOf = (turn: number, foes: boolean): RoundId[] => (foes ? [(['cairns', 'menage', 'compter'] as const)[turn % 3]!, (['compter', 'cairns', 'menage'] as const)[turn % 3]!] : ['cairns']);
 
 const AUBIN_TOLD = ['Vous lui avez bandé la jambe avec votre cuir.', 'Vous lui avez laissé de quoi faire un feu.', 'Vous avez pris le fer de sa lance. On ne l’a pas revu sur le chemin.'] as const;
+const DOUX_TOLD = ['Il trie la matière sous la dernière lanterne, et ne passe pas les portes.', 'Il garde le chemin, et connaît ceux qui y dorment.', 'Il est redescendu en chercher d’autres. Il repasse parfois se chauffer au feu.'] as const;
 const MASK_TOLD = ['Vous l’avez brisé.', 'Vous l’avez tourné vers la vallée.', 'Vous l’avez gardé.'] as const;
 /** Pour le journal, la ronde d'abord. Ce qu'on n'a pas encore rencontré n'est jamais annoncé. */
 export function taleLines(t: Tale, turn: number, hero: HeroId): TaleLine[] {
@@ -34,6 +45,7 @@ export function taleLines(t: Tale, turn: number, hero: HeroId): TaleLine[] {
   if (own) out.push(own.step === 'dit' ? { title: d.title, text: d.answers[own.did ?? 0].told, state: 'unique' } : { title: d.title, text: own.step === 'promis' ? d.goalText : 'La nuit est faite. Retournez voir, sur le chemin.', state: 'encours' });
   for (const l of LETTERS) { const s = t.lettres?.[l.who]; if (s === 'fermee' || s === 'ouverte') out.push({ title: s === 'fermee' ? 'Une lettre cachetée, à remettre' : 'Une lettre ouverte, à remettre', text: l.to, state: 'encours' }); }
   if (aubin) out.push({ title: 'Aubin, garde de la descente', text: AUBIN_TOLD[aubin.did], state: 'unique' });
+  const { doux } = t; if (doux) out.push({ title: 'Les mains vides', text: doux.step === 'abattu' ? 'Il n’avait pas levé la main. Vous, si.' : doux.step === 'epargne' ? 'Vous l’avez laissé se chauffer. Il attend sur le chemin.' : DOUX_TOLD[doux.did ?? 0], state: doux.step === 'epargne' ? 'encours' : 'unique' });
   if (masque !== undefined) out.push({ title: 'Le masque ôté', text: MASK_TOLD[masque], state: 'unique' });
   return out;
 }
@@ -46,6 +58,10 @@ export function cleanTale(v: unknown): Tale {
   const out: Tale = {}; if (!isObj(v)) return out;
   if (isObj(v.aubin) && third(v.aubin.did)) out.aubin = { did: v.aubin.did, turn: turnOf(v.aubin.turn), ...(v.aubin.thanked === true ? { thanked: true as const } : {}) };
   if (third(v.masque)) out.masque = v.masque;
+  if (isObj(v.doux)) {
+    const { step, did, lead } = v.doux, turn = turnOf(v.doux.turn);
+    if (step === 'epargne' || step === 'abattu') out.doux = { step, turn }; else if (step === 'dit' && third(did)) out.doux = { step, did, turn, ...(lead !== undefined ? { lead: turnOf(lead) } : {}) };
+  }
   if (isObj(v.propre)) for (const h of Object.keys(OWN) as HeroId[]) {
     const o = v.propre[h]; if (!isObj(o)) continue;
     if (o.step === 'promis' || o.step === 'tenu') (out.propre ??= {})[h] = { step: o.step };

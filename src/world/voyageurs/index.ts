@@ -19,6 +19,8 @@ export const ROLES: readonly Role[] = [
   { id: 'passant:lise', model: 'n_lise', label: 'Parler à Lise', yaw: -2.6, pace: 1.15, r: 0.36 },
   // Il s'appuie sur sa hampe et guette la crête.
   { id: 'passant:aubin', model: 'n_aubin', label: 'Parler au garde', yaw: 2.2, pace: 0.72, r: 0.38 },
+  // Il regarde les sapins, ou la lanterne.
+  { id: 'passant:mathurin', model: 'n_mathurin', label: 'S’approcher de lui', yaw: -2.1, pace: 1.15, r: 0.4 },
   { id: 'passant:tobin', model: 'n_tobin', label: 'Écouter Tobin', yaw: -2.4, pace: 1.1, r: 0.3 },
 ];
 /** Plantée dans la neige : hauteur du milieu de poignée, demi-tour si la pointe est en haut du modèle, et penchant. */

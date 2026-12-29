@@ -153,7 +153,7 @@ export class Bot {
   private crowd(): number {
     const p = this.game.ctx.player(); let n = 0;
     for (const f of this.game.ctx.foes().list) {
-      if (!f.alive || f.kind === 'enclume' || isChief(f.kind)) continue;
+      if (!f.alive || f.mild || f.kind === 'enclume' || isChief(f.kind)) continue;
       const x = f.position.x - p.position.x, z = f.position.z - p.position.z, d = Math.hypot(x, z);
       if (d < SHOVE.range && -(x * Math.sin(p.yaw) + z * Math.cos(p.yaw)) > d * 0.5) n += f.closed ? SHOVE.crowd : 1;
     }
@@ -171,7 +171,7 @@ export class Bot {
   private dist(f: Foe): number { const p = this.game.ctx.player().position; return Math.hypot(f.position.x - p.x, f.position.z - p.z); }
   private nearest(): Foe | null {
     let best: Foe | null = null; let d = Infinity;
-    for (const f of this.game.ctx.foes().list) { const k = this.dist(f); if (f.alive && k < d) { d = k; best = f; } }
+    for (const f of this.game.ctx.foes().list) { const k = this.dist(f); if (f.alive && !f.mild && k < d) { d = k; best = f; } }
     return best;
   }
   /** Le coup le plus proche de tomber parmi ceux qui peuvent toucher. */

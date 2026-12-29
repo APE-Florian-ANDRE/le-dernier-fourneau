@@ -95,7 +95,7 @@ export class RampartShooters implements ArsenalWeapon {
     let best: Foe | null = null; let score = 0;
     for (let i = 0; i < list.length; i++) {
       const f = list[i] as Foe;
-      if (!f.alive || this.picked.includes(f)) continue;
+      if (!f.alive || f.mild || this.picked.includes(f)) continue;
       const s = THREAT[f.kind] / (1 + Math.sqrt(distSq(f.position, p)) / 14);
       if (s > score) { score = s; best = f; }
     }
@@ -103,12 +103,12 @@ export class RampartShooters implements ArsenalWeapon {
   }
   /** Celui que le héros frappe, sinon celui qu'il vise, sinon le plus dangereux. */
   private chosen(): Foe | null {
-    if (this.marked?.alive) return this.marked;
+    if (this.marked?.alive && !this.marked.mild) return this.marked;
     const p = this.kit.ctx.player(), list = this.kit.ctx.foes().list, fx = -Math.sin(p.yaw), fz = -Math.cos(p.yaw);
     let best: Foe | null = null, score = 0.9;
     for (let i = 0; i < list.length; i++) {
       const f = list[i] as Foe, dx = f.position.x - p.position.x, dz = f.position.z - p.position.z, d = Math.hypot(dx, dz);
-      if (!f.alive || d > BARRAGE.aim) continue;
+      if (!f.alive || f.mild || d > BARRAGE.aim) continue;
       const k = (dx * fx + dz * fz) / (d || 1);
       if (k > score) { score = k; best = f; }
     }

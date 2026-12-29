@@ -2,7 +2,7 @@
 import { FOG_SIGHT } from '../core/weather';
 import { isChief } from '../core/chief';
 import * as THREE from 'three';
-import { BOSS, PACK, PREY, SMELTER } from './specs';
+import { BOSS, GUEST, PACK, PREY, SMELTER } from './specs';
 import { begin, choose, comboFor } from './attacks';
 import { distXZ, wrap, type Pack } from './shared';
 import type { FoeUnit } from './unit';
@@ -155,10 +155,11 @@ export function think(u: FoeUnit, dt: number, dist: number, time: number): void 
   const { ctx } = u.pack, hero = ctx.player(), p = u.position;
   separate(u);
   if (u.state === 'rout') {
+    if (u.warmed >= 0) { u.wish.set(0, 0, 0); u.wishSpeed = 0; return; }
     ctx.level().steer(p, u.aim, dir);
     // Le pillard s'écarte de qui le serre, sans perdre sa porte de vue.
     if (u.bearer && dist < PREY.shy && dist > 0.01) { const k = PREY.veer * (1 - dist / PREY.shy) / dist; dir.x += (p.x - hero.position.x) * k; dir.z += (p.z - hero.position.z) * k; }
-    go(u, dir.x, dir.z, u.spec.run * (u.bearer ? PREY.pace : 1.1), 0.4);
+    go(u, dir.x, dir.z, u.mild ? GUEST.walk : u.spec.run * (u.bearer ? PREY.pace : 1.1), 0.4);
     return;
   }
   if (u.state === 'fear') {

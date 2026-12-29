@@ -21,7 +21,7 @@ export const MODELS: Readonly<Record<LevelId, readonly ModelId[]>> = {
   village: ['n_maud', 'n_anselin', 'n_lise', 'n_tobin', 'n_bremond', 'n_odile', 'a_chien', 'a_corbeau', 'a_corbeau_vol', 'p_enclume', 'p_coffre', 'p_soufflet', 'p_tonneau', 'p_charrette', 'p_mannequin', 'p_ratelier', 'p_banniere', 'p_etal', 'p_brasero',
     'p_aieule', 'p_poche', 'p_memorial', 'p_cairn', 'p_lanterne', 'p_ruban', 'p_wagonnet', 'p_fournee'],
   // Lise et Tobin sont les modèles du village : en marchant, ils passent d'un lieu à l'autre sans se recharger.
-  chemin: ['n_hughes', 'n_thecle', 'n_lise', 'n_tobin', 'n_aubin', 'p_masque', 'p_role', 'p_fer', 'p_fleche', 'p_croc', 'p_lettre', 'p_bourse', 'p_ferraille', 'p_cuir', 'p_resine', 'p_sac', 'p_boussole', 'p_cle', 'p_cheval', 'p_medaille', 'p_poincon', 'p_rouleau', 'p_lanterne', 'p_charrette', 'p_tonneau', 'p_wagonnet', 'p_cairn', 'p_brasero', ...ROAD_FOES.map((k): ModelId => `f_${k}`)],
+  chemin: ['n_hughes', 'n_thecle', 'n_lise', 'n_tobin', 'n_aubin', 'n_mathurin', 'p_masque', 'p_role', 'p_fer', 'p_fleche', 'p_croc', 'p_lettre', 'p_bourse', 'p_ferraille', 'p_cuir', 'p_resine', 'p_sac', 'p_boussole', 'p_cle', 'p_cheval', 'p_medaille', 'p_poincon', 'p_rouleau', 'p_lanterne', 'p_charrette', 'p_tonneau', 'p_wagonnet', 'p_cairn', 'p_brasero', ...ROAD_FOES.map((k): ModelId => `f_${k}`)],
   forge: ['p_enclume', 'p_brasero', 'p_soufflet', 'p_tonneau', 'p_charrette'],
   neige: [], sape: ['p_trappe'], fonte: [], cloche: ['p_cloche'],
   arene: ['d_brenna', 'd_oric', 'd_sifa', 'd_ilse', 'p_gradin', 'p_banniere', 'p_gong', 'p_brasero', 'n_maud', 'n_anselin', 'n_lise', 'n_tobin'],
@@ -86,7 +86,7 @@ export class Places {
   }
 
   /** Un chef qui n'est pas de ce lieu y attend : celui du dernier feu d'une expédition. */ guest: { id: LevelId; kind: FoeKind } | null = null;
-  /** Modèles que cette partie emporte partout : la fonte de la lame. */ private get own(): readonly ModelId[] { return this.ctx.chosen?.()['maud_6'] === 0 ? ['p_coulee'] : []; }
+  /** Modèles que cette partie emporte partout : la fonte de la lame. */ private get own(): readonly ModelId[] { return [...(this.ctx.chosen?.()['maud_6'] === 0 ? ['p_coulee' as const] : []), ...(this.ctx.guest?.() ? ['n_mathurin' as const] : [])]; }
   private extra(id: LevelId): readonly ModelId[] { return this.guest?.id === id ? [`f_${this.guest.kind}` as ModelId, 'p_coulee'] : []; }
   /** Sourds à préparer dans ce lieu, invité compris. */
   kinds(id: LevelId): readonly FoeKind[] { return this.guest?.id === id ? [...kindsAt(id), this.guest.kind] : kindsAt(id); }

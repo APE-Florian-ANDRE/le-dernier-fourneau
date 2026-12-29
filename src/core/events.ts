@@ -102,6 +102,9 @@ export interface GameEvents {
   /** Une quête avance ; `ready` : l'objectif est atteint, reste à la rendre. */
   'quest:progress': { id: string; title: string; count: number; goal: number; ready: boolean };
   /** Quête surprise : elle se présente, elle est tenue, ou la vague l'emporte. */ 'quest:surprise': { state: 'offre' | 'tenue' | 'passee'; title: string; text: string; goal: number; /** Un pillard entre avec elle. */ prey?: boolean };
+  /** Un homme sans masque entre, les mains vides ; puis la vague passe, et il est encore debout. */
+  'night:guest': { hardness: number };
+  'foe:spared': { foe: Foe };
   /** Le pillard est ressorti avec son sac. */
   'foe:escape': { foe: Foe };
   'quest:accepted': { id: string; title: string };

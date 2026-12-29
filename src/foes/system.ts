@@ -4,7 +4,7 @@ import { isChief } from '../core/chief';
 import type { Ctx, EliteId, Foe, FoeKind, FoeSystem, GateId, Interactable } from '../core/types';
 import { damp, stream } from '../core/math';
 import { modsOf } from '../core/mods';
-import { PACK, LANTERN, PREY } from './specs';
+import { GUEST, PACK, LANTERN, PREY } from './specs';
 import { BodyPool } from './body';
 import { Bolts } from './bolts';
 import { Pools } from './pools';
@@ -39,13 +39,15 @@ export class Foes implements FoeSystem, Pack {
     this.pool = new BodyPool(ctx.assets, ctx.scene);
     this.bolts = new Bolts(ctx); this.pools = new Pools(ctx, this.units);
     ctx.bus.on('fire:heat', (e) => { this.embers = e.k; }); ctx.bus.on('hero:pour', (e) => { this.pools.spill(e.at.x, e.at.z); });
+    ctx.bus.on('night:guest', (e) => { this.guest(e.hardness); });
+    ctx.bus.on('wave:end', () => { for (const u of this.units) if (u.alive && u.mild && !u.leaving && !u.dismissed) { u.dismissed = true; ctx.bus.emit('foe:spared', { foe: u }); } });
   }
 
   /** Rang du prochain Sourd, pour les tirages du défi du jour. */ private born = 0;
   get list(): readonly Foe[] { return this.units; }
   aliveCount(): number {
     let n = 0;
-    for (const u of this.units) if (u.alive) n++;
+    for (const u of this.units) if (u.alive && !u.mild) n++;
     return n + this.queue.length;
   }
 
@@ -84,6 +86,15 @@ export class Foes implements FoeSystem, Pack {
     u.body.update(0, 0, u.position, u.heading, 0, false, false, true);
     this.ctx.bus.emit('foe:spawn', { foe: u }); this.ctx.bus.emit('foe:voice', { foe: u, what: 'alert' });
     return u;
+  }
+
+  /** Un homme sans masque entre par la porte la plus éloignée, et marche jusqu'au feu. Null sans porte. */
+  guest(hardness: number): Foe | null {
+    const from = this.farGate(); if (!from) return null; const level = this.ctx.level(), fire = this.hearth()?.position ?? level.spawn.position;
+    // Du côté d'où il vient : il n'a pas à faire le tour des flammes.
+    const d = Math.hypot(from.x - fire.x, from.z - fire.z) || 1, at = new THREE.Vector3(fire.x + (from.x - fire.x) / d * GUEST.near, fire.y, fire.z + (from.z - fire.z) / d * GUEST.near); level.resolve(at, 0.4);
+    const u = new FoeUnit('piocheur', from, hardness, this.pool.take('piocheur', GUEST.model), this); u.visit(at, fire); this.units.push(u);
+    u.body.update(0, 0, u.position, u.heading, 0, false, false, true); this.ctx.bus.emit('foe:spawn', { foe: u }); return u;
   }
 
   near(p: THREE.Vector3, r: number): Foe[] {
@@ -195,7 +206,7 @@ export class Foes implements FoeSystem, Pack {
     this.hush();
     for (const u of this.units) {
       if (!u.alive) continue;
-      u.aim.copy(this.nearGate(u.position) ?? u.position); u.legs.length = 0;
+      u.aim.copy(this.nearGate(u.position) ?? u.position); u.legs.length = 0; if (u.mild) { u.warmed = -1; u.leaving = true; u.t = 0; }
       // flee() n'écrit pas aim : la destination tient jusqu'à la sortie.
       u.flee();
     }
@@ -234,7 +245,7 @@ export class Foes implements FoeSystem, Pack {
       else if (u.state === 'windup' || u.state === 'leap' || u.state === 'recover') advance(u, dt);
       if (u.body.sink > 0 && u.alive) u.body.sink = u.body.sink < 0.01 ? 0 : damp(u.body.sink, 0, 4, dt);
       u.step(dt, time, dist, this.mixNow(u, dist));
-      if (u.state === 'rout') this.routStep(u, dist); else this.unstick(u, dt, dist);
+      if (u.state === 'rout') this.routStep(u, dist, dt); else this.unstick(u, dt, dist);
     }
     this.contacts();
     for (const u of this.corpses) { const d = distXZ(u.position, hero.position); u.step(dt, time, d, u.t < 2 && this.mixNow(u, d)); }
@@ -278,10 +289,14 @@ export class Foes implements FoeSystem, Pack {
     for (let i = 0, extra = this.corpses.length - PACK.corpseMax; i < extra; i++) this.corpses[i].span = Math.min(this.corpses[i].span, this.corpses[i].t);
   }
 
-  private routStep(u: FoeUnit, dist: number): void {
+  private routStep(u: FoeUnit, dist: number, dt: number): void {
+    if (u.mild && !u.leaving) {
+      if (u.warmed < 0) { if (distXZ(u.position, u.aim) < 0.7 || u.t >= u.span) { u.warmed = 0; u.thinkIn = 0; } return; }
+      if ((u.warmed += dt) >= GUEST.warm && u.dismissed) u.part(this.nearGate(u.position) ?? u.position); return;
+    }
     const out = distXZ(u.position, u.aim) < 1.6;
     if (out && u.legs.length) { u.aim.copy(u.legs.shift()!); u.thinkIn = 0; return; }
-    if (!out && u.t < u.span && !(!u.bearer && u.t > 3 && dist > 30)) return;
+    if (!out && u.t < u.span && !(!u.bearer && !u.mild && u.t > 3 && dist > 30)) return;
     u.alive = false; u.gone = true;
     if (u.bearer) this.ctx.bus.emit('foe:escape', { foe: u });
   }

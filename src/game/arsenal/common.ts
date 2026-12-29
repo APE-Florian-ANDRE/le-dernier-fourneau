@@ -40,7 +40,7 @@ export class ArsenalKit {
     const list = this.ctx.foes().list;
     for (let i = 0; i < list.length; i++) {
       const f = list[i] as Foe;
-      if (!f.alive || skip.includes(f)) continue;
+      if (!f.alive || f.mild || skip.includes(f)) continue;
       const d = distSq(f.position, from);
       if (d >= bd) continue;
       if (sight && !this.ctx.level().lineOfSight(from, f.position)) continue;
@@ -55,7 +55,7 @@ export class ArsenalKit {
     const list = this.ctx.foes().list; const r2 = radius * radius; const range2 = range * range;
     for (let i = 0; i < list.length; i++) {
       const f = list[i] as Foe;
-      if (!f.alive || skip.includes(f)) continue;
+      if (!f.alive || f.mild || skip.includes(f)) continue;
       const d = distSq(f.position, from);
       if (d > range2) continue;
       let n = 1 - d / (range2 * 2);
