@@ -19,7 +19,7 @@ if (( ! ${#ids} )); then
        p_gradin p_banniere p_gong p_ratelier p_etal p_aieule p_poche p_memorial p_cairn p_lanterne p_ruban p_wagonnet p_fournee
        p_bourse p_trappe p_cloche p_ferraille p_cuir p_resine p_sac
        p_boussole p_cle p_cheval p_medaille p_poincon p_rouleau p_masque
-       p_role p_fer p_fleche p_croc p_lettre
+       p_role p_fer p_fleche p_croc p_lettre p_pioche p_visage
        a_chien a_corbeau a_corbeau_vol
        e_plaque e_fers e_hotte e_fanion)
 fi

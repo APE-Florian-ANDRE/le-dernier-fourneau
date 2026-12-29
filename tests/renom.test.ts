@@ -44,6 +44,10 @@ describe('le dernier debout', () => {
   it('abattu, même de dos : plus aucun ne s’arrête, et la vague suivante est entière', async () => {
     for (const late of [false, true]) { const n = await night('clemence', { ...NIGHT, waves: [...NIGHT.waves, ...NIGHT.waves] }); n.until(() => !!n.quitter()); const q = n.quitter()!; expect(strike(q), 'un coup déjà parti').toBe(0); for (let i = 0; i < 26; i++) n.step(); if (late) n.until(() => q.leaving, 9); strike(q); expect(q.alive).toBe(false); expect(n.said.at(-1)).toBe('abattu'); expect(n.until(() => n.ended() >= 8)).toBe(true); expect(n.waves).toEqual(Array(8).fill(8)); expect(n.said.filter((s) => s === 'pose')).toHaveLength(1); }
   }, 120000);
+  it('leurs morts enterrés : on en abat un, et un autre s’arrête plus tard', async () => {
+    const n = await night('clemence', { ...NIGHT, waves: [...NIGHT.waves, ...NIGHT.waves] }); n.ctx.forgiven = () => true; n.until(() => !!n.quitter()); const q = n.quitter()!; for (let i = 0; i < 26; i++) n.step(); strike(q); expect(n.said).toEqual(['pose', 'abattu']);
+    expect(n.until(() => n.said.length === 3)).toBe(true); expect(n.said[2]).toBe('pose'); expect(n.waves.slice(0, 3)).toEqual([8, 8, 8]);
+  }, 60000);
   it('en veille aussi, plus rarement', async () => { const n = await night('clemence', { ...NIGHT, waves: [], next: () => NIGHT.waves[0]! }); expect(n.until(() => n.ended() >= 6, 600)).toBe(true); expect(n.said.filter((s) => s === 'pose')).toHaveLength(2); }, 120000);
 });
 

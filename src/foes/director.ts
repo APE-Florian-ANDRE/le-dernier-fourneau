@@ -48,12 +48,12 @@ export class Director implements NightDirector {
   /** Le dernier Sourd appelé n'est pas sorti par sa porte. */ private detour = false;
   private boss: Foe | null = null; private won = false; private silence = -1;
 
-  /** Vague où le dernier s'est arrêté ; Infinity : l'un d'eux a été abattu, plus aucun ne s'arrêtera. */ private paused = -Infinity;
+  /** Vague où le dernier s'est arrêté ; Infinity : l'un d'eux a été abattu, plus aucun ne s'arrêtera, sauf si leurs morts ont été enterrés. */ private paused = -Infinity;
   /** Ce qu'il fait des siens, à la vague suivante. */ private favour: Renown | null = null; /** Seule porte qu'ils osent encore. */ private only: GateId | null = null;
 
   constructor(private ctx: Ctx) {
     ctx.bus.on('foe:yield', (e) => { if (e.state === 'parti') this.favour = ctx.renown?.() ?? null; });
-    ctx.bus.on('foe:death', (e) => { if (e.foe.yielded) { this.paused = Infinity; this.favour = this.only = null; ctx.bus.emit('foe:yield', { foe: e.foe, state: 'abattu' }); } });
+    ctx.bus.on('foe:death', (e) => { if (e.foe.yielded) { this.paused = ctx.forgiven?.() ? this.wave : Infinity; this.favour = this.only = null; ctx.bus.emit('foe:yield', { foe: e.foe, state: 'abattu' }); } });
     // À l'instant même de sa chute : dans la même image, un trait déjà parti pourrait encore toucher.
     ctx.bus.on('foe:death', (e) => { if (e.foe === this.boss) this.quell(); });
     // Un imprévu qui court : il compte dans la vague, qui attend sa chute ou sa sortie.

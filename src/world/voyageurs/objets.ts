@@ -42,6 +42,11 @@ export function token(mats: Materials): THREE.Group {
   k.add('fer', disc, place(0, 0.59, 0.115, 0.12)).add('lampe', new THREE.TorusGeometry(0.076, 0.007, 5, 20), place(0, 0.59, 0.123, 0.12)).add('lampe', new THREE.TorusGeometry(0.026, 0.006, 5, 12), place(0, 0.59, 0.123, 0.12));
   return built(k, mats);
 }
+/** La pierre où s'appuie un masque dressé. */
+export function prop(mats: Materials, i: number): THREE.Group {
+  const k = new Kit(), g = new THREE.IcosahedronGeometry(0.2, 2); g.scale(1 + i * 0.08, 0.95 - i * 0.07, 0.7);
+  k.add('roche', roughen(g, 0.05, 5, 31 + i), place(0, 0.08, -0.13, i)); return built(k, mats);
+}
 /** La petite flamme de Thècle, à hauteur de hanche : un repère, pas un éclairage. */
 export function lumignon(mats: Materials): THREE.Group {
   const k = new Kit();

@@ -7,8 +7,8 @@ import type { Ctx, FoeKind } from '../../core/types';
 import type { FoeUnit } from '../../foes/unit';
 import type { Band } from '../band';
 
-/** Mètres et secondes. `wake` : d'un Sourd au héros qui marche. `brush` : à pas légers, il faut le frôler. `felt` : un pas de trop se rattrape s'il est bref. `near` : distance où l'on prévient le joueur. `leash` : du héros à leur place. `shy` : jamais d'apparition sous ses yeux. */
-export const GUET = { wake: 8, brush: 1.25, felt: 0.3, near: 14, leash: 25, shy: 22, stir: 1, hardness: 0.85, lost: 45 } as const;
+/** Mètres et secondes. `wake` : d'un Sourd au héros qui marche ; `deep` : s'il dort plus profond. `brush` : à pas légers, il faut le frôler. `felt` : un pas de trop se rattrape s'il est bref. `near` : distance où l'on prévient le joueur. `leash` : du héros à leur place. `shy` : jamais d'apparition sous ses yeux. */
+export const GUET = { wake: 8, deep: 4.5, brush: 1.25, felt: 0.3, near: 14, leash: 25, shy: 22, stir: 1, hardness: 0.85, lost: 45 } as const;
 /** Autour de leur place, vers l'intérieur puis en retrait. Le premier est celui qui veille. */
 const RANKS: readonly (readonly [x: number, z: number, turn: number])[] = [[0, 0, 0], [0.9, 1.9, -0.7], [0.7, -1.8, 0.8]];
 /** Hors de la portée du cerveau : tant qu'il reste du temps à attendre, un Sourd ne pense à rien. */
@@ -20,6 +20,7 @@ interface Post { readonly kind: FoeKind; readonly at: THREE.Vector3; readonly ya
 const loud = (v: THREE.Vector3): boolean => Math.abs(v.y) > 0.1 || Math.hypot(v.x, v.z) > HUSH;
 
 export class Guet {
+  /** Ils dorment plus profond. */ deep = false;
   /** Secondes de pas sentis dans son sommeil. */ private felt = 0; private far = Infinity;
   private posts: Post[] = []; private readonly place = new THREE.Vector3(); private phase: Phase = 'repos'; private t = 0; private out = false; private readonly dir = new THREE.Vector3();
   constructor(private readonly ctx: Ctx, private readonly band: () => Band | null, private readonly fell: (rank: number, kind: FoeKind, at: THREE.Vector3) => void = () => undefined) {
@@ -56,7 +57,7 @@ export class Guet {
       case 'repos':
         // Il dort. Un pas ordinaire lui parvient ; sa braise s'avive, et l'on a le temps de s'arrêter.
         if (!away && hero.alive && near <= GUET.brush) { this.stir(); break; }
-        this.felt = !away && hero.alive && near <= GUET.wake && loud(hero.velocity) ? this.felt + dt : Math.max(0, this.felt - dt * 0.5);
+        this.felt = !away && hero.alive && near <= (this.deep ? GUET.deep : GUET.wake) && loud(hero.velocity) ? this.felt + dt : Math.max(0, this.felt - dt * 0.5);
         if (this.felt >= GUET.felt) { this.stir(); break; }
         for (const p of this.posts) if (p.u) { hold(p.u); p.u.body.heat = this.felt / GUET.felt * 0.3; }
         break;

@@ -3,6 +3,7 @@ import { isName, KNOWN, RENOWN, type NameId } from './noms';
 import type { ArmId, FolkId, HeroId, Matters, TaleLine, TraitId } from '../core/types';
 import { LETTERS, type Mail, type Post } from './lettres';
 import { OWN, type Owns } from './propre';
+import { cleanRestes, closed, pileLines, type Restes } from './restes';
 
 /** Issue de la rencontre d'Aubin : 0 le cuir, 1 la résine, 2 sa lance. `turn` : le tour où l'on a choisi. `thanked` : il a tenu parole. */
 export interface AubinTale { did: 0 | 1 | 2; turn: number; thanked?: true }
@@ -19,7 +20,7 @@ export const DOUX_FROM = 2;
 export const guestDue = (d: Doux | undefined, won: number, turn: number): boolean => (!d ? won >= DOUX_FROM : d.step === 'dit' && d.did === 2 && turn > d.turn && (turn - d.turn) % 2 === 1);
 /** Ce qu'il laisse près du feu, à chaque passage. */
 export const LEAVES: readonly Partial<Matters>[] = [{ fer: 2 }, { resine: 2 }, { cuir: 2 }];
-export interface Tale { doux?: Doux; /** Nom reçu à la veillée, par héros. */ noms?: Partial<Record<HeroId, NameId>>; aubin?: AubinTale; /** 0 brisé, 1 tourné vers la vallée, 2 gardé. */ masque?: 0 | 1 | 2; round?: Round; /** Quête propre à chaque héros. */ propre?: Owns; /** Lettres prises, par destinataire. */ lettres?: Mail }
+export interface Tale { /** Pioches et masques laissés au bord du chemin. */ restes?: Restes; doux?: Doux; /** Nom reçu à la veillée, par héros. */ noms?: Partial<Record<HeroId, NameId>>; aubin?: AubinTale; /** 0 brisé, 1 tourné vers la vallée, 2 gardé. */ masque?: 0 | 1 | 2; round?: Round; /** Quête propre à chaque héros. */ propre?: Owns; /** Lettres prises, par destinataire. */ lettres?: Mail }
 
 /** Ce que chaque issue apprend au héros. */
 export const LEFT: Readonly<Record<'aubin' | 'masque', readonly [TraitId, TraitId, TraitId]>> = { aubin: ['pas_de_guet', 'sang_froid', 'dos_tourne'], masque: ['fer_brise', 'face_vallee', 'masque_garde'] };
@@ -41,13 +42,14 @@ const MASK_TOLD = ['Vous l’avez brisé.', 'Vous l’avez tourné vers la vall�
 /** Pour le journal, la ronde d'abord. Ce qu'on n'a pas encore rencontré n'est jamais annoncé. */
 export function taleLines(t: Tale, turn: number, hero: HeroId): TaleLine[] {
   const out: TaleLine[] = [], { round, aubin, masque } = t;
-  const nom = t.noms?.[hero]; if (nom) out.push({ title: 'Ils connaissent votre nom', text: KNOWN[RENOWN[nom]].told, state: 'unique' });
+  const nom = t.noms?.[hero]; if (nom) out.push({ title: 'Ils connaissent votre nom', text: closed(t.restes) ? 'Plus aucun ne s’arrête devant vous.' : KNOWN[RENOWN[nom]].told, state: 'unique' });
   if (round && round.turn === turn) { const d = ROUNDS[round.id]; out.push({ title: d.title, text: round.id === 'cairns' && !round.over ? [d.goalText, `${round.lit.length} sur ${CAIRN_COUNT}.`].join(' ') : d.goalText, state: round.over ?? 'encours' }); }
   const own = t.propre?.[hero], d = OWN[hero];
   if (own) out.push(own.step === 'dit' ? { title: d.title, text: d.answers[own.did ?? 0].told, state: 'unique' } : { title: d.title, text: own.step === 'promis' ? d.goalText : 'La nuit est faite. Retournez voir, sur le chemin.', state: 'encours' });
   for (const l of LETTERS) { const s = t.lettres?.[l.who]; if (s === 'fermee' || s === 'ouverte') out.push({ title: s === 'fermee' ? 'Une lettre cachetée, à remettre' : 'Une lettre ouverte, à remettre', text: l.to, state: 'encours' }); }
   if (aubin) out.push({ title: 'Aubin, garde de la descente', text: AUBIN_TOLD[aubin.did], state: 'unique' });
   const { doux } = t; if (doux) out.push({ title: 'Les mains vides', text: doux.step === 'abattu' ? 'Il n’avait pas levé la main. Vous, si.' : doux.step === 'epargne' ? 'Vous l’avez laissé se chauffer. Il attend sur le chemin.' : DOUX_TOLD[doux.did ?? 0], state: doux.step === 'epargne' ? 'encours' : 'unique' });
+  out.push(...pileLines(t.restes));
   if (masque !== undefined) out.push({ title: 'Le masque ôté', text: MASK_TOLD[masque], state: 'unique' });
   return out;
 }
@@ -60,6 +62,7 @@ export function cleanTale(v: unknown): Tale {
   const out: Tale = {}; if (!isObj(v)) return out;
   if (isObj(v.aubin) && third(v.aubin.did)) out.aubin = { did: v.aubin.did, turn: turnOf(v.aubin.turn), ...(v.aubin.thanked === true ? { thanked: true as const } : {}) };
   if (third(v.masque)) out.masque = v.masque;
+  const restes = cleanRestes(v.restes); if (restes) out.restes = restes;
   if (isObj(v.doux)) {
     const { step, did, lead } = v.doux, turn = turnOf(v.doux.turn);
     if (step === 'epargne' || step === 'abattu') out.doux = { step, turn }; else if (step === 'dit' && third(did)) out.doux = { step, did, turn, ...(lead !== undefined ? { lead: turnOf(lead) } : {}) };

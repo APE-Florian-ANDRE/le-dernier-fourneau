@@ -40,7 +40,7 @@ export type ModelId =
   | 'p_gradin' | 'p_banniere' | 'p_gong'
   | 'n_maud' | 'n_anselin' | 'n_lise' | 'n_tobin'
   /** Croisés sur la route, et la bourse perdue. */
-  | 'n_hughes' | 'n_thecle' | 'p_bourse' | 'p_ferraille' | 'p_cuir' | 'p_resine' | 'p_sac' | `p_${CurioId}` | 'n_odile' | 'n_bremond' | 'n_aubin' | 'n_mathurin' | 'p_masque' | 'p_role' | 'p_fer' | 'p_fleche' | 'p_croc' | 'p_lettre' | 'p_fournee'
+  | 'n_hughes' | 'n_thecle' | 'p_bourse' | 'p_ferraille' | 'p_cuir' | 'p_resine' | 'p_sac' | `p_${CurioId}` | 'n_odile' | 'n_bremond' | 'n_aubin' | 'n_mathurin' | 'p_masque' | 'p_role' | 'p_fer' | 'p_fleche' | 'p_croc' | 'p_pioche' | 'p_visage' | 'p_lettre' | 'p_fournee'
   /** Pièces que l'on frappe : trappe de la nuit 3, cloche de la nuit 5. */
   | 'p_trappe' | 'p_cloche'
   /** Bêtes du village ; le corbeau a un corps posé et un corps en vol. */
@@ -120,6 +120,7 @@ export interface Ctx {
   chosen?: () => Readonly<Record<string, number | undefined>>;
   /** Un homme sans masque peut entrer cette nuit : son modèle doit être là. */ guest?: () => boolean;
   /** Ce que les Sourds savent du héros, une fois son nom donné au village ; null avant, et au défi du jour. */ renown?: () => Renown | null;
+  /** Abattre celui qui s'est arrêté n'empêche plus les autres de s'arrêter. */ forgiven?: () => boolean;
 }
 
 /* ---------- défi ---------- */

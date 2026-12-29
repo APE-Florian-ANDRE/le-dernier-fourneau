@@ -396,6 +396,19 @@ Une fois nommé, le héros est connu des Sourds. Quand il n'en reste qu'un, pioc
 
 Règles dans `YIELD` (`src/foes/specs.ts`), effets dans `src/foes/director.ts`, renoms dans `src/game/noms.ts`. Mesuré avec un robot qui laisse toujours partir, nuits 3 à 5 : 218 tenues sur 288 sans nom, 237 avec un nom clément, 216 craint, 215 de partage ; en veille, 16,4 vagues sans nom, 15,3 à 15,9 avec. Mesure : `RENOM=clemence BILAN=1 npx vitest run tests/nuit.test.ts -t équilibre`.
 
+### Les pioches posées, les masques alignés
+
+Chaque Sourd laissé partir plante une pioche au bord du chemin, chaque Sourd abattu alors qu'il ne se battait plus y laisse son masque. À trois, on décide une fois pour toutes ; l'effet est écrit avant le choix.
+
+| Rangée | Choix | Suite |
+|---|---|---|
+| Pioches | Les laisser debout | Sur la route, un dormeur ne sent plus un pas ordinaire qu'à 4,5 m, au lieu de 8 |
+| Pioches | Les emporter à la forge | Six mesures de fer, et plus aucun Sourd ne s'arrête |
+| Masques | Les enterrer | Abattre l'un d'eux n'empêche plus les autres de s'arrêter la même nuit |
+| Masques | Les laisser regarder | Un Sourd de moins sur la route, et plus aucun ne s'arrête |
+
+Quand plus aucun ne s'arrête, l'autre rangée disparaît si l'on n'y a pas répondu. Le journal n'en parle qu'une fois qu'on s'est penché dessus, et quelqu'un au village en dit un mot. Textes et règles dans `src/game/restes.ts`, places dans `src/game/road/restes.ts`.
+
 ## Maîtrise
 
 Trois paliers par héros, deux gestes par palier, un seul porté (`src/game/arts.ts`). Les paliers s'ouvrent à 5, 14 et 26 vagues tenues **avec ce héros**. Le choix est gratuit et se change au village (journal, touche M) ; de nuit, il se lit seulement. Aucun geste ne donne de chiffre dans son texte, et chacun a une contrepartie.

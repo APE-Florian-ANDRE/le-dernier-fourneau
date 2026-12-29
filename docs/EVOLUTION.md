@@ -22,7 +22,7 @@ Le jeu a un combat validé, un village, cinq arènes de nuit reliées à pied, u
 | Village | 6 personnages, quêtes, coffres, équipement, établi | Un village qui change avec les victoires |
 | Arène | 8 champions, Coupe à quatre combats, entraînement, duel par code, serveur hébergé | Classement |
 | Accès | Couleurs contrastées, sang, secousses, balancement, manette, touches au choix, anglais | Relecture de l’anglais |
-| Technique | 1 391 essais, couverture tenue au-dessus de 80 % par GitHub, bancs de mesure, applications | Signature, mises à jour |
+| Technique | 1 402 essais, couverture tenue au-dessus de 80 % par GitHub, bancs de mesure, applications | Signature, mises à jour |
 
 ## Ce qui ne change pas
 
@@ -105,6 +105,7 @@ Règle : un choix ferme une porte et en ouvre une autre. Aucun gain sans prix.
 - **Fait** : une quête propre à chaque héros (`propre.ts`, `road/signes.ts`) : un signe sur le chemin, une nuit à tenir à sa façon, puis un choix entre deux traits que lui seul peut porter. Quelqu'un en dit un mot au village.
 - **Fait** : six lettres cachetées (`lettres.ts`), l'une après l'autre, un tour sur deux. Remise intacte, elle vaut de l'or ; ouverte, on prend ce que cachait la pierre.
 - **Fait** : le dernier debout (`noms.ts`, `YIELD`). Le nom reçu à la veillée se sait chez les Sourds : le dernier d'une vague peut poser son arme, et le laisser partir change la vague suivante selon ce nom. À voir avec des joueurs : comprennent-ils qu'ils ont le choix ?
+- **Fait** : les pioches posées et les masques alignés (`restes.ts`). Ce que l'on a fait des Sourds qui s'arrêtaient s'accumule au bord du chemin ; à trois, un choix change la règle pour de bon. À voir avec des joueurs : remarquent-ils la première pioche ?
 - **Fait** : le palier doublé (`pickTwin`). À 60 vagues tenues avec un héros, on peut porter les deux gestes d'un des deux premiers paliers, contre le dernier. À voir avec des joueurs : trouvent-ils le bouton, et renoncent-ils volontiers au dernier palier ?
 - **Fait** : chaque voie ajoute un geste, et ne chiffre plus que son prix. Mesuré par `VOIE=1 npx vitest run tests/nuit.test.ts -t voies`. Séisme et Fauche semblent un peu moins payantes que les autres sous la main du robot, à confirmer avec des joueurs.
 

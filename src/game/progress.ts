@@ -10,6 +10,7 @@ import { DAILY, dailyEnd, dailyView } from './daily';
 import { TRIP, tripStops } from './expedition';
 import { payOf } from './fireside';
 import { openTiers, pickArt, pickTwin, wornArts } from './arts';
+import { closed, forgiven, lay, pileWord } from './restes';
 import { SURPRISE, surpriseOf, type Surprise } from './surprises';
 import { inPocket, letterFor, POSTAGE } from './lettres';
 import { OWN, OWN_GOAL } from './propre';
@@ -66,7 +67,7 @@ export interface GameProgress extends Progress {
   /** Emporte une pièce trouvée en route ; portée d'office si sa place est libre. */ takePiece(id: string, gear: string): boolean;
   /** Change la mémoire des rencontres, donne un trait s'il y en a un, et sauvegarde. */ retell(change: (t: Tale) => void, trait?: TraitId): void;
   /** La veillée des noms est due à ce héros ; null sinon. */ readonly veillee: Veillee | null; /** Reçoit l'un des deux noms proposés, une fois pour toutes. */ christen(id: NameId): void;
-  /** Ce que les Sourds savent du héros, pendant une nuit. */ readonly renown: Renown | null;
+  /** Ce que les Sourds savent du héros, pendant une nuit. */ readonly renown: Renown | null; /** Un mort ne condamne plus les suivants. */ readonly forgiven: boolean;
   /** L'homme sans masque peut entrer à la prochaine nuit. */ readonly guest: boolean;
   /** Ce que quelqu'un a à dire du choix de ce héros ; une seule fois. */ word(who: FolkId): string | null;
   /** Remet la lettre que l'on porte pour lui, et l'or s'il la reçoit intacte ; null s'il n'y en a pas. */ post(who: FolkId): { text: string; gold: number } | null;
@@ -431,7 +432,7 @@ export class ProgressImpl implements GameProgress {
   legend(): { name: string; told: string; voices: Voice[] } | null { const id = this.village.tale.noms?.[this.hero]; return id ? { name: NAMES[id].name, told: NAMES[id].told, voices: voicesOf(this.memory) } : null; }
   tale(): TaleLine[] { return taleLines(this.village.tale, this.village.road.turn, this.hero); }
   word(who: FolkId): string | null {
-    const own = this.village.tale.propre?.[this.hero], d = OWN[this.hero]; if (own?.step !== 'dit' || own.said || d.who !== who) return null;
+    const own = this.village.tale.propre?.[this.hero], d = OWN[this.hero]; if (own?.step !== 'dit' || own.said || d.who !== who) { const w = pileWord(this.village.tale.restes, who); if (w) this.save(); return w; }
     own.said = true; this.save(); return d.answers[own.did ?? 0].word;
   }
   post(who: FolkId): { text: string; gold: number } | null {
@@ -466,12 +467,14 @@ export class ProgressImpl implements GameProgress {
     const t = TRAITS.main_lourde; this.retell((k) => { k.doux = { step: 'abattu', turn: this.village.road.turn }; }, 'main_lourde');
     this.tell(`Trait : ${t.name}`, ['Il n’avait rien dans les mains.', t.text, t.cost].join(' '));
   }
-  get renown(): Renown | null { const id = this.village.tale.noms?.[this.hero]; return id && this.inRun && !this.trial ? RENOWN[id] : null; }
+  get renown(): Renown | null { const id = this.village.tale.noms?.[this.hero]; return id && this.inRun && !this.trial && !closed(this.village.tale.restes) ? RENOWN[id] : null; }
+  get forgiven(): boolean { return forgiven(this.village.tale.restes); }
   /** Le dernier de la vague s'est arrêté, ou l'on sait ce qu'il devient. */
   private halted(state: 'pose' | 'parti' | 'abattu'): void {
     const known = this.renown; if (!known) return;
     if (state === 'pose') { this.tell('Il a reconnu votre nom', 'Il ne se bat plus. Frappez, ou laissez-le partir.'); return; }
-    if (state === 'abattu') { this.tell('Il ne se défendait plus', 'Cette nuit, plus aucun ne s’arrêtera.'); return; }
+    this.retell((t) => lay((t.restes ??= {}), state === 'parti' ? 'pioches' : 'masques'));
+    if (state === 'abattu') { this.tell('Il ne se défendait plus', this.forgiven ? 'Les autres l’ont vu. Ils ne s’arrêteront pas tout de suite.' : 'Cette nuit, plus aucun ne s’arrêtera.'); return; }
     if (known === 'partage') { this.add(LEAVES[this.run.kills % LEAVES.length]!); this.save(); }
     this.tell(KNOWN[known].title, KNOWN[known].line);
   }

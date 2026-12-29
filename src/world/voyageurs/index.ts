@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import type { ArmId, Ctx, Interactable, ModelId, ModelInstance, NpcClip, RoadSpot } from '../../core/types';
 import type { Stage } from '../stage';
 import { ARMS, SHAPES } from '../../core/looks';
-import { bundle, hoard, lumignon, token, type Bundle } from './objets';
+import { bundle, hoard, lumignon, prop, token, type Bundle } from './objets';
 
 export interface Wayfarers {
   /** Rendus au chemin avec `hidden` : `show` les fait paraître. */ interactables: Interactable[];
@@ -53,6 +53,13 @@ export function placeWayfarers(st: Stage, ctx: Ctx): Wayfarers {
   rough('butin:sac', 'p_sac', 'Fouiller le sac', 1.35); rough('butin:paquet', 'p_sac', 'Prendre le paquet d’Aubin', 1.1); rough('butin:masque', 'p_masque', 'Regarder le masque', 1.15);
   // Un signe par héros, et la lettre du tour, un peu grandie pour qu'on la voie sur la neige.
   rough('butin:signe:brenna', 'p_role', 'Regarder la planche', 1.55); rough('butin:signe:oric', 'p_fer', 'Regarder le fer', 1.6); rough('butin:signe:sifa', 'p_fleche', 'Regarder la flèche', 1.6); rough('butin:signe:ilse', 'p_croc', 'Regarder le croc', 1.7);
+  // Une pioche pour chacun de ceux qu'on a laissés partir, un masque pour chacun de ceux qu'on a abattus : une invite par rangée.
+  for (let i = 0; i < 3; i++) for (const [row, model, label] of [['pioches', 'p_pioche', 'Regarder les pioches'], ['masques', 'p_visage', 'Regarder les masques']] as const) {
+    const id: RoadSpot = `butin:${row}:${i}`, { root } = ctx.assets.spawn(model), set = new THREE.Group(); set.add(root); set.visible = false; st.props.group.add(set);
+    // Un peu renversé contre sa pierre, et grandi pour qu'on le voie du sentier.
+    if (row === 'masques') { root.rotation.x = -0.26; set.scale.setScalar(1.55); const rock = prop(st.mats, i); rock.scale.setScalar(1.55); rock.visible = false; st.ground.add(rock); set.userData['rock'] = rock; }
+    things.set(id, { root: set, spot: i ? null : spotOf(id, label, 2.3) });
+  }
   rough('butin:lettre', 'p_lettre', 'Ramasser la lettre', 1.35);
   // La ronde des cairns : l'invite d'abord, puis le lumignon que l'on a planté.
   for (let i = 0; i < 3; i++) {
@@ -103,10 +110,11 @@ export function placeWayfarers(st: Stage, ctx: Ctx): Wayfarers {
         return;
       }
       const t = things.get(id); if (!t) return; if (at && id === 'butin:arme') plant(arm);
+      const rock = t.root.userData['rock'] as THREE.Object3D | undefined; if (rock) rock.visible = !!at;
       t.root.visible = !!at; if (t.spot) t.spot.hidden = !at; if (!at) return;
       const h = y(at[0], at[1]); t.root.position.set(at[0], h, at[1]);
       // Un jeton regarde le sentier ; une bourse tombe comme elle veut.
-      t.root.rotation.y = id.startsWith('butin:jeton') ? Math.sin(at[0]) * 0.4 : at[0] * 1.7;
+      t.root.rotation.y = id.startsWith('butin:jeton') ? Math.sin(at[0]) * 0.4 : id.startsWith('butin:masques') ? Math.sin(at[0] * 9) * 0.16 : at[0] * 1.7; if (rock) { rock.position.copy(t.root.position); rock.rotation.y = t.root.rotation.y; }
       t.spot?.position.set(at[0] + ox, h, at[1] + oz);
     },
     update(dt) {
