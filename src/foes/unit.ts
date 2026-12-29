@@ -57,6 +57,7 @@ export class FoeUnit implements Foe {
   readonly pace: number; readonly windupK: number; private readonly might: number;
   /** Pillard : il ne se bat pas, il traverse les lieux de porte en porte, puis s'en va. */ bearer = false; /** Portes qu'il lui reste à gagner après celle-ci. */ readonly legs: THREE.Vector3[] = [];
   /** Il porte l'arme du héros : il attend debout, et ne se bat que défié. */ claims = false;
+  /** Désigné par un imprévu. */ tag?: 'jumeau' | 'presse' | 'temoin';
   /** Il a reconnu le héros : il ne se bat plus. */ yielded = false; /** Secondes qu'il lui reste à attendre un geste. */ quits = 0;
   /** L'homme sans masque : il va au feu, s'y chauffe, et s'en va. */ mild = false; /** Secondes passées devant le feu ; -1 tant qu'il n'y est pas. */ warmed = -1; /** La vague est finie : il peut partir. */ dismissed = false; private readonly fire = new THREE.Vector3();
   /** La plaque du cuirassé tient encore. */
@@ -176,7 +177,7 @@ export class FoeUnit implements Foe {
   }
 
   takeHit(h: OutgoingHit): number {
-    if (!this.alive || (this.mild && h.source !== 'hero') || this.quits > YIELD.wait - YIELD.grace) return 0;
+    if (!this.alive || ((this.mild || this.tag) && h.source !== 'hero') || this.quits > YIELD.wait - YIELD.grace) return 0;
     if (this.claims && this.mild) this.answer();
     if (this.wards(h)) {
       const k = DOOR.firm / this.spec.mass; this.knock.x += h.push.x * k; this.knock.z += h.push.z * k;
@@ -201,7 +202,7 @@ export class FoeUnit implements Foe {
     const bus = this.pack.ctx.bus;
     bus.emit('foe:hit', { foe: this, amount: dealt, point: h.point, push: h.push, dir: h.dir, kind: h.kind, crit: (h.crit ?? false) || (this.open && h.source === 'hero'), killed, source: h.source });
     if (killed) { this.die(h.point, h); return dealt; }
-    if (h.burn && !this.mild) this.burn = Math.max(this.burn, h.burn);
+    if (h.burn && !this.mild && !this.tag) this.burn = Math.max(this.burn, h.burn);
     const vat = this.attack?.shape === 'draw';
     if ((vat || this.attack?.shape === 'bell') && this.state === 'windup') {
       const need = (vat ? SMELTER.spill : BOSS.bellBreak) * this.hardness;

@@ -338,6 +338,7 @@ export interface Foe {
   readonly elite?: EliteId | null;
   /** Il a reconnu le héros et ne se bat plus ; `mild` aussi. */ readonly yielded?: boolean;
   /** Il porte l'arme du héros, et n'attaque que défié. */ readonly claims?: boolean;
+  /** Désigné par un imprévu : l'arsenal ne le blesse pas, c'est au héros de choisir quand il tombe. `presse` : son jumeau vient de tomber. */ tag?: 'jumeau' | 'presse' | 'temoin';
   /** Pillard : il s'enfuit avec un sac. */ readonly bearer?: boolean; /** Il ne se bat pas : la vague ne l'attend pas, et seul un coup du héros le blesse. */ readonly mild?: boolean;
   /** Chancelant et assez affaibli : une attaque du héros l'achève (mise à mort). Jamais vrai pour le chef. */
   readonly finishable?: boolean;

@@ -8,6 +8,7 @@ import { EventBus } from '../src/core/events';
 import { mulberry32 } from '../src/core/math';
 import type { Renown, NightPlace, ArtId, Ctx, DailyPlan, FoeKind, FoeSystem, HeroId, NpcId, OathId, PlayerSystem, TourWhat, TourWhen, NoireId, PliId, TraitId, Progress, QuestView, NightSpec, TrempeId, VoieId, GraveHow } from '../src/core/types';
 import { Companion, createDirector, createFoes, NIGHTS, VIGIL_SPEC } from '../src/foes';
+import { Cibles, type Aim } from '../src/game/cibles';
 import { Arsenal } from '../src/game/arsenal';
 import { Bot } from '../src/game/bot';
 import type { Game } from '../src/game/game';
@@ -119,6 +120,8 @@ function play(hero: HeroId, night: number, seed: number, god: boolean, bought: R
   // Duel seul : aucune vague, mais la renommée qu'elles auraient donnée.
   knell.start(true, !!spec.next);
   if (ENV['RENFORT']) mate.start(false);
+  // Au pire : chaque vague désigne ses Sourds, et le robot n'en tient aucun compte.
+  if (ENV['IMPREVU']) { let c: Cibles | null = null; const drop = (): void => { c?.clear(); c = null; }; ctx.bus.on('wave:start', () => { drop(); c = new Cibles(ENV['IMPREVU'] as Aim); }); ctx.bus.on('foe:spawn', (e) => { if (c?.spawn(e.foe)) drop(); }); ctx.bus.on('foe:death', (e) => { if (c?.death(e.foe, foes.list)) drop(); }); ctx.bus.on('wave:end', drop); }
   director.start(duel ? { ...spec, waves: [] } : spec); let rule = spec.next ? level.vigil : level.rule; rule?.start(); if (spec.next) for (const id of (ENV['NOIR'] ?? '').split(',')) level.targets?.find((x) => x.id === `lampe:${id}`)?.struck(); if (ENV['CIEL']) { ctx.weather = () => ENV['CIEL'] as WeatherId; mountain.start(); }
   if (duel) progress.addXp(duel);
   const fight = { from: 0, windups: {} as Record<string, number>, open: 0, hp: 1 };

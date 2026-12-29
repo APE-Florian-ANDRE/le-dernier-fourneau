@@ -22,7 +22,7 @@ Le jeu a un combat validé, un village, cinq arènes de nuit reliées à pied, u
 | Village | 6 personnages, quêtes, coffres, équipement, établi | Un village qui change avec les victoires |
 | Arène | 8 champions, Coupe à quatre combats, entraînement, duel par code, serveur hébergé | Classement |
 | Accès | Couleurs contrastées, sang, secousses, balancement, manette, touches au choix, anglais | Relecture de l’anglais |
-| Technique | 1 632 essais, couverture tenue au-dessus de 80 % par GitHub, bancs de mesure, applications | Signature, mises à jour |
+| Technique | 1 643 essais, couverture tenue au-dessus de 80 % par GitHub, bancs de mesure, applications | Signature, mises à jour |
 
 ## Ce qui ne change pas
 
@@ -129,6 +129,7 @@ Règle : un choix ferme une porte et en ouvre une autre. Aucun gain sans prix.
 - **Fait** : la braise noire (`noires.ts`). Toutes les cartes de la nuit ne faisaient que du bien : en prendre une ne coûtait rien. Certaines nuits, une quatrième se glisse dans la main ; elle donne beaucoup et prend quelque chose jusqu’à l’aube. Quatre viennent à tous, quatre n’appartiennent qu’à un héros. À la troisième, elle ne s’éteint plus : on la garde pour toujours avec son prix, ou on la rend au foyer contre une relance et un bannissement de plus chaque nuit. Mesurées comme si elles étaient gardées, nuits 3 à 5 : les quatre communes tiennent de 109 à 117 nuits sur 144, contre 114 attendues ; les quatre autres restent à quatre nuits près de leur héros sans elles, sur 60 à 120 nuits. À voir avec des joueurs : lisent-ils le prix avant de la prendre ?
 - **Fait** : la compétence d’un autre (`passes.ts`). La touche E était la seule chose qu’aucun choix ne changeait vraiment. Un héros croisé sur le chemin peut maintenant apprendre la sienne à celui que l’on mène, au prix de son dernier palier : treize façons de jouer au lieu de quatre, puisque le cri, l’onde et la chaîne passent dans toutes les mains et que la volée reste à l’arc. Mesurées au robot, nuits 3 à 5 : le cri tient 115 nuits sur 144 et l’onde 107, contre 111 sans rien changer ; la chaîne 132 sur 192, contre 152. Elle reste la plus faible hors de la lance, surtout pour Brenna et Oric : le robot tire toujours le Sourd le plus proche, un joueur choisira l’Arbalétrier. À voir avec des joueurs : va-t-on chercher cette rencontre exprès ?
 - **Fait** : l’arme gravée (`gravure.ts`). Rien ne liait l’arme à ce que l’on avait vraiment combattu. Maud lit maintenant sur le fil les deux espèces que ce héros a le plus abattues, et grave un nom, une seule fois, avec l’un de trois effets : deux joueurs du même héros n’ont pas forcément les mêmes noms à choisir. Mesuré sur 144 nuits par réglage : de 111 à 114 tenues, contre 111 sans. À voir avec des joueurs : choisissent-ils l’espèce qu’ils craignent, ou celle qu’ils croisent le plus ?
+- **Fait** : les jumeaux et le témoin (`cibles.ts`), deux imprévus qui désignent des Sourds. Les autres imprévus demandent un geste ; ceux-ci demandent un ordre : faire tomber deux Sourds presque ensemble, ou en garder un pour la fin de la vague alors qu’il se bat. L’arsenal ne les blesse pas, pour que le choix reste au joueur. Mesuré au pire, chaque vague désignant ses Sourds et le robot n’en tenant aucun compte : 108 et 100 nuits tenues sur 144, contre 111. À voir avec des joueurs : huit secondes suffisent-elles quand les jumeaux sont des tireurs éloignés ?
 - **Fait** : chaque voie ajoute un geste, et ne chiffre plus que son prix. Mesuré par `VOIE=1 npx vitest run tests/nuit.test.ts -t voies`. Séisme et Fauche semblent un peu moins payantes que les autres sous la main du robot, à confirmer avec des joueurs.
 
 ### 1.4 « La Fosse ouverte » : l'arène en société
@@ -185,7 +186,7 @@ Chacune est de taille P et peut se glisser entre deux chantiers.
 | Équilibre | Garder les bancs, mais trancher avec des joueurs | Toujours |
 | Taille du code | Environ 21 600 lignes : pas de nouveau lieu sans partager le code des nuits | 1.2 |
 | Signature | Certificats Apple et Windows, payants, avant toute diffusion large | Avant la page publique |
-| Sauvegarde | **Fait** : trente parties écrites par le code de leur époque (`tests/sauvegardes`), relues sans perte à chaque essai. En ajouter une quand la forme change | Chaque version |
+| Sauvegarde | **Fait** : trente et une parties écrites par le code de leur époque (`tests/sauvegardes`), relues sans perte à chaque essai. En ajouter une quand la forme change | Chaque version |
 | Mesures de jeu | Seulement avec accord du joueur, sans identité | 1.1 |
 
 ## Équilibre : ce que l'on sait et ce que l'on ignore

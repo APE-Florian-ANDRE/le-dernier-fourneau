@@ -1,11 +1,12 @@
 /** Quêtes surprises : une occasion qui se présente au milieu d'une nuit, le temps d'une vague. Rien ne l'annonce, et rien n'oblige à la saisir. */
 import { stream } from '../core/math';
 import type { HeroId, Matters, PliId } from '../core/types';
+import type { Aim } from './cibles';
 import type { Goal } from './quests';
 
 export const SURPRISE = 'imprevu';
 export interface Surprise { title: string; goalText: string; goal: Goal; got: Partial<Matters>; /** Ceux qui n'ont pas ce geste. */ not?: readonly HeroId[];
-  /** À contre-main : le geste dont il faut se passer jusqu'au bout de la vague. */ sans?: PliId; /** Éclats, en plus de la matière. */ shards?: number }
+  /** À contre-main : le geste dont il faut se passer jusqu'au bout de la vague. */ sans?: PliId; /** Éclats, en plus de la matière. */ shards?: number; /** Désigne des Sourds : voir `cibles.ts`. */ aim?: Aim }
 export const SURPRISES: readonly Surprise[] = [
   { title: 'Rendre la note', goalText: 'Parer 3 attaques avant la fin de la vague.', goal: { on: 'parry', n: 3 }, got: { fer: 3 }, not: ['sifa'] },
   { title: 'Droit au masque', goalText: 'Abattre 2 Sourds d’un coup au visage avant la fin de la vague.', goal: { on: 'head', n: 2 }, got: { fer: 3 } },
@@ -14,6 +15,8 @@ export const SURPRISES: readonly Surprise[] = [
   { title: 'Au dernier instant', goalText: 'Réussir 2 esquives parfaites avant la fin de la vague.', goal: { on: 'perfect', n: 2 }, got: { cuir: 3 } },
   { title: 'D’une seule traite', goalText: 'Atteindre le deuxième palier d’élan avant la fin de la vague.', goal: { on: 'combo', tier: 2, n: 1 }, got: { resine: 3 } },
   { title: 'Le sac qui court', goalText: 'Abattre le pillard avant qu’il ne ressorte avec son sac.', goal: { on: 'thief', n: 1 }, got: { fer: 2, cuir: 2, resine: 2 } },
+  { title: 'Les jumeaux', goalText: 'Abattre les deux jumeaux à moins de huit secondes l’un de l’autre.', goal: { on: 'hold', n: 1 }, got: { fer: 2, resine: 2 }, shards: 1, aim: 'jumeaux' },
+  { title: 'Le témoin', goalText: 'Laisser le témoin tomber le dernier. Il ne vous épargnera pas pour autant.', goal: { on: 'hold', n: 1 }, got: { cuir: 2, resine: 2 }, shards: 1, aim: 'temoin' },
 ];
 /** Deux nuits sur trois environ, jamais à la première vague. Même nuit, même retour : même occasion. */
 export function surpriseOf(turn: number, waves: number, hero: HeroId): { wave: number; what: Surprise } | null {

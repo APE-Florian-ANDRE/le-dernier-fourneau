@@ -16,6 +16,7 @@ interface Panel { readonly shown: boolean; readonly box: { left: number; top: nu
 const LOOK_EVERY = 0.15;
 interface Mark { el: HTMLElement; label: TextCell; on: boolean; kill: boolean }
 
+const TAGS = { jumeau: 'Jumeau', presse: 'Vite', temoin: 'Témoin' } as const;
 export class FoeMarks {
   readonly el = h('div', { class: 'marks' });
   private pool: Mark[] = [];
@@ -45,7 +46,7 @@ export class FoeMarks {
     const p = this.ctx.player().position, near = kill ? FINISH_RANGE : ELITE_RANGE;
     for (const f of this.ctx.foes().list) {
       if (n >= POOL) break;
-      if (!f.alive || (kill ? !f.finishable : f.finishable || !(f.elite || f.bearer || f.claims) || (f.elite === 'cuirasse' && f.plated === false)) || f.position.distanceToSquared(p) > (f.bearer || f.claims ? PREY_RANGE : near) ** 2 || !this.sighted(f)) continue;
+      if (!f.alive || (kill ? !f.finishable : f.finishable || !(f.elite || f.bearer || f.claims || f.tag) || (f.elite === 'cuirasse' && f.plated === false)) || f.position.distanceToSquared(p) > (f.bearer || f.claims || f.tag ? PREY_RANGE : near) ** 2 || !this.sighted(f)) continue;
       if (this.place(this.pool[n]!, f, kill)) n++;
     }
     return n;
@@ -63,7 +64,7 @@ export class FoeMarks {
       }
     }
     if (m.kill !== kill) { m.kill = kill; m.el.classList.toggle('kill', kill); }
-    m.label.set(kill ? 'Achever' : f.bearer ? 'Pillard' : f.claims ? 'Votre arme' : f.elite ? TRAITS[f.elite] : '');
+    m.label.set(kill ? 'Achever' : f.bearer ? 'Pillard' : f.claims ? 'Votre arme' : f.tag ? TAGS[f.tag] : f.elite ? TRAITS[f.elite] : '');
     m.el.style.transform = `translate(${x.toFixed(1)}px,${s.y.toFixed(1)}px) translate(-50%,-100%)`;
     if (!m.on) { m.on = true; m.el.style.opacity = '1'; }
     return true;
