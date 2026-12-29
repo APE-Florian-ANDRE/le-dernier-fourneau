@@ -18,7 +18,7 @@ import { OUT } from '../world/village/revival';
 import { QuestBook } from './quests';
 import { applyCard, drawCards, readyUniques, RECIPES, type CardKey } from './cards';
 import { bonusText, chestCost, DUPLICATE_GOLD, DUPLICATE_SHARDS, EVENT_COST, EVENT_DISCOUNT, EVENT_IDS, EVENTS, gearById, gearLevel, gearScale, gearViews, levelCost, REFORGE_COST, reforgeable, rollGear, setCount, setViews, shopItems, sumBonus, SURGE, type Gear } from './economy';
-import { BOONS, CONTRACTS, DOOR_GIFT, doorLine, edgeBoon, giftDoor, MARBLES, posted, type BoonId, type ContractId } from './errands';
+import { BOONS, CONTRACTS, DOOR_GIFT, doorLine, edgeBoon, giftDoor, isArm, MARBLES, posted, type ArmId, type BoonId, type ContractId } from './errands';
 import { browserStore, defaultProfile, defaultVillage, loadSave, PURSE, writeSave, type Store, type VillageMemory, type Vow } from './profile';
 import { claimReceipt, dropReceipt, keepReceipt } from './receipt';
 import { defeatHint, nightNotes, NightWatch } from './report';
@@ -44,6 +44,7 @@ export interface GameProgress extends Progress {
   /** Tombé en route : la bourse du tour est perdue, et la moitié de la matière. */ robbed(): { purse: boolean; matter: boolean };
   /** Range une trouvaille ; false si le sac en est plein. */ takeCurio(id: CurioId): boolean;
   /** La vend à quelqu'un. L'or reçu, ou 0. */ sellCurio(id: CurioId, who: FolkId): number;
+  /** Emporte l'arme d'un garde pour la prochaine nuit ; elle remplace celle que l'on portait déjà. */ takeArm(id: string, arm: ArmId): boolean;
   /** Emporte une pièce trouvée en route ; portée d'office si sa place est libre. */ takePiece(id: string, gear: string): boolean;
   /** Retient la promesse de Hughes, et sauvegarde ; null : elle est derrière nous. */ vow(v: Vow | null): void;
   readonly inRun: boolean;
@@ -162,8 +163,8 @@ export class ProgressImpl implements GameProgress {
     this.banned.clear(); this.hand = []; this.xpFrac = 0; this.goldFrac = 0;
     this.blessed = this.lent = this.village.blessed; this.village.blessed = false;
     this.boons = this.village.boons; this.village.boons = [];
-    // Retenter sans repasser au village : mêmes préparatifs, jamais ajoutés à de nouveaux.
-    if (this.lost && !this.boons.length && !this.blessed) { this.boons = this.lost.boons; this.blessed = this.lost.blessed; }
+    // Retenter sans repasser au village : mêmes préparatifs, jamais ajoutés à de nouveaux. Une arme ramassée entre-temps ne fait que remplacer la précédente.
+    if (this.lost && this.boons.every(isArm) && !this.blessed) { const found = this.boons; this.boons = [...this.lost.boons.filter((b) => !found.length || !isArm(b)), ...found]; this.blessed = this.lost.blessed; }
     this.lost = null;
     // Les préparatifs partent avec la nuit : recharger la page en plein combat ne doit pas bloquer le puits.
     this.village.used = this.village.used.filter((u) => u === 'cadeau');
@@ -613,6 +614,9 @@ export class ProgressImpl implements GameProgress {
     const g = COMMON_GEAR.find((k) => k.id === gear), p = this.profile; if (this.looted(id) || !g || p.gear.includes(gear)) return false;
     this.village.road.taken.push(id); this.receive(g); this.recompute(); this.save();
     this.ctx.bus.emit('road:piece', { name: g.name, rarity: g.rarity, worn: p.equipped[g.slot] === g.id }); return true;
+  }
+  takeArm(id: string, arm: ArmId): boolean {
+    if (this.looted(id)) return false; const v = this.village; v.road.taken.push(id); v.boons = [...v.boons.filter((b) => !isArm(b)), arm]; this.save(); return true;
   }
   robbed(): { purse: boolean; matter: boolean } {
     const purse = !this.looted(PURSE.id), { matter } = this.profile; let lost = 0; if (purse) this.village.road.taken.push(PURSE.id);

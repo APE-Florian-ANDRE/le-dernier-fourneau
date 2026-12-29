@@ -4,7 +4,9 @@ import { outLine } from './neighbours';
 import type { NightLog } from './report';
 
 /* ---------- préparatifs : une fois par retour, valables la nuit suivante ---------- */
-export type BoonId = 'eau' | 'chaleur' | 'fil1' | 'fil2' | 'fil3';
+/** Armes trouvées en route : un avantage, un défaut, une nuit. */
+export type ArmId = 'arme_lourde' | 'arme_limee' | 'arme_longue' | 'arme_epaisse';
+export type BoonId = 'eau' | 'chaleur' | 'fil1' | 'fil2' | 'fil3' | ArmId;
 interface Boon { name: string; text: string; apply(s: HeroStats): void }
 const edge = (k: number) => (s: HeroStats): void => { s.damage *= 1 + k; };
 export const BOONS: Readonly<Record<BoonId, Boon>> = {
@@ -13,8 +15,19 @@ export const BOONS: Readonly<Record<BoonId, Boon>> = {
   fil1: { name: 'Fil redressé', text: 'dégâts +2 %', apply: edge(0.02) },
   fil2: { name: 'Fil repris', text: 'dégâts +3 %', apply: edge(0.03) },
   fil3: { name: 'Fil parfait', text: 'dégâts +5 %', apply: edge(0.05) },
+  arme_lourde: { name: 'Arme trop lourde', text: 'dégâts +8 %, coups 7 % plus lents', apply: (s) => { s.damage *= 1.08; s.swingTime *= 1.07; } },
+  arme_limee: { name: 'Arme trop limée', text: 'coups 10 % plus vifs, dégâts réduits de 9 %', apply: (s) => { s.swingTime *= 0.9; s.damage *= 0.91; } },
+  arme_longue: { name: 'Arme rallongée', text: 'allonge +10 %, la garde encaisse 20 % de moins', apply: (s) => { s.reach *= 1.1; s.guardEfficiency *= 0.8; } },
+  arme_epaisse: { name: 'Arme épaisse', text: 'fenêtre de parade allongée de 0,03 s, dégâts réduits de 5 %', apply: (s) => { s.parryWindow += 0.03; s.damage *= 0.95; } },
 };
 export const BOON_IDS = Object.keys(BOONS) as BoonId[];
+export const ARM_IDS: readonly ArmId[] = ['arme_lourde', 'arme_limee', 'arme_longue', 'arme_epaisse'];
+export const isArm = (b: BoonId): b is ArmId => (ARM_IDS as readonly BoonId[]).includes(b);
+/** Ce que l'on en devine en la prenant. */
+export const ARM_LINES: Readonly<Record<ArmId, string>> = {
+  arme_lourde: 'Le garde l’a lâchée avant la fin. À la soulever, on comprend.', arme_limee: 'On l’a affûtée chaque soir, jusqu’à n’en laisser presque rien.',
+  arme_longue: 'Quelqu’un voulait tenir les Sourds plus loin de lui.', arme_epaisse: 'Faite pour arrêter les coups, moins pour en donner.',
+};
 export const isBoon = (v: unknown): v is BoonId => BOON_IDS.includes(v as BoonId);
 export const edgeBoon = (hits: number): BoonId | null => (hits >= 3 ? 'fil3' : hits === 2 ? 'fil2' : hits === 1 ? 'fil1' : null);
 

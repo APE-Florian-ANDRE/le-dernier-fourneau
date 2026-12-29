@@ -8,6 +8,8 @@ import { curioOf, CURIOS } from '../curios';
 import { bonusText } from '../economy';
 import { lodesOf, packOf, SCRAP, spoilOf, type Lode } from '../matter';
 import type { GameProgress } from '../progress';
+import { ARM_LINES, BOONS, isArm } from '../errands';
+import { bladeOf, SHARDS } from './armes';
 import { Guet } from './guet';
 import { pisteOf, type Piste } from './piste';
 import { HUGHES, LISE, THECLE, TOBIN, type Moment } from './lines';
@@ -92,6 +94,20 @@ class Life implements RoadLife {
     for (const what of ['fer', 'cuir'] as const) for (let k = 2; k < 5; k++) { const s = this.spoils.get(`${what}:${k}`); this.show(`butin:${what}:${k}`, s ? s.at : null); }
     const found = curioOf(turn); for (const c of CURIOS) this.show(`butin:${c.id}`, c.id === found.curio.id && !progress.looted('curio') ? found.at : null);
     this.show('butin:sac', progress.looted('sac') ? null : packOf(turn, progress.profile.gear).at);
+    this.show('butin:arme', progress.looted('arme') ? null : bladeOf(turn, this.now.won)?.at ?? null);
+  }
+  /** L'arme plantée : on l'emporte pour une nuit, on la brise, ou on la laisse à son garde. */
+  private pull(): void {
+    const { host } = this, { progress } = host, found = bladeOf(progress.village.road.turn, this.now.won); if (this.awake || !found) return;
+    const { name, text } = BOONS[found.arm], line = `Prochaine nuit : ${text}.`;
+    host.open({
+      speaker: name, text: [ARM_LINES[found.arm], line, 'Elle ne tiendra pas plus d’une nuit.', ...(progress.village.boons.some(isArm) ? ['Elle remplacera celle que vous avez déjà trouvée.'] : [])].join('\n'),
+      choices: ['L’emporter', 'La briser pour la ferraille', 'La laisser'],
+      onChoice: (i) => {
+        if (i === 0 && progress.takeArm('arme', found.arm)) { this.took('butin:arme', true); host.ctx.bus.emit('village:note', { title: name, line, time: 4.5 }); }
+        else if (i === 1 && progress.takeMatter('arme', SHARDS)) this.took('butin:arme', true);
+      },
+    });
   }
   /** La piste du tour. Une fois la cache vidée, les pas restent : on sait que l'on est déjà venu. */
   private track(turn: number, won: number): void {
@@ -143,7 +159,7 @@ class Life implements RoadLife {
   }
   private take(id: RoadSpot): void {
     const { progress } = this.host, loot = id.slice(6); if (loot === 'lumignon' || progress.looted(loot)) return;
-    if (loot === 'sac') { this.open(); return; }
+    if (loot === 'sac') { this.open(); return; } if (loot === 'arme') { this.pull(); return; }
     if (loot === 'cache') { if (!this.awake && this.piste && progress.takeMatter('cache', this.piste.got)) this.took(id, true); return; }
     const { curio } = curioOf(progress.village.road.turn);
     if (loot === curio.id) { if (progress.takeCurio(curio.id)) this.took(id, false); else if (!progress.looted('curio')) this.host.ctx.bus.emit('village:note', { title: '', line: 'Vos poches sont pleines de choses inutiles. Vendez-en au village.' }); return; }

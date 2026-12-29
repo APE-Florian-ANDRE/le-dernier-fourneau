@@ -22,7 +22,7 @@ Le jeu a un combat validé, un village, cinq arènes de nuit reliées à pied, u
 | Village | 6 personnages, quêtes, coffres, équipement, établi | Un village qui change avec les victoires |
 | Arène | 8 champions, Coupe à quatre combats, entraînement, duel par code, serveur hébergé | Classement |
 | Accès | Couleurs contrastées, sang, secousses, balancement, manette, touches au choix, anglais | Relecture de l’anglais |
-| Technique | 1 192 essais, couverture tenue au-dessus de 80 % par GitHub, bancs de mesure, applications | Signature, mises à jour |
+| Technique | 1 199 essais, couverture tenue au-dessus de 80 % par GitHub, bancs de mesure, applications | Signature, mises à jour |
 
 ## Ce qui ne change pas
 
@@ -130,7 +130,7 @@ Chacune est de taille P et peut se glisser entre deux chantiers.
 - Apparences gagnées en arène, sans effet sur les chiffres. **Fait** : trois parures par héros (acier bleui, airain de cloche, scorie vive), données par les champions et la Coupe, choisies au salon (touche P), vues aussi par l'adversaire en ligne.
 - Succès liés au style : une nuit sans esquive, dix parades de suite. **Fait** : huit faits d'armes (touche F dans le journal), dont un que l'on vise avant la nuit.
 - Musique du village qui s'étoffe à mesure qu'on gagne. **Fait** : un air de huit mesures, dont le village ne sait d'abord que deux ; chaque nuit tenue lui rend une phrase ou une voix.
-- Butin en marchant : matière, équipement et trouvailles à vendre. **Fait** : le chemin se regarnit à chaque tour, Maud forge la pièce choisie, et chaque trouvaille a un seul vrai acheteur.
+- Butin en marchant : matière, équipement et trouvailles à vendre. **Fait** : le chemin se regarnit à chaque tour, Maud forge la pièce choisie, et chaque trouvaille a un seul vrai acheteur. Une arme plantée dans la neige se prend pour une seule nuit, avec son avantage et son défaut.
 - Plus de voyage forcé à pied. **Fait** pour le banc et la chute en route ; on descend aussi soi-même l'escalier de la Fosse jusqu'à sa porte, et l'on en ressort au pied des marches. L'arène se prépare à l'approche de l'escalier : la porte se passe en un quart de seconde, sans écran de chargement, dans les deux sens.
 - Traces de pas dans la neige. **Fait** : celles du héros et celles des Sourds, 75 secondes, puis la neige les comble. Une piste par tour mène à une cache ; la forme des pas dit si quelqu'un la garde.
 - Rafales. **Fait** (`src/fx/gusts.ts`) : un front de neige basse passe par grand vent, et de loin en loin par temps calme ou neigeux. On l'entend au même moment, il comble les pas laissés en marchant, et l'air reste clair dès qu'un Sourd est à portée.

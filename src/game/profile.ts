@@ -12,7 +12,7 @@ import { CURIO_MAX, curioById } from './curios';
 import { HERO_IDS, NIGHT_COUNT } from './balance';
 import { cleanOaths, MAX_HEAT } from './challenge';
 import { dressUp, EVENT_IDS, GEAR, GEAR_MAX, gearById, SLOTS, UPGRADES } from './economy';
-import { CONTRACT_IDS, isBoon, MARBLES, NEWS_IDS, type BoonId, type ContractId, type News } from './errands';
+import { CONTRACT_IDS, isArm, isBoon, MARBLES, NEWS_IDS, type BoonId, type ContractId, type News } from './errands';
 
 export const SAVE_KEY = 'fourneau.v1';
 export const BROKEN_KEY = 'fourneau.v1.abime';
@@ -160,6 +160,7 @@ export function cleanSave(v: unknown): SaveData {
       village.boons = [...new Set(m.boons.filter(isBoon))];
       // Un seul affûtage à la fois : le premier fait foi.
       const edge = village.boons.find((b) => b.startsWith('fil')); village.boons = village.boons.filter((b) => !b.startsWith('fil') || b === edge);
+      const arm = village.boons.find(isArm); village.boons = village.boons.filter((b) => !isArm(b) || b === arm);
     }
     village.contract = oneOf<ContractId | null>(m.contract, CONTRACT_IDS, null);
     if (Array.isArray(m.marbles)) for (let i = 0; i < MARBLES; i++) if (m.marbles.includes(i)) village.marbles.push(i);
