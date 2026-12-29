@@ -15,6 +15,7 @@ import { mend, scarStat, wound, woundLine, woundOf } from './cicatrices';
 import { HOLDS } from './renfort';
 import { GLAS_FROM, glasLine } from './glas';
 import { crease, smooth, wornPli } from './pli';
+import { cleared, WINTERS, type Keep } from './hivers';
 import { learnTour, tourFree, tourLine, tourOf, tourReady } from './tour';
 import { culprit, openCase, payFor, readClue, REFILL, type Suspect } from './enquete';
 import { learn } from './lecons';
@@ -465,6 +466,13 @@ export class ProgressImpl implements GameProgress {
   unfold(h: HeroId): boolean { if (this.inRun || !smooth(this.profile, h)) return false; this.recompute(); this.save(); return true; }
   get tourOpen(): boolean | null { return this.inRun || !tourReady(this.profile, this.hero) ? null : tourFree(this.profile, this.hero, this.village.turn); }
   learnTour(on: TourWhen, what: TourWhat): boolean { if (this.inRun || !learnTour(this.profile, this.hero, on, what, this.village.turn)) return false; this.recompute(); this.save(); return true; }
+  /** L'aventure a reçu son nom : on peut la refermer. */ get pageDue(): boolean { return !this.inRun && !this.trip && this.profile.nightsWon >= VEILLEE_FROM && this.legend() !== null; }
+  turnPage(keep: Keep): boolean {
+    const { profile: p, village: v, hero } = this, name = v.tale.noms?.[hero]; if (!this.pageDue || !name) return false;
+    const winters = [...v.winters, { hero, name, tale: v.tale, chosen: v.chosen, vigil: p.bestVigil }].slice(-WINTERS);
+    Object.assign(v, defaultVillage(), { winters }); this.cast(); Object.assign(p, cleared(keep));
+    this.opened.length = 0; this.lost = null; this.boons = []; this.blessed = false; this.recompute(); this.save(); return true;
+  }
   get wounded(): FoeKind | null { return this.inRun ? null : woundOf(this.profile, this.hero); }
   mend(way: 0 | 1): boolean { if (this.inRun || !mend(this.profile, this.hero, way)) return false; this.recompute(); this.save(); return true; }
   setVoie(h: HeroId, id: VoieId): boolean { if (this.inRun || !pickVoie(this.profile, h, id)) return false; this.recompute(); this.save(); return true; }
@@ -489,6 +497,7 @@ export class ProgressImpl implements GameProgress {
   lodge(who: TenantId): boolean { if (!this.askers.includes(who)) return false; this.retell((t) => { t.logis = { who, turn: this.village.turn }; }); return true; }
   mark(at: MarkId): boolean { const { road } = this.village; if (this.tenant !== 'thecle' || this.looted('logis') || this.looted(at)) return false; road.taken.push('logis'); this.retell((t) => { t.logis!.mark = { at, turn: road.turn }; }); return true; }
   christen(id: NameId): void { if (this.veillee?.names.includes(id)) this.retell((t) => { (t.noms ??= {})[this.hero] = id; }); }
+  past(): ReturnType<Progress['past']> { return this.village.winters.map((w) => ({ name: NAMES[w.name].name, told: NAMES[w.name].told, hero: w.hero, voices: voicesOf(w) })); }
   legend(): { name: string; told: string; voices: Voice[] } | null { const id = this.village.tale.noms?.[this.hero]; return id ? { name: NAMES[id].name, told: NAMES[id].told, voices: voicesOf(this.memory) } : null; }
   tale(): TaleLine[] { const w = woundLine(this.profile, this.hero), l = taleLines(this.village.tale, this.village.road.turn, this.hero, this.village.lot); const g = glasLine(this.village.chosen.glas), t = tourLine(this.profile, this.hero); return [...(w ? [w] : []), ...(t ? [t] : []), ...l, ...(g ? [g] : [])]; }
   word(who: FolkId): string | null {

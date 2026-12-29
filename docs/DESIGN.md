@@ -444,6 +444,14 @@ Trois paliers par héros, deux gestes par palier, un seul porté (`src/game/arts
 
   Les armes automatiques et l’arène n’en tiennent pas compte.
 
+- **L’hiver d’après** (`src/game/hivers.ts`, `turnPage` dans `src/game/progress.ts`, page « Aventure » du journal) : proposé au village à qui a tenu les cinq nuits et reçu son nom. Sans retour, donc en deux appuis.
+
+  | Toujours remis à zéro | Toujours gardé | Au choix : ses mains | Au choix : ses affaires |
+  |---|---|---|---|
+  | nuits tenues, quêtes, serments, village, chemin, rencontres et réponses | records, faits d’armes, carnet, arène, parures, réglages | maîtrise, voies, traits, plis, cicatrices, leçons et tours de main des quatre héros | or, pièces, éclats, matière, trouvailles et améliorations |
+
+  Les douze derniers hivers restent dans la sauvegarde, avec ce qu’il faut pour que les six voix les racontent. Le défi du jour, l’expédition et la veille sans fin s’ouvrent de nouveau avec les nuits.
+
 - **Le tour de main** (`src/game/tour.ts`, `TOUR` dans `src/player/tuning.ts`, joué par `knack` dans `src/player/hero.ts`) : Brémond le montre à un héros qui a tenu vingt vagues. On choisit le moment, puis l’effet ; un autre se montre au retour suivant, et l’ancien s’oublie. Absent de l’arène.
 
   | Moment | Retour | | Effet | Ce qu’il fait | Prix |

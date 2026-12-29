@@ -44,9 +44,11 @@ export const DEEDS: Readonly<Record<string, readonly [Deed, Deed]>> = {
     one({ prop: 'p_wagonnet', x: 5.9, z: 2.9, ry: 0.9, solid: 0.72 }, 'Regarder le wagonnet', 1.8),
   ],
 };
+/** Les pierres des autres hivers : `hivers` est là dès qu'une aventure a été refermée. */
+export const PAST: Deed = one({ prop: 'p_cairn', x: -5.6, z: 21.4, ry: face(-5.6, 21.4) + 0.8, scale: 0.85, solid: 0.55 }, 'Se souvenir', 1.9);
 /** Ouvrages d'une partie, avec leur identifiant. Une réponse inconnue est ignorée. */
 export const deedsOf = (chosen: Readonly<Record<string, number | undefined>>): { id: string; deed: Deed }[] =>
-  Object.entries(DEEDS).flatMap(([id, two]) => { const deed = two[chosen[id] ?? -1]; return deed ? [{ id, deed }] : []; });
+  [...Object.entries(DEEDS).flatMap(([id, two]) => { const deed = two[chosen[id] ?? -1]; return deed ? [{ id, deed }] : []; }), ...(chosen['hivers'] === undefined ? [] : [{ id: 'hivers', deed: PAST }])];
 export const obstacles = (list: readonly { deed: Deed }[]): { x: number; z: number; r: number }[] =>
   list.flatMap(({ deed }) => deed.works.flatMap((w) => (w.solid ? [{ x: w.x, z: w.z, r: w.solid }] : [])));
 export const groundOf = (w: Work): number => w.y ?? heightAt(w.x, w.z);

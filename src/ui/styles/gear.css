@@ -153,6 +153,7 @@
 .lf .jr-who { font-style: italic; color: var(--ink-2); }
 .lf .jr-detail h2 { font-size: 1.8rem; font-weight: 600; line-height: 1.15; }
 .lf .jr-copy { margin-top: 1.2rem; }
+.lf .jr-done + .ink { margin-top: .9rem; }
 .lf .jr-from { margin-top: 1rem; font-weight: 600; }
 .lf .jr-from + .jr-text { margin-top: .15rem; }
 .lf .jr-step { margin-top: .15rem; color: var(--ink-2); }

@@ -9,6 +9,7 @@ import { bonusText, CHEST_GEAR, gearById } from './economy';
 import { CHOICES, isChoice } from './choices';
 import { BENCH_LINES, DOG_LINES, RISEN_LINES, STALL_LINES, BOONS, CONTRACTS, hotSpots, isArm, MARBLES, tempersFor, TREMPE_LINES } from './errands';
 import { BREMOND_DONE, bremondLine, MINE_ASK, SKY_ASK, skyLine, mineAnswer, NEIGHBOUR_NAME, odileLine, outLine } from './neighbours';
+import { PAGE, winterName } from './hivers';
 import { TOUR, tourOf, WHAT_IDS, WHATS, WHEN_IDS, WHENS } from './tour';
 import { inPocket } from './lettres';
 import { BACK, FLAMES, GIVEN, HAND, HOUSE, HOUSE_ASK, HOUSE_NAME, HOUSE_NEWS, HOUSE_ONCE, HOUSE_OPEN, HOUSE_WAIT, LEAVE, MARKS, NO_THANKS, PILES, RISEN_LAST, SHARE, TENANT, WALL } from './logis';
@@ -25,6 +26,7 @@ const NAMES: Readonly<Record<FolkId, string>> = { ...NPC_NAME, ...NEIGHBOUR_NAME
 const NAMING = 'Dans les histoires, ils ont tous un deuxième nom. On en a trouvé deux pour toi, et on n’arrive pas à choisir.', CHRISTENED = 'Alors c’est écrit. Le registre du village ne gardait que les morts. Voilà le premier nom de vivant.';
 export class VillageTalk {
   private greeted = false;
+  /** Hivers dont Lise a déjà parlé en ouvrant le suivant. */ private wintered = 0;
   private visits = { anselin: 0, tobin: 0, bench: 0, stall: 0, dog: 0, odile: 0 };
   /** Qui a déjà parlé de la dernière nuit, à ce retour. */
   private readonly told = new Set<Teller>();
@@ -59,12 +61,16 @@ export class VillageTalk {
   /** À l'arrivée : accueil de Lise la toute première fois, sinon Tobin accourt s'il a une nouvelle. */
   arrive(): void {
     this.freshen();
-    if (!this.greeted && this.progress.profile.nightsWon === 0 && !this.progress.profile.seenGuide) {
+    if (!this.greeted && this.progress.profile.nightsWon === 0 && !this.progress.profile.seenGuide && !this.progress.village.winters.length) {
       this.greeted = true;
       this.open('dialog', { speaker: NPC_NAME.lise, text: WELCOME });
       return;
     }
     this.greeted = true;
+    const { winters, turn } = this.progress.village, past = winters.at(-1);
+    if (past && this.wintered !== winters.length && this.progress.profile.nightsWon === 0 && turn === 0) {
+      this.wintered = winters.length; this.robbed = this.keyed = false; this.called = -1; this.told.clear(); this.open('dialog', { speaker: NPC_NAME.lise, text: [PAGE.arrive[0], `${PAGE.arrive[1]} ${winterName(past)}.`, PAGE.arrive[2]].join('\n') }); return;
+    }
     const opened = this.unveil();
     // Tobin attend que Lise ait fini.
     if (opened) this.open('dialog', { speaker: NPC_NAME.lise, text: opened, onChoice: () => this.event() }); else this.event();
@@ -130,6 +136,7 @@ export class VillageTalk {
     } else if (id.startsWith('indice:')) {
       if (!CLUES[i] || !this.progress.theft) return; bus.emit('hero:gesture', { what: 'reach' }); this.menuAs(CLUES[i]!.name, this.progress.inspect(i), [[CASE.back]]);
     } else if (id.startsWith('oeuvre:')) {
+      if (id === 'oeuvre:hivers') { this.note(PAGE.cairn, `${PAGE.stones} ${[...new Set(this.progress.village.winters.map(winterName))].slice(-3).join(', ')}.`, 6); return; }
       const k = id.slice(7), a = this.progress.village.chosen[k as keyof typeof CHOICES], w = isChoice(k) && a !== undefined ? CHOICES[k].answers[a] : null;
       if (!w?.seen) return;
       // L'enclume de la place se frappe ; le reste se regarde.

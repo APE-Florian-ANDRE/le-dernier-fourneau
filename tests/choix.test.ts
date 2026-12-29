@@ -67,7 +67,7 @@ describe('au village', () => {
     for (const id of CHOICE_IDS) for (const a of [0, 1] as const) { v.p.village.chosen[id] = a; v.notes.length = 0; v.talk.use(`oeuvre:${id}` as Interactable['id']); expect(v.notes).toEqual(CHOICES[id].answers[a].seen ? [CHOICES[id].answers[a].seen] : []); }
     expect(v.acts).toEqual(['ring']);
   });
-  const combos = [0, 1, 2, 3].map((k) => Object.fromEntries(CHOICE_IDS.map((id, i) => [id, k < 2 ? k : (i + k) % 2])));
+  const combos = [0, 1, 2, 3].map((k) => Object.fromEntries([...CHOICE_IDS.map((id, i) => [id, k < 2 ? k : (i + k) % 2]), ['hivers', 0]]));
   it('aucun ouvrage ne touche autre chose', () => {
     const busy: (readonly [number, number])[] = [...HOUSES.map((_h, i) => doorstep(i)), ...BARRELS, ...BENCHES, ...MARBLES_AT, ...Object.values(NPC_AT), [BOARD.x, BOARD.z], [WELL.x, WELL.z], [MANNEQUIN.x, MANNEQUIN.z], [CHEST.x, CHEST.z], [spawn.x, spawn.z], local(SMITHY, 0.9, 1.7)];
     for (const two of Object.values(DEEDS)) for (const d of two) for (const o of obstacles([{ deed: d }])) {

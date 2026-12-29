@@ -395,6 +395,8 @@ export interface Progress {
   /** Garde pour toujours le trait porté, et libère la place d'un second ; faux s'il n'a pas assez servi. */ keepTrait(h: HeroId): boolean;
   /** Rencontres du chemin et ronde du jour. */ tale(): TaleLine[];
   /** Ce que le village raconte de ce héros, une fois son nom reçu ; null avant la veillée. */ legend(): { name: string; /** Pourquoi ce nom. */ told: string; voices: { who: FolkId; text: string }[] } | null;
+  /** Les aventures refermées, de la plus ancienne à la dernière. */ past(): { name: string; told: string; hero: HeroId; voices: { who: FolkId; text: string }[] }[];
+  /** L'aventure a son nom : on peut la refermer, et n'en garder qu'une moitié. */ readonly pageDue: boolean; turnPage(keep: 'mains' | 'affaires'): boolean;
   /* quêtes */
   /** Fait d'armes visé pour les prochaines nuits ; null : aucun. */ aim(id: string | null): void;
   quests(): QuestView[]; acceptQuest(id: string): boolean; /** Rend une quête prête ; phrase de remerciement, ou null. */ claimQuest(id: string): string | null;

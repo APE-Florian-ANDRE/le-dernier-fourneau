@@ -148,6 +148,12 @@ describe('journal et bilan', () => {
     expect(text('.jr-detail')).toContain('Neuve'); expect(text('.jr-detail')).toContain('au tableau'); expect(text('.jr-done')).toContain('Vieille');
     press('Digit1'); expect(text('.jr-detail')).toContain('0 sur 3');
   });
+  it('une aventure nommée se referme en deux appuis, puis se relit parmi les autres hivers', async () => {
+    const story = { name: 'La Main', told: 'Pourquoi.', voices: [{ who: 'lise' as const, text: 'Ce que Lise a vu.' }] }, turnPage = vi.fn(() => true);
+    await open(5, { legend: () => story, past: () => [{ ...story, name: 'L’Autre', hero: 'oric' }], turnPage }); Object.defineProperty(progress, 'pageDue', { value: true }); ctx.level = () => ({ ...fakeWorld().ctx.level(), id: 'village' });
+    ui.show('journal'); press('KeyA'); click('[data-winter]'); expect(text('.jr-detail')).toContain('L’Autre'); expect(text('.jr-detail')).toContain('Ce que Lise a vu.'); click('[data-back]');
+    click('[data-page]'); click('[data-keep="affaires"]'); expect(turnPage).not.toHaveBeenCalled(); click('[data-keep="mains"]'); expect(turnPage).not.toHaveBeenCalled(); click('[data-keep="mains"]'); expect(turnPage).toHaveBeenCalledWith('mains'); expect(home).toHaveBeenCalledOnce();
+  });
   it('le bilan reste court sans défi et complet avec', async () => {
     await open(5); const base = { won: true, night: 2, time: 60, kills: 40, level: 5, gold: 80, record: false };
     ui.show('report', base); expect(root.querySelectorAll('.entry')).toHaveLength(4);

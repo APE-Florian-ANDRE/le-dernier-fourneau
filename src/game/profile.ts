@@ -6,6 +6,7 @@ import { cleanTale, type Tale } from './tale';
 import { cleanRoots, TRAIT_IDS } from './traits';
 import { cleanScars } from './cicatrices';
 import { cleanTours } from './tour';
+import { cleanWinters, type Winter } from './hivers';
 import { cleanPlis } from './pli';
 import { VOIES } from './voies';
 import { CHOICE_IDS, type Chosen } from './choices';
@@ -39,7 +40,7 @@ export interface VillageMemory { event: VillageEventId | null; last: VillageEven
   /** Rang du temps qu'il fait (core/weather.ts). */ sky: number;
   /** Tirage propre à cette partie, donné après sa première nuit ; 0 avant. */ lot: number;
   /** Réponses données aux personnages. */ chosen: Chosen;
-  /** Ce que l'on a pris sur la route. */ road: RoadMemory; /** Rencontres et rondes. */ tale: Tale }
+  /** Ce que l'on a pris sur la route. */ road: RoadMemory; /** Rencontres et rondes. */ tale: Tale; /** Les aventures menées à leur terme, de la plus ancienne à la dernière. */ winters: Winter[] }
 /** `turn` : valeur de `village.turn` au dernier retour au village ; la bourse et `gold` tiennent jusqu'au suivant. `taken` : objets déjà pris, `bourse` ou `jeton:<arène>`. `gold` : or versé depuis ce retour. */
 export interface RoadMemory { turn: number; taken: string[]; gold: number; /** Absent tant qu'il n'a rien promis. */ hughes?: Vow }
 /** Ce que Hughes a promis : le côté à dégager, 0 couchant, 1 levant. `turn` : le tour où il tient parole ; absent, c'est pour le prochain départ du village. */
@@ -47,8 +48,8 @@ export interface Vow { side: 0 | 1; turn?: number }
 const cleanVow = (v: unknown): { hughes?: Vow } => (isObj(v) && (v.side === 0 || v.side === 1) ? { hughes: { side: v.side, ...(v.turn === undefined ? {} : { turn: int(v.turn, 0, 0, 1e6) }) } } : {});
 /** Nombre de tirages différents. */
 export const LOTS = 9e5;
-/** Rang d'où partent les tirages d'un tour. Le tout premier trajet est le même pour tous ; ensuite, chaque partie suit le sien. */
-export const fateOf = (v: Pick<VillageMemory, 'lot'>, turn: number): number => (turn > 0 ? turn + v.lot : turn);
+/** Rang d'où partent les tirages d'un tour. Le tout premier trajet est le même pour tous ; ensuite, chaque partie suit le sien, et chaque hiver aussi. */
+export const fateOf = (v: Pick<VillageMemory, 'lot'> & Partial<Pick<VillageMemory, 'winters'>>, turn: number): number => (turn > 0 || v.winters?.length ? turn + v.lot : turn);
 export const PURSE = { id: 'bourse', max: 16 } as const;
 const NPCS: readonly NpcId[] = ['maud', 'anselin', 'lise', 'tobin'];
 export const USABLE = ['puits', 'foyer', 'enclume', 'cadeau', 'mine:0', 'mine:1', 'mine:2'] as const;
@@ -62,7 +63,7 @@ export const defaultProfile = (settings: Settings = defaultSettings()): Profile 
   version: 1, gold: 0, hero: 'brenna', nightsWon: 0, best: {}, upgrades: {}, gear: [], seenGuide: false, settings,
   equipped: {}, gearLevels: {}, shards: 0, matter: { fer: 0, cuir: 0, resine: 0 }, curios: [], oaths: {}, heatBest: {}, bestVigil: 0, bestTrip: 0, daily: emptyRecord(), foes: {}, feats: {}, aim: null, arena: { beaten: [], won: 0, lost: 0, cups: 0 }, looks: {}, held: {}, arts: {}, voies: {}, twin: {}, plis: {}, scars: {}, tours: {}, traits: [], bent: {}, roots: {}, learned: {}, quests: {},
 });
-export const defaultVillage = (): VillageMemory => ({ event: null, last: null, discount: false, blessed: false, freeChests: 0, turn: 0, used: [], boons: [], contract: null, marbles: [], marblesPaid: false, news: null, risen: 0, hour: HOURS.first, sky: 0, lot: 0, chosen: {}, road: { turn: 0, taken: [], gold: 0 }, tale: {} });
+export const defaultVillage = (): VillageMemory => ({ event: null, last: null, discount: false, blessed: false, freeChests: 0, turn: 0, used: [], boons: [], contract: null, marbles: [], marblesPaid: false, news: null, risen: 0, hour: HOURS.first, sky: 0, lot: 0, chosen: {}, road: { turn: 0, taken: [], gold: 0 }, tale: {}, winters: [] });
 
 type Raw = Record<string, unknown>;
 const isObj = (v: unknown): v is Raw => typeof v === 'object' && v !== null && !Array.isArray(v);
@@ -194,7 +195,7 @@ export function cleanSave(v: unknown): SaveData {
       const { taken } = m.road;
       village.road = { turn: int(m.road.turn, 0, 0, 1e6), gold: int(m.road.gold, 0, 0, PURSE.max), taken: Array.isArray(taken) ? [...new Set(taken.filter((k): k is string => typeof k === 'string' && /^[\w:-]{1,32}$/.test(k)))].slice(0, 32) : [], ...cleanVow(m.road.hughes) };
     }
-    village.tale = cleanTale(m.tale);
+    village.tale = cleanTale(m.tale); village.winters = cleanWinters(m.winters, HERO_IDS);
     if (isObj(m.chosen)) for (const id of CHOICE_IDS) { const a = m.chosen[id]; if (a === 0 || a === 1) village.chosen[id] = a; }
   }
   return { profile, village };

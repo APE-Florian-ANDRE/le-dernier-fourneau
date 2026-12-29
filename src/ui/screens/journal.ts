@@ -3,6 +3,7 @@ import type { FolkId, NpcId, QuestView, TaleLine } from '../../core/types';
 import { unpicked } from '../../game/arts';
 import { CURIOS } from '../../game/curios';
 import { NEIGHBOUR_NAME } from '../../game/neighbours';
+import { KEEPS, PAGE, type Keep } from '../../game/hivers';
 import { NPC_NAME } from '../../game/villagers';
 import { canKeep } from '../../game/traits';
 import { VOIES, voieState } from '../../game/voies';
@@ -10,7 +11,7 @@ import type { ScreenEnv, ScreenView } from '../data';
 import { digit, questOf } from '../data';
 import { h, key } from '../dom';
 import { icon } from '../icons';
-import { VILLAGERS } from '../names';
+import { heroOf, VILLAGERS } from '../names';
 
 type Who = (typeof VILLAGERS)[number];
 const FOLK: Record<FolkId, string> = { ...NPC_NAME, ...NEIGHBOUR_NAME }, SITE = 'https://ape-florian-andre.github.io/le-dernier-fourneau/';
@@ -76,10 +77,25 @@ export function journalScreen(env: ScreenEnv): ScreenView {
       ...mine.flatMap((c) => { const n = curios.filter((k) => k === c.id).length; return [h('p', { class: 'jr-goal' }, h('b', null, c.name), n > 1 ? h('span', null, `× ${n}`) : ''), h('p', { class: 'jr-done' }, c.text)]; }),
       h('p', { class: 'jr-hint' }, mine.length ? 'Tout le monde vous en donnera quelques pièces. Une seule personne en donnera le vrai prix.' : 'Rien pour l’instant. Le chemin de la montagne est plein de choses perdues.'));
   };
+  /** Une aventure refermée, telle qu'on la raconte. */
+  const past = (w: ReturnType<typeof env.progress.past>[number]): void => {
+    detail.replaceChildren(h('p', { class: 'jr-who' }, PAGE.past), h('h2', null, w.name), h('p', { class: 'jr-step' }, w.told),
+      ...w.voices.flatMap((v) => [h('p', { class: 'jr-from' }, FOLK[v.who]), h('blockquote', { class: 'jr-text' }, v.text)]), h('button', { class: 'ink jr-copy', type: 'button', 'data-back': '', onclick: story }, PAGE.back));
+    detail.scrollTop = 0; detail.querySelector<HTMLElement>('[data-back]')?.focus({ preventScroll: true });
+  };
+  /** Refermer le registre : sans retour, donc en deux appuis. */
+  const page = (sure: Keep | null = null): void => {
+    detail.replaceChildren(h('p', { class: 'jr-who' }, 'Votre aventure'), h('h2', null, PAGE.title), ...PAGE.what.map((t) => h('p', { class: 'jr-done' }, t)),
+      ...(Object.keys(KEEPS) as Keep[]).flatMap((k) => [
+        h('button', { class: `ink${sure === k ? ' strong' : ''}`, type: 'button', 'data-keep': k, onclick: () => { if (sure !== k) page(k); else if (env.progress.turnPage(k)) env.actions.toVillage(); } }, sure === k ? PAGE.sure : KEEPS[k].say),
+        h('p', { class: 'jr-done' }, KEEPS[k].stays), h('p', { class: 'jr-done' }, KEEPS[k].goes)]),
+      h('button', { class: 'ink jr-copy', type: 'button', onclick: story }, PAGE.no));
+    detail.scrollTop = 0; detail.querySelector<HTMLElement>(`[data-keep="${sure ?? 'mains'}"]`)?.focus({ preventScroll: true });
+  };
   /** Ce que le chemin a donné à vivre, et ce que l'on y a répondu. */
-  const story = (): void => {
+  function story(): void {
     for (const r of rows) r.setAttribute('aria-pressed', 'false');
-    const told = env.progress.tale(), legend = env.progress.legend(), say = h('p', { class: 'jr-hint', role: 'status' });
+    const told = env.progress.tale(), legend = env.progress.legend(), gone = env.progress.past(), say = h('p', { class: 'jr-hint', role: 'status' });
     const copy = async (): Promise<void> => {
       // Ce qui est affiché, dans la langue affichée.
       const text = [...detail.querySelectorAll('h2, blockquote, .jr-from')].map((e) => e.textContent).join('\n');
@@ -89,8 +105,10 @@ export function journalScreen(env: ScreenEnv): ScreenView {
     detail.replaceChildren(h('p', { class: 'jr-who' }, 'Sur le chemin'), h('h2', null, legend ? legend.name : 'Votre aventure'), ...(legend ? [h('p', { class: 'jr-step' }, legend.told)] : []),
       ...told.flatMap((t) => [h('p', { class: 'jr-goal' }, h('b', null, TOLD[t.state]), h('span', null, t.title)), h('p', { class: 'jr-done' }, t.text)]),
       h('p', { class: 'jr-hint' }, told.length ? 'Ce que vous avez choisi ne se choisit pas deux fois.' : 'Rien pour l’instant. Le chemin de la montagne n’est pas toujours désert.'),
-      ...(legend ? [h('p', { class: 'jr-who' }, 'Ce que l’on raconte de vous'), ...legend.voices.flatMap((v) => [h('p', { class: 'jr-from' }, FOLK[v.who]), h('blockquote', { class: 'jr-text' }, v.text)]), h('button', { class: 'ink jr-copy', type: 'button', onclick: () => { void copy(); } }, 'Copier votre histoire'), say] : []));
-  };
+      ...(legend ? [h('p', { class: 'jr-who' }, 'Ce que l’on raconte de vous'), ...legend.voices.flatMap((v) => [h('p', { class: 'jr-from' }, FOLK[v.who]), h('blockquote', { class: 'jr-text' }, v.text)]), h('button', { class: 'ink jr-copy', type: 'button', onclick: () => { void copy(); } }, 'Copier votre histoire'), say] : []),
+      ...(env.progress.pageDue && env.place() === 'village' ? [h('p', { class: 'jr-from' }, PAGE.title), h('button', { class: 'ink', type: 'button', 'data-page': '', onclick: () => page() }, PAGE.open)] : []),
+      ...(gone.length ? [h('p', { class: 'jr-from' }, PAGE.past), ...gone.reverse().map((w) => h('button', { class: 'ink', type: 'button', 'data-winter': '', onclick: () => past(w) }, `${w.name}, ${heroOf(w.hero).name.split(' ')[0]!}`))] : []));
+  }
   const turnIn = lines.filter((l) => l.now?.state === 'prete').length;
   const best = lines.find((l) => l.now?.state === 'prete') ?? lines.find((l) => l.now?.state === 'active') ?? lines.find((l) => l.now?.state === 'offerte') ?? lines[0]!;
   show(best.who.id);
