@@ -1,4 +1,4 @@
-/** Traits : ce qu'une rencontre laisse au héros. Chacun vient d'un choix que l'on ne refait pas ; on n'en porte qu'un, et il a son prix. */
+/** Traits : ce qu'une rencontre laisse au héros. Chacun vient d'un choix que l'on ne refait pas ; on n'en porte qu'un, et il a son prix. Un trait porté longtemps peut se garder pour toujours : il ne s'ôte plus, et laisse la place à un second. */
 import type { HeroId, HeroStats, Profile, TraitId } from '../core/types';
 
 export interface Trait { /** Celui d'un seul héros, laissé par sa quête propre. */ hero?: HeroId; name: string; /** D'où il vient. */ from: string; text: string; cost: string; apply(s: HeroStats): void }
@@ -24,11 +24,38 @@ export const TRAITS: Readonly<Record<TraitId, Trait>> = {
 export const TRAIT_IDS = Object.keys(TRAITS) as TraitId[];
 /** Un trait né de la quête d'un héros ne va qu'à lui. */
 export const suits = (t: TraitId, h: HeroId): boolean => (TRAITS[t].hero ?? h) === h;
-type Book = Pick<Profile, 'traits' | 'bent'>;
+type Book = Pick<Profile, 'traits' | 'bent' | 'roots'>;
+/** Vagues tenues sans changer de trait avant de pouvoir le garder. */
+export const ROOT = 20;
+/** Le trait gardé pour toujours par ce héros. */
+export const rootOf = (p: Book, h: HeroId): TraitId | null => p.roots[h]?.kept ?? null;
 export const wornTrait = (p: Book, h: HeroId): TraitId | null => { const t = p.bent[h]; return t && p.traits.includes(t) && suits(t, h) ? t : null; };
 /** Le porte, ou le retire s'il l'est déjà. */
 export function pickTrait(p: Book, h: HeroId, id: TraitId): boolean {
-  if (!p.traits.includes(id) || !suits(id, h)) return false;
+  if (!p.traits.includes(id) || !suits(id, h) || rootOf(p, h) === id) return false;
+  // Un trait repris repart de zéro : c'est la constance qui compte.
+  if (!rootOf(p, h)) delete p.roots[h];
   if (p.bent[h] === id) delete p.bent[h]; else p.bent[h] = id;
   return true;
+}
+/** Vagues tenues avec le trait porté. */
+export const wornFor = (p: Book, h: HeroId): number => (wornTrait(p, h) && !rootOf(p, h) ? p.roots[h]?.n ?? 0 : 0);
+export const canKeep = (p: Book, h: HeroId): boolean => wornFor(p, h) >= ROOT;
+/** Une vague de plus avec lui. Vrai quand il vient d'être possible de le garder. */
+export function wear(p: Book, h: HeroId): boolean {
+  if (!wornTrait(p, h) || rootOf(p, h) || canKeep(p, h)) return false;
+  const r = (p.roots[h] ??= { n: 0 }); r.n++; return r.n === ROOT;
+}
+/** Le garde pour toujours : rien ne le défait. */
+export function keepTrait(p: Book, h: HeroId): boolean {
+  if (!canKeep(p, h)) return false;
+  p.roots[h] = { n: ROOT, kept: wornTrait(p, h)! }; delete p.bent[h]; return true;
+}
+export function cleanRoots(p: Book, v: unknown, heroes: readonly HeroId[]): void {
+  if (typeof v !== 'object' || v === null) return;
+  for (const h of heroes) {
+    const r = (v as Record<string, unknown>)[h]; if (typeof r !== 'object' || r === null) continue; const { n, kept } = r as { n?: unknown; kept?: unknown }, held = p.traits.find((t) => t === kept && suits(t, h));
+    if (held) { p.roots[h] = { n: ROOT, kept: held }; if (p.bent[h] === held) delete p.bent[h]; }
+    else if (typeof n === 'number' && Number.isInteger(n) && n > 0 && wornTrait(p, h)) p.roots[h] = { n: Math.min(ROOT, n) };
+  }
 }

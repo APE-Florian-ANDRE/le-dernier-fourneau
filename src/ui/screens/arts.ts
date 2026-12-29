@@ -2,7 +2,7 @@
 import type { ArtId, HeroId, TraitId, VoieId } from '../../core/types';
 import { ART_WAVES, ARTS, canTwin, openTiers, TWIN_WAVES, twinOf, wornArts } from '../../game/arts';
 import { PLIS, wornPli } from '../../game/pli';
-import { suits, TRAITS, wornTrait } from '../../game/traits';
+import { canKeep, ROOT, rootOf, suits, TRAITS, wornFor, wornTrait } from '../../game/traits';
 import { VOIE_ARTS, VOIE_WAVES, VOIES, leaning, voieState, type VoieState } from '../../game/voies';
 import type { ScreenEnv, ScreenView } from '../data';
 import { digit } from '../data';
@@ -15,16 +15,18 @@ const PATH: Record<VoieState, string> = { scellee: 'Scellée', gestes: '', libre
 
 export function artsScreen(env: ScreenEnv): ScreenView {
   const p = env.progress.profile, still = env.night().on;
-  let hero: HeroId = p.hero, cards: HTMLElement[] = [];
+  let hero: HeroId = p.hero, cards: HTMLElement[] = [], sure = false;
   const body = h('div', { class: 'ar-tiers' }), sub = h('p', null), fold = h('p', { class: 'ar-fold' }), marks = h('div', { class: 'ar-marks' });
   const first = (id: HeroId): string => heroOf(id).name.split(' ')[0]!;
-  const tabs = HEROES.map((x) => h('button', { class: 'ink', type: 'button', 'data-hero': x.id, onclick: () => { hero = x.id; paint(); } }, first(x.id)));
+  const tabs = HEROES.map((x) => h('button', { class: 'ink', type: 'button', 'data-hero': x.id, onclick: () => { hero = x.id; sure = false; paint(); } }, first(x.id)));
   const pick = (id: ArtId): void => { if (!still && env.progress.setArt(hero, id)) { paint(); body.querySelector<HTMLElement>(`[data-art="${id}"]`)?.focus(); } };
   const pair = (tier: 0 | 1): void => { if (!still && env.progress.setTwin(hero, tier)) again(`[data-twin="${tier}"]`); };
   const unfold = (): void => { if (!still && env.progress.unfold(hero)) again(`[data-hero="${hero}"]`); };
   const again = (sel: string): void => { paint(); el.querySelector<HTMLElement>(sel)?.focus(); };
   const follow = (id: VoieId): void => { if (!still && env.progress.setVoie(hero, id)) again(`[data-voie="${id}"]`); };
-  const bend = (id: TraitId): void => { if (!still && env.progress.setTrait(hero, id)) again(`[data-trait="${id}"]`); };
+  const bend = (id: TraitId): void => { if (!still && env.progress.setTrait(hero, id)) { sure = false; again(`[data-trait="${id}"]`); } };
+  /** Sans retour : le premier appui prévient, le second garde. */
+  const keep = (): void => { if (still) return; if (!sure) { sure = true; again('[data-keep]'); return; } sure = false; const id = wornTrait(p, hero); if (env.progress.keepTrait(hero)) again(`[data-trait="${id}"]`); };
   /** Les deux voies du héros : ce qu'elles changent, ce qu'elles coûtent, ce qu'il manque pour les suivre. */
   function paths(): HTMLElement {
     const held = p.held[hero] ?? 0, shut = held < VOIE_WAVES;
@@ -42,13 +44,16 @@ export function artsScreen(env: ScreenEnv): ScreenView {
   }
   /** Les traits : rien tant qu'aucune rencontre n'en a laissé. */
   function traits(): void {
-    const worn = wornTrait(p, hero), mine = p.traits.filter((id) => suits(id, hero));
-    marks.hidden = mine.length === 0;
-    marks.replaceChildren(...(mine.length ? [h('h2', null, 'Un trait, au plus')] : []), ...mine.map((id) => {
-      const t = TRAITS[id], on = worn === id;
-      return h('button', { class: 'ar-mark', type: 'button', 'data-trait': id, title: t.from, 'aria-pressed': String(on), 'aria-disabled': String(still), onclick: () => bend(id) },
-        h('strong', null, t.name), h('span', null, t.text), h('span', { class: 'ar-cost' }, t.cost), h('span', { class: 'jr-state' }, on ? icon('check') : null, on ? 'Porté' : ''));
+    const worn = wornTrait(p, hero), kept = rootOf(p, hero), since = wornFor(p, hero), mine = p.traits.filter((id) => suits(id, hero));
+    marks.hidden = mine.length === 0; foot.hidden = !marks.hidden;
+    marks.replaceChildren(...(mine.length ? [h('h2', null, kept ? 'Un trait gardé, un autre au choix' : 'Un trait, au plus',
+      canKeep(p, hero) && !still ? h('button', { class: 'ink ar-keep', type: 'button', 'data-keep': '', onclick: keep }, sure ? 'On n’y revient pas. Le garder ?' : 'Garder ce trait pour toujours') : null,
+      canKeep(p, hero) && !still ? h('span', { class: 'ar-cost' }, 'Il ne s’ôtera plus, son prix non plus. Vous pourrez en porter un second.') : null, quit)] : []), ...mine.map((id) => {
+      const t = TRAITS[id], own = kept === id, on = worn === id || own;
+      return h('button', { class: 'ar-mark', type: 'button', 'data-trait': id, title: t.from, 'aria-pressed': String(on), 'aria-disabled': String(still || own), onclick: () => bend(id) },
+        h('strong', null, t.name), h('span', null, t.text), h('span', { class: 'ar-cost' }, t.cost), h('span', { class: 'jr-state' }, own ? icon('lock') : on ? icon('check') : null, own ? 'Gardé' : on ? (since > 0 && since < ROOT ? `Porté, ${since} vagues sur ${ROOT}` : 'Porté') : ''));
     }));
+    if (!mine.length) foot.append(quit);
   }
   function paint(): void {
     const held = p.held[hero] ?? 0, open = openTiers(p, hero), worn = wornArts(p, hero), twin = twinOf(p, hero), able = canTwin(p, hero);
@@ -75,11 +80,12 @@ export function artsScreen(env: ScreenEnv): ScreenView {
     traits();
   }
 
-  const quit = h('button', { class: 'ink', type: 'button', onclick: () => env.back() }, 'Refermer', key('Échap'));
+  // Avec des traits, le bouton rejoint leur titre : la page tient alors sans défiler.
+  const quit = h('button', { class: 'ink', type: 'button', onclick: () => env.back() }, 'Refermer', key('Échap')), foot = h('footer', { class: 'page-f' }, quit);
   const el = h('section', { class: 'scr ledger', 'aria-label': 'Maîtrise' },
     h('div', { class: 'page wide' },
       h('header', { class: 'page-h split' }, h('div', null, h('h1', null, 'Maîtrise'), sub, fold), h('div', { class: 'ar-heroes', role: 'group', 'aria-label': 'Héros' }, ...tabs)),
-      body, marks, h('footer', { class: 'page-f' }, quit)));
+      body, marks, foot));
   paint();
   return {
     el, focus: cards[0],

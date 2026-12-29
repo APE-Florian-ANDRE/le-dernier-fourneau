@@ -126,6 +126,15 @@ describe('écrans', () => {
     all('[data-hero="oric"]')[0]!.click(); expect(all('.ar-shut')).toHaveLength(4); expect(w.onKey!('KeyM')).toBe(true); expect(e.back).toHaveBeenCalled();
     e.env.night = () => ({ on: true, vigil: false, held: false }); const n = mount(artsScreen(e.env)); n.onKey!('Digit1'); expect(on()).toEqual(['herisson', 'treuil']);
   });
+  it('maîtrise : garder un trait se confirme, se relit, et ne se défait plus', async () => {
+    const { artsScreen } = await import('../src/ui/screens/arts'), e = env(), p = e.progress.profile; p.hero = 'oric'; p.traits = ['fer_brise', 'dos_tourne']; p.bent = { oric: 'dos_tourne' }; p.roots = { oric: { n: 19 } }; mount(artsScreen(e.env));
+    expect(all('[data-keep]')).toHaveLength(0); expect(text('[data-trait="dos_tourne"]')).toContain('19 vagues sur 20');
+    p.roots = { oric: { n: 20 } }; mount(artsScreen(e.env)); all('[data-keep]')[0]!.click(); expect(p.roots.oric!.kept).toBeUndefined(); expect(text('[data-keep]')).toContain('On n’y revient pas');
+    all('[data-hero="sifa"]')[0]!.click(); all('[data-hero="oric"]')[0]!.click(); expect(text('[data-keep]')).toContain('pour toujours');
+    all('[data-keep]')[0]!.click(); all('[data-keep]')[0]!.click(); expect(p.roots.oric!.kept).toBe('dos_tourne'); expect(all('[data-keep]')).toHaveLength(0); expect(text('[data-trait="dos_tourne"]')).toContain('Gardé');
+    all('[data-trait="dos_tourne"]')[0]!.click(); expect(p.roots.oric!.kept).toBe('dos_tourne'); all('[data-trait="fer_brise"]')[0]!.click(); expect(p.bent.oric).toBe('fer_brise');
+    e.env.night = () => ({ on: true, vigil: false, held: false }); p.roots = { oric: { n: 20 } }; mount(artsScreen(e.env)); expect(all('[data-keep]')).toHaveLength(0);
+  });
   it('sauvegarde : un import se confirme, se refuse, et un faux fichier ne change rien', async () => {
     const { saveBox } = await import('../src/ui/savebox'), e = env(), other = loadSave(null); other.profile.gold = 777; other.profile.hero = 'ilse'; const keep = new MemoryStore(); writeSave(keep, other); const file = [...keep.data.values()][0]!;
     const reload = vi.fn(), box = (): Field => { mount({ el: saveBox(e.env, reload) }); return body.querySelector('input') as Field; }, give = async (t: string | null): Promise<void> => { const f = box(); f.files = [{ text: () => (t === null ? Promise.reject(new Error('x')) : Promise.resolve(t)) }]; fire(f, 'change'); for (let i = 0; i < 4; i++) await Promise.resolve(); };

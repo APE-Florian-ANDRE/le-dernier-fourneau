@@ -4,6 +4,7 @@ import { unpicked } from '../../game/arts';
 import { CURIOS } from '../../game/curios';
 import { NEIGHBOUR_NAME } from '../../game/neighbours';
 import { NPC_NAME } from '../../game/villagers';
+import { canKeep } from '../../game/traits';
 import { VOIES, voieState } from '../../game/voies';
 import type { ScreenEnv, ScreenView } from '../data';
 import { digit, questOf } from '../data';
@@ -99,7 +100,7 @@ export function journalScreen(env: ScreenEnv): ScreenView {
   const odd = h('button', { class: 'ink', type: 'button', 'data-open': 'trouvailles', onclick: pockets }, 'Trouvailles', key('T'));
   const tale = h('button', { class: 'ink', type: 'button', 'data-open': 'aventure', onclick: story }, 'Aventure', key('A'));
   const me = env.progress.profile, free = unpicked(me, me.hero), trial = ([0, 1] as const).some((s) => voieState(me, me.hero, s) === 'libre') && VOIES[me.hero].every((v) => me.voies[me.hero]?.trial !== v.id);
-  const arts = h('button', { class: 'ink', type: 'button', 'data-open': 'maitrise', onclick: () => env.openArts() }, free > 0 ? 'Maîtrise, un geste à choisir' : trial ? 'Maîtrise, une épreuve vous attend' : 'Maîtrise', key('M'));
+  const arts = h('button', { class: 'ink', type: 'button', 'data-open': 'maitrise', onclick: () => env.openArts() }, free > 0 ? 'Maîtrise, un geste à choisir' : trial ? 'Maîtrise, une épreuve vous attend' : canKeep(me, me.hero) ? 'Maîtrise, un trait à garder' : 'Maîtrise', key('M'));
   const el = h('section', { class: 'scr ledger', 'aria-label': 'Journal des quêtes' },
     h('div', { class: 'page wide' },
       h('header', { class: 'page-h' }, h('h1', null, 'Journal'), h('p', null, turnIn > 1 ? `${turnIn} quêtes sont à rendre au village.` : turnIn ? 'Une quête est à rendre au village.' : 'Ce que Val-Tison attend de vous.')),

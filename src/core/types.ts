@@ -384,6 +384,7 @@ export interface Progress {
   /** Se défait du pli de ce héros ; faux s'il n'en a pas, ou pendant une nuit. */ unfold(h: HeroId): boolean;
   /** Accepte l'épreuve d'une voie, la porte ou la quitte ; jamais pendant une nuit. */ setVoie(h: HeroId, id: VoieId): boolean;
   /** Porte un trait, ou le retire ; jamais pendant une nuit. */ setTrait(h: HeroId, id: TraitId): boolean;
+  /** Garde pour toujours le trait porté, et libère la place d'un second ; faux s'il n'a pas assez servi. */ keepTrait(h: HeroId): boolean;
   /** Rencontres du chemin et ronde du jour. */ tale(): TaleLine[];
   /** Ce que le village raconte de ce héros, une fois son nom reçu ; null avant la veillée. */ legend(): { name: string; /** Pourquoi ce nom. */ told: string; voices: { who: FolkId; text: string }[] } | null;
   /* quêtes */
@@ -404,6 +405,7 @@ export interface Profile { version: 1; gold: number; hero: HeroId; nightsWon: nu
   /** Palier dont on porte les deux gestes, contre le dernier. À lire par `twinOf`. */ twin: Partial<Record<HeroId, 0 | 1>>;
   /** Voies ouvertes, celle que l'on porte, et l'épreuve acceptée. À lire par `wornVoie`. */ voies: Partial<Record<HeroId, { open: VoieId[]; worn?: VoieId; trial?: VoieId }>>;
   /** Traits reçus en route, et celui de chaque héros. À lire par `wornTrait`. */ traits: TraitId[]; bent: Partial<Record<HeroId, TraitId>>;
+  /** Vagues tenues avec le trait porté, puis celui que l'on a gardé pour toujours. À lire par `rootOf`. */ roots: Partial<Record<HeroId, { n: number; kept?: TraitId }>>;
   /** Suites de quêtes : rang atteint, avancement et état, par personnage. */
   quests: Partial<Record<NpcId, { step: number; count: number; accepted: boolean }>> }
 export interface ShopItem { id: string; name: string; text: string; price: number; level: number; max: number }

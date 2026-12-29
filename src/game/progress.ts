@@ -22,7 +22,7 @@ import { OWN, OWN_GOAL } from './propre';
 import { guestDue, LEAVES, taleLines, type Tale } from './tale';
 import { KNOWN, NAMES, RENOWN, type NameId } from './noms';
 import { namesFor, VEILLEE_FROM, voicesOf, type Memory, type Voice } from './veillee';
-import { pickTrait, TRAITS, wornTrait } from './traits';
+import { keepTrait, pickTrait, rootOf, TRAITS, wear, wornTrait } from './traits';
 import { openVoie, pickVoie, trialOf, voieOf, wornVoie } from './voies';
 import { CHOICES, isChoice, type ChoiceId } from './choices';
 import { FeatWatch, FEATS } from './feats';
@@ -421,7 +421,7 @@ export class ProgressImpl implements GameProgress {
 
   private recompute(): void {
     const { upgrades, equipped, gearLevels } = this.profile;
-    const input: StatsInput = { hero: this.hero, run: this.run, upgrades, equipped, gearLevels, blessed: this.blessed, boons: this.boons, mods: this.rules, surge: this.surge, arts: wornArts(this.profile, this.hero), voie: wornVoie(this.profile, this.hero), trait: wornTrait(this.profile, this.hero), pli: this.borrowed ?? wornPli(this.profile, this.hero) };
+    const input: StatsInput = { hero: this.hero, run: this.run, upgrades, equipped, gearLevels, blessed: this.blessed, boons: this.boons, mods: this.rules, surge: this.surge, arts: wornArts(this.profile, this.hero), voie: wornVoie(this.profile, this.hero), trait: wornTrait(this.profile, this.hero), kept: rootOf(this.profile, this.hero), pli: this.borrowed ?? wornPli(this.profile, this.hero) };
     computeStats(this.cached, input);
     const p = arsenalPower(input);
     this.arsenal?.setPower(p.damage, p.area);
@@ -437,6 +437,7 @@ export class ProgressImpl implements GameProgress {
     // Rien n'est écrit ici : un onglet oublié en pleine veille effacerait ce qu'un autre vient d'encaisser. `endRun` sauvegarde.
     const tier = openTiers(p, h);
     if (tier > had) this.ctx.bus.emit('art:open', { hero: h, tier });
+    if (wear(p, h)) this.tell('Ce trait tient à vous', 'Au village, vous pourrez le garder pour toujours, dans la maîtrise.');
   }
   setArt(h: HeroId, id: ArtId): boolean {
     if (this.inRun || !pickArt(this.profile, h, id)) return false;
@@ -447,6 +448,7 @@ export class ProgressImpl implements GameProgress {
   unfold(h: HeroId): boolean { if (this.inRun || !smooth(this.profile, h)) return false; this.recompute(); this.save(); return true; }
   setVoie(h: HeroId, id: VoieId): boolean { if (this.inRun || !pickVoie(this.profile, h, id)) return false; this.recompute(); this.save(); return true; }
   setTrait(h: HeroId, id: TraitId): boolean { if (this.inRun || !pickTrait(this.profile, h, id)) return false; this.recompute(); this.save(); return true; }
+  keepTrait(h: HeroId): boolean { if (this.inRun || !keepTrait(this.profile, h)) return false; this.recompute(); this.save(); return true; }
   private get memory(): Memory { return { tale: this.village.tale, chosen: this.village.chosen, hero: this.hero, vigil: this.profile.bestVigil }; }
   get veillee(): Veillee | null { return this.inRun || this.profile.nightsWon < VEILLEE_FROM || this.village.tale.noms?.[this.hero] ? null : { voices: voicesOf(this.memory), names: namesFor(this.memory) }; }
   get tenant(): TenantId | null { return livingIn(this.village.tale.logis, this.village.turn); }

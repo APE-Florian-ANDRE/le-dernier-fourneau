@@ -2,7 +2,7 @@
 import { HOURS, wrap } from './hours';
 import { ARTS, wornArts, WAVES_PER_NIGHT } from './arts';
 import { cleanTale, type Tale } from './tale';
-import { TRAIT_IDS } from './traits';
+import { cleanRoots, TRAIT_IDS } from './traits';
 import { cleanPlis } from './pli';
 import { VOIES } from './voies';
 import { CHOICE_IDS, type Chosen } from './choices';
@@ -57,7 +57,7 @@ export const defaultSettings = (): Settings => ({
 });
 export const defaultProfile = (settings: Settings = defaultSettings()): Profile => ({
   version: 1, gold: 0, hero: 'brenna', nightsWon: 0, best: {}, upgrades: {}, gear: [], seenGuide: false, settings,
-  equipped: {}, gearLevels: {}, shards: 0, matter: { fer: 0, cuir: 0, resine: 0 }, curios: [], oaths: {}, heatBest: {}, bestVigil: 0, bestTrip: 0, daily: emptyRecord(), foes: {}, feats: {}, aim: null, arena: { beaten: [], won: 0, lost: 0, cups: 0 }, looks: {}, held: {}, arts: {}, voies: {}, twin: {}, plis: {}, traits: [], bent: {}, quests: {},
+  equipped: {}, gearLevels: {}, shards: 0, matter: { fer: 0, cuir: 0, resine: 0 }, curios: [], oaths: {}, heatBest: {}, bestVigil: 0, bestTrip: 0, daily: emptyRecord(), foes: {}, feats: {}, aim: null, arena: { beaten: [], won: 0, lost: 0, cups: 0 }, looks: {}, held: {}, arts: {}, voies: {}, twin: {}, plis: {}, traits: [], bent: {}, roots: {}, quests: {},
 });
 export const defaultVillage = (): VillageMemory => ({ event: null, last: null, discount: false, blessed: false, freeChests: 0, turn: 0, used: [], boons: [], contract: null, marbles: [], marblesPaid: false, news: null, risen: 0, hour: HOURS.first, sky: 0, lot: 0, chosen: {}, road: { turn: 0, taken: [], gold: 0 }, tale: {} });
 
@@ -151,6 +151,7 @@ export function cleanSave(v: unknown): SaveData {
   }
   const { traits } = raw; if (Array.isArray(traits)) profile.traits = TRAIT_IDS.filter((t) => traits.includes(t));
   if (isObj(raw.bent)) for (const h of HERO_IDS) { const t = profile.traits.find((k) => k === (raw.bent as Raw)[h]); if (t) profile.bent[h] = t; }
+  cleanRoots(profile, raw.roots, HERO_IDS);
   if (isObj(raw.arena)) {
     const { beaten } = raw.arena;
     if (Array.isArray(beaten)) profile.arena.beaten = [...new Set(beaten.filter((k): k is string => typeof k === 'string' && /^\w{1,32}$/.test(k)))].slice(0, 32);

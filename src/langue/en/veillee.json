@@ -276,5 +276,14 @@
  "Arme laissée": "Weapon let go",
  "Il portait votre arme, et vous l’avez laissé repartir jusqu’au bout.": "He carried your weapon, and you let him leave to the very end.",
  "8 PV de plus.": "8 more HP.",
- "Coups 4 % plus lents.": "Strikes 4% slower."
+ "Coups 4 % plus lents.": "Strikes 4% slower.",
+ "Ce trait tient à vous": "This trait has taken hold",
+ "Au village, vous pourrez le garder pour toujours, dans la maîtrise.": "Back in the village, you can keep it for good, under Mastery.",
+ "Un trait gardé, un autre au choix": "One trait kept, one more to choose",
+ "On n’y revient pas. Le garder ?": "There is no going back. Keep it?",
+ "Garder ce trait pour toujours": "Keep this trait for good",
+ "Il ne s’ôtera plus, son prix non plus. Vous pourrez en porter un second.": "It will never come off, nor will its cost. You will be able to wear a second one.",
+ "Gardé": "Kept",
+ "Porté, {0} vagues sur {1}": "Worn, {0} waves of {1}",
+ "Maîtrise, un trait à garder": "Mastery, a trait to keep"
 }
