@@ -4,8 +4,8 @@ import { isNight } from '../core/route';
 import { createRoadLife, type RoadLife } from '../game/road';
 import { NOBODY, type GameHost, type GameMode, type RoadOrder } from './mode';
 
-/** Secondes entre la chute et le réveil au village. */
-const FALL = 2.6;
+/** Secondes entre la chute et le moment où l'on se relève ; le voile cache le redressement, jamais un voyage. */
+const FALL = 2.6, VEIL = 0.4;
 /** Écrans derrière lesquels la route continue, tant que personne ne menace. Un Sourd éveillé : tout écran la fige, comme la pause. */
 const CALM: ReadonlySet<string> = new Set(['play', 'dialog', 'gear', 'journal', 'carnet', 'faits', 'maitrise']), ALERT: ReadonlySet<string> = new Set(['play']);
 
@@ -44,8 +44,12 @@ export class RoadMode implements GameMode<RoadOrder> {
   }
   step(dt: number, time: number): void {
     const { host, life } = this; if (!this.out) return;
-    // Tombé en route : réveil au village, préparatifs gardés, aucune nuit comptée.
-    if (this.fallen >= 0) { const was = this.fallen; this.fallen += dt; if (was < FALL && this.fallen >= FALL) void host.go('village', { back: host.trek.fought, onFoot: false }); }
+    // Tombé en route : on se relève là où l'on est tombé, plus léger, et les Sourds sont partis. Aucune nuit comptée.
+    if (this.fallen >= 0) {
+      const was = this.fallen, { overlay, ctx } = host; this.fallen += dt;
+      if (was < FALL - VEIL && this.fallen >= FALL - VEIL) overlay.fade(true);
+      if (was < FALL && this.fallen >= FALL) { this.fallen = -1; host.band?.tidy(); life.spared(); const p = ctx.player(); p.teleport(p.position.clone(), p.yaw); p.renew(); overlay.fade(false); }
+    }
     // Même quand il n'en reste aucun debout : c'est ce pas qui fait tomber le dernier, puis l'efface.
     const { foes } = this; if (foes !== NOBODY) { host.band!.quiet(true); foes.update(dt, time); }
     life.step(dt, time);

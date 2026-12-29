@@ -25,6 +25,7 @@ export const SCREENS: Readonly<Record<Exclude<Screen, 'play'>, ScreenMake | Late
   shop: later(() => import('./screens/shop').then((m) => m.shopScreen)),
   chest: later(() => import('./screens/chest').then((m) => m.chestScreen)),
   anvil: later(() => import('./screens/anvil').then((m) => m.anvilScreen)),
+  etabli: later(() => import('./screens/bench').then((m) => m.benchScreen)),
   gear: later(() => import('./screens/gear').then((m) => m.gearScreen)),
   journal: later(() => import('./screens/journal').then((m) => m.journalScreen)),
   carnet: later(() => import('./screens/foebook').then((m) => m.foebookScreen)),

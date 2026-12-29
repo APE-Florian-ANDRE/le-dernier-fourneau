@@ -40,7 +40,7 @@ export type ModelId =
   | 'p_gradin' | 'p_banniere' | 'p_gong'
   | 'n_maud' | 'n_anselin' | 'n_lise' | 'n_tobin'
   /** Croisés sur la route, et la bourse perdue. */
-  | 'n_hughes' | 'n_thecle' | 'p_bourse' | 'n_odile' | 'n_bremond' | 'p_fournee'
+  | 'n_hughes' | 'n_thecle' | 'p_bourse' | 'p_ferraille' | 'p_cuir' | 'p_resine' | 'p_sac' | `p_${CurioId}` | 'n_odile' | 'n_bremond' | 'p_fournee'
   /** Pièces que l'on frappe : trappe de la nuit 3, cloche de la nuit 5. */
   | 'p_trappe' | 'p_cloche'
   /** Bêtes du village ; le corbeau a un corps posé et un corps en vol. */
@@ -149,6 +149,12 @@ export type EliteId = 'cuirasse' | 'enrage' | 'ardent' | 'meneur';
 /* ---------- équipement ---------- */
 export type GearSlot = 'arme' | 'torse' | 'mains' | 'ceinture' | 'pieds' | 'talisman';
 export type GearSetId = 'fondeur' | 'guetteur' | 'sourd';
+/** Trouvailles sans usage : elles se vendent, au bon prix à une seule personne. */
+export type CurioId = 'boussole' | 'cle' | 'cheval' | 'medaille' | 'poincon' | 'rouleau';
+/** Ce que l'on ramasse sur le chemin, et dont Maud fait des pièces. */
+export type Matter = 'fer' | 'cuir' | 'resine';
+export type Matters = Record<Matter, number>;
+export interface RecipeView { id: string; name: string; text: string; slot: GearSlot; rarity: ChestLoot['rarity']; need: Matters; gold: number; /** De quoi la forger, or compris. */ ready: boolean }
 export interface GearView {
   id: string; slot: GearSlot; name: string; text: string; rarity: ChestLoot['rarity']; set?: GearSetId;
   owned: boolean; equipped: boolean; level: number; max: number;
@@ -329,6 +335,7 @@ export interface Progress {
   /** Défi du jour, ou null tant qu'il est fermé. */ daily(): DailyView | null;
   /* équipement */
   gear(): GearState; /** Porte la pièce dans son emplacement, ou la retire si elle y est déjà. */ equip(id: string): boolean; improveGear(id: string): boolean;
+  /** Établi : pièces que l'on n'a pas encore. */ recipes(): RecipeView[]; craft(id: string): boolean; /** Matière contre un éclat. */ melting(): { need: Matters; ready: boolean }; melt(): boolean;
   /** Porte un geste de maîtrise, ou le retire s'il l'est déjà ; faux si son palier est fermé ou pendant une nuit. */ setArt(h: HeroId, id: ArtId): boolean;
   /* quêtes */
   /** Fait d'armes visé pour les prochaines nuits ; null : aucun. */ aim(id: string | null): void;
@@ -336,7 +343,7 @@ export interface Progress {
 }
 export interface Profile { version: 1; gold: number; hero: HeroId; nightsWon: number; best: Record<number, number>; upgrades: Record<string, number>; gear: string[]; seenGuide: boolean; settings: Settings;
   /** Pièce portée par emplacement, niveau des pièces (1 par défaut), éclats de fonte. */
-  equipped: Partial<Record<GearSlot, string>>; gearLevels: Record<string, number>; shards: number;
+  equipped: Partial<Record<GearSlot, string>>; gearLevels: Record<string, number>; shards: number; /** Ferraille, cuir, résine. */ matter: Matters; /** Trouvailles gardées, dans l'ordre où on les a prises. */ curios: CurioId[];
   oaths: Oaths; /** Meilleure ferveur tenue par nuit. */ heatBest: Record<number, number>;
   /** Meilleure vague de la veille sans fin. */ bestVigil: number; daily: DailyRecord;
   /** Carnet des Sourds : les espèces déjà vues. */ foes: Partial<Record<FoeKind, FoeNote>>;
@@ -361,7 +368,7 @@ export interface NightReport { won: boolean; night: number; time: number; kills:
 /** `wounds` : PV perdus par espèce, du pire au moindre. `dodged` compte les gestes, `perfect` les esquives parfaites. */
 export interface NightNotes { wounds: { kind: FoeKind | null; lost: number }[]; blocked: number; wrongSide: number; parried: number; dodged: number; perfect: number }
 
-export type Screen = 'title' | 'hero' | 'nights' | 'play' | 'pause' | 'cards' | 'report' | 'settings' | 'dialog' | 'shop' | 'chest' | 'anvil' | 'gear' | 'journal' | 'carnet' | 'faits' | 'maitrise'
+export type Screen = 'title' | 'hero' | 'nights' | 'play' | 'pause' | 'cards' | 'report' | 'settings' | 'dialog' | 'shop' | 'chest' | 'anvil' | 'etabli' | 'gear' | 'journal' | 'carnet' | 'faits' | 'maitrise'
   /** launch : premier écran, avant le titre. arena : choix nuit ou arène, puis salon. versus : présentation. duel : bilan. offline : connexion perdue. */
   | 'launch' | 'credits' | 'avis' | 'photo' | 'arena' | 'versus' | 'duel' | 'offline' | 'replay';
 /** Tout ce que l'interface peut demander au jeu. */

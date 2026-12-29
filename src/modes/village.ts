@@ -13,14 +13,15 @@ const INSIDE = mouthOf(PASSAGES.portail, 'village')[1] + 8;
 
 export class VillageMode implements GameMode<VillageOrder> {
   readonly id = 'village';
-  readonly live: ReadonlySet<string> = new Set(['play', 'dialog', 'shop', 'chest', 'nights', 'anvil', 'gear', 'journal', 'carnet', 'faits', 'maitrise', 'arena']);
+  readonly live: ReadonlySet<string> = new Set(['play', 'dialog', 'shop', 'chest', 'nights', 'anvil', 'etabli', 'gear', 'journal', 'carnet', 'faits', 'maitrise', 'arena']);
   private readonly talk: VillageTalk;
   /** Secondes de jeu avant l'accueil ; négatif : déjà fait. */ private due = -1; /** Encore dans la galerie, ou à peine sorti. */ private walkingIn = false;
   /** Banc où le héros s'est assis. */ private seat: THREE.Vector3 | null = null;
 
+  /** Les deux pas qui mènent au banc. */ private walk: { from: THREE.Vector3; to: THREE.Vector3; t: number; span: number } | null = null;
   constructor(private readonly host: GameHost) {
     const { ctx, progress, ui, lock } = host;
-    this.talk = new VillageTalk(ctx, progress, ui, () => lock.release(), (at, yaw) => this.sitDown(at, yaw), () => host.openArena());
+    this.talk = new VillageTalk(ctx, progress, ui, () => lock.release(), (at) => this.sitDown(at), () => host.openArena());
     ctx.bus.on('interact:use', (e) => {
       if (host.phase !== 'village' || ui.screen !== 'play') return;
       // Le salon de l'arène met parfois du temps à venir : l'accueil ne passe pas devant.
@@ -36,7 +37,7 @@ export class VillageMode implements GameMode<VillageOrder> {
     const { host } = this;
     host.trek.fought = false;
     if (back) host.progress.rollVillageEvent();
-    this.seat = null;
+    this.seat = this.walk = null;
     this.talk.tidy();
     if (onFoot) host.ctx.player().setCombat(false, true); else host.place(false);
     host.phase = 'village';
@@ -46,6 +47,7 @@ export class VillageMode implements GameMode<VillageOrder> {
   leave(): void { /* rien à ranger */ }
   /** L'accueil attend que le joueur ait la main : rien ne se perd derrière un écran. */
   step(dt: number): void {
+    this.approach(dt);
     const { progress } = this.host, at = this.host.ctx.player().position;
     if (this.seat && Math.hypot(at.x - this.seat.x, at.z - this.seat.z) > 0.3) this.seat = null;
     progress.setHour(later(progress.village.hour, dt, !!this.seat));
@@ -65,14 +67,13 @@ export class VillageMode implements GameMode<VillageOrder> {
     else if (ui.screen === 'play') { lock.release(); ui.show('journal'); }
   }
 
-  /** S'asseoir passe par un bref fondu : la caméra n'est jamais tournée de force sous les yeux du joueur. */
-  private sitDown(at: THREE.Vector3, yaw: number): void {
-    const { host } = this;
-    host.overlay.fade(true);
-    host.timers.after(0.32, () => {
-      if (host.phase !== 'village') return;
-      host.ctx.player().teleport(at, yaw); host.ctx.bus.emit('hero:sit', {}); this.seat = at.clone();
-      host.overlay.fade(false);
-    });
+  /** On va s'asseoir en marchant : deux pas jusqu'au banc, puis l'œil descend. Le regard reste au joueur, rien ne le tourne. */
+  private sitDown(at: THREE.Vector3): void {
+    const from = this.host.ctx.player().position.clone(); this.walk = { from, to: at.clone(), t: 0, span: Math.min(0.9, Math.max(0.25, from.distanceTo(at) / 2.6)) };
+  }
+  private approach(dt: number): void {
+    const { walk } = this, { ctx } = this.host; if (!walk) return;
+    walk.t = Math.min(1, walk.t + dt / walk.span); ctx.player().position.lerpVectors(walk.from, walk.to, walk.t * walk.t * (3 - 2 * walk.t));
+    if (walk.t >= 1) { this.walk = null; this.seat = walk.to; ctx.bus.emit('hero:sit', { slow: true }); }
   }
 }

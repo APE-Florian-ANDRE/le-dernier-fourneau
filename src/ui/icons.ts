@@ -1,5 +1,5 @@
 /** Pictogrammes originaux au trait, viewBox 24. Chaque objet a une forme distincte : la couleur ne porte jamais seule le sens. */
-import type { GearSlot, GiftId, HeroId, UniqueId, WeaponId } from '../core/types';
+import type { GearSlot, Matter, GiftId, HeroId, UniqueId, WeaponId } from '../core/types';
 import { markup } from './dom';
 
 const D: Record<string, string> = {
@@ -35,6 +35,9 @@ const D: Record<string, string> = {
   skill_sifa: 'M12 21 12 4M12 21 5 6M12 21 19 6M12 4l-1.500 3h3zM5 6l0 3.500 2.500-1zM19 6l0 3.500-2.500-1M12 21 2 12M12 21l10-9',
   /* divers */
   lock: 'M5 11h14v10H5zM8 11V7l2-3h4l2 3v4M12 15v3',
+  fer: 'M3 9c5-5 13-5 18 0-5-2-7-2-7-2l-1 3h-2l-1-3s-2 0-7 2M12 10v10',
+  cuir: 'M4 8c0-3 4-3 4 0v10H4zM8 6h9c4 0 4 4 0 4H8M8 18h11v-8',
+  resine: 'M6 9h12l-2 11H8zM7 9c0-3 10-3 10 0M10 9v5M14 9v3M14 7l3-5',
   coin: 'M8 3h8l5 5v8l-5 5H8l-5-5V8zM9 9h6M9 9v6h6M9 12h4',
   check: 'M4 13l5 5L20 6',
   shard: 'M13 2 20 9l-5 13-8-6 1-9zM13 2l-1 9 8-2M12 11l3 11M12 11l-5 5',
@@ -47,6 +50,6 @@ const D: Record<string, string> = {
   pieds: 'M8 3v10l-3 5v3h14v-3l-6-4V3zM8 7h5M5 18h14',
   talisman: 'M5 2l7 8 7-8M12 10l5 5-5 7-5-7zM12 14v3',
 };
-export type IconId = WeaponId | GiftId | UniqueId | HeroId | `skill_${HeroId}` | GearSlot | 'lock' | 'coin' | 'check' | 'shard' | 'heat';
+export type IconId = WeaponId | GiftId | UniqueId | HeroId | `skill_${HeroId}` | GearSlot | Matter | 'lock' | 'coin' | 'check' | 'shard' | 'heat';
 export const icon = (id: IconId): HTMLElement =>
   markup(`<span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="${D[id] ?? D['lock']}"/></svg></span>`);

@@ -86,7 +86,9 @@ Sauvegarde locale `fourneau.v1` ; avant un import, l'ancienne passe dans `fourne
 | Tableau | prendre un avis parmi trois | promesse payée 20 à 40 or si la nuit est tenue ; gardée après une défaite |
 | Mannequin d'armure, devant la forge, tourné vers l'arrivée | s'équiper | écran d'équipement : porter, retirer, améliorer |
 | Maud, Père Anselin, Lise, Tobin | prendre ou rendre une quête | voir « Quêtes » |
-| Bancs (3) | s'asseoir | une pensée ; bref fondu, jamais de rotation forcée |
+| Bancs (3) | s'asseoir | une pensée ; on fait les deux pas jusqu'au banc, sans fondu, et le regard reste au joueur |
+| Les six habitants | montrer une trouvaille | 24 or chez la seule personne qui la reconnaît, 4 or chez les autres |
+| Maud | l'établi (touche E dans la forge) | forger la pièce que l'on choisit, ou fondre de la matière en éclat |
 | Portes (7) | frapper | répliques selon l'avancée ; une maison donne 8 or par retour |
 | Billes (5) | ramasser | rapportées à Tobin : un coffre offert, une seule fois |
 | Lise, Tobin | sujets de conversation | conseils et histoire |
@@ -161,6 +163,16 @@ Vagues tirées par `next(wave)`, dureté croissante (`vigilHardness` : +2,5 % pa
 Six emplacements : arme, torse, mains, ceinture, pieds, talisman. Une pièce portée par emplacement ; seules les pièces portées agissent. Les 13 pièces d'origine gardent leur `id` et leur effet ; on en ajoute pour que chaque emplacement ait au moins 3 choix aux usages différents. Niveaux 1 à 5 (effet +25 % par niveau), payés en or et en éclats. Un doublon de coffre rend des éclats (1, 2, 4) en plus de l'or. Collection complète : le père Anselin remet au feu une pièce au hasard, une pièce portée d'abord, pour 210 or (`REFORGE_COST`) et sans éclats ; elle gagne un niveau. Trois ensembles de 3 pièces, paliers à 2 et 3 pièces, le palier 3 changeant la façon de jouer : `fondeur` (feu et dégâts), `guetteur` (parade, esquive, vitesse), `sourd` (robustesse, élan). Vieille sauvegarde : la meilleure pièce possédée de chaque emplacement est portée d'office.
 Une pièce de coffre est portée d'office si son emplacement est libre ; sinon l'écran le dit et propose « Porter » (touche P). L'écran compte les pièces trouvées parmi celles des coffres. Pendant l'ouverture, le premier appui (Échap, Partir, Ouvrir) montre la pièce, le suivant agit : une ouverture ne se paie qu'une fois et ne reste jamais muette.
 Lieu : un mannequin d'armure près de la forge de Maud (`mannequin`), écran `gear` ; accessible aussi depuis le registre et la boutique.
+
+### Butin de la route (`src/game/matter.ts`, `src/game/curios.ts`)
+Tout se ramasse en marchant, une fois par tour : le chemin se regarnit au retour d'une nuit qui a compté, et le même tour rend toujours le même chemin.
+- **Matière** : ferraille, cuir, résine. Quatre trouvailles par tour, une de chaque et une de plus ; deux mesures à l'écart, une seule sur le passage. Un Sourd de la route en laisse aussi : de la ferraille pour un Piocheur, du cuir pour un Rôdeur.
+- **Sac d'un garde** : à l'écart, deux pièces que l'on n'a pas, de places différentes. On n'en emporte qu'une, ou l'on défait le tout. Jamais de pièce précieuse ni de pièce de quête : elles restent au coffre et aux gens du village.
+- **Trouvailles** : six objets sans usage, une par tour. La description laisse deviner qui en voudrait, sans le nommer ; se tromper d'acheteur coûte 20 or. Elles se relisent dans le journal (touche T), douze au plus en poche.
+- **Établi** : le coffre donne au hasard, l'établi donne ce que l'on choisit. Commune : 8 mesures et 15 or ; rare : 13 mesures et 35 or. Six mesures fondues rendent un éclat.
+- **Tomber en route** ne ramène plus au village : on se relève au même endroit, sans la bourse du tour et avec la moitié de sa matière. Pièces et trouvailles restent.
+
+L'effet sur la durée des nuits n'est pas mesuré : ces pièces valent 2 à 10 % d'une seule valeur, et arrivent au plus une par tour. À regarder avec des joueurs.
 
 ### Quêtes (`src/game/quests.ts`)
 Une suite de 4 ou 5 quêtes par personnage : Maud, Père Anselin, Lise, Tobin. Une quête active au plus par personnage. L'avancement ne compte que pendant une nuit et se garde d'une nuit à l'autre, sauf mention « en une nuit ». Une nuit quittée avant 10 Sourds abattus ne compte pas ; mourir au combat garde toujours l'avancement. Tomber, même relevé, fait manquer « sans passer sous la moitié ». Champ `late` : texte de remplacement quand la nuit en cause est déjà tenue. On accepte et on rend la quête en parlant au personnage. Journal : écran `journal`, touche J au village et bouton dans la pause. Le HUD annonce les étapes et l'objectif atteint. Au village, il montre au plus deux lignes : quêtes à rendre, puis demandes ; l'invite E le précise aussi. Lise annonce une fois l'ouverture des serments, du défi du jour, puis de la veille.

@@ -50,6 +50,11 @@ export function worldCues(k: Kit): { update(dt: number): void; dispose(): void }
     else if (what === 'cloche') voices.play('cloche_choc', { at, reach: 12, rate: 1.35, gain: k ? 1.5 : 0.6, prio: 4, gap: 0, send: 1 });
     else { voices.play('chaine', { at, rate: what === 'trappe' ? 1.1 : 0.7, gain: 1.2, prio: 3, send: 0.5 }); if (k) voices.play('fonte', { at, rate: what === 'trappe' ? 0.75 : 0.55, gain: 1.4, delay: 0.12, prio: 4, send: 0.7 }); }
   }));
+  off.push(bus.on('road:matter', ({ got }) => { if (got.fer) flat('fonte', 0.4, 0, 1.25); if (got.cuir) flat('mou', 0.7); if (got.resine) flat('bois', 0.5, 0.05, 1.2); }));
+  off.push(bus.on('road:curio', () => flat('butin_commun', 0.5, 0.05, 1.15)));
+  off.push(bus.on('curio:sold', ({ right }) => flat(right ? 'butin_rare' : 'butin_commun', 0.7)));
+  off.push(bus.on('road:piece', ({ rarity }) => flat(rarity === 'rare' ? 'butin_rare' : 'butin_commun', 0.8, 0.1)));
+  off.push(bus.on('gear:craft', ({ rarity }) => { flat('fonte', 0.8); flat('fonte', 0.7, 0.28, 1.06); flat(rarity === 'rare' ? 'butin_rare' : 'butin_commun', 0.8, 0.6); }));
   off.push(bus.on('road:loot', ({ shards }) => { flat('or', 0.9); if (shards) flat('butin_commun', 0.6, 0.2); }));
   // On change de lieu sous terre : les zones annoncées au sol appartenaient à l'autre.
   off.push(bus.on('place:cross', () => { slams.length = 0; }));

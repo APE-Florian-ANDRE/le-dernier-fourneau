@@ -143,6 +143,18 @@ export class Impacts {
     }
   }
   levelUp(): void { const q = this.kit.ctx.player().position; this.kit.matter.emit(M.shockFire, q.x, q.y + 0.08, q.z, 0, 0, 0, 4, 1.3); this.motes(q, 34, 1.2); }
+  /** Butin de la route : une poignée de neige, un éclat d'or, davantage pour une belle trouvaille. */
+  take(at: THREE.Vector3, rare: boolean): void {
+    const k = this.kit; this.puff(at, k.surface(at.x, at.z), rare ? 9 : 5, 0.9); this.motes(at, rare ? 26 : 10, rare ? 0.9 : 0.6);
+    if (rare) k.matter.emit(M.shockFire, at.x, at.y + 0.06, at.z, 0, 0, 0, 1.5, 0.9);
+  }
+  /** Reflets qui montent d'un objet à ramasser : on le voit de loin sans qu'une flèche le montre. */
+  glint(at: THREE.Vector3): void { const k = this.kit; k.matter.emit(M.mote, at.x + k.r(-0.2, 0.2), at.y + k.r(0.1, 0.4), at.z + k.r(-0.2, 0.2), k.r(-0.06, 0.06), k.r(0.25, 0.6), k.r(-0.06, 0.06), k.r(0.9, 1.8), k.r(0.9, 1.6)); }
+  /** Trois coups sur l'enclume de Maud : gerbes d'étincelles et braises. */
+  forge(at: THREE.Vector3, rare: boolean): void {
+    for (let i = 0; i < 3; i++) this.sparks(at, (i - 1) * 0.5, 0.8, 0.3, rare ? 40 : 22, 4.5 + i);
+    this.motes(at, rare ? 30 : 14, 0.5, M.ember); this.kit.flash(at, 0xffa050, rare ? 20 : 12, 0.35);
+  }
   pickup(e: GameEvents['pickup']): void { this.motes(e.at, 7, 0.55, e.what === 'food' ? M.leaf : M.mote); }
 
   /** Arme unique : la colonne se dresse devant le héros, pas sur lui, pour qu'il la voie. */

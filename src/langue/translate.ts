@@ -40,7 +40,7 @@ export class Translator {
     if (!LETTERS.test(s)) return figures(s);
     const own = this.own(s); if (own !== null) return own;
     if (depth > 6) return null;
-    const stop = /^(.*\p{L})([.!?…,]| :)$/su.exec(s); if (stop) { const t = this.own(stop[1]!); if (t !== null) return t + stop[2]!.trim(); }
+    const stop = /^(.*[\p{L})])([.!?…,]| :)$/su.exec(s); if (stop) { const t = this.own(stop[1]!); if (t !== null) return t + stop[2]!.trim(); }
     const full = this.own(`${s}.`); if (full !== null) return full.replace(/\.$/, '');
     // Un trou qui avale une ponctuation a sans doute pris deux phrases : on ne le garde qu'à défaut.
     const fits = this.patterns.map((p) => [p, p.re.exec(s)] as const).filter((x): x is [Pattern, RegExpExecArray] => x[1] !== null);

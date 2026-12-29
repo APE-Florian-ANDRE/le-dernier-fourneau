@@ -16,7 +16,7 @@ import { Projector } from './project';
 import { Errands, QuestTrack } from './quests';
 import { Reticle } from './reticle';
 import { Chevrons, ThreatBook } from './threats';
-import { ANSWERS, ELITES, eliteName, KINDS, NPCS, promptNote, waveLabel } from './texts';
+import { ANSWERS, ELITES, eliteName, KINDS, MATTER, NPCS, promptNote, waveLabel } from './texts';
 import { Vitals } from './vitals';
 import { CallHint, WaveArrows } from './waves';
 
@@ -116,6 +116,9 @@ export class Hud {
     b.on('village:note', (e) => { if (!isNight(this.place)) this.news.clear(); this.news.push(1, e.title, e.line, e.time ?? 3.2); });
     b.on('place:wait', (e) => { if (e.on) this.news.push(1, 'La herse est baissée', e.failed ? 'La herse ne répond pas. Reculez, puis revenez.' : 'La herse est prise par le gel. Encore un instant.', 4); });
     b.on('road:loot', (e) => { if (e.gold || e.shards) this.news.push(1, e.shards ? 'Un jeton de descente' : 'Une bourse perdue', e.shards ? `+${e.shards} éclat${e.shards > 1 ? 's' : ''} de fonte` : `+${e.gold} or`, 3); });
+    b.on('road:matter', ({ got, have }) => { const l = (['fer', 'cuir', 'resine'] as const).filter((m) => got[m]); this.news.push(1, l.map((m) => `${MATTER[m]} +${got[m]}`).join(', '), `Pour l’établi de Maud. En réserve : ${l.map((m) => have[m]).join(', ')}.`, 2.6); });
+    b.on('road:curio', (e) => this.news.push(1, e.name, e.text, 6.5));
+    b.on('road:piece', (e) => this.news.push(2, e.name, e.worn ? 'Trouvée en route. Vous la portez.' : 'Trouvée en route. Elle est dans votre équipement.', 3.4));
     b.on('night:dawn', () => { this.arrows.clear(); this.book.clear(); this.wave.set('L’aube'); this.news.push(4, 'L’aube se lève', 'Les Sourds reculent.', 4); });
     b.on('player:hurt', (e) => { if (e.result === 'hit') this.vitals.hurt(e.amount / Math.max(1, this.ctx.stats().maxHp)); });
     b.on('player:death', () => { this.arrows.clear(); this.book.clear(); });

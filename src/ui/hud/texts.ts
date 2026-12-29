@@ -16,6 +16,7 @@ export const KINDS: Record<FoeKind, string> = { rodeur: 'Rôdeur', piocheur: 'Pi
 export const ANSWERS: Record<import('../../core/types').Answer, string> = { parade: 'Parade', garde: 'Bien gardé', esquive: 'Esquivé', ecart: 'Évité d’un pas', travers: 'Garde du mauvais côté', touche: 'Touché' };
 export const eliteName = (kind: FoeKind, e: EliteId): string => `${KINDS[kind]} ${ELITES[e].trait}`;
 
+export const MATTER = { fer: 'Ferraille', cuir: 'Cuir', resine: 'Résine' } as const;
 export const NPCS: Record<NpcId, string> = { maud: 'Maud', anselin: 'Père Anselin', lise: 'Lise', tobin: 'Tobin' };
 
 /** Au village, où aller : les quêtes à rendre d’abord, puis les demandes. Deux lignes au plus. */

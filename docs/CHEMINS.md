@@ -78,7 +78,7 @@ Clairière d'arrivée, zone des sapins, sentier haut, cinq baies. Deux talus obl
 **Fini si** : longueurs à 10 % près, coutures identiques, marche à 8 ms par image, lexique complet.
 
 ### 2. Rencontres : `src/game/road/**`, `src/world/voyageurs/**`, modèles `n_hughes`, `n_thecle`, `p_bourse`
-`RoadLife` décide, `placeWayfarers` montre ; ils se parlent par `ctx.level().road.show(id, [x, z] | null)`, en local du chemin. `RoadMode` tient déjà le reste : dialogue et souris, arme sortie quand `awake`, population mise à jour et rangée, rien au sol, réveil au village après une chute.
+`RoadLife` décide, `placeWayfarers` montre ; ils se parlent par `ctx.level().road.show(id, [x, z] | null)`, en local du chemin. `RoadMode` tient déjà le reste : dialogue et souris, arme sortie quand `awake`, population mise à jour et rangée, rien au sol, relèvement sur place après une chute.
 
 **Quatre rencontres** : deux nouvelles têtes, et deux villageois dont les modèles sont déjà en mémoire.
 
@@ -95,6 +95,7 @@ Lise et Tobin sont aussi au village : ne les montrer sur la route que lorsque le
 
 - Sourds : aucun avant la première nuit tenue, trois au plus, au repos à l'ouest (-34 ; 6) ou à l'est (34 ; 6). Éveil à 8 m, abandon à 25 m ou dans une galerie. Dureté 0,85, aucun élite, Rôdeurs et Piocheurs seulement (`ROAD_FOES`) : leurs modèles sont ceux du chemin, prêts dès le premier pas, et l'arène voisine peut partir sans les emporter. Jamais d'apparition à moins de 22 m du héros.
 - Butin : `progress.takeLoot('bourse', or)`, 8 à 16 or, une par retour au village après une nuit qui a compté : enchaîner les arènes à pied n'en rend pas d'autre ; `takeLoot('jeton:<arène>', 0, 1)`, une seule fois par partie. Versé et sauvegardé aussitôt ; `looted(id)` dit s'il faut encore le montrer. Bourse derrière le groupe : (-38 ; 6) ou (40 ; 6), sans groupe (-38 ; 24).
+- Matière, sac et trouvaille du tour : voir `DESIGN.md`, « Butin de la route ». Leurs places (`LODES`, `PACKS`, `PLACES`) restent à plus de 2,5 m de tout le reste, essai à l'appui.
 
 **Fini si** : éveil, abandon et arme sortie testés aux distances exactes ; un trajet au plus court n'éveille personne ; les quatre passants vus de près ; 3,1 Mo de modèles au plus.
 

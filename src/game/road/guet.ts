@@ -17,8 +17,8 @@ interface Post { readonly kind: FoeKind; readonly at: THREE.Vector3; readonly ya
 
 export class Guet {
   private posts: Post[] = []; private readonly place = new THREE.Vector3(); private phase: Phase = 'repos'; private t = 0; private out = false; private readonly dir = new THREE.Vector3();
-  constructor(private readonly ctx: Ctx, private readonly band: () => Band | null) {
-    ctx.bus.on('foe:death', (e) => { for (const p of this.posts) if (p.u && p.u === e.foe) { p.fell = true; p.u = null; } });
+  constructor(private readonly ctx: Ctx, private readonly band: () => Band | null, private readonly fell: (rank: number, kind: FoeKind, at: THREE.Vector3) => void = () => undefined) {
+    ctx.bus.on('foe:death', (e) => { this.posts.forEach((p, i) => { if (p.u && p.u === e.foe) { p.fell = true; p.u = null; this.fell(i, p.kind, e.foe.position); } }); });
   }
   get awake(): boolean { return this.phase === 'eveil' || this.phase === 'chasse'; }
   /** Il en reste au moins un, paru ou non. */ get some(): boolean { for (const p of this.posts) if (!p.fell) return true; return false; }
@@ -30,6 +30,8 @@ export class Guet {
   }
   /** On quitte le chemin : le mode range les corps, on n'en garde aucun. Ceux qui sont tombés le restent. */
   leave(): void { for (const p of this.posts) p.u = null; this.rest(); this.out = false; }
+  /** Ils ont eu ce qu'ils voulaient : plus personne ici jusqu'au prochain retour. */
+  sated(): void { for (const p of this.posts) { p.fell = true; p.u = null; } this.rest(); }
   back(): void { this.out = true; }
   private rest(): void { this.phase = 'repos'; this.t = 0; }
 

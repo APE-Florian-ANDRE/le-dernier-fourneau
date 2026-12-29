@@ -2,6 +2,7 @@
 import type * as THREE from 'three';
 import type { Ctx, FolkId, NpcId, QuestView, Ui } from '../core/types';
 import { NIGHTS, VIGIL_SPEC } from '../foes/nights';
+import { CURIO_SHRUG, curioById, priceFor } from './curios';
 import { bonusText, CHEST_GEAR, gearById } from './economy';
 import { CHOICES, isChoice } from './choices';
 import { BENCH_LINES, DOG_LINES, RISEN_LINES, STALL_LINES, BOONS, CONTRACTS, MARBLES } from './errands';
@@ -182,6 +183,17 @@ export class VillageTalk {
     this.open('dialog', { speaker: NAMES[npc], text, choices: replies.map((r) => r[0]), onChoice: (i: number) => { replies[i]?.[1]?.(); } });
   }
   /** Boutique ou coffre : ouverts aussitôt, sauf s'il y a une quête à proposer ou à rendre. */
+  /** On a de quoi montrer : une réplique de plus, chez tout le monde. `back` : retour au personnage. */
+  private oddments(npc: FolkId, back: () => void): Reply[] { return this.progress.profile.curios.length ? [['Montrer une trouvaille', () => this.wares(npc, back)]] : []; }
+  /** Quatre au plus à la fois, les plus anciennes d'abord ; chacun dit son prix, et l'on peut toujours garder. */
+  private wares(npc: FolkId, back: () => void): void {
+    const kinds = [...new Set(this.progress.profile.curios)].slice(0, 4).map((id) => curioById(id)!);
+    if (!kinds.length) { back(); return; }
+    this.menu(npc, 'Laquelle ?', [...kinds.map((c): Reply => [c.name, () => {
+      const right = c.who === npc, gold = priceFor(c, npc), again = (): void => this.wares(npc, back);
+      this.menu(npc, `${right ? c.want : CURIO_SHRUG[npc]}\n${c.name} : ${gold} or.`, [['La céder', () => { this.progress.sellCurio(c.id, npc); again(); }], ['La garder', again]]);
+    }]), ['Rien, finalement', back]]);
+  }
   private trade(npc: 'maud' | 'anselin', line: string): void {
     const q = this.quest(npc), shop = (): void => {
       // La boutique rappelle la promesse en cours, avec son compte du moment.
@@ -189,15 +201,15 @@ export class VillageTalk {
       const note = now?.state === 'active' ? `${line} « ${now.title} » : ${now.count} sur ${now.goal}.` : line;
       if (npc === 'maud') this.open('shop', { note }); else this.open('chest', { note, pool: CHEST_GEAR.map((g) => g.id) });
     };
-    if ((!q || q.state === 'active') && !this.progress.asking(npc)) { shop(); return; }
-    this.menu(npc, line, [[npc === 'maud' ? 'Voir la forge' : 'Voir le coffre', shop], ...this.questReply(npc, shop, () => this.use(npc)), ['Plus tard']]);
+    if ((!q || q.state === 'active') && !this.progress.asking(npc) && !this.progress.profile.curios.length) { shop(); return; }
+    this.menu(npc, line, [[npc === 'maud' ? 'Voir la forge' : 'Voir le coffre', shop], ...this.questReply(npc, shop, () => this.use(npc)), ...this.oddments(npc, shop), ['Plus tard']]);
   }
 
   private lise(text: string): void {
     const back = (): void => this.lise(liseLine(this.progress.profile.nightsWon));
     this.menu('lise', text, [
       ['Voir le registre des nuits', () => this.nights()], ...this.questReply('lise', back, back),
-      ...liseTopics(this.progress.profile.nightsWon).map((t): Reply => [t.ask, () => this.lise(t.answer)]), ['Plus tard'],
+      ...liseTopics(this.progress.profile.nightsWon).map((t): Reply => [t.ask, () => this.lise(t.answer)]), ...this.oddments('lise', back), ['Plus tard'],
     ]);
   }
   private tobin(): void {
@@ -205,7 +217,7 @@ export class VillageTalk {
     const { village } = this.progress, say = (text: string): void => this.open('dialog', { speaker: NPC_NAME.tobin, text });
     if (this.progress.payMarbles()) { say(MARBLES_DONE); return; }
     const text = this.news('tobin') ?? tobinLine(this.visits.tobin++), again = (): void => this.tobin();
-    const replies: Reply[] = [...this.questReply('tobin', again, again)];
+    const replies: Reply[] = [...this.questReply('tobin', again, again), ...this.oddments('tobin', () => undefined)];
     if (!village.marblesPaid) replies.push(['Et tes billes ?', () => say(marblesLost(village.marbles))]);
     if (replies.length) this.menu('tobin', text, [...replies, ['À plus tard']]); else say(text);
   }
@@ -213,16 +225,18 @@ export class VillageTalk {
   /** Odile donne son mot, puis laisse trancher où va sa fournée. */
   private odile(): void {
     const text = this.news('odile') ?? odileLine(this.progress.profile.nightsWon, this.visits.odile++);
-    if (this.progress.asking('odile')) this.menu('odile', text, [['Vous vouliez me demander quelque chose ?', () => this.decide('odile', () => undefined)], ['Bonne fournée']]);
-    else this.menu('odile', text, [['Bonne fournée']]);
+    const more = this.oddments('odile', () => undefined);
+    if (this.progress.asking('odile')) this.menu('odile', text, [['Vous vouliez me demander quelque chose ?', () => this.decide('odile', () => undefined)], ...more, ['Bonne fournée']]);
+    else this.menu('odile', text, [...more, ['Bonne fournée']]);
   }
   /** Une seule question par retour ; la réponse se relit autant qu'on veut. */
   private bremond(): void {
     const { nightsWon: won } = this.progress.profile, text = this.news('bremond'), say = (i: number): void => this.menu('bremond', mineAnswer(won, i) ?? bremondLine(won), [['Merci']]);
-    if (mineAnswer(won, 0) === null) { this.menu('bremond', text ?? bremondLine(won), [['Reposez-vous']]); return; }
+    const more = this.oddments('bremond', () => undefined);
+    if (mineAnswer(won, 0) === null) { this.menu('bremond', text ?? bremondLine(won), [...more, ['Reposez-vous']]); return; }
     const told = this.progress.mine;
-    if (told !== null) { this.menu('bremond', text ?? BREMOND_DONE, [['Redites-le-moi', () => say(told)], ['À plus tard']]); return; }
-    this.menu('bremond', [text, bremondLine(won)].filter(Boolean).join('\n'), [...MINE_ASK.map((q, i): Reply => [q, () => { this.progress.askMine(i); say(i); }]), ['Plus tard']]);
+    if (told !== null) { this.menu('bremond', text ?? BREMOND_DONE, [['Redites-le-moi', () => say(told)], ...more, ['À plus tard']]); return; }
+    this.menu('bremond', [text, bremondLine(won)].filter(Boolean).join('\n'), [...MINE_ASK.map((q, i): Reply => [q, () => { this.progress.askMine(i); say(i); }]), ...more, ['Plus tard']]);
   }
 
   private event(): void {

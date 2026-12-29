@@ -68,6 +68,11 @@ describe('accueil au village', () => {
     const host = { ctx, progress, ui, phase: 'title', lock: { release: () => undefined }, place: () => undefined, trek: { fought: false }, openArena: () => undefined } as unknown as GameHost, mode = new VillageMode(host);
     return { ctx, ui, said, mode, progress, run: (s: number) => { for (let i = Math.round(s * 60); i > 0; i--) mode.step(1 / 60); } };
   }
+  it('s’asseoir : on marche jusqu’au banc, sans voile, sans que le regard tourne', () => {
+    const v = village(1), sat = vi.fn(), p = v.ctx.player(); v.ctx.bus.on('hero:sit', sat); v.mode.enter({ back: false, onFoot: false }); v.run(2); v.ui.show('play'); p.position.set(3, 0, 5); p.yaw = 1.2;
+    v.ctx.level().interactables.push({ id: 'banc:0', label: '', position: p.position.clone(), radius: 2, seat: { at: p.position.clone().set(5, 0, 5), yaw: 0 } }); v.ctx.bus.emit('interact:use', { id: 'banc:0' });
+    let last = p.position.x; for (let i = 0; i < 90; i++) { v.run(1 / 60); expect(p.position.x - last).toBeLessThan(0.12); last = p.position.x; } expect(p.position.x).toBeCloseTo(5); expect(p.yaw).toBe(1.2); expect(sat.mock.calls).toEqual([[{ slow: true }]]);
+  });
   it('titre, arène, Échap : Lise attend, puis parle une seule fois', () => {
     const v = village(); v.mode.enter({ back: false, onFoot: false }); v.ctx.bus.emit('interact:use', { id: 'arene' });
     // Le salon met deux secondes à venir.

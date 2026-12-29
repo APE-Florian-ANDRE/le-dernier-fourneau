@@ -7,7 +7,8 @@ import { FEATS } from './feats';
 import { FOE_KINDS, foesOf } from './foebook';
 import { cleanKeys } from '../core/controls';
 import { LOOKS } from '../core/looks';
-import type { HeroId, NpcId, Profile, Settings, VillageEventId } from '../core/types';
+import type { CurioId, HeroId, NpcId, Profile, Settings, VillageEventId } from '../core/types';
+import { CURIO_MAX, curioById } from './curios';
 import { HERO_IDS, NIGHT_COUNT } from './balance';
 import { cleanOaths, MAX_HEAT } from './challenge';
 import { dressUp, EVENT_IDS, GEAR, GEAR_MAX, gearById, SLOTS, UPGRADES } from './economy';
@@ -47,7 +48,7 @@ export const defaultSettings = (): Settings => ({
 });
 export const defaultProfile = (settings: Settings = defaultSettings()): Profile => ({
   version: 1, gold: 0, hero: 'brenna', nightsWon: 0, best: {}, upgrades: {}, gear: [], seenGuide: false, settings,
-  equipped: {}, gearLevels: {}, shards: 0, oaths: {}, heatBest: {}, bestVigil: 0, daily: emptyRecord(), foes: {}, feats: {}, aim: null, arena: { beaten: [], won: 0, lost: 0, cups: 0 }, looks: {}, held: {}, arts: {}, quests: {},
+  equipped: {}, gearLevels: {}, shards: 0, matter: { fer: 0, cuir: 0, resine: 0 }, curios: [], oaths: {}, heatBest: {}, bestVigil: 0, daily: emptyRecord(), foes: {}, feats: {}, aim: null, arena: { beaten: [], won: 0, lost: 0, cups: 0 }, looks: {}, held: {}, arts: {}, quests: {},
 });
 export const defaultVillage = (): VillageMemory => ({ event: null, last: null, discount: false, blessed: false, freeChests: 0, turn: 0, used: [], boons: [], contract: null, marbles: [], marblesPaid: false, news: null, risen: 0, hour: HOURS.first, sky: 0, chosen: {}, road: { turn: 0, taken: [], gold: 0 } });
 
@@ -138,6 +139,8 @@ export function cleanSave(v: unknown): SaveData {
     if (Array.isArray(beaten)) profile.arena.beaten = [...new Set(beaten.filter((k): k is string => typeof k === 'string' && /^\w{1,32}$/.test(k)))].slice(0, 32);
     profile.arena.won = int(raw.arena.won, 0, 0, 99_999); profile.arena.lost = int(raw.arena.lost, 0, 0, 99_999); profile.arena.cups = int(raw.arena.cups, 0, 0, 99_999);
   }
+  if (Array.isArray(raw.curios)) profile.curios = raw.curios.filter((c): c is CurioId => typeof c === 'string' && !!curioById(c)).slice(0, CURIO_MAX);
+  if (isObj(raw.matter)) for (const m of ['fer', 'cuir', 'resine'] as const) profile.matter[m] = int(raw.matter[m], 0, 0, 99);
   if (isObj(raw.quests)) for (const id of NPCS) {
     const q = raw.quests[id];
     if (isObj(q)) profile.quests[id] = { step: int(q.step, 0, 0, 99), count: int(q.count, 0, 0, 99_999), accepted: bool(q.accepted, false) };

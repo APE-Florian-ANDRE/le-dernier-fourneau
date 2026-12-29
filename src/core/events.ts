@@ -86,7 +86,7 @@ export interface GameEvents {
   'village:note': { title: string; line: string; time?: number };
   'anvil:strike': { good: boolean };
   /** Le héros vient d'être posé sur un banc ; son premier pas le relève. */
-  'hero:sit': Record<string, never>;
+  'hero:sit': { /** L'œil descend à vue, sans voile. */ slow?: boolean };
   'ui:click': Record<string, never>;
   'ui:hover': Record<string, never>;
   /** Une quête avance ; `ready` : l'objectif est atteint, reste à la rendre. */
@@ -121,6 +121,12 @@ export interface GameEvents {
   'place:act': { what: 'herse' | 'mur' | 'trappe' | 'plancher' | 'cloche'; at: THREE.Vector3; k: 0 | 1 };
   /** Bourse ou jeton ramassé en chemin ; les gains sont ceux vraiment versés. */
   'road:loot': { id: string; gold: number; shards: number };
+  /** Matière ramassée en route, et ce que l'on en a maintenant. */ 'road:matter': { got: Partial<import('./types').Matters>; have: import('./types').Matters };
+  /** Une pièce d'équipement trouvée en route. */ 'road:piece': { name: string; rarity: string; worn: boolean };
+  /** Une trouvaille sans usage. */ 'road:curio': { name: string; text: string };
+  /** Elle est vendue ; `right` : à la bonne personne. */ 'curio:sold': { id: import('./types').CurioId; gold: number; right: boolean };
+  /** On vient de se baisser pour prendre quelque chose, là. */ 'road:take': { at: import('three').Vector3; rare: boolean };
+  /** L'établi a servi. */ 'gear:craft': { id: string; rarity: string };
   /** Secousse et arrêt sur image demandés par le combat. */
   'shake': { power: number };
   'hitstop': { ms: number };

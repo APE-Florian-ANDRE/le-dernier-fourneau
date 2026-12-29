@@ -1,6 +1,7 @@
 /** Journal : à gauche les quatre suites, à droite la quête visée en détail. */
 import type { NpcId, QuestView } from '../../core/types';
 import { unpicked } from '../../game/arts';
+import { CURIOS } from '../../game/curios';
 import type { ScreenEnv, ScreenView } from '../data';
 import { digit, questOf } from '../data';
 import { h, key } from '../dom';
@@ -61,19 +62,28 @@ export function journalScreen(env: ScreenEnv): ScreenView {
       now && counted(now) ? gauge(now) : null);
     return b;
   });
+  /** Les trouvailles, avec ce qu'on peut en lire. À qui les montrer, c'est à soi de le deviner. */
+  const pockets = (): void => {
+    for (const r of rows) r.setAttribute('aria-pressed', 'false');
+    const { curios } = env.progress.profile, mine = CURIOS.filter((c) => curios.includes(c.id));
+    detail.replaceChildren(h('p', { class: 'jr-who' }, 'Dans vos poches'), h('h2', null, 'Trouvailles'),
+      ...mine.flatMap((c) => { const n = curios.filter((k) => k === c.id).length; return [h('p', { class: 'jr-goal' }, h('b', null, c.name), n > 1 ? h('span', null, `× ${n}`) : ''), h('p', { class: 'jr-done' }, c.text)]; }),
+      h('p', { class: 'jr-hint' }, mine.length ? 'Tout le monde vous en donnera quelques pièces. Une seule personne en donnera le vrai prix.' : 'Rien pour l’instant. Le chemin de la montagne est plein de choses perdues.'));
+  };
   const turnIn = lines.filter((l) => l.now?.state === 'prete').length;
   const best = lines.find((l) => l.now?.state === 'prete') ?? lines.find((l) => l.now?.state === 'active') ?? lines.find((l) => l.now?.state === 'offerte') ?? lines[0]!;
   show(best.who.id);
   const quit = h('button', { class: 'ink', type: 'button', onclick: () => env.back() }, 'Refermer', key('Échap'));
   const foes = h('button', { class: 'ink', type: 'button', 'data-open': 'carnet', onclick: () => env.openFoes() }, 'Carnet des Sourds', key('C'));
   const feats = h('button', { class: 'ink', type: 'button', 'data-open': 'faits', onclick: () => env.openFeats() }, 'Faits d’armes', key('F'));
+  const odd = h('button', { class: 'ink', type: 'button', 'data-open': 'trouvailles', onclick: pockets }, 'Trouvailles', key('T'));
   const free = unpicked(env.progress.profile, env.progress.profile.hero);
   const arts = h('button', { class: 'ink', type: 'button', 'data-open': 'maitrise', onclick: () => env.openArts() }, free > 0 ? 'Maîtrise, un geste à choisir' : 'Maîtrise', key('M'));
   const el = h('section', { class: 'scr ledger', 'aria-label': 'Journal des quêtes' },
     h('div', { class: 'page wide' },
       h('header', { class: 'page-h' }, h('h1', null, 'Journal'), h('p', null, turnIn > 1 ? `${turnIn} quêtes sont à rendre au village.` : turnIn ? 'Une quête est à rendre au village.' : 'Ce que Val-Tison attend de vous.')),
       h('div', { class: 'jr-body' }, h('div', { class: 'jr-list' }, ...rows), detail),
-      h('footer', { class: 'page-f' }, quit, foes, feats, arts)));
+      h('footer', { class: 'page-f' }, quit, foes, feats, arts, odd)));
   return {
     el, focus: rows[lines.indexOf(best)],
     onKey(code) {
@@ -81,6 +91,7 @@ export function journalScreen(env: ScreenEnv): ScreenView {
       if (r) { r.focus(); return true; }
       if (code === 'KeyC') { env.openFoes(); return true; }
       if (code === 'KeyM') { env.openArts(); return true; }
+      if (code === 'KeyT') { pockets(); return true; }
       if (code === 'KeyF') { env.openFeats(); return true; }
       if (code === 'Escape' || code === 'KeyJ') { env.back(); return true; }
       return false;

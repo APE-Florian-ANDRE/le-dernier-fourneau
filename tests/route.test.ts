@@ -13,7 +13,7 @@ import type { GameHost } from '../src/modes/mode';
 import { createPlayer } from '../src/player';
 import { FakeFoe, fakeWorld, flatLevel, MemoryStore } from './aide';
 
-const life = vi.hoisted(() => ({ awake: false, host: null as unknown, enter: vi.fn(), step: vi.fn(), use: vi.fn(), leave: vi.fn() }));
+const life = vi.hoisted(() => ({ awake: false, host: null as unknown, enter: vi.fn(), step: vi.fn(), use: vi.fn(), spared: vi.fn(), leave: vi.fn() }));
 vi.mock('../src/game/road', () => ({ createRoadLife: (h: unknown) => { life.host = h; return life; } }));
 
 const book = (save?: object) => { const store = new MemoryStore(); if (save) store.setItem(SAVE_KEY, JSON.stringify(save)); const { ctx } = fakeWorld(), p = new ProgressImpl(ctx, store); return { ctx, store, p }; };
@@ -73,9 +73,9 @@ describe('mode route', () => {
   const setup = async (id: Level['id'] = 'chemin') => {
     const { RoadMode } = await import('../src/modes/road'); Object.values(life).forEach((f) => { if (typeof f === 'function') (f as ReturnType<typeof vi.fn>).mockClear(); }); life.awake = false;
     const { ctx } = fakeWorld(), level = { ...flatLevel(), id } as Level, player = Object.assign(ctx.player(), { setCombat: vi.fn(), renew: vi.fn() }); ctx.level = () => level;
-    const crowd = { list: [] as unknown[], update: vi.fn() }, band = { ready: true, foes: crowd, quiet: vi.fn(), tidy: vi.fn() }, go = vi.fn(async () => true), show = vi.fn(), release = vi.fn();
-    const host = { ctx, phase: 'loading', band, ui: { screen: 'play', show, road: vi.fn() }, lock: { release }, trek: { goal: null, fought: true, dawned: false, specAt: () => null }, go, slip: vi.fn(), closePanel: vi.fn(), progress: {} };
-    return { mode: new RoadMode(host as unknown as GameHost), host, band, crowd, player, go, show, release, ctx };
+    const crowd = { list: [] as unknown[], update: vi.fn() }, band = { ready: true, foes: crowd, quiet: vi.fn(), tidy: vi.fn() }, go = vi.fn(async () => true), show = vi.fn(), release = vi.fn(), fade = vi.fn();
+    const host = { ctx, overlay: { fade }, phase: 'loading', band, ui: { screen: 'play', show, road: vi.fn() }, lock: { release }, trek: { goal: null, fought: true, dawned: false, specAt: () => null }, go, slip: vi.fn(), closePanel: vi.fn(), progress: {} };
+    return { mode: new RoadMode(host as unknown as GameHost), host, band, crowd, player, go, show, release, fade, ctx };
   };
   it('le chemin fait vivre la route ; une arène au calme, non', async () => {
     const a = await setup(); a.mode.enter({ from: 'village' }); a.mode.step(0.1, 0); expect(life.enter).toHaveBeenCalledWith(null, 'village'); expect(life.step).toHaveBeenCalledTimes(1);
@@ -89,9 +89,9 @@ describe('mode route', () => {
     life.awake = true; a.mode.step(0.1, 0); a.mode.step(0.1, 0); expect(a.player.setCombat.mock.calls).toEqual([[true, true]]); life.awake = false; a.mode.step(0.1, 0); expect(a.player.setCombat).toHaveBeenLastCalledWith(false, true);
     a.band.ready = false; expect(a.mode.foes.list).toEqual([]); expect((life.host as RoadHost).band()).toBeNull();
   });
-  it('tomber en route ramène au village, une seule fois, sans perdre qu’on s’est battu', async () => {
-    const a = await setup(); a.mode.enter({ from: 'village' }); a.ctx.bus.emit('player:death', { by: 'rodeur' }); for (let i = 0; i < 20; i++) a.mode.step(0.1, 0); expect(a.go).not.toHaveBeenCalled();
-    for (let i = 0; i < 40; i++) a.mode.step(0.1, 0); expect(a.go.mock.calls).toEqual([['village', { back: true, onFoot: false }]]);
+  it('tomber en route : on se relève au même endroit, une seule fois, jamais transporté ailleurs', async () => {
+    const a = await setup(), at = a.player.position.set(12, 0, -80).clone(), teleport = vi.fn(); Object.assign(a.player, { teleport }); a.mode.enter({ from: 'village' }); a.ctx.bus.emit('player:death', { by: 'rodeur' }); for (let i = 0; i < 20; i++) a.mode.step(0.1, 0); expect(a.fade).not.toHaveBeenCalled(); expect(life.spared).not.toHaveBeenCalled();
+    for (let i = 0; i < 40; i++) a.mode.step(0.1, 0); expect(a.fade.mock.calls).toEqual([[true], [false]]); expect(a.band.tidy).toHaveBeenCalledTimes(1); expect(life.spared).toHaveBeenCalledTimes(1); expect(a.player.renew).toHaveBeenCalledTimes(1); expect(teleport.mock.calls.map(([p]) => (p as THREE.Vector3).toArray())).toEqual([at.toArray()]); expect(a.go).not.toHaveBeenCalled();
   });
   it('un Sourd éveillé fige la route derrière tout écran ; au calme, elle continue ; dans une arène, rien ne menace', async () => {
     const a = await setup(), panels = ['dialog', 'gear', 'journal', 'carnet', 'faits', 'maitrise']; a.mode.enter({ from: 'village' }); expect(panels.every((s) => a.mode.live.has(s))).toBe(true); expect(a.mode.live.has('pause')).toBe(false);

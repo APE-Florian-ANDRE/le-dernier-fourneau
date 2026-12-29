@@ -70,7 +70,7 @@ export class Hero implements PlayerSystem {
   private readonly view: ViewModel;
   private readonly interactor: Interactor;
   private readonly off: (() => void)[] = [];
-  private sitting = false; private seat = 0; private readonly seatAt = new THREE.Vector3();
+  private sitting = false; private seat = 0; /** Descente vers l'assise, de 0 à 1. */ private sink = 1; private readonly seatAt = new THREE.Vector3();
 
   /* attaque */
   private queued: SwingKind | null = null;
@@ -143,7 +143,7 @@ export class Hero implements PlayerSystem {
     });
     this.crash = new AnvilStrike(ctx, () => this.shake(0.3), (_first, foe, finished, at) => { if (finished) this.execute(foe, at); });
     this.shove = new Shove(ctx, (hits) => this.shoved(hits));
-    this.off.push(ctx.bus.on('shake', (e) => this.rig.shake(e.power)), ctx.bus.on('hero:gesture', (e) => this.view.act(e.what)), ctx.bus.on('hero:sit', () => { this.sitting = true; this.seat = 1; this.seatAt.copy(this.position); this.placeEye(); }),
+    this.off.push(ctx.bus.on('shake', (e) => this.rig.shake(e.power)), ctx.bus.on('hero:gesture', (e) => this.view.act(e.what)), ctx.bus.on('hero:sit', (e) => { this.sitting = true; this.sink = e.slow ? 0 : 1; this.seat = this.sink; this.seatAt.copy(this.position); this.placeEye(); }),
       ctx.bus.on('wave:end', () => this.combo.rest()), ctx.bus.on('wave:start', () => this.combo.arrive()), ctx.bus.on('boss:start', () => this.combo.arrive()),
       ctx.bus.on('night:dawn', () => { this.safe = true; if (this.alive) this.emote('victory'); }),
       ctx.bus.on('hero:emote', (e) => this.view.emote(e.what)), ctx.bus.on('night:start', () => this.emote('unsheathe')),
@@ -287,7 +287,7 @@ export class Hero implements PlayerSystem {
     if (active && this.combat && this.input.take('jump') && this.move.canJump() && this.pay(STAMINA.jump)) this.move.jump();
     this.advanceSwing(dt, st);
     this.walk(dt, st, active);
-    this.settle(); this.placeEye();
+    this.settle(dt); this.placeEye();
     if (this.combat && this.alive) this.striker.update(this.swing, w, st, this.power(), this.eye, this.yaw, this.pitch);
     this.shove.update(dt, this.eye, this.yaw);
     this.anvil.update(dt, this.position, this.yaw, st.damage * this.power());
@@ -328,9 +328,10 @@ export class Hero implements PlayerSystem {
     else this.skill.cooldown = Math.max(0, this.skill.cooldown - dt);
   }
   private placeEye(): void { this.eye.set(this.position.x, this.move.smoothY + MOVE.eyeHeight - this.seat * 0.6, this.position.z); }
-  /** Assis d'un coup, sous le voile. Ce sont les pas qui relèvent, jamais le temps : l'œil ne bouge que si le joueur bouge. */
-  private settle(): void {
+  /** Ce sont les pas qui relèvent, jamais le temps : l'œil ne bouge que si le joueur bouge. */
+  private settle(dt: number): void {
     if (!this.sitting) return;
+    if (this.sink < 1) { this.sink = Math.min(1, this.sink + dt / 0.55); this.seat = this.sink * this.sink * (3 - 2 * this.sink); }
     const u = this.combat ? 1 : Math.min(1, Math.hypot(this.position.x - this.seatAt.x, this.position.z - this.seatAt.z) / RISE);
     // Le minimum empêche de se rasseoir en revenant sur ses pas.
     this.seat = Math.min(this.seat, 1 - u * u * (3 - 2 * u));

@@ -37,6 +37,13 @@ export function placeWayfarers(st: Stage, ctx: Ctx): Wayfarers {
   const purse = ctx.assets.spawn('p_bourse'); purse.root.visible = false; purse.root.scale.multiplyScalar(1.3); st.props.group.add(purse.root);
   things.set('butin:bourse', { root: purse.root, spot: spotOf('butin:bourse', 'Ramasser la bourse', 1.9) });
   for (const id of ['forge', 'neige', 'sape', 'fonte', 'cloche'] as const) { const root = token(st.mats); root.visible = false; st.ground.add(root); things.set(`butin:jeton:${id}`, { root, spot: spotOf(`butin:jeton:${id}`, 'Prendre le jeton', 1.9) }); }
+  // Matières : deux trouvailles de chaque par tour, et ce que laissent trois Sourds au plus (rangs 2 à 4).
+  const rough = (id: RoadSpot, model: ModelId, label: string, size: number): void => { const { root } = ctx.assets.spawn(model); root.visible = false; root.scale.multiplyScalar(size); st.props.group.add(root); things.set(id, { root, spot: spotOf(id, label, 1.9) }); };
+  for (let i = 0; i < 5; i++) { rough(`butin:fer:${i}`, 'p_ferraille', 'Ramasser la ferraille', 1.7); rough(`butin:cuir:${i}`, 'p_cuir', 'Prendre le cuir', 1.5); if (i < 2) rough(`butin:resine:${i}`, 'p_resine', 'Prendre la résine', 1.75); }
+  // Trouvailles : petites, donc un peu grandies, avec un mot pour chacune.
+  const odd = { boussole: ['Ramasser la boussole', 1.6], cle: ['Ramasser la clé', 1.5], cheval: ['Ramasser le jouet', 1.4], medaille: ['Ramasser la médaille', 1.7], poincon: ['Ramasser l’étui', 1.5], rouleau: ['Ramasser le rouleau', 1.3] } as const;
+  for (const k of Object.keys(odd) as (keyof typeof odd)[]) rough(`butin:${k}`, `p_${k}`, odd[k][0], odd[k][1] * 1.3);
+  rough('butin:sac', 'p_sac', 'Fouiller le sac', 1.35);
   const lamp = lumignon(st.mats); lamp.visible = false; st.ground.add(lamp); things.set('butin:lumignon', { root: lamp, spot: null });
 
   // On ne traverse pas quelqu'un : le héros et les Sourds en sont écartés, comme au village.

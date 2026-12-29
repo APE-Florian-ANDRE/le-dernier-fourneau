@@ -202,3 +202,9 @@
 .lf .feedback .page-f { margin-top: .5rem; }
 .lf .re-say { align-self: flex-start; margin-top: .8rem; font-size: 1.05rem; text-decoration: underline; text-underline-offset: .2em; }
 .lf .re-say:hover { color: var(--oxide); }
+
+/* Établi : la liste défile, l'en-tête et le pied restent. */
+.lf .bench { max-height: 56vh; overflow: hidden auto; }
+.lf .bench .ware { grid-template-columns: 1fr 17rem 8.5rem; padding-right: .8rem; }
+.lf .bench-c { display: flex; flex-wrap: wrap; gap: .3rem 1rem; font-variant-numeric: tabular-nums; }
+.lf .bench-no { color: var(--ink-2); opacity: .75; }

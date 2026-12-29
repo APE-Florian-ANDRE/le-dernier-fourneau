@@ -2,7 +2,7 @@ import { turns } from '../core/weather';
 import { HOURS } from './hours';
 import { stream } from '../core/math';
 import { NEUTRAL } from '../core/mods';
-import type { ArtId, FolkId, Card, ChestLoot, Ctx, DailyPlan, DailyView, Foe, GearSetId, GearState, HeroId, HeroStats, Look, NightMods, NightReport, OathId, OathView, Profile, Progress, QuestView, RunState, ShopItem, VillageEvent } from '../core/types';
+import type { ArtId, FolkId, Card, ChestLoot, Ctx, DailyPlan, DailyView, Foe, GearSetId, GearState, HeroId, HeroStats, Look, CurioId, Matters, NightMods, NightReport, OathId, OathView, Profile, Progress, QuestView, RecipeView, RunState, ShopItem, VillageEvent } from '../core/types';
 import type { Arsenal } from './arsenal';
 import { BANISHES, ELITE_GOLD, GOLD_BY_KIND, HERO_BASE, NIGHT_COUNT, REROLLS, nightBonus, xpToNext } from './balance';
 import { computeMods, isOath, nightShards, oathRank, oathViews, VIGIL, VIGIL_PAYS, vigilGold, vigilShards } from './challenge';
@@ -12,6 +12,8 @@ import { CHOICES, isChoice, type ChoiceId } from './choices';
 import { FeatWatch, FEATS } from './feats';
 import { pen } from './foebook';
 import { ownsLook } from './looks';
+import { CURIO_MAX, curioById, priceFor } from './curios';
+import { canPay, MATTER_MAX, MATTERS, MELT, recipeOf, recipeViews, COMMON_GEAR } from './matter';
 import { OUT } from '../world/village/revival';
 import { QuestBook } from './quests';
 import { applyCard, drawCards, readyUniques, RECIPES, type CardKey } from './cards';
@@ -38,6 +40,11 @@ export interface GameProgress extends Progress {
   /** Heure qu'il est au village, écrite avec la prochaine sauvegarde. */ setHour(h: number): void;
   /** Déjà pris sur la route ? La bourse revient au retour au village, si une nuit a compté depuis ; un jeton jamais. */ looted(id: string): boolean;
   /** Verse aussitôt une bourse (`bourse`, en or) ou un jeton (`jeton:<arène>`, en éclats), et sauvegarde. Rend ce qui est versé : zéro si c'était déjà pris. */ takeLoot(id: string, gold: number, shards?: number): { gold: number; shards: number };
+  /** Ajoute de la matière prise en route, une fois par `id` et par tour. */ takeMatter(id: string, got: Partial<Matters>): boolean;
+  /** Tombé en route : la bourse du tour est perdue, et la moitié de la matière. */ robbed(): { purse: boolean; matter: boolean };
+  /** Range une trouvaille ; false si le sac en est plein. */ takeCurio(id: CurioId): boolean;
+  /** La vend à quelqu'un. L'or reçu, ou 0. */ sellCurio(id: CurioId, who: FolkId): number;
+  /** Emporte une pièce trouvée en route ; portée d'office si sa place est libre. */ takePiece(id: string, gear: string): boolean;
   /** Retient la promesse de Hughes, et sauvegarde ; null : elle est derrière nous. */ vow(v: Vow | null): void;
   readonly inRun: boolean;
   addXp(n: number): void;
@@ -586,7 +593,7 @@ export class ProgressImpl implements GameProgress {
   /** De retour au village après une nuit qui a compté : une autre bourse se perdra. Enchaîner les arènes à pied n'en donne pas une par nuit. */
   private refill(): void {
     const { road, turn } = this.village; if (road.turn === turn) return;
-    road.turn = turn; road.gold = 0; road.taken = road.taken.filter((k) => k !== PURSE.id);
+    road.turn = turn; road.gold = 0; road.taken = road.taken.filter((k) => k.startsWith('jeton:'));
   }
   takeLoot(id: string, gold: number, shards = 0): { gold: number; shards: number } {
     if (this.looted(id)) return { gold: 0, shards: 0 };
@@ -594,6 +601,44 @@ export class ProgressImpl implements GameProgress {
     const got = { gold: purse ? Math.max(0, Math.min(PURSE.max - road.gold, Math.floor(gold))) : 0, shards: purse ? 0 : Math.max(0, Math.floor(shards)) };
     road.taken.push(id); road.gold += got.gold; this.profile.gold += got.gold; this.profile.shards += got.shards; this.save();
     this.ctx.bus.emit('road:loot', { id, ...got }); return got;
+  }
+  private add(got: Partial<Matters>): void {
+    const { matter } = this.profile; for (const m of MATTERS) matter[m] = Math.min(MATTER_MAX, matter[m] + (got[m] ?? 0));
+    this.ctx.bus.emit('road:matter', { got, have: { ...matter } });
+  }
+  takeMatter(id: string, got: Partial<Matters>): boolean {
+    if (this.looted(id)) return false; this.village.road.taken.push(id); this.add(got); this.save(); return true;
+  }
+  takePiece(id: string, gear: string): boolean {
+    const g = COMMON_GEAR.find((k) => k.id === gear), p = this.profile; if (this.looted(id) || !g || p.gear.includes(gear)) return false;
+    this.village.road.taken.push(id); this.receive(g); this.recompute(); this.save();
+    this.ctx.bus.emit('road:piece', { name: g.name, rarity: g.rarity, worn: p.equipped[g.slot] === g.id }); return true;
+  }
+  robbed(): { purse: boolean; matter: boolean } {
+    const purse = !this.looted(PURSE.id), { matter } = this.profile; let lost = 0; if (purse) this.village.road.taken.push(PURSE.id);
+    for (const m of MATTERS) { const n = Math.ceil(matter[m] / 2); matter[m] -= n; lost += n; }
+    this.save(); return { purse, matter: lost > 0 };
+  }
+  takeCurio(id: CurioId): boolean {
+    const c = curioById(id), { curios } = this.profile; if (!c || this.looted('curio') || curios.length >= CURIO_MAX) return false;
+    this.village.road.taken.push('curio'); curios.push(id); this.save(); this.ctx.bus.emit('road:curio', { name: c.name, text: c.text }); return true;
+  }
+  sellCurio(id: CurioId, who: FolkId): number {
+    const c = curioById(id), p = this.profile, i = p.curios.indexOf(id); if (!c || i < 0 || this.inRun) return 0;
+    const gold = priceFor(c, who); p.curios.splice(i, 1); p.gold += gold; this.save(); this.ctx.bus.emit('curio:sold', { id, gold, right: c.who === who }); return gold;
+  }
+  recipes(): RecipeView[] { return recipeViews(this.profile); }
+  private pay(need: Matters): void { for (const m of MATTERS) this.profile.matter[m] -= need[m]; }
+  craft(id: string): boolean {
+    const g = COMMON_GEAR.find((k) => k.id === id), p = this.profile; if (this.inRun || !g || p.gear.includes(id)) return false;
+    const { need, gold } = recipeOf(g); if (p.gold < gold || !canPay(p.matter, need)) return false;
+    this.pay(need); p.gold -= gold; this.receive(g); this.recompute(); this.save();
+    this.ctx.bus.emit('gold:spent', { amount: gold }); this.ctx.bus.emit('gear:craft', { id, rarity: g.rarity }); return true;
+  }
+  melting(): { need: Matters; ready: boolean } { return { need: MELT, ready: canPay(this.profile.matter, MELT) }; }
+  melt(): boolean {
+    if (this.inRun || !this.melting().ready) return false;
+    this.pay(MELT); this.profile.shards++; this.save(); this.ctx.bus.emit('gear:craft', { id: 'fonte', rarity: 'commun' }); return true;
   }
   vow(v: Vow | null): void { const { road } = this.village; if (v) road.hughes = v; else delete road.hughes; this.save(); }
   claimQuest(id: string): string | null {

@@ -16,6 +16,7 @@
  *               le jeu rappelle show('cards', nouvelles cartes). Les compteurs viennent de progress.run.
  *  - report   : ReportData, soit NightReport et, facultatifs, opened (pages du registre ouvertes par cette nuit) et prepared.
  *  - settings : rien. Ouvert par l'interface elle-même depuis le titre et la pause ; « Retour » réaffiche l'écran précédent.
+ *  - etabli   : rien. Appelle progress.recipes(), craft(id), melt().
  *  - gear     : rien, ou { slot?: GearSlot }. Appelle progress.gear(), equip(id), improveGear(id).
  *  - journal  : rien. Lit progress.quests().
  *               Ces deux écrans reviennent au registre, à la boutique, au coffre ou à la pause d'où on les a ouverts ; sinon closePanel().
@@ -63,8 +64,8 @@ import './styles/overlay.css';
 export type { ArenaData, CardsData, ChestData, DialogData, GearData, NightsData, OfflineData, ReportData, ShopData } from './data';
 
 /** Écrans posés par-dessus un autre, et ceux auxquels on peut revenir (un dialogue ou le jeu ne se rejouent pas). */
-const OVER: ReadonlySet<Screen> = new Set<Screen>(['settings', 'gear', 'journal', 'carnet', 'faits', 'maitrise', 'credits', 'avis']);
-const ORIGIN: ReadonlySet<Screen> = new Set<Screen>(['title', 'hero', 'nights', 'pause', 'report', 'shop', 'chest', 'settings', 'gear', 'journal', 'carnet', 'faits', 'maitrise', 'arena', 'duel']);
+const OVER: ReadonlySet<Screen> = new Set<Screen>(['settings', 'etabli', 'gear', 'journal', 'carnet', 'faits', 'maitrise', 'credits', 'avis']);
+const ORIGIN: ReadonlySet<Screen> = new Set<Screen>(['title', 'hero', 'nights', 'pause', 'report', 'shop', 'chest', 'settings', 'etabli', 'gear', 'journal', 'carnet', 'faits', 'maitrise', 'arena', 'duel']);
 /** Écrans posés sur le jeu, qui reste visible : la transition commune ne passe pas devant. */
 const THIN: ReadonlySet<Screen> = new Set<Screen>(['play', 'cards', 'dialog', 'anvil', 'launch']);
 /** Un simple rechargement de la page ne rejoue pas le lancement. */
@@ -123,7 +124,7 @@ export function createUi(root: HTMLElement, ctx: Ctx, progress: Progress, asked:
     night: () => ({ on: isNight(levelId()) && !drill && !road, vigil, held: held && ctx.player().alive }),
     openSettings: () => ui.show('settings'),
     openGear: (slot) => ui.show('gear', slot && { slot }),
-    openJournal: () => ui.show('journal'), openCredits: () => ui.show('credits'), openFeedback: () => ui.show('avis'), openFeats: () => ui.show('faits'), openArts: () => ui.show('maitrise'), openFoes: (kind) => ui.show('carnet', kind && { kind }),
+    openBench: () => ui.show('etabli'), openJournal: () => ui.show('journal'), openCredits: () => ui.show('credits'), openFeedback: () => ui.show('avis'), openFeats: () => ui.show('faits'), openArts: () => ui.show('maitrise'), openFoes: (kind) => ui.show('carnet', kind && { kind }),
     road: () => road,
     drill: () => (isNight(levelId()) && !road ? drill : null),
     // Le jeu, lui, ouvre le registre par show() : sans origine, le refermer rend la main au village.

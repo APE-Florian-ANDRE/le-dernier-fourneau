@@ -21,6 +21,7 @@ export function createFx(ctx: Ctx): Fx & { dispose(): void } {
   const tele = new Telegraphs(kit, (e) => impacts.landed(e));
   const { bus } = ctx;
   /** Chef échauffé : il sème des braises jusqu'à sa mort. */
+  let glintIn = 0;
   let chief: Foe | null = null, chiefPhase = 0, emberIn = 0;
   const over = new Vector3();
   /** Dernier ardent tombé, et cercles d'ardents en cours : leur éclatement remplace l'éclair blanc commun aux annonces. */
@@ -114,7 +115,8 @@ export function createFx(ctx: Ctx): Fx & { dispose(): void } {
       if (e.winner === 'me') { if (e.final) impacts.levelUp(); else impacts.ring(ctx.player().position, 2.2); return; }
       const f = e.winner && rival(); if (f) { over.copy(f.position); over.y += 0.2; impacts.sparks(over, 0, 1, 0, e.final ? 44 : 20, 4.5); }
     }),
-    bus.on('pickup', (e) => impacts.pickup(e)),
+    bus.on('pickup', (e) => impacts.pickup(e)), bus.on('road:take', (e) => impacts.take(e.at, e.rare)),
+    bus.on('gear:craft', (e) => { const maud = ctx.level().interactables.find((i) => i.id === 'enclume'); if (maud) { over.copy(maud.position); over.y += 1; impacts.forge(over, e.rarity === 'rare'); } }),
     bus.on('level:up', () => impacts.levelUp()),
     bus.on('unique:forged', () => impacts.unique()),
     bus.on('settings:changed', () => { kit.applySettings(); tele.applySettings(); }),
@@ -129,6 +131,7 @@ export function createFx(ctx: Ctx): Fx & { dispose(): void } {
         over.copy(chief.position); over.y += chief.height * 0.72;
         fires.burn(over, chief.radius * 0.8, 0.7);
       }
+      if ((glintIn -= dt) <= 0) { glintIn = 0.32; const p = ctx.player().position; for (const i of ctx.level().interactables) if (!i.hidden && i.id.startsWith('butin:') && i.position.distanceToSquared(p) < 900) impacts.glint(i.position); }
       tele.update(); impacts.update(dt); fires.update(dt); burrows.update(dt); body.update(dt); blood.update(dt); weapon.update(dt); edges.update(dt);
       kit.end();
     },
