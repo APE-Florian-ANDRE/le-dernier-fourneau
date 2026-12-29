@@ -260,12 +260,12 @@ describe('le premier départ', () => {
 describe('sur le chemin', () => {
   const stage = async () => {
     const { ctx } = fakeWorld(), s = road.solids(), group = new THREE.Group(), ground = new THREE.Group(), mat = new THREE.MeshBasicMaterial(); s.seal(); await realModels(ctx, ['n_hughes', 'n_thecle', 'n_lise', 'n_tobin', 'p_bourse']);
-    const st = { origin: ORIGIN.chemin, plan: { heightAt: road.heightAt, solids: s }, props: { group }, ground, mats: { get: () => mat } as unknown as Materials } as unknown as Stage, w = placeWayfarers(st, ctx);
+    const st = { origin: ORIGIN.chemin, plan: { heightAt: road.heightAt, solids: s }, props: { group }, own: <T>(m: T): T => m, ground, mats: { get: () => mat } as unknown as Materials } as unknown as Stage, w = placeWayfarers(st, ctx);
     const spot = (id: RoadSpot) => w.interactables.find((i) => i.id === id)!, eye = (x: number, z: number): void => { ctx.camera.position.set(x + OX, 1.6, z + OZ); ctx.camera.updateMatrixWorld(true); }, run = (t: number): void => { for (let i = Math.round(t / DT); i > 0; i--) w.update(DT); };
     const bodyOf = (k: number): THREE.Object3D => group.children[k]!; eye(0, 90); return { w, s, spot, eye, run, bodyOf, ground };
   };
   it('tout est caché tant que la route n’a rien dit, puis paraît, posé au sol', async () => {
-    const j = await stage(); for (const i of j.w.interactables) expect(i.hidden).toBe(true); expect(j.w.interactables).toHaveLength(45);
+    const j = await stage(); for (const i of j.w.interactables) expect(i.hidden).toBe(true); expect(j.w.interactables).toHaveLength(48);
     for (const [id, at] of [['passant:hughes', SPOTS.hughes], ['butin:bourse', SPOTS.purse[0]], ['butin:jeton:sape', TOKENS[2]!]] as const) { j.w.show(id, at); const i = j.spot(id); expect(i.hidden).toBe(false); expect(i.position.toArray()).toEqual([at[0] + OX, road.heightAt(at[0], at[1]), at[1] + OZ]); }
     j.w.show('butin:lumignon', SPOTS.mark[0]); j.w.show('butin:inconnu', [0, 0]); expect(j.ground.children.filter((c) => c.visible)).toHaveLength(3);
     for (const id of ['passant:hughes', 'butin:bourse'] as const) { j.w.show(id, null); expect(j.spot(id).hidden).toBe(true); } expect(j.bodyOf(0).visible).toBe(false);

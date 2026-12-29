@@ -228,7 +228,7 @@ describe('la quête propre à chaque héros', () => {
       night(j, h, d.goal.n - 1); expect(own()!.step, h).toBe('promis'); night(j, h, d.goal.n); expect(own()!.step, h).toBe('tenu');
       j.next(); j.life.use(id(h)); const ask = j.said.at(-1)!; expect(ask.choices).toHaveLength(3); ask.onChoice!(2); expect(own()!.step).toBe('tenu'); ask.onChoice!(did); ask.onChoice!(1 - did); expect(own()).toEqual({ step: 'dit', did });
       expect(j.progress.profile.traits).toEqual([d.answers[did].trait]); expect(wornTrait(j.progress.profile, h)).toBe(d.answers[did].trait);
-      j.next(); expect(j.shown.get(id(h))).toEqual(d.answers[did].gone ? null : SIGNS[h]); expect(j.progress.tale().at(-1)!.text).toBe(d.answers[did].told);
+      j.next(); expect(j.shown.get(id(h))).toEqual(d.answers[did].gone ? null : SIGNS[h]); expect(j.progress.tale().find((l) => l.title === d.title)!.text).toBe(d.answers[did].told);
       expect(j.progress.word(d.who === 'tobin' ? 'maud' : 'tobin')).toBeNull(); expect(j.progress.word(d.who)).toBe(d.answers[did].word); expect(j.progress.word(d.who)).toBeNull(); expect(loadSave(j.store).village.tale.propre).toEqual({ [h]: { step: 'dit', did, said: true } });
     }
   });

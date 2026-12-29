@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import type { ArmId, Ctx, HeroId, Interactable, Look, ModelId, ModelInstance, NpcClip, RoadSpot } from '../../core/types';
 import type { Stage } from '../stage';
 import { ARMS, armsOf, SHAPES } from '../../core/looks';
-import { bundle, hoard, lumignon, prop, token, type Bundle } from './objets';
+import { bundle, hoard, lumignon, prop, token, wick, type Bundle } from './objets';
 
 export interface Wayfarers {
   /** Rendus au chemin avec `hidden` : `show` les fait paraître. */ interactables: Interactable[];
@@ -36,6 +36,8 @@ function equip(ctx: Ctx, m: ModelInstance, hero: HeroId, look: Look | null): voi
 const PLANTED: Readonly<Record<'w_epee' | 'w_marteau' | 'w_arc' | 'w_lance', readonly [y: number, flip: boolean, lean: number]>> = { w_epee: [0.8, true, 0.16], w_marteau: [0.66, true, 0.22], w_arc: [0.6, false, 0.3], w_lance: [1.12, true, 0.14] };
 /** Mètres : il remarque le héros, lui parle, retourne à ses affaires, l'aura oublié. */
 const NOTICE = 6.5, CHAT = 3.1, LEAVE = 8, FORGET = 24, SEEN = 40;
+/** Taille des deux lampes. */
+const LAMP = 1.35;
 const turn = (from: number, to: number): number => Math.atan2(Math.sin(to - from), Math.cos(to - from));
 
 interface Folk { role: Role; m: ModelInstance; spot: Interactable; gear: THREE.Group | null; home: THREE.Vector2; yaw: number; clip: NpcClip | 'Salute' | ''; /** Fin du geste en cours. */ left: number; met: boolean; near: boolean; /** Marche : vers le bout ou vers la place, et pause avant de repartir. */ away: boolean; wait: number; speed: number }
@@ -72,6 +74,13 @@ export function placeWayfarers(st: Stage, ctx: Ctx): Wayfarers {
     things.set(id, { root: set, spot: i ? null : spotOf(id, label, 2.3) });
   }
   rough('butin:lettre', 'p_lettre', 'Ramasser la lettre', 1.35);
+  // Deux lampes, grandies pour se voir d'un bout à l'autre de la clairière ; le reste de mèche tremble, la flamme ranimée tient.
+  const waning: THREE.Object3D[] = []; let age = 0;
+  (['p_lampe_mine', 'p_lampe_guet'] as const).forEach((model, i) => {
+    rough(`butin:lampe:${i}`, model, 'Se pencher sur la lampe', LAMP);
+    for (const [name, full] of [['veilleuse', false], ['flamme', true]] as const) { const root = wick(st.mats, full); root.traverse((o) => { if (o instanceof THREE.Sprite) st.own(o.material); }); root.scale.setScalar(LAMP); root.visible = false; st.ground.add(root); things.set(`butin:${name}:${i}`, { root, spot: null }); if (!full) waning.push(root); }
+  });
+  rough('butin:part', 'p_ferraille', 'Prendre la part de mine', 1.7);
   // La ronde des cairns : l'invite d'abord, puis le lumignon que l'on a planté.
   for (let i = 0; i < 3; i++) {
     const none = new THREE.Group(), glow = lumignon(st.mats); none.visible = glow.visible = false; st.ground.add(none, glow);
@@ -125,10 +134,11 @@ export function placeWayfarers(st: Stage, ctx: Ctx): Wayfarers {
       t.root.visible = !!at; if (t.spot) t.spot.hidden = !at; if (!at) return;
       const h = y(at[0], at[1]); t.root.position.set(at[0], h, at[1]);
       // Un jeton regarde le sentier ; une bourse tombe comme elle veut.
-      t.root.rotation.y = id.startsWith('butin:jeton') ? Math.sin(at[0]) * 0.4 : id.startsWith('butin:masques') ? Math.sin(at[0] * 9) * 0.16 : at[0] * 1.7; if (rock) { rock.position.copy(t.root.position); rock.rotation.y = t.root.rotation.y; }
+      t.root.rotation.y = id.startsWith('butin:jeton') ? Math.sin(at[0]) * 0.4 : /^butin:(lampe|veilleuse|flamme)/.test(id) ? (at[0] < 0 ? 1.1 : -1.1) : id.startsWith('butin:masques') ? Math.sin(at[0] * 9) * 0.16 : at[0] * 1.7; if (rock) { rock.position.copy(t.root.position); rock.rotation.y = t.root.rotation.y; }
       t.spot?.position.set(at[0] + ox, h, at[1] + oz);
     },
     update(dt) {
+      age += dt; waning.forEach((w, i) => { for (const c of w.children) c.visible = Math.sin(age * 9 + i * 2) + Math.sin(age * 5.3 + i) > -1.1; });
       ctx.camera.getWorldPosition(eye); const ex = eye.x - ox, ez = eye.z - oz;
       for (const f of folk) {
         const { root } = f.m; if (!root.visible) continue;
