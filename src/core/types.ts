@@ -264,7 +264,7 @@ export type TrempeId = 'trempe_eau' | 'trempe_huile' | 'trempe_braise' | 'trempe
 /** Armes trouvées en route : un avantage, un défaut, une nuit. */
 export type ArmId = 'arme_lourde' | 'arme_limee' | 'arme_longue' | 'arme_epaisse';
 /** Traits laissés par les rencontres du chemin ; un seul porté par héros. */
-export type TraitId = 'pas_de_guet' | 'sang_froid' | 'dos_tourne' | 'fer_brise' | 'face_vallee' | 'masque_garde' | 'main_lourde'
+export type TraitId = 'pas_de_guet' | 'sang_froid' | 'dos_tourne' | 'fer_brise' | 'face_vallee' | 'masque_garde' | 'main_lourde' | 'arme_reprise' | 'arme_laissee'
   /* laissés par la quête propre à chaque héros */ | 'trois_lattes' | 'garde_relevee' | 'marque_tenue' | 'fer_refondu' | 'signe_tenu' | 'fleche_reprise' | 'croc_laisse' | 'corde_renouee';
 /** Voies : l'évolution d'une classe, deux par héros. */
 export type VoieId = 'rempart' | 'fer_de_lance' | 'seisme' | 'enclume' | 'tireuse' | 'volante' | 'faucheuse' | 'haleuse';

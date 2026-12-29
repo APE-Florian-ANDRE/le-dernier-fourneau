@@ -71,12 +71,13 @@ describe('la nuit', () => {
     const n = await night(); n.p.startRun('brenna'); expect(n.die('rodeur', 3, 2).dette).toBeUndefined(); expect(n.owed()).toBeUndefined(); const o = await night({ ...D, turn: 0 }); o.p.startRun('oric'); o.wave(1); expect(o.him()).toBeUndefined();
   });
   it('l’abattre rend l’arme et la matière, une fois', async () => {
-    const n = await night({ ...D, rank: 2, turn: 0 }), was = { ...n.p.profile.matter }; n.p.startRun('brenna'); n.wave(1); strike(n.him()!); expect(n.owed()?.end).toBe('reprise'); expect(n.p.profile.matter.resine - was.resine).toBe(HOARD[2].resine); expect(n.p.village.tale.doux).toBeUndefined(); expect(n.notes).toContain('Votre arme est reprise');
+    const n = await night({ ...D, rank: 2, turn: 0 }), was = { ...n.p.profile.matter }; n.p.startRun('brenna'); n.wave(1); strike(n.him()!); expect(n.owed()?.end).toBe('reprise'); expect(n.p.profile.matter.resine - was.resine).toBe(HOARD[2].resine); expect(n.p.village.tale.doux).toBeUndefined(); expect(n.notes).toContain('Trait : Arme reprise'); expect(n.p.profile.traits).toEqual(['arme_reprise']);
+    const m = await night({ ...D, turn: 0 }); m.p.profile.traits.push('arme_reprise'); m.p.startRun('brenna'); m.wave(1); strike(m.him()!); expect(m.notes).toContain('Votre arme est reprise'); expect(m.p.profile.traits).toEqual(['arme_reprise']);
     expect(createGameProgress(n.ctx, n.store).village.tale.dette).toEqual(n.p.village.tale.dette);
   });
   it('le laisser repartir le rend plus fort ; la dernière fois, il renonce', async () => {
     const n = await night({ ...D, turn: 0 }); n.p.startRun('brenna'); n.wave(1); n.ctx.bus.emit('wave:end', { index: 1 }); expect(n.owed()).toMatchObject({ rank: 2, turn: n.p.village.turn + AWAY });
-    const e = await night({ ...D, rank: 3, turn: 0 }), was = e.p.profile.shards; e.p.startRun('brenna'); e.wave(1); e.ctx.bus.emit('wave:end', { index: 1 }); expect(e.owed()?.end).toBe('quitte'); expect(e.p.profile.shards - was).toBe(QUITS);
+    const e = await night({ ...D, rank: 3, turn: 0 }), was = e.p.profile.shards; e.p.startRun('brenna'); e.wave(1); e.ctx.bus.emit('wave:end', { index: 1 }); expect(e.owed()?.end).toBe('quitte'); expect(e.p.profile.shards - was).toBe(QUITS); expect(e.p.profile.traits).toEqual(['arme_laissee']); expect(n.p.profile.traits).toEqual([]);
   });
   it('tomber encore sous ses coups le rend plus fort ; sous ceux d’un autre, rien ne change', async () => {
     const n = await night({ ...D, turn: 0 }); n.p.startRun('brenna'); n.wave(1); const id = n.him()!.id; expect(n.die('piocheur', id).dette).toBe('gardee'); expect(n.owed()?.rank).toBe(2);

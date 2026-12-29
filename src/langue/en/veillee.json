@@ -269,5 +269,12 @@
  "On vous avait pris une arme, là-haut. Elle est revenue ébréchée, avec la marque d’une autre main sur la poignée. Je n’ai pas poncé la marque.": "A weapon was taken from you up there. It came back chipped, with the mark of another hand on the grip. I did not sand the mark away.",
  "Il y a une arme de ma forge qui se promène sous la montagne, sur un dos qui n’est pas le vôtre. Vous auriez pu la reprendre. J’ai fini par en être fière.": "There is a weapon from my forge wandering under the mountain, on a back that is not yours. You could have taken it back. I have come to be proud of that.",
  "J’ai trois pioches dans vos rivets. Le fer ne dit pas d’où il vient. Moi, je le sais, et je frappe un peu moins fort.": "I have three picks in your rivets. Iron does not say where it comes from. I know, and I strike a little softer.",
- "Trois masques regardent le chemin, et le chemin s’est tu. J’écoutais des pas, le soir. Je ne sais pas encore si le silence me plaît.": "Three masks watch the road, and the road has gone quiet. I used to listen for footsteps at night. I do not know yet whether I like the silence."
+ "Trois masques regardent le chemin, et le chemin s’est tu. J’écoutais des pas, le soir. Je ne sais pas encore si le silence me plaît.": "Three masks watch the road, and the road has gone quiet. I used to listen for footsteps at night. I do not know yet whether I like the silence.",
+ "Arme reprise": "Weapon reclaimed",
+ "Il vous avait pris votre arme. Vous l’avez reprise sur son dos.": "He had taken your weapon. You took it back off his back.",
+ "Allonge +4 %.": "Reach +4%.",
+ "Arme laissée": "Weapon let go",
+ "Il portait votre arme, et vous l’avez laissé repartir jusqu’au bout.": "He carried your weapon, and you let him leave to the very end.",
+ "8 PV de plus.": "8 more HP.",
+ "Coups 4 % plus lents.": "Strikes 4% slower."
 }

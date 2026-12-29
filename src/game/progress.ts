@@ -504,13 +504,16 @@ export class ProgressImpl implements GameProgress {
     this.ctx.bus.emit('night:claim', { kind: d.kind, rank: d.rank, arm: left === 'w_arc' ? left : right });
     this.tell(COMES.title, d.rank === 1 ? COMES.first : d.rank === 2 ? COMES.again : COMES.last);
   }
-  private owe(d: Debt): void { this.retell((t) => { (t.dette ??= {})[this.hero] = d; }); }
+  private owe(d: Debt, trait?: 'arme_reprise' | 'arme_laissee'): boolean { const fresh = !!trait && !this.profile.traits.includes(trait); this.retell((t) => { (t.dette ??= {})[this.hero] = d; }, trait); return fresh; }
+  /** La fin d'une dette. La première de chaque sorte laisse un trait. */
+  private even(d: Debt, trait: 'arme_reprise' | 'arme_laissee', said: { title: string; line: string }): void {
+    const t = TRAITS[trait]; if (this.owe(d, trait)) this.tell(`Trait : ${t.name}`, [said.line, t.text, t.cost].join(' ')); else this.tell(said.title, said.line);
+  }
   private letBe(): void {
     const d = this.claim; if (!d) return; const next = letGo(d, this.village.turn);
-    if (next.end) { this.profile.shards += QUITS; this.tell(EVEN.title, EVEN.line); } else this.tell(GONE.title, GONE.line);
-    this.owe(next);
+    if (next.end) { this.profile.shards += QUITS; this.even(next, 'arme_laissee', EVEN); } else { this.owe(next); this.tell(GONE.title, GONE.line); }
   }
-  private recover(): void { const d = this.claim; if (!d) return; this.claim = null; this.add(HOARD[d.rank]); this.owe({ ...d, end: 'reprise' }); this.tell(TAKEN.title, TAKEN.line); }
+  private recover(): void { const d = this.claim; if (!d) return; this.claim = null; this.add(HOARD[d.rank]); this.even({ ...d, end: 'reprise' }, 'arme_reprise', TAKEN); }
   private spare(): void {
     const { doux } = this.village.tale, { turn } = this.village.road;
     if (!doux) { this.retell((t) => { t.doux = { step: 'epargne', turn }; }); this.tell('Il s’est chauffé les mains', 'Il ne vous a rien demandé. Il redescend par le chemin.'); return; }
