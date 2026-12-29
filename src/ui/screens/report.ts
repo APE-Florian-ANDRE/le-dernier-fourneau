@@ -5,6 +5,7 @@ import type { NightNotes } from '../../core/types';
 import { KINDS } from '../hud/texts';
 import { canDrill, pageOf } from '../../game/foebook';
 import { LOST } from '../../game/dette';
+import { MARKS_LEFT, MEND } from '../../game/cicatrices';
 import { PLIS } from '../../game/pli';
 import { rememberNight } from '../feedback';
 import { icon } from '../icons';
@@ -52,6 +53,7 @@ export function reportScreen(env: ScreenEnv, data: unknown): ScreenView {
   const train = foe && h('button', { class: 'ink', type: 'button', onclick: () => env.actions.practice(foe, r.daily ? DAILY : r.night) }, `S’exercer : ${pageOf(foe).name}`);
   const news: [string, ...(string | undefined)[]][] = (r.opened ?? []).flatMap((o) => (OPENED[o] ? [OPENED[o]] : []));
   if (r.dette) news.unshift([...LOST[r.dette === 'prise' ? 'first' : 'again']]);
+  if (r.wound) news.unshift([MARKS_LEFT[r.wound]!, ` ${MEND.where}`]);
   if (r.signe) news.unshift([`« ${r.signe} » : la nuit est faite.`, ' Retournez voir, sur le chemin.']);
   if (r.pli) { const f = PLIS[r.pli]; news.unshift([`Pli : ${f.name}.`, ` ${f.from}`, ` ${f.text}`, ` ${f.cost}`, ' On s’en défait dans la maîtrise.']); }
   if (r.voie) news.unshift([`Voie ouverte : ${r.voie}.`, ' Vous la suivez déjà. Tout se change dans la maîtrise.']);

@@ -435,6 +435,15 @@ Trois paliers par héros, deux gestes par palier, un seul porté (`src/game/arts
 - **À contre-main** (`chanceOf`, `src/game/surprises.ts`) : l'imprévu qui dépend du pli porté. Il prend une fois sur deux environ la place d'un autre imprévu, à la même vague, jamais celle du pillard. Interdits selon le pli : la parade réussie, l'esquive (toute esquive), le coup au visage qui abat, la bourrade qui porte, la mise à mort. Les armes automatiques ne comptent pas. Gain : deux de chaque matière et un éclat.
 - **Deux lampes** (`src/game/lampes.ts`, `road/lampes.ts`) : une seule fois, au premier départ pour une nuit après deux nuits tenues. L’huile se compte en mètres marchés (`OIL`), jamais en secondes : lire ou parler ne coûte rien. À quatre mètres d’une lampe, l’autre s’éteint. Trois issues gardées dans `tale.lampes` : mineur (une part au pied, un tour sur deux, à partir du suivant), guet (plus de fouille quand on tombe en route), ou aucune. Les deux lampes restent en place ensuite, éteintes ou non.
 - **La leçon** (`src/game/lecons.ts`, `profile.learned`) : l’élève a ses trois paliers ouverts (26 vagues), l’autre héros attend sur le chemin et porte l’un des sept gestes qui se transmettent (`TAUGHT`). Encoche vive ne se transmet pas : il y faut un arc. Le geste appris tient lieu de premier palier, qui ne se choisit plus et ne se double plus ; il ne compte pas dans le penchant d’une voie. Un geste reçu ne se retransmet pas.
+- **La cicatrice** (`src/game/cicatrices.ts`, `profile.scars`, `HeroStats.scar`) : une nuit perdue pour de bon laisse à ce héros la blessure de la sorte de Sourd qui a eu le dernier coup. Les deux chefs n’en laissent pas. Tant qu’elle est ouverte, la chute suivante la remplace. À la porte de la rebouteuse, on choisit une fois pour toutes.
+
+  | Façon | Ce que cette sorte vous inflige | Ce que vos coups lui font |
+  |---|---|---|
+  | Serrée | 20 % de moins | 10 % de moins |
+  | À l’air | 15 % de plus | 15 % de plus |
+
+  Les armes automatiques et l’arène n’en tiennent pas compte.
+
 - **La caisse des avis** (`src/game/enquete.ts`, `src/world/village/indices.ts`, `tale.enquete`) : ouverte à la quatrième nuit tenue. `culprit(lot)` désigne Odile, Brémond ou le père Anselin. Chaque trace innocente toujours la même personne, d’après ce qu’elle dit de sa nuit (la clé, la canne, la farine) ; si c’est elle, la trace est brouillée. Deux traces écartent donc deux suspects, et l’on peut toujours conclure.
 
   | Issue | Avis du tableau | Le reste |

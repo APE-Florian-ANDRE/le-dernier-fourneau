@@ -256,6 +256,7 @@ export interface HeroStats {
   /** Voie portée, avec le geste qu'elle ajoute. Absente en arène. */ voie?: VoieId;
   /** Arme trouvée en route, maniée cette nuit : elle change la silhouette de l'arme en main. */ arm?: ArmId;
   /** Pli pris à force de se battre d'une même façon. Absent en arène. */ pli?: PliId;
+  /** Cicatrice : ce que cette sorte de Sourds inflige et encaisse, en multiplicateurs. Absente en arène. */ scar?: { readonly kind: FoeKind; readonly hurts: number; readonly deals: number };
   /** Trempe choisie à l'enclume, avec le geste qu'elle donne à l'arme cette nuit. Absente en arène. */ trempe?: TrempeId;
   /** Pièce d'équipement portée aux mains : elle se voit sur les bras. Absente en arène. */ hands?: string;
 }
@@ -385,6 +386,7 @@ export interface Progress {
   /** Accepte l'épreuve d'une voie, la porte ou la quitte ; jamais pendant une nuit. */ setVoie(h: HeroId, id: VoieId): boolean;
   /** Porte un trait, ou le retire ; jamais pendant une nuit. */ setTrait(h: HeroId, id: TraitId): boolean;
   /** Apprend du héros croisé sur le chemin le geste qu'il porte ; faux s'il n'a rien à enseigner. */ learn(id: ArtId): boolean;
+  /** La rebouteuse ferme la blessure du héros mené, pour toujours ; faux s'il n'en a pas, ou pendant une nuit. */ mend(way: 0 | 1): boolean;
   /** Garde pour toujours le trait porté, et libère la place d'un second ; faux s'il n'a pas assez servi. */ keepTrait(h: HeroId): boolean;
   /** Rencontres du chemin et ronde du jour. */ tale(): TaleLine[];
   /** Ce que le village raconte de ce héros, une fois son nom reçu ; null avant la veillée. */ legend(): { name: string; /** Pourquoi ce nom. */ told: string; voices: { who: FolkId; text: string }[] } | null;
@@ -403,6 +405,7 @@ export interface Profile { version: 1; gold: number; hero: HeroId; nightsWon: nu
   /** Parure choisie pour chaque héros. À lire par `wornLook`. */ looks: Partial<Record<HeroId, Look>>;
   /** Maîtrise : vagues tenues avec chaque héros, et gestes choisis. À lire par `wornArts`. */ held: Partial<Record<HeroId, number>>; arts: Partial<Record<HeroId, ArtId[]>>;
   /** Gestes retenus par le corps de chaque héros, et le pli qu'ils ont marqué. À lire par `wornPli`. */ plis: Partial<Record<HeroId, { n: Partial<Record<PliId, number>>; on?: PliId }>>;
+  /** Blessure laissée par une chute, puis la façon dont elle s'est fermée. À lire par `woundOf` et `scarOf`. */ scars: Partial<Record<HeroId, { kind: FoeKind; way?: 0 | 1 }>>;
   /** Palier dont on porte les deux gestes, contre le dernier. À lire par `twinOf`. */ twin: Partial<Record<HeroId, 0 | 1>>;
   /** Geste appris d'un autre héros, pour toujours, à la place du premier palier. À lire par `lessonOf`. */ learned: Partial<Record<HeroId, ArtId>>;
   /** Voies ouvertes, celle que l'on porte, et l'épreuve acceptée. À lire par `wornVoie`. */ voies: Partial<Record<HeroId, { open: VoieId[]; worn?: VoieId; trial?: VoieId }>>;
@@ -419,7 +422,7 @@ export interface NightReport { won: boolean; night: number; time: number; kills:
   /** Éclats gagnés. */ shards?: number; /** Veille sans fin : vagues tenues. */ vigil?: number; /** Expédition : feux tenus. */ trip?: { held: number; of: number }; daily?: NightOutcomeDaily;
   /** Quêtes qui ont avancé pendant la nuit. */ quests?: { title: string; count: number; goal: number; ready: boolean }[];
   /** Faits d'armes inscrits cette nuit. */ feats?: string[];
-  /** Celui qui a fait tomber le héros. */ killer?: FoeKind;
+  /** Celui qui a fait tomber le héros. */ killer?: FoeKind; /** Sorte de Sourd dont cette chute laisse la blessure. */ wound?: FoeKind;
   /** Plus long élan, mises à mort. */ bestCombo?: number; executions?: number;
   /** Carnet : ce qui a blessé et ce qui a été arrêté. */ notes?: NightNotes }
 /** `wounds` : PV perdus par espèce, du pire au moindre. `dodged` compte les gestes, `perfect` les esquives parfaites. */

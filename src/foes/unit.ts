@@ -1,7 +1,7 @@
 /** Un Sourd : état, dégâts, réactions, mort. L'intention vient de brain.ts, les coups d'attacks.ts. */
 import * as THREE from 'three';
 import { isChief } from '../core/chief';
-import type { AttackKind, Dir, EliteId, Foe, FoeClip, FoeKind, ModelId, OutgoingHit } from '../core/types';
+import type { AttackKind, Dir, EliteId, Foe, FoeClip, FoeKind, HeroStats, ModelId, OutgoingHit } from '../core/types';
 import { damp } from '../core/math';
 import { modsOf } from '../core/mods';
 import { EXECUTE } from '../player/tuning';
@@ -80,7 +80,9 @@ export class FoeUnit implements Foe {
     this.heading = Math.atan2(h.x - at.x, h.z - at.z);
   }
 
-  get damageK(): number { return (1 + (this.hardness - 1) * 0.6) * this.might * (this.pack.led(this) ? ELITE.might : 1); }
+  get damageK(): number { return (1 + (this.hardness - 1) * 0.6) * this.might * (this.pack.led(this) ? ELITE.might : 1) * (this.scar?.hurts ?? 1); }
+  /** La cicatrice du héros, quand elle vient de cette sorte de Sourds. */
+  private get scar(): HeroStats['scar'] { const s = this.pack.ctx.stats().scar; return s?.kind === this.kind ? s : undefined; }
   get finishable(): boolean { return this.state === 'stagger' && this.hp < this.maxHp * 0.35 && this.alive && !isChief(this.kind); }
   /** Porte-lanterne : temps avant que sa lampe se rallume. */ private dark = 0;
   /** Sa lampe éclaire les siens. */
@@ -184,7 +186,7 @@ export class FoeUnit implements Foe {
     }
     if (this.plated && h.source === 'hero' && (h.crit || h.stagger || h.kind === 'heavy' || h.kind === 'slam')) this.crack(h.point);
     const shut = this.plated && this.state !== 'stagger' && this.faced(h.push), led = this.pack.led(this);
-    const dealt = Math.min(this.hp, Math.max(0, h.amount) * (this.open ? BOSS.openDamage : 1) * (shut ? ELITE.plate : 1));
+    const dealt = Math.min(this.hp, Math.max(0, h.amount) * (h.source === 'hero' ? this.scar?.deals ?? 1 : 1) * (this.open ? BOSS.openDamage : 1) * (shut ? ELITE.plate : 1));
     this.hp -= dealt;
     const killed = this.hp <= 0.001;
     const m = this.spec.mass;

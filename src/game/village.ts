@@ -3,6 +3,7 @@ import type * as THREE from 'three';
 import type { Ctx, FolkId, NpcId, QuestView, Ui } from '../core/types';
 import { NIGHTS, VIGIL_SPEC } from '../foes/nights';
 import { CURIO_SHRUG, curioById, priceFor } from './curios';
+import { MARKS_LEFT, MEND, MENDS, REBOUTEUSE, type Way } from './cicatrices';
 import { CASE, CLUES, hushed, isSuspect, PEOPLE, type Suspect } from './enquete';
 import { bonusText, CHEST_GEAR, gearById } from './economy';
 import { CHOICES, isChoice } from './choices';
@@ -116,6 +117,8 @@ export class VillageTalk {
       bus.emit('village:act', { what: 'sit' });
       this.note('', this.news('banc') ?? BENCH_LINES[(this.visits.bench++ + i) % BENCH_LINES.length]!, 5);
     } else if (id === `porte:${HOUSE}` && this.house()) {
+      bus.emit('hero:gesture', { what: 'reach' }); bus.emit('village:act', { what: 'knock' });
+    } else if (i === REBOUTEUSE && id.startsWith('porte:') && this.nurse()) {
       bus.emit('hero:gesture', { what: 'reach' }); bus.emit('village:act', { what: 'knock' });
     } else if (id.startsWith('porte:')) {
       const r = this.progress.knock(i), out = outLine(i, this.progress.profile.nightsWon) !== null, who = out ? undefined : DOOR_TELLERS[i];
@@ -323,6 +326,13 @@ export class VillageTalk {
     this.menuAs(HOUSE_NAME, HOUSE_ASK, [...list.map((who): Reply => { const t = TENANT[who]; return [t.sign, () => this.menuAs(HOUSE_NAME, [t.plea, t.gain, t.price, HOUSE_ONCE].join('\n'), [
       [HAND, () => { if (progress.lodge(who)) this.menuAs(HOUSE_NAME, t.reply, [['Voilà qui est fait']]); }], [BACK, () => { this.house(); }],
     ])]; }), [LEAVE]]); return true;
+  }
+  /** Une blessure ouverte : la rebouteuse la ferme d'une façon ou de l'autre, une fois pour toutes. Faux s'il n'y a rien à fermer. */
+  private nurse(): boolean {
+    const by = this.progress.wounded; if (!by) return false;
+    this.menuAs(MEND.who, [MARKS_LEFT[by]!, MEND.ask, ...MENDS.map((m) => m.rule), MEND.wait].join('\n'),
+      [...MENDS.map((m, w): Reply => [m.say, () => { if (this.progress.mend(w as Way)) this.menuAs(MEND.who, m.reply, [[MEND.done]]); }]), [MEND.later]]);
+    return true;
   }
   /** Ce que rend la personne logée, une fois par retour. */
   private tenant(): void {
