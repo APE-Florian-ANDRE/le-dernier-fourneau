@@ -26,7 +26,7 @@ export const VOIES: Readonly<Record<HeroId, readonly [Voie, Voie]>> = {
   ],
 };
 export const voieOf = (id: VoieId): Voie => Object.values(VOIES).flat().find((v) => v.id === id)!;
-type Book = Pick<Profile, 'held' | 'arts' | 'voies'>;
+type Book = Pick<Profile, 'held' | 'arts' | 'voies'> & Partial<Pick<Profile, 'twin'>>;
 /** Gestes portés de ce penchant, 0 à 3. */
 export const leaning = (p: Book, h: HeroId, side: 0 | 1): number => { const worn = wornArts(p, h); return ARTS[h].filter((t) => worn.includes(t.arts[side].id)).length; };
 /** `scellee` : trop tôt. `gestes` : il manque des gestes de ce penchant. `libre` : l'épreuve s'accepte. `epreuve` : en cours. `ouverte`, `portee`. `endormie` : portée, mais les gestes ont changé. */

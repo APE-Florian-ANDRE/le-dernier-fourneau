@@ -9,7 +9,7 @@ import { computeMods, isOath, nightShards, oathRank, oathViews, VIGIL, VIGIL_PAY
 import { DAILY, dailyEnd, dailyView } from './daily';
 import { TRIP, tripStops } from './expedition';
 import { payOf } from './fireside';
-import { openTiers, pickArt, wornArts } from './arts';
+import { openTiers, pickArt, pickTwin, wornArts } from './arts';
 import { SURPRISE, surpriseOf, type Surprise } from './surprises';
 import { inPocket, letterFor, POSTAGE } from './lettres';
 import { OWN, OWN_GOAL } from './propre';
@@ -422,6 +422,7 @@ export class ProgressImpl implements GameProgress {
     this.recompute(); this.save();
     return true;
   }
+  setTwin(h: HeroId, tier: 0 | 1): boolean { if (this.inRun || !pickTwin(this.profile, h, tier)) return false; this.recompute(); this.save(); return true; }
   setVoie(h: HeroId, id: VoieId): boolean { if (this.inRun || !pickVoie(this.profile, h, id)) return false; this.recompute(); this.save(); return true; }
   setTrait(h: HeroId, id: TraitId): boolean { if (this.inRun || !pickTrait(this.profile, h, id)) return false; this.recompute(); this.save(); return true; }
   private get memory(): Memory { return { tale: this.village.tale, chosen: this.village.chosen, hero: this.hero, vigil: this.profile.bestVigil }; }

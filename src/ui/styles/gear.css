@@ -224,10 +224,14 @@
 /* Maîtrise : trois paliers et la voie côte à côte, deux choix l'un sous l'autre ; les traits en dessous. */
 .lf .ar-heroes { display: flex; gap: .5rem; }
 .lf .ar-heroes [aria-pressed="true"] { color: var(--oxide); text-decoration: underline; text-underline-offset: .25em; }
-.lf .ar-tiers { display: grid; grid-template-columns: repeat(3, 1fr) 1.4fr; border-top: .12rem solid var(--ink); border-bottom: .12rem solid var(--ink); }
+.lf .ar-tiers { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)) 1.4fr; border-top: .12rem solid var(--ink); border-bottom: .12rem solid var(--ink); }
 .lf .ar-tier { display: grid; grid-template-rows: auto 1fr 1fr; padding: .7rem .9rem .8rem; border-left: 1px solid var(--rule); }
 .lf .ar-tier:first-child { border-left: 0; }
 .lf .ar-tier h2 { display: flex; align-items: baseline; justify-content: space-between; gap: .6rem; margin-bottom: .3rem; }
+.lf .ar-tier h2:has(.ar-twin) { gap: .3rem; font-size: 1.28rem; white-space: nowrap; }
+.lf .ar-tier h2:has(.ar-twin) .jr-state:empty { display: none; }
+.lf .ar-twin { padding: .1rem .5rem; font-size: .92rem; font-weight: 400; white-space: nowrap; }
+.lf .ar-twin[aria-pressed="true"] { color: var(--oxide); text-decoration: underline; text-underline-offset: .25em; }
 .lf .page-h:has(+ .ar-tiers) { margin-bottom: .4rem; }
 .lf .ar-tier h2 .jr-state { font-size: .92rem; font-weight: 400; white-space: nowrap; }
 .lf .ar-card { display: flex; flex-direction: column; gap: .3rem; min-height: 8rem; padding: .6rem .8rem; border-top: 1px solid var(--rule); text-align: left; }

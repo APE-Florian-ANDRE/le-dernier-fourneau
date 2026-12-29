@@ -103,5 +103,9 @@
  "Il ne se bat plus. Frappez, ou laissez-le partir.": "He has stopped fighting. Strike, or let him go.",
  "Il ne se défendait plus": "He was no longer defending himself",
  "Cette nuit, plus aucun ne s’arrêtera.": "No other will stop tonight.",
- "Ils connaissent votre nom": "They know your name"
+ "Ils connaissent votre nom": "They know your name",
+ "Un geste par palier, ou les deux gestes d’un palier contre le dernier. Ils ne servent pas dans l’arène.": "One move per tier, or both moves of a tier in exchange for the last one. They have no effect in the arena.",
+ "Un geste par palier. À {0} vagues, un palier pourra porter les deux. Vous en êtes à {1}.": "One move per tier. At {0} waves, one tier can carry both. You are at {1}.",
+ "Laissé": "Given up",
+ "Les deux": "Both"
 }

@@ -36,6 +36,7 @@ class Key extends Event { code: string; repeat = false; ctrlKey = false; metaKey
 class Mouse extends Event { button: number; movementX: number; movementY: number; constructor(t: string, o: { button?: number; movementX?: number; movementY?: number }) { super(t, { cancelable: true }); this.button = o.button ?? 0; this.movementX = o.movementX ?? 0; this.movementY = o.movementY ?? 0; } }
 /** `BILAN=1 npx vitest run tests/nuit.test.ts` joue 75 nuits pour juger l'équilibre ; BILAN=oric n'en joue que 25.
  * MAITRISE=oric mesure chaque geste seul, puis les deux branches (GESTE=sans,belier pour n'en garder que certains, NUITS=3,4).
+ * DOUBLE=0 ou 1 : les deux gestes de ce palier.
  * RENOM=clemence, crainte ou partage : le dernier d'une vague peut s'arrêter, et le robot le laisse partir.
  * FERVEUR=fonte:2,meute:1 y ajoute des serments ; VEILLE=1 joue la veille sans fin à la place des nuits, DEFI=1 (ou un héros) seize défis du jour, avec et sans leurs serments. */
 const ENV = (globalThis as { process?: { env: Record<string, string | undefined> } }).process?.env ?? {};
@@ -77,6 +78,7 @@ function play(hero: HeroId, night: number, seed: number, god: boolean, bought: R
   if (voie) progress.profile.voies[hero] = { open: [voie], worn: voie };
   if (trempe) progress.village.boons.push(trempe);
   if (arts.length) { progress.profile.held[hero] = 99; for (const a of arts) if (!progress.setArt(hero, a)) throw new Error(`geste refusé : ${a}`); }
+  if (ENV['DOUBLE']) { progress.profile.held[hero] = 99; if (!progress.setTwin(hero, Number(ENV['DOUBLE']) as 0 | 1)) throw new Error('palier refusé'); }
   if (oaths.length) { progress.profile.nightsWon = 5; for (const [id, n] of oaths) progress.setOath(id, n); }
   player = createPlayer(ctx, new EventTarget() as unknown as HTMLElement); foes = createFoes(ctx);
   const director = createDirector(ctx), mountain = new Mountain(ctx); const pickups = new Pickups(ctx, (n) => progress.addXp(n));

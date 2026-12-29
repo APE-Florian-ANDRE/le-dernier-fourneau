@@ -369,6 +369,7 @@ export interface Progress {
   gear(): GearState; /** Porte la pièce dans son emplacement, ou la retire si elle y est déjà. */ equip(id: string): boolean; improveGear(id: string): boolean;
   /** Établi : pièces que l'on n'a pas encore. */ recipes(): RecipeView[]; craft(id: string): boolean; /** Matière contre un éclat. */ melting(): { need: Matters; ready: boolean }; melt(): boolean;
   /** Porte un geste de maîtrise, ou le retire s'il l'est déjà ; faux si son palier est fermé ou pendant une nuit. */ setArt(h: HeroId, id: ArtId): boolean;
+  /** Porte les deux gestes d'un palier, contre le dernier ; ou y renonce. */ setTwin(h: HeroId, tier: 0 | 1): boolean;
   /** Accepte l'épreuve d'une voie, la porte ou la quitte ; jamais pendant une nuit. */ setVoie(h: HeroId, id: VoieId): boolean;
   /** Porte un trait, ou le retire ; jamais pendant une nuit. */ setTrait(h: HeroId, id: TraitId): boolean;
   /** Rencontres du chemin et ronde du jour. */ tale(): TaleLine[];
@@ -387,6 +388,7 @@ export interface Profile { version: 1; gold: number; hero: HeroId; nightsWon: nu
   /** Arène : champions battus, duels gagnés et perdus. */ arena: { beaten: string[]; won: number; lost: number; /** Coupes gagnées. */ cups: number };
   /** Parure choisie pour chaque héros. À lire par `wornLook`. */ looks: Partial<Record<HeroId, Look>>;
   /** Maîtrise : vagues tenues avec chaque héros, et gestes choisis. À lire par `wornArts`. */ held: Partial<Record<HeroId, number>>; arts: Partial<Record<HeroId, ArtId[]>>;
+  /** Palier dont on porte les deux gestes, contre le dernier. À lire par `twinOf`. */ twin: Partial<Record<HeroId, 0 | 1>>;
   /** Voies ouvertes, celle que l'on porte, et l'épreuve acceptée. À lire par `wornVoie`. */ voies: Partial<Record<HeroId, { open: VoieId[]; worn?: VoieId; trial?: VoieId }>>;
   /** Traits reçus en route, et celui de chaque héros. À lire par `wornTrait`. */ traits: TraitId[]; bent: Partial<Record<HeroId, TraitId>>;
   /** Suites de quêtes : rang atteint, avancement et état, par personnage. */

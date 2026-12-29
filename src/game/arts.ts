@@ -55,21 +55,35 @@ export const ARTS: Readonly<Record<HeroId, readonly [Tier, Tier, Tier]>> = {
   ],
 };
 
-type Book = Pick<Profile, 'held' | 'arts'>;
+/** Vagues tenues avec un héros avant de pouvoir porter les deux gestes d'un même palier. */
+export const TWIN_WAVES = 60;
+type Book = Pick<Profile, 'held' | 'arts'> & Partial<Pick<Profile, 'twin'>>;
 /** Paliers ouverts pour ce héros, de 0 à 3. */
 export const openTiers = (p: Book, h: HeroId): number => ART_WAVES.filter((n) => (p.held[h] ?? 0) >= n).length;
-/** Gestes qui agissent : un par palier ouvert, et du bon héros. */
+export const canTwin = (p: Book, h: HeroId): boolean => (p.held[h] ?? 0) >= TWIN_WAVES;
+/** Palier porté en double, ou null. Le dernier est alors fermé : la grande compétence reste celle des débuts. */
+export const twinOf = (p: Book, h: HeroId): 0 | 1 | null => (canTwin(p, h) ? p.twin?.[h] ?? null : null);
+/** Gestes qui agissent : un par palier ouvert, et du bon héros ; ou deux, un, et aucun. */
 export function wornArts(p: Book, h: HeroId): ArtId[] {
-  const mine = p.arts[h] ?? [], open = openTiers(p, h);
-  return ARTS[h].flatMap((t, i) => (i < open ? t.arts.filter((a) => mine.includes(a.id)).slice(0, 1).map((a) => a.id) : []));
+  const mine = p.arts[h] ?? [], open = openTiers(p, h), twin = twinOf(p, h);
+  return ARTS[h].flatMap((t, i) => {
+    if (i >= open || (twin !== null && i === 2)) return [];
+    return i === twin ? t.arts.map((a) => a.id) : t.arts.filter((a) => mine.includes(a.id)).slice(0, 1).map((a) => a.id);
+  });
 }
 /** Paliers ouverts où rien n'est encore choisi. */
-export const unpicked = (p: Book, h: HeroId): number => openTiers(p, h) - wornArts(p, h).length;
-/** Porte un geste à la place de son voisin, ou le retire. Faux si le palier est fermé ou le geste d'un autre. */
+export const unpicked = (p: Book, h: HeroId): number => { const worn = wornArts(p, h), twin = twinOf(p, h); return ARTS[h].filter((t, i) => i < openTiers(p, h) && !(twin !== null && i === 2) && !t.arts.some((a) => worn.includes(a.id))).length; };
+/** Porte un geste à la place de son voisin, ou le retire. Faux si le palier est fermé, doublé, ou le geste d'un autre. */
 export function pickArt(p: Book, h: HeroId, id: ArtId): boolean {
-  const i = ARTS[h].findIndex((t) => t.arts.some((a) => a.id === id));
-  if (i < 0 || i >= openTiers(p, h)) return false;
-  const pair = ARTS[h][i]!.arts.map((a) => a.id), had = wornArts(p, h), rest = had.filter((a) => !pair.includes(a));
-  p.arts[h] = had.includes(id) ? rest : [...rest, id];
+  const i = ARTS[h].findIndex((t) => t.arts.some((a) => a.id === id)), twin = twinOf(p, h);
+  if (i < 0 || i >= openTiers(p, h) || (twin !== null && (i === twin || i === 2))) return false;
+  const pair = ARTS[h][i]!.arts.map((a) => a.id), had = p.arts[h] ?? [], rest = had.filter((a) => !pair.includes(a));
+  p.arts[h] = wornArts(p, h).includes(id) ? rest : [...rest, id];
+  return true;
+}
+/** Double ce palier, ou revient à un geste par palier. Les choix d'avant sont gardés. */
+export function pickTwin(p: Pick<Profile, 'held' | 'arts' | 'twin'>, h: HeroId, tier: 0 | 1): boolean {
+  if (!canTwin(p, h)) return false;
+  if (p.twin[h] === tier) delete p.twin[h]; else p.twin[h] = tier;
   return true;
 }

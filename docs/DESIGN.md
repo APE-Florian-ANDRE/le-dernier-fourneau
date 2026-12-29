@@ -407,6 +407,7 @@ Trois paliers par héros, deux gestes par palier, un seul porté (`src/game/arts
 | Sifa | Bond ou Encoche vive | Trait clouant ou Ricochet | Faisceau ou Couronne |
 | Ilse | Moulinet ou Hérisson | Repli ou Talon | Rafle ou Treuil |
 
+- À 60 vagues tenues avec un héros, l'un des deux premiers paliers peut porter ses deux gestes ; le dernier palier se ferme alors, et la compétence E redevient celle des débuts. Les choix d'avant sont gardés. Mesuré avec le robot, nuits 3 à 5, contre un héros sans aucun geste : 188 tenues sur 240 sans geste, 182 avec le premier palier doublé, 187 avec le deuxième. Brenna seule y perd nettement avec le premier (37 sur 60 contre 47) : le robot avance avec Percée sans se soucier d'où il finit. Réglage : `TWIN_WAVES` ; mesure : `DOUBLE=0 BILAN=1 npx vitest run tests/nuit.test.ts -t équilibre`.
 - Le combat de base n'est pas touché : sans maîtrise, `HeroStats.arts` est absent et chaque geste suit son chemin d'origine. Les réglages sont à part, dans `ART` (`src/player/tuning.ts`).
 - La fiche de l'arène (`duelSheet`) n'a jamais de maîtrise : les duels restent à armes égales. L'exercice, lui, les garde.
 - Une partie d'avant la maîtrise reçoit 6 vagues par nuit tenue, pour le héros qu'elle joue.

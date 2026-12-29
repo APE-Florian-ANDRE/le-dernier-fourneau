@@ -4,11 +4,11 @@ import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest
 import type { GameEvents } from '../src/core/events';
 import type { ArtId, Dir, HeroId, HeroStats, IncomingHit, OutgoingHit, VoieId } from '../src/core/types';
 import { duelSheet } from '../src/game/arena';
-import { ART_WAVES, ARTS, openTiers, unpicked, wornArts } from '../src/game/arts';
+import { ART_WAVES, ARTS, openTiers, TWIN_WAVES, twinOf, unpicked, wornArts } from '../src/game/arts';
 import { HERO_BASE, HERO_IDS } from '../src/game/balance';
 import { cleanSave, loadSave } from '../src/game/profile';
 import { createGameProgress } from '../src/game/progress';
-import { VOIES } from '../src/game/voies';
+import { leaning, VOIES } from '../src/game/voies';
 import { createPlayer } from '../src/player';
 import { ART, MOVE, SHOVE, SKILL, STAMINA, WEAPONS } from '../src/player/tuning';
 import { FakeFoe, fakeWorld, MemoryStore } from './aide';
@@ -186,6 +186,19 @@ describe('règles', () => {
   it('sauvegarde : ancienne partie créditée, choix impossibles écartés', () => {
     expect(cleanSave({ gold: 0 }).profile).toMatchObject({ held: {}, arts: {} }); const old = cleanSave({ hero: 'sifa', nightsWon: 3 }).profile; expect(old.held).toEqual({ sifa: 18 }); expect(openTiers(old, 'sifa')).toBe(2);
     const q = cleanSave({ held: { brenna: 14, oric: 'x' }, arts: { brenna: ['renvoi', 'percee', 'fente', 'defi', 'belier'], oric: ['belier'], sifa: 3 } }).profile; expect(q.held).toEqual({ brenna: 14 }); expect(q.arts.brenna).toEqual(['renvoi', 'fente']); expect(wornArts(q, 'oric')).toEqual([]);
+  });
+  it('palier doublé : les deux gestes, contre le dernier ; on y revient sans rien perdre', () => {
+    const { p, hold, store } = setup(); hold('brenna', TWIN_WAVES - 1); for (const id of ['renvoi', 'fente', 'defi'] as const) p.setArt('brenna', id); expect(p.setTwin('brenna', 0)).toBe(false); hold('brenna', 1); p.setHero('brenna');
+    expect(p.stats().arts).toEqual(['renvoi', 'fente', 'defi']); expect(p.setTwin('brenna', 0)).toBe(true); expect(p.stats().arts).toEqual(['renvoi', 'percee', 'fente']); expect(unpicked(p.profile, 'brenna')).toBe(0); expect(loadSave(store).profile.twin).toEqual({ brenna: 0 });
+    // Ni dans le palier doublé, ni dans le dernier ; l'autre reste libre.
+    expect(p.setArt('brenna', 'percee')).toBe(false); expect(p.setArt('brenna', 'serment')).toBe(false); expect(p.setArt('brenna', 'ronde')).toBe(true); expect(leaning(p.profile, 'brenna', 0)).toBe(2); expect(leaning(p.profile, 'brenna', 1)).toBe(1);
+    expect(p.setTwin('brenna', 1)).toBe(true); expect(p.stats().arts).toEqual(['renvoi', 'ronde', 'fente']); expect(p.setTwin('brenna', 1)).toBe(true); expect(p.stats().arts).toEqual(['renvoi', 'ronde', 'defi']);
+    p.setTwin('brenna', 0); p.startRun('brenna'); expect(p.setTwin('brenna', 0)).toBe(false); expect(p.stats().arts).toHaveLength(3); p.endRun(false, 1); expect(p.setTwin('oric', 0)).toBe(false);
+  });
+  it('sauvegarde : un double impossible ne sert à rien', () => { const q = cleanSave({ held: { brenna: 99, oric: 5 }, arts: { brenna: ['renvoi'] }, twin: { brenna: 2, oric: 1, sifa: 'x' } }).profile; expect(q.twin).toEqual({ oric: 1 }); expect(twinOf(q, 'oric')).toBeNull(); expect(wornArts(q, 'brenna')).toEqual(['renvoi']); });
+  it.each([['brenna', 'percee', 'renvoi'], ['oric', 'belier', 'contrecoup'], ['sifa', 'bond', 'encoche'], ['ilse', 'moulinet', 'herisson']] as const)('%s : porter les deux n’éteint aucun des deux', (h, a, b) => {
+    const go = (...arts: ArtId[]): number[] => { const w = arena(h, ...arts), f = w.at(0, -1.6); w.shove(a !== 'bond'); w.guard(0.6); w.hero.receiveHit(w.hurt({ sourceId: f.id })); w.run(0.4); return [w.arts().filter((x) => x === a).length, w.arts().filter((x) => x === b).length]; };
+    const both = go(a, b); expect(both[0]).toBe(go(a)[0]); expect(both[1]).toBe(go(b)[1]);
   });
   it('arène : à armes égales', () => { for (const h of HERO_IDS) expect(duelSheet(h).arts).toBeUndefined(); expect(STAMINA.dodge).toBe(22); });
 });
