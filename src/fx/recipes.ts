@@ -31,6 +31,9 @@ export const M = {
   splinter: make(MODE.sprite, TILE.chip, 0.05, 0.045, 0.7, 9.8, 0.8, 13, 0, [0.34, 0.2, 0.1], 1),
   dust: make(MODE.sprite, TILE.puffA, 0.22, 1.05, 2.6, -0.12, 1.25, 0.4, 0, [0.42, 0.37, 0.32], 0.3),
   snow: make(MODE.sprite, TILE.puffB, 0.16, 0.75, 2.6, 1.1, 0.85, 0.5, 0, [0.85, 0.9, 0.97], 0.46),
+  /** Neige soulevée par une rafale : une nappe basse étirée dans le vent, qui ne touche pas terre (le sol la couperait net), et ses grains. */
+  gale: make(MODE.streak, TILE.puffB, 0.42, 0.95, 0.3, 0.05, 1.7, 0.24, 0, [1.15, 1.22, 1.36], 0.8),
+  grain: make(MODE.streak, TILE.glow, 0.034, 0.024, 0.25, 0.5, 1.2, 0.09, 0, [1.4, 1.5, 1.65], 0.85),
   flake: make(MODE.sprite, TILE.drop, 0.022, 0.012, 1.4, 6.5, 0.8, 3, 0, [0.85, 0.9, 0.97], 0.9),
   ember: make(MODE.sprite, TILE.glow, 0.05, 0.018, 0.9, -1.2, 1.5, 0, 1, [6, 1.9, 0.4], 1),
   flame: make(MODE.flame, TILE.flame, 0.5, 0.34, 1, -1.9, 0.62, 0, 0.72, [2.6, 1.2, 0.42], 0.9),

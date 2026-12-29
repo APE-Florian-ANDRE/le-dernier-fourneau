@@ -94,6 +94,14 @@ export class Tracks {
     const now = this.clock.value, t = this.mark.array; t[i * 2] = now; t[i * 2 + 1] = now + life;
     this.dirty = true; return true;
   }
+  /** Une rafale passe : dans la bande qu'elle balaie, les pas laissés en marchant se comblent plus tôt. La piste du tour, plus profonde, tient. */
+  sweep(x: number, z: number, wx: number, wz: number, half: number, delay: number): void {
+    const a = this.mesh.instanceMatrix.array, t = this.mark.array, soon = this.clock.value + delay;
+    for (let i = FIXED; i < FIXED + this.used; i++) {
+      const dx = a[i * 16 + 12]! - x, dz = a[i * 16 + 14]! - z; if (t[i * 2 + 1]! <= soon || Math.abs(dx * wx + dz * wz) > 1 || Math.abs(dz * wx - dx * wz) > half) continue;
+      t[i * 2 + 1] = soon; this.dirty = true;
+    }
+  }
   private foes(): void {
     const { ctx } = this.kit, me = ctx.player().position;
     for (const f of ctx.foes().list) {

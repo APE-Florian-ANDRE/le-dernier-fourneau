@@ -32,6 +32,8 @@ export class Ambience {
 
   private smith: { x: number; y: number; z: number } | null = null; private hearth: { x: number; y: number; z: number } | null = null; private readonly place: PlaceSounds;
   constructor(private mix: Mixer, private bank: Bank, private voices: Voices) { this.place = new PlaceSounds(voices); }
+  /** Une rafale que l'on voit s'entend au même moment. */
+  blow(time: number): void { this.gustTo = 1; this.gustIn = time * 0.75; }
   private layer(n: SoundName, type: BiquadFilterType, f: number, q: number, rate = 1): Layer | null {
     const b = this.bank.variant(n, 0), z = this.bank.loop(n);
     if (!b || !z) return null;

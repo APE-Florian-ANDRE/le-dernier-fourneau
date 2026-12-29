@@ -7,6 +7,7 @@ import { Blood } from './blood';
 import { BodyFx } from './body';
 import { Burrows } from './burrows';
 import { Fires } from './fire';
+import { Gusts } from './gusts';
 import { Impacts } from './impacts';
 import { FxKit } from './kit';
 import { ScreenEdges } from './screen';
@@ -18,7 +19,7 @@ import { WeaponFx } from './weapon';
 
 export function createFx(ctx: Ctx): Fx & { dispose(): void } {
   const kit = new FxKit(ctx), blood = new Blood(kit), impacts = new Impacts(kit), fires = new Fires(kit), burrows = new Burrows(kit), body = new BodyFx(kit);
-  const weapon = new WeaponFx(kit, blood), edges = new ScreenEdges(kit), tracks = new Tracks(kit);
+  const weapon = new WeaponFx(kit, blood), edges = new ScreenEdges(kit), tracks = new Tracks(kit), gusts = new Gusts(kit, tracks);
   const tele = new Telegraphs(kit, (e) => impacts.landed(e));
   const { bus } = ctx;
   /** Chef échauffé : il sème des braises jusqu'à sa mort. */
@@ -135,11 +136,11 @@ export function createFx(ctx: Ctx): Fx & { dispose(): void } {
       if ((glintIn -= dt) <= 0) { glintIn = 0.32; const p = ctx.player().position; for (const i of ctx.level().interactables) if (!i.hidden && i.id.startsWith('butin:') && i.id !== 'butin:cache' && i.position.distanceToSquared(p) < 900) impacts.glint(i.position); }
       // L'escalier de la Fosse respire : quelques braises montent de sa porte.
       if ((pitIn -= dt) <= 0) { pitIn = 0.22; const l = ctx.level(), door = l.id === 'village' && l.interactables.find((i) => i.id === 'arene'); if (door && door.position.distanceToSquared(ctx.player().position) < 400) impacts.draught(door.position, 1); }
-      tracks.update(kit.clock); tele.update(); impacts.update(dt); fires.update(dt); burrows.update(dt); body.update(dt); blood.update(dt); weapon.update(dt); edges.update(dt);
+      gusts.update(dt); tracks.update(kit.clock); tele.update(); impacts.update(dt); fires.update(dt); burrows.update(dt); body.update(dt); blood.update(dt); weapon.update(dt); edges.update(dt);
       kit.end();
     },
     dress() { weapon.dress(); body.dress(); burrows.dress(); },
-    clear() { chief = fallen = null; armed.length = 0; kit.clear(); tracks.clear(); tele.clear(); impacts.clear(); fires.clear(); burrows.clear(); body.clear(); blood.clear(); weapon.clear(); edges.clear(); },
+    clear() { chief = fallen = null; armed.length = 0; kit.clear(); tracks.clear(); gusts.clear(); tele.clear(); impacts.clear(); fires.clear(); burrows.clear(); body.clear(); blood.clear(); weapon.clear(); edges.clear(); },
     dispose() {
       for (const f of off) f();
       burrows.clear(); body.dispose(); tracks.dispose(); kit.dispose(); tele.dispose(); weapon.dispose(); edges.dispose();

@@ -85,7 +85,7 @@ void main() {
   }
   if (mode < 2.0 || mode == 5.0) nearFade = smoothstep(0.1, 0.16 + size * 0.9, -mv.z);
   float env;
-  if (mode == 1.0) env = add > 0.001 ? 1.0 - k * k * k : 1.0 - smoothstep(0.94, 1.0, k);
+  if (mode == 1.0 && a4.y > 1.5) env = add > 0.001 ? 1.0 - k * k * k : 1.0 - smoothstep(0.94, 1.0, k);
   else if (mode == 3.0) env = ik * ik;
   else if (mode == 2.0 && a4.y > 8.5) env = smoothstep(0.0, 0.05, k) * (1.0 - smoothstep(0.82, 1.0, k));
   else env = smoothstep(0.0, 0.06, k) * pow(ik, 1.25);
@@ -137,7 +137,8 @@ void main() {
     float core = smoothstep(er + 0.25, er + 0.85, tx.r) * (1.0 - k);
     col = mix(col * vec3(0.75, 0.22, 0.07), col * vec3(1.35, 1.1, 0.75), core);
   } else if (tile <= 1) {
-    a *= smoothstep(k * 0.55, k * 0.55 + 0.45, tx.r + 0.12);
+    // Le dernier bord se perd en rond : vue de près, une grande nappe ne montre pas son carré.
+    a *= smoothstep(k * 0.55, k * 0.55 + 0.45, tx.r + 0.12) * (1.0 - smoothstep(0.72, 0.98, r));
     col *= 0.6 + 0.65 * tx.g;
   } else if (tile <= 3) {
     // Goutte de sang : corps sombre, reflet humide.

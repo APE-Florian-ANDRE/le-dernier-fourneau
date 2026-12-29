@@ -53,6 +53,7 @@ export function createAudio(ctx: Ctx): Audio {
   if (usable) document.addEventListener('visibilitychange', () => { if (document.hidden) hush(); else wake(); });
 
   ctx.bus.on('settings:changed', () => rig?.mix.applySettings());
+  ctx.bus.on('air:gust', (e) => rig?.ambience.blow(e.time));
 
   const listen = (r: Rig) => {
     const l = r.ac.listener, m = ctx.camera.matrixWorld.elements;

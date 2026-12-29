@@ -22,7 +22,7 @@ Le jeu a un combat validé, un village, cinq arènes de nuit reliées à pied, u
 | Village | 6 personnages, quêtes, coffres, équipement, établi | Un village qui change avec les victoires |
 | Arène | 8 champions, Coupe à quatre combats, entraînement, duel par code, serveur hébergé | Classement |
 | Accès | Couleurs contrastées, sang, secousses, balancement, manette, touches au choix, anglais | Relecture de l’anglais |
-| Technique | 1 168 essais, couverture tenue au-dessus de 80 % par GitHub, bancs de mesure, applications | Signature, mises à jour |
+| Technique | 1 171 essais, couverture tenue au-dessus de 80 % par GitHub, bancs de mesure, applications | Signature, mises à jour |
 
 ## Ce qui ne change pas
 
@@ -133,6 +133,7 @@ Chacune est de taille P et peut se glisser entre deux chantiers.
 - Butin en marchant : matière, équipement et trouvailles à vendre. **Fait** : le chemin se regarnit à chaque tour, Maud forge la pièce choisie, et chaque trouvaille a un seul vrai acheteur.
 - Plus de voyage forcé à pied. **Fait** pour le banc et la chute en route ; on descend aussi soi-même l'escalier de la Fosse jusqu'à sa porte, et l'on en ressort au pied des marches. L'arène se prépare à l'approche de l'escalier : la porte se passe en un quart de seconde, sans écran de chargement, dans les deux sens.
 - Traces de pas dans la neige. **Fait** : celles du héros et celles des Sourds, 75 secondes, puis la neige les comble. Une piste par tour mène à une cache ; la forme des pas dit si quelqu'un la garde.
+- Rafales. **Fait** (`src/fx/gusts.ts`) : un front de neige basse passe par grand vent, et de loin en loin par temps calme ou neigeux. On l'entend au même moment, il comble les pas laissés en marchant, et l'air reste clair dès qu'un Sourd est à portée.
 - Traduction anglaise, à faire avant une page publique. **Fait** : réglage Langue, et langue de l'ordinateur à la toute première partie. À faire relire par une personne anglophone.
 
 ## Technique
