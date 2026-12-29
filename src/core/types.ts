@@ -359,11 +359,13 @@ export interface NightDirector {
   readonly state: 'idle' | 'respite' | 'wave' | 'boss' | 'dawn' | 'done'; readonly wave: number;
 }
 
-export interface Card { kind: 'weapon' | 'gift' | 'unique'; id: WeaponId | GiftId | UniqueId; name: string; text: string; level: number; lastSlot: boolean }
+/** Braises noires : beaucoup, et un prix, le temps d'une nuit. Les quatre dernières n'appartiennent qu'à un héros. */
+export type NoireId = 'faim' | 'hate' | 'croute' | 'fievre' | 'cendre' | 'plomb' | 'corde' | 'hampe';
+export interface Card { kind: 'weapon' | 'gift' | 'unique' | 'noire'; id: WeaponId | GiftId | UniqueId | NoireId; name: string; text: string; /** Ce qu'elle prend : les braises noires seulement. */ cost?: string; level: number; lastSlot: boolean }
 export interface RunState {
   level: number; xp: number; xpNext: number; gold: number; kills: number; time: number;
   weapons: { id: WeaponId; level: number; unique?: UniqueId; cooldown01: number }[];
-  gifts: { id: GiftId; level: number }[]; rerolls: number; banishes: number;
+  gifts: { id: GiftId; level: number }[]; rerolls: number; banishes: number; /** Braise noire prise cette nuit. */ noire?: NoireId;
 }
 export interface Progress {
   readonly run: RunState; readonly profile: Profile;
@@ -392,6 +394,7 @@ export interface Progress {
   /** Accepte l'épreuve d'une voie, la porte ou la quitte ; jamais pendant une nuit. */ setVoie(h: HeroId, id: VoieId): boolean;
   /** Porte un trait, ou le retire ; jamais pendant une nuit. */ setTrait(h: HeroId, id: TraitId): boolean;
   /** Apprend du héros croisé sur le chemin le geste qu'il porte ; faux s'il n'a rien à enseigner. */ learn(id: ArtId): boolean;
+  /** Une braise noire qui ne s'éteint plus, pour le héros mené. */ readonly ember: NoireId | null; /** La garder pour toujours, ou la rendre au feu. */ settleEmber(keep: boolean): boolean;
   /** La rebouteuse ferme la blessure du héros mené, pour toujours ; faux s'il n'en a pas, ou pendant une nuit. */ mend(way: 0 | 1): boolean;
   /** Garde pour toujours le trait porté, et libère la place d'un second ; faux s'il n'a pas assez servi. */ keepTrait(h: HeroId): boolean;
   /** Rencontres du chemin et ronde du jour. */ tale(): TaleLine[];
@@ -414,6 +417,7 @@ export interface Profile { version: 1; gold: number; hero: HeroId; nightsWon: nu
   /** Maîtrise : vagues tenues avec chaque héros, et gestes choisis. À lire par `wornArts`. */ held: Partial<Record<HeroId, number>>; arts: Partial<Record<HeroId, ArtId[]>>;
   /** Gestes retenus par le corps de chaque héros, et le pli qu'ils ont marqué. À lire par `wornPli`. */ plis: Partial<Record<HeroId, { n: Partial<Record<PliId, number>>; on?: PliId }>>;
   /** Tour de main de chaque héros. */ tours: Partial<Record<HeroId, Tour>>;
+  /** Braises noires prises, et la dernière. `kept` : gardée pour toujours, ou rendue au feu. À lire par `game/noires.ts`. */ noires: Partial<Record<HeroId, { n: number; last: NoireId; kept?: boolean }>>;
   /** Blessure laissée par une chute, puis la façon dont elle s'est fermée. À lire par `woundOf` et `scarOf`. */ scars: Partial<Record<HeroId, { kind: FoeKind; way?: 0 | 1 }>>;
   /** Palier dont on porte les deux gestes, contre le dernier. À lire par `twinOf`. */ twin: Partial<Record<HeroId, 0 | 1>>;
   /** Geste appris d'un autre héros, pour toujours, à la place du premier palier. À lire par `lessonOf`. */ learned: Partial<Record<HeroId, ArtId>>;
@@ -425,7 +429,7 @@ export interface Profile { version: 1; gold: number; hero: HeroId; nightsWon: nu
 export interface ShopItem { id: string; name: string; text: string; price: number; level: number; max: number }
 export interface ChestLoot { id: string; name: string; text: string; rarity: 'commun' | 'rare' | 'précieux'; slot?: GearSlot; /** Éclats rendus par un doublon. */ shards?: number }
 export interface VillageEvent { id: VillageEventId; speaker: string; text: string; choices: string[] }
-export interface NightReport { won: boolean; night: number; time: number; kills: number; level: number; gold: number; record: boolean; /** Voie que cette nuit vient d'ouvrir. */ voie?: string; /** Pli que cette nuit vient de marquer. */ pli?: PliId; /** Celui qui vient de faire tomber le héros a pris son arme, ou l'a gardée. */ dette?: 'prise' | 'gardee'; /** Quête propre au héros dont la nuit est faite : son titre. */ signe?: string; /** Quête de l'hiver faite cette nuit : son titre. */ conte?: string; hint?: string;
+export interface NightReport { won: boolean; night: number; time: number; kills: number; level: number; gold: number; record: boolean; /** Voie que cette nuit vient d'ouvrir. */ voie?: string; /** Pli que cette nuit vient de marquer. */ pli?: PliId; /** Celui qui vient de faire tomber le héros a pris son arme, ou l'a gardée. */ dette?: 'prise' | 'gardee'; /** Quête propre au héros dont la nuit est faite : son titre. */ signe?: string; /** Quête de l'hiver faite cette nuit : son titre. */ conte?: string; /** Braise noire portée cette nuit ; `lit` : elle ne s'est pas éteinte. */ noire?: { id: NoireId; lit: boolean }; hint?: string;
   /** Avis du tableau accepté avant la nuit. */ contract?: { text: string; done: boolean; gold: number };
   /** Ferveur de la nuit et première fois qu'elle est tenue. */ heat?: number; heatRecord?: boolean;
   /** Éclats gagnés. */ shards?: number; /** Veille sans fin : vagues tenues. */ vigil?: number; /** Expédition : feux tenus. */ trip?: { held: number; of: number }; daily?: NightOutcomeDaily;

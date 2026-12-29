@@ -94,6 +94,10 @@
 .lf .plate .ic svg { stroke-width: 1.25; }
 .lf .k-gift .ic { color: #d8cdb6; }
 .lf .k-unique .ic { color: var(--melt-0); }
+.lf .k-noire { background: radial-gradient(70% 38% at 50% 27%, #3a120a, transparent), #070505; border-color: #5c2416; }
+.lf .k-noire::before { border: .08rem dashed #5c2416; }
+.lf .k-noire .ic { color: #c8432a; }
+.lf .plate-c { margin-bottom: .7rem; font-size: 1.06rem; color: #f0917a; text-wrap: pretty; }
 .lf .plate-n { font-family: var(--stamp); font-size: 1.55rem; font-weight: 700; line-height: 1.1; text-wrap: balance; }
 .lf .plate-l { margin-top: .25rem; font-size: 1rem; font-style: italic; color: var(--melt-0); }
 .lf .rivets { display: flex; gap: .4rem; margin: .55rem 0 0; }

@@ -4,6 +4,7 @@ import { ART_WAVES, ARTS, canTwin, openTiers, TWIN_WAVES, twinOf, wornArts } fro
 import { FROM, left as lost, lessonOf } from '../../game/lecons';
 import { MARKS_LEFT, scarOf, woundOf } from '../../game/cicatrices';
 import { PLIS, wornPli } from '../../game/pli';
+import { cleanHands, EMBER, keptNoire, NOIRES } from '../../game/noires';
 import { TOUR, tourOf, WHATS, WHENS } from '../../game/tour';
 import { canKeep, ROOT, rootOf, suits, TRAITS, wornFor, wornTrait } from '../../game/traits';
 import { VOIE_ARTS, VOIE_WAVES, VOIES, leaning, voieState, type VoieState } from '../../game/voies';
@@ -19,7 +20,7 @@ const PATH: Record<VoieState, string> = { scellee: 'Scellée', gestes: '', libre
 export function artsScreen(env: ScreenEnv): ScreenView {
   const p = env.progress.profile, still = env.night().on;
   let hero: HeroId = p.hero, cards: HTMLElement[] = [], sure = false;
-  const body = h('div', { class: 'ar-tiers' }), sub = h('p', null), fold = h('p', { class: 'ar-fold' }), scar = h('p', { class: 'ar-fold', 'data-scar': '' }), knack = h('p', { class: 'ar-fold', 'data-tour': '' }), marks = h('div', { class: 'ar-marks' });
+  const body = h('div', { class: 'ar-tiers' }), sub = h('p', null), fold = h('p', { class: 'ar-fold' }), scar = h('p', { class: 'ar-fold', 'data-scar': '' }), knack = h('p', { class: 'ar-fold', 'data-tour': '' }), ember = h('p', { class: 'ar-fold', 'data-noire': '' }), marks = h('div', { class: 'ar-marks' });
   const first = (id: HeroId): string => heroOf(id).name.split(' ')[0]!;
   const tabs = HEROES.map((x) => h('button', { class: 'ink', type: 'button', 'data-hero': x.id, onclick: () => { hero = x.id; sure = false; paint(); } }, first(x.id)));
   const pick = (id: ArtId): void => { if (!still && env.progress.setArt(hero, id)) { paint(); body.querySelector<HTMLElement>(`[data-art="${id}"]`)?.focus(); } };
@@ -70,6 +71,9 @@ export function artsScreen(env: ScreenEnv): ScreenView {
     else if (raw) scar.replaceChildren(h('strong', null, 'Une blessure ouverte'), h('span', null, MARKS_LEFT[raw]!), h('span', null, 'La rebouteuse peut la fermer, au village.'));
     const tour = tourOf(p, hero); knack.hidden = !tour;
     if (tour) knack.replaceChildren(h('strong', null, TOUR.name), h('span', { title: TOUR.rest }, `${WHENS[tour.on].text} :`), h('span', null, WHATS[tour.what].text), h('span', { class: 'ar-cost' }, WHATS[tour.what].cost));
+    const dark = keptNoire(p, hero), free = cleanHands(p, hero); ember.hidden = !dark && !free;
+    if (dark) ember.replaceChildren(h('strong', null, `Braise noire : ${NOIRES[dark].name}`), h('span', null, NOIRES[dark].text), h('span', { class: 'ar-cost' }, NOIRES[dark].cost));
+    else if (free) ember.replaceChildren(h('strong', null, EMBER.clean), h('span', null, EMBER.cleanText), h('span', { class: 'ar-cost' }, EMBER.cleanCost));
     cards = [];
     body.replaceChildren(...ARTS[hero].map((t, i) => {
       const left = twin !== null && i === 2, shut = i >= open || left, both = twin === i;
@@ -98,7 +102,7 @@ export function artsScreen(env: ScreenEnv): ScreenView {
   const quit = h('button', { class: 'ink', type: 'button', onclick: () => env.back() }, 'Refermer', key('Échap')), foot = h('footer', { class: 'page-f' }, quit);
   const el = h('section', { class: 'scr ledger', 'aria-label': 'Maîtrise' },
     h('div', { class: 'page wide' },
-      h('header', { class: 'page-h split' }, h('div', null, h('h1', null, 'Maîtrise'), sub, fold, knack, scar), h('div', { class: 'ar-heroes', role: 'group', 'aria-label': 'Héros' }, ...tabs)),
+      h('header', { class: 'page-h split' }, h('div', null, h('h1', null, 'Maîtrise'), sub, fold, knack, ember, scar), h('div', { class: 'ar-heroes', role: 'group', 'aria-label': 'Héros' }, ...tabs)),
       body, marks, foot));
   paint();
   return {

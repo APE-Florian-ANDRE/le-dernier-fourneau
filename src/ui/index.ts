@@ -74,7 +74,7 @@ const SEEN_KEY = 'fourneau.lance';
 const seen = (): boolean => { try { const s = window.sessionStorage, old = s.getItem(SEEN_KEY) !== null; s.setItem(SEEN_KEY, '1'); return old; } catch { return false; } };
 
 /** Une main de cartes pour la répétition : une de chaque sorte. */
-const HAND: readonly Card[] = (['weapon', 'gift', 'unique'] as const).map((kind) => ({ kind, id: 'souffle' as Card['id'], name: 'Carte', text: 'Texte', level: 2, lastSlot: true }));
+const HAND: readonly Card[] = (['weapon', 'gift', 'unique', 'noire'] as const).map((kind) => ({ kind, id: 'souffle' as Card['id'], name: 'Carte', text: 'Texte', level: 2, lastSlot: true }));
 
 export function createUi(root: HTMLElement, ctx: Ctx, progress: Progress, asked: GameActions): GameUi {
   let screen: Screen = 'title', from: Screen = 'title', view: ScreenView | null = null, lastData: unknown;

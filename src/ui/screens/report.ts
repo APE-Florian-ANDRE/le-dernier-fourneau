@@ -6,6 +6,7 @@ import { KINDS } from '../hud/texts';
 import { canDrill, pageOf } from '../../game/foebook';
 import { LOST } from '../../game/dette';
 import { MARKS_LEFT, MEND } from '../../game/cicatrices';
+import { EMBER, NOIRES } from '../../game/noires';
 import { PLIS } from '../../game/pli';
 import { rememberNight } from '../feedback';
 import { icon } from '../icons';
@@ -53,6 +54,7 @@ export function reportScreen(env: ScreenEnv, data: unknown): ScreenView {
   const train = foe && h('button', { class: 'ink', type: 'button', onclick: () => env.actions.practice(foe, r.daily ? DAILY : r.night) }, `S’exercer : ${pageOf(foe).name}`);
   const news: [string, ...(string | undefined)[]][] = (r.opened ?? []).flatMap((o) => (OPENED[o] ? [OPENED[o]] : []));
   if (r.dette) news.unshift([...LOST[r.dette === 'prise' ? 'first' : 'again']]);
+  if (r.noire) news.unshift([`Braise noire : ${NOIRES[r.noire.id].name}.`, ` ${r.noire.lit ? EMBER.lit : EMBER.out}`]);
   if (r.wound) news.unshift([MARKS_LEFT[r.wound]!, ` ${MEND.where}`]);
   if (r.conte) news.unshift([`« ${r.conte} » : la nuit est faite.`, ' Retournez voir, sur le chemin.']);
   if (r.signe) news.unshift([`« ${r.signe} » : la nuit est faite.`, ' Retournez voir, sur le chemin.']);

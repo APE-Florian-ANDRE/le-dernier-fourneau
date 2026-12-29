@@ -3,7 +3,7 @@ import { turns } from '../core/weather';
 import { HOURS } from './hours';
 import { stream } from '../core/math';
 import { NEUTRAL } from '../core/mods';
-import type { FoeKind, PliId, Renown, TenantId, TrempeId, ArmId, ArtId, FolkId, TaleLine, TourWhat, TourWhen, TraitId, VoieId, Card, ChestLoot, Ctx, DailyPlan, DailyView, Foe, GearSetId, GearState, HeroId, HeroStats, Look, CurioId, Matters, NightMods, NightReport, OathId, OathView, Profile, Progress, QuestView, RecipeView, RunState, ShopItem, VillageEvent } from '../core/types';
+import type { FoeKind, NoireId, PliId, Renown, TenantId, TrempeId, ArmId, ArtId, FolkId, TaleLine, TourWhat, TourWhen, TraitId, VoieId, Card, ChestLoot, Ctx, DailyPlan, DailyView, Foe, GearSetId, GearState, HeroId, HeroStats, Look, CurioId, Matters, NightMods, NightReport, OathId, OathView, Profile, Progress, QuestView, RecipeView, RunState, ShopItem, VillageEvent } from '../core/types';
 import type { Arsenal } from './arsenal';
 import { BANISHES, ELITE_GOLD, GOLD_BY_KIND, HERO_BASE, NIGHT_COUNT, REROLLS, nightBonus, xpToNext } from './balance';
 import { computeMods, isOath, nightShards, oathRank, oathViews, VIGIL, VIGIL_PAYS, vigilGold, vigilShards } from './challenge';
@@ -17,6 +17,7 @@ import { GLAS_FROM, glasLine } from './glas';
 import { crease, smooth, wornPli } from './pli';
 import { letterDue, letterText, PACT_TRAIT, pactKept, pactLine } from './pacte';
 import { CONTE_GOAL, conteLine, CONTES, finOf } from './contes';
+import { burnt, CLEAN, cleanHands, keptNoire, NOIRE, noireCard, noireDue, noireLine, omen, settle } from './noires';
 import { SAISONS, seasoned, type SaisonId } from './saisons';
 import { cleared, WINTERS, type Keep } from './hivers';
 import { learnTour, tourFree, tourLine, tourOf, tourReady } from './tour';
@@ -158,7 +159,7 @@ export class ProgressImpl implements GameProgress {
   inRun = false;
   private hero: HeroId;
   private readonly cached: HeroStats = { ...HERO_BASE.brenna };
-  private readonly banned = new Set<CardKey>();
+  private readonly banned = new Set<CardKey>(); /** La braise noire de cette nuit, tant qu'elle n'est pas venue. */ private omen: ReturnType<typeof omen> = null;
   private hand: Card[] = [];
   /** Défi du jour en cours, et rang du prochain tirage de cartes. */ private trial: DailyPlan | null = null; private draws = 0;
   private blessed = false;
@@ -246,8 +247,11 @@ export class ProgressImpl implements GameProgress {
     this.hero = hero; this.profile.hero = hero;
     this.arsenal?.clear();
     this.strip();
-    this.run.rerolls = REROLLS + sumBonus(this.profile.upgrades).reroll;
-    this.run.banishes = BANISHES;
+    const free = !daily && cleanHands(this.profile, this.hero) ? CLEAN : 0;
+    this.run.rerolls = REROLLS + sumBonus(this.profile.upgrades).reroll + free;
+    this.run.banishes = BANISHES + free;
+    // Le défi du jour est le même pour tous : pas de braise noire.
+    this.omen = daily || trip || this.profile.nightsWon < NOIRE.from ? null : omen(this.profile, this.hero, stream(this.village.lot, 71, this.village.turn));
     this.banned.clear(); this.hand = []; this.xpFrac = 0; this.goldFrac = 0;
     this.blessed = this.lent = this.village.blessed; this.village.blessed = false;
     this.boons = this.village.boons; this.village.boons = [];
@@ -267,7 +271,7 @@ export class ProgressImpl implements GameProgress {
     this.save();
   }
 
-  private strip(): void { Object.assign(this.run, emptyRun()); this.run.weapons.push({ id: 'arme_heros', level: 1, cooldown01: 0 }); }
+  private strip(): void { delete this.run.noire; Object.assign(this.run, emptyRun()); this.run.weapons.push({ id: 'arme_heros', level: 1, cooldown01: 0 }); }
   bare(): void { if (this.inRun) return; this.arsenal?.clear(); this.strip(); this.recompute(); }
 
   endRun(won: boolean, night: number): NightOutcome {
@@ -327,6 +331,7 @@ export class ProgressImpl implements GameProgress {
       if (moved.length) report.quests = moved; this.chance = null;
       const passed = this.book.reached.find((id): id is VoieId => id === trialOf(p, this.hero)?.id); if (passed) { openVoie(p, this.hero, passed); report.voie = voieOf(passed).name; }
       const fold = trial ? null : crease(p, this.hero, l); if (fold) report.pli = fold;
+      const { noire } = this.run; if (noire) report.noire = { id: noire, lit: burnt(p, this.hero, noire) };
       const own = v.tale.propre?.[this.hero]; if (own?.step === 'promis' && this.book.reached.includes(OWN_GOAL)) { own.step = 'tenu'; report.signe = OWN[this.hero].title; }
       const { conte } = v.tale; if (conte?.step === 'promis' && v.saison && this.book.reached.includes(CONTE_GOAL)) { conte.step = 'tenu'; report.conte = CONTES[v.saison].title; }
       if (this.counted) { v.used = []; v.turn++; this.cast(); v.news = report.contract?.done ? 'avis' : kept ? 'tenue' : 'perdue'; } else v.used = v.used.filter((u) => u === 'cadeau');
@@ -336,7 +341,7 @@ export class ProgressImpl implements GameProgress {
         const hurt = wound(p, this.hero, l.killer); if (hurt) report.wound = hurt;
       }
     }
-    this.inRun = false; this.trial = null; this.trip = null; this.blessed = this.lent = false; this.boons = []; this.hand = [];
+    this.inRun = false; this.trial = null; this.trip = null; this.blessed = this.lent = false; this.boons = []; this.hand = []; delete this.run.noire; this.omen = null;
     this.rules = { ...NEUTRAL }; this.calm();
     this.arsenal?.clear();
     this.recompute();
@@ -406,10 +411,12 @@ export class ProgressImpl implements GameProgress {
   /* ---------- cartes ---------- */
   /** Au défi du jour, chaque main a son propre tirage : mêmes choix, mêmes cartes, pour tout le monde. */
   private deck(): () => number { return this.trial ? stream(this.trial.seed, 1, this.draws++) : this.ctx.rng; }
-  draw(): Card[] { return (this.hand = drawCards(this.run, this.hero, this.deck(), { banned: this.banned })); }
+  draw(): Card[] { const o = this.omen, dark = o && this.run.level >= o.level ? [noireCard(o.id)] : []; if (dark.length) this.omen = null; return (this.hand = [...drawCards(this.run, this.hero, this.deck(), { banned: this.banned }), ...dark]); }
 
   pick(c: Card): void {
-    if (!this.inRun || !applyCard(this.run, c)) return;
+    if (!this.inRun) return;
+    if (c.kind === 'noire') { if (!this.hand.some((k) => k.id === c.id)) return; this.run.noire = c.id as NoireId; this.hand = []; this.recompute(); return; }
+    if (!applyCard(this.run, c)) return;
     this.hand = [];
     const hp = this.cached.maxHp;
     this.recompute();
@@ -422,12 +429,13 @@ export class ProgressImpl implements GameProgress {
     if (!this.inRun || this.run.rerolls <= 0) return null;
     this.run.rerolls--;
     const avoid = new Set(this.hand.map((c) => c.id));
-    return (this.hand = drawCards(this.run, this.hero, this.deck(), { banned: this.banned, avoid }));
+    // La braise noire ne se relance pas : elle reste où elle est.
+    return (this.hand = [...drawCards(this.run, this.hero, this.deck(), { banned: this.banned, avoid }), ...this.hand.filter((c) => c.kind === 'noire')]);
   }
 
   banish(c: Card): Card[] | null {
     // Une unique prête ne se bannit pas : ce serait gâcher toute la nuit.
-    if (!this.inRun || this.run.banishes <= 0 || c.kind === 'unique') return null;
+    if (!this.inRun || this.run.banishes <= 0 || c.kind === 'unique' || c.kind === 'noire') return null;
     const i = this.hand.findIndex((k) => k.id === c.id);
     if (i < 0) return null;
     this.run.banishes--;
@@ -446,7 +454,7 @@ export class ProgressImpl implements GameProgress {
 
   private recompute(): void {
     const { upgrades, equipped, gearLevels } = this.profile;
-    const input: StatsInput = { hero: this.hero, run: this.run, upgrades, equipped, gearLevels, blessed: this.blessed, boons: this.boons, mods: this.rules, surge: this.surge, arts: wornArts(this.profile, this.hero), voie: wornVoie(this.profile, this.hero), trait: wornTrait(this.profile, this.hero), kept: rootOf(this.profile, this.hero), pli: this.borrowed ?? wornPli(this.profile, this.hero), scar: scarStat(this.profile, this.hero), tour: tourOf(this.profile, this.hero) };
+    const input: StatsInput = { hero: this.hero, run: this.run, upgrades, equipped, gearLevels, blessed: this.blessed, boons: this.boons, mods: this.rules, surge: this.surge, arts: wornArts(this.profile, this.hero), voie: wornVoie(this.profile, this.hero), trait: wornTrait(this.profile, this.hero), kept: rootOf(this.profile, this.hero), pli: this.borrowed ?? wornPli(this.profile, this.hero), scar: scarStat(this.profile, this.hero), tour: tourOf(this.profile, this.hero), noire: this.run.noire ?? keptNoire(this.profile, this.hero) };
     computeStats(this.cached, input);
     const p = arsenalPower(input);
     this.arsenal?.setPower(p.damage, p.area);
@@ -486,6 +494,8 @@ export class ProgressImpl implements GameProgress {
     this.opened.length = 0; this.lost = null; this.boons = []; this.blessed = false; this.recompute(); this.save(); return true;
   }
   get wounded(): FoeKind | null { return this.inRun ? null : woundOf(this.profile, this.hero); }
+  get ember(): NoireId | null { return noireDue(this.profile, this.hero); }
+  settleEmber(keep: boolean): boolean { if (this.inRun || !settle(this.profile, this.hero, keep)) return false; this.recompute(); this.save(); return true; }
   mend(way: 0 | 1): boolean { if (this.inRun || !mend(this.profile, this.hero, way)) return false; this.recompute(); this.save(); return true; }
   setVoie(h: HeroId, id: VoieId): boolean { if (this.inRun || !pickVoie(this.profile, h, id)) return false; this.recompute(); this.save(); return true; }
   setTrait(h: HeroId, id: TraitId): boolean { if (this.inRun || !pickTrait(this.profile, h, id)) return false; this.recompute(); this.save(); return true; }
@@ -512,7 +522,7 @@ export class ProgressImpl implements GameProgress {
   saison(): { name: string; text: string } | null { const id = this.village.saison; return id && { name: SAISONS[id].name, text: finOf(id, this.village.tale.conte)?.now ?? SAISONS[id].text }; }
   past(): ReturnType<Progress['past']> { return this.village.winters.map((w) => ({ name: NAMES[w.name].name, told: NAMES[w.name].told, hero: w.hero, saison: w.saison ? SAISONS[w.saison].name : null, voices: voicesOf(w) })); }
   legend(): { name: string; told: string; voices: Voice[] } | null { const id = this.village.tale.noms?.[this.hero]; return id ? { name: NAMES[id].name, told: NAMES[id].told, voices: voicesOf(this.memory) } : null; }
-  tale(): TaleLine[] { const w = woundLine(this.profile, this.hero), l = taleLines(this.village.tale, this.village.road.turn, this.hero, this.village.lot); const g = glasLine(this.village.chosen.glas), t = tourLine(this.profile, this.hero), n = pactLine(this.before, this.village.chosen, this.village.tale.pacte); const c = conteLine(this.village.saison, this.village.tale.conte); return [...(c ? [c] : []), ...(n ? [n] : []), ...(w ? [w] : []), ...(t ? [t] : []), ...l, ...(g ? [g] : [])]; }
+  tale(): TaleLine[] { const w = woundLine(this.profile, this.hero), l = taleLines(this.village.tale, this.village.road.turn, this.hero, this.village.lot); const g = glasLine(this.village.chosen.glas), t = tourLine(this.profile, this.hero), n = pactLine(this.before, this.village.chosen, this.village.tale.pacte); const c = conteLine(this.village.saison, this.village.tale.conte); const e = noireLine(this.profile, this.hero); return [...(c ? [c] : []), ...(e ? [e] : []), ...(n ? [n] : []), ...(w ? [w] : []), ...(t ? [t] : []), ...l, ...(g ? [g] : [])]; }
   word(who: FolkId): string | null {
     const own = this.village.tale.propre?.[this.hero], d = OWN[this.hero]; if (own?.step !== 'dit' || own.said || d.who !== who) { const w = pileWord(this.village.tale.restes, who); if (w) this.save(); return w; }
     own.said = true; this.save(); return d.answers[own.did ?? 0].word;

@@ -13,6 +13,7 @@ import { TRAITS } from './traits';
 import { LETTER, PACT_TRAIT } from './pacte';
 import { ASK, SAISON_IDS, SAISONS } from './saisons';
 import { PAGE, winterName } from './hivers';
+import { EMBER, NOIRES } from './noires';
 import { TOUR, tourOf, WHAT_IDS, WHATS, WHEN_IDS, WHENS } from './tour';
 import { inPocket } from './lettres';
 import { BACK, FLAMES, GIVEN, HAND, HOUSE, HOUSE_ASK, HOUSE_NAME, HOUSE_NEWS, HOUSE_ONCE, HOUSE_OPEN, HOUSE_WAIT, LEAVE, MARKS, NO_THANKS, PILES, RISEN_LAST, SHARE, TENANT, WALL } from './logis';
@@ -34,7 +35,7 @@ export class VillageTalk {
   /** Qui a déjà parlé de la dernière nuit, à ce retour. */
   private readonly told = new Set<Teller>();
   /** Le vol a été annoncé. */ private robbed = false;
-  /** La clé de la maison vide a été annoncée. */ private keyed = false; /** La lettre des pierres aussi. */ private lettered = false; /** Et la promesse tenue. */ private praised = false;
+  /** La clé de la maison vide a été annoncée. */ private keyed = false; /** La lettre des pierres aussi. */ private lettered = false; /** Et la promesse tenue. */ private praised = false; /** Et la braise qui ne s'éteint plus. */ private warned = false;
   private turn = -1; /** Retour où la veillée a été annoncée. */ private called = -1; /** Durée restante de la dernière annonce. */ private quiet = 0; /** On a laissé filer la journée : on prévient quand le rond est fait. */ private waiting = false;
   constructor(private readonly ctx: Ctx, private readonly progress: GameProgress, private readonly ui: Ui, private readonly freeMouse: () => void, private readonly seat: (at: THREE.Vector3, yaw: number) => void, private readonly arena: () => void = () => undefined, /** Laisse filer la journée jusqu'à cette heure. */ private readonly wait: (hour: number) => void = () => undefined) {}
 
@@ -78,7 +79,7 @@ export class VillageTalk {
   /** Un hiver recommence : Lise demande lequel. Fermer sans répondre la fait redemander au retour suivant, tant qu'aucune nuit n'est tenue. */
   private winter(): void {
     const { winters } = this.progress.village, fresh = this.wintered !== winters.length, ids = SAISON_IDS.filter((id) => id !== 'blanc' || this.ctx.settings.weather);
-    if (fresh) { this.wintered = winters.length; this.robbed = this.keyed = this.lettered = false; this.called = -1; this.told.clear(); }
+    if (fresh) { this.wintered = winters.length; this.robbed = this.keyed = this.lettered = this.warned = false; this.called = -1; this.told.clear(); }
     const say = (text: string): void => this.open('dialog', { speaker: NPC_NAME.lise, text });
     this.open('dialog', {
       speaker: NPC_NAME.lise, text: [...(fresh ? [PAGE.arrive[0], `${PAGE.arrive[1]} ${winterName(winters.at(-1)!)}.`] : []), ASK.text].join('\n'), choices: [...ids.map((id) => SAISONS[id].name), ASK.plain],
@@ -101,6 +102,7 @@ export class VillageTalk {
     const { pacte } = this.progress.village.tale;
     if (pacte?.kept && !this.praised) { this.praised = true; this.note(TRAITS[PACT_TRAIT[pacte.way]].name, LETTER.kept[pacte.way], 6); return; }
     if (!this.lettered && this.progress.letter) { this.lettered = true; this.note(LETTER.who, LETTER.news, 6); return; }
+    if (!this.warned && this.progress.ember) { this.warned = true; this.note(EMBER.title, EMBER.news, 6); return; }
     if (!this.keyed && this.progress.keyed) { this.keyed = true; this.note(HOUSE_NAME, HOUSE_NEWS, 6); }
   }
   /** Ce qui vient de s'ouvrir au registre ; null si Lise l'a déjà dit. */
@@ -121,7 +123,7 @@ export class VillageTalk {
       case 'portail': this.nights(); break;
       case 'arene': this.arena(); break;
       case 'puits': this.prepare('puits', 'drink', 'well', 'L’eau vous glace les dents, puis les idées.', 'Un seau suffit. Le reste attendra votre retour.'); break;
-      case 'foyer': if (this.hearth()) break; this.prepare('foyer', 'warm', 'hearth', 'Vous remettez une bûche. La chaleur vous suit jusque dans les os.', 'Vous avez déjà chaud. Le feu, lui, se porte bien.'); break;
+      case 'foyer': if (this.hearth() || this.ember()) break; this.prepare('foyer', 'warm', 'hearth', 'Vous remettez une bûche. La chaleur vous suit jusque dans les os.', 'Vous avez déjà chaud. Le feu, lui, se porte bien.'); break;
       case 'tableau': this.board(); break;
       case 'enclume': this.anvil(); break;
       case 'etal': this.note('L’étal', STALL_LINES[this.visits.stall++ % STALL_LINES.length]!, 5); break;
@@ -368,6 +370,11 @@ export class VillageTalk {
     this.menuAs(HOUSE_NAME, HOUSE_ASK, [...list.map((who): Reply => { const t = TENANT[who]; return [t.sign, () => this.menuAs(HOUSE_NAME, [t.plea, t.gain, t.price, HOUSE_ONCE].join('\n'), [
       [HAND, () => { if (progress.lodge(who)) this.menuAs(HOUSE_NAME, t.reply, [['Voilà qui est fait']]); }], [BACK, () => { this.house(); }],
     ])]; }), [LEAVE]]); return true;
+  }
+  /** Une braise noire qui ne s'éteint plus : la garder, ou la rendre au feu. Faux s'il n'y en a pas. */
+  private ember(): boolean {
+    const { progress } = this, id = progress.ember; if (!id) return false; const d = NOIRES[id], end = (keep: boolean): void => { if (progress.settleEmber(keep)) this.menuAs(EMBER.title, keep ? EMBER.kept : [EMBER.given, EMBER.cleanText].join('\n'), [[EMBER.done]]); };
+    this.menuAs(EMBER.title, [EMBER.ask[0], `${d.name} : ${d.text} ${d.cost}`, EMBER.ask[1]].join('\n'), [[EMBER.keep, () => end(true)], [EMBER.give, () => end(false)], [EMBER.later]]); return true;
   }
   /** Une blessure ouverte : la rebouteuse la ferme d'une façon ou de l'autre, une fois pour toutes. Faux s'il n'y a rien à fermer. */
   private nurse(): boolean {

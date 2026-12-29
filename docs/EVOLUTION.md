@@ -22,7 +22,7 @@ Le jeu a un combat validé, un village, cinq arènes de nuit reliées à pied, u
 | Village | 6 personnages, quêtes, coffres, équipement, établi | Un village qui change avec les victoires |
 | Arène | 8 champions, Coupe à quatre combats, entraînement, duel par code, serveur hébergé | Classement |
 | Accès | Couleurs contrastées, sang, secousses, balancement, manette, touches au choix, anglais | Relecture de l’anglais |
-| Technique | 1 596 essais, couverture tenue au-dessus de 80 % par GitHub, bancs de mesure, applications | Signature, mises à jour |
+| Technique | 1 608 essais, couverture tenue au-dessus de 80 % par GitHub, bancs de mesure, applications | Signature, mises à jour |
 
 ## Ce qui ne change pas
 
@@ -126,6 +126,7 @@ Règle : un choix ferme une porte et en ouvre une autre. Aucun gain sans prix.
 - **Fait** : quel hiver revient (`saisons.ts`). Après une aventure refermée, Lise demande quel hiver commence : le grand gel, l’hiver des masques, l’hiver pressé, l’hiver blanc, ou un hiver comme un autre. Chacun prend d’un côté ce qu’il rend de l’autre, pour toutes les nuits de cet hiver-là, sauf le défi du jour. Sur 192 nuits jouées par le robot : 152 tenues sans rien, de 148 à 160 selon l’hiver, ce qui reste dans la marge de la mesure.
 - **Fait** : la lettre sous les pierres (`pacte.ts`). Au second hiver, une lettre attend sous les pierres, de la main de celui qui jouait le premier. Elle rappelle trois choix encore à faire, tels qu’on les avait faits, et demande de refaire le même chemin ou de faire autrement. Trois choix tenus dans ce sens laissent un trait : « Mêmes pas » ou « Chemin neuf ». Mesurés sur 192 nuits : 149 et 150 tenues, contre 152 sans.
 - **Fait** : une quête par hiver (`contes.ts`). Un seau pris dans la glace, un moule à masques encore tiède, un tambour, un jalon à grelots : chacun ne se trouve que dans son hiver, au bord du chemin. Une nuit à tenir d’une certaine façon, puis une réponse qui change la règle de l’hiver jusqu’au bout. Quatre objets modelés sous Blender. Sur 192 nuits jouées par le robot, de 148 à 158 tenues selon la fin, contre 152 sans hiver choisi ; la seconde fin du grand gel, d’abord mesurée à 140, donne 265 nuits sur 336, contre 275 pour le grand gel seul.
+- **Fait** : la braise noire (`noires.ts`). Toutes les cartes de la nuit ne faisaient que du bien : en prendre une ne coûtait rien. Certaines nuits, une quatrième se glisse dans la main ; elle donne beaucoup et prend quelque chose jusqu’à l’aube. Quatre viennent à tous, quatre n’appartiennent qu’à un héros. À la troisième, elle ne s’éteint plus : on la garde pour toujours avec son prix, ou on la rend au foyer contre une relance et un bannissement de plus chaque nuit. Mesurées comme si elles étaient gardées, nuits 3 à 5 : les quatre communes tiennent de 109 à 117 nuits sur 144, contre 114 attendues ; les quatre autres restent à quatre nuits près de leur héros sans elles, sur 60 à 120 nuits. À voir avec des joueurs : lisent-ils le prix avant de la prendre ?
 - **Fait** : chaque voie ajoute un geste, et ne chiffre plus que son prix. Mesuré par `VOIE=1 npx vitest run tests/nuit.test.ts -t voies`. Séisme et Fauche semblent un peu moins payantes que les autres sous la main du robot, à confirmer avec des joueurs.
 
 ### 1.4 « La Fosse ouverte » : l'arène en société
@@ -182,7 +183,7 @@ Chacune est de taille P et peut se glisser entre deux chantiers.
 | Équilibre | Garder les bancs, mais trancher avec des joueurs | Toujours |
 | Taille du code | Environ 21 600 lignes : pas de nouveau lieu sans partager le code des nuits | 1.2 |
 | Signature | Certificats Apple et Windows, payants, avant toute diffusion large | Avant la page publique |
-| Sauvegarde | **Fait** : vingt-sept parties écrites par le code de leur époque (`tests/sauvegardes`), relues sans perte à chaque essai. En ajouter une quand la forme change | Chaque version |
+| Sauvegarde | **Fait** : vingt-huit parties écrites par le code de leur époque (`tests/sauvegardes`), relues sans perte à chaque essai. En ajouter une quand la forme change | Chaque version |
 | Mesures de jeu | Seulement avec accord du joueur, sans identité | 1.1 |
 
 ## Équilibre : ce que l'on sait et ce que l'on ignore

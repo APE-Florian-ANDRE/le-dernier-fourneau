@@ -1,5 +1,5 @@
 /** Pictogrammes originaux au trait, viewBox 24. Chaque objet a une forme distincte : la couleur ne porte jamais seule le sens. */
-import type { GearSlot, Matter, GiftId, HeroId, UniqueId, WeaponId } from '../core/types';
+import type { GearSlot, Matter, GiftId, HeroId, NoireId, UniqueId, WeaponId } from '../core/types';
 import { markup } from './dom';
 
 const D: Record<string, string> = {
@@ -33,6 +33,15 @@ const D: Record<string, string> = {
   skill_brenna: 'M4 10v4l8 5V5zM16 9v6M19 6v12M4 14l2 6h3l-1-4',
   skill_oric: 'M9 2h6v5H9zM12 7v6M4 13h16M7 17c3-2 7-2 10 0M3 21c5-3 13-3 18 0',
   skill_sifa: 'M12 21 12 4M12 21 5 6M12 21 19 6M12 4l-1.500 3h3zM5 6l0 3.500 2.500-1zM19 6l0 3.500-2.500-1M12 21 2 12M12 21l10-9',
+  /* braises noires */
+  faim: 'M4 6c4-3 12-3 16 0M4 6l2 5 2-3 2 4 2-4 2 4 2-4 2 3 2-5M5 18c4 3 10 3 14 0M7 18l2-3 3 3 3-3 2 3',
+  hate: 'M13 2 5 13h6l-2 9 10-12h-6zM2 8h4M2 12h2',
+  croute: 'M12 2 4 6v7c0 5 5 8 8 9 3-1 8-4 8-9V6zM12 2l-2 6 4 3-3 5 1 6M4 9l6-1M14 11l6-1',
+  fievre: 'M12 3a3 3 0 0 0-3 3v8a4 4 0 1 0 6 0V6a3 3 0 0 0-3-3zM12 9v8M19 5v4M17 7h4M18 14h3',
+  cendre: 'M5 4h14v8c0 5-4 7-7 9-3-2-7-4-7-9zM8 16l8-8M8 11l4-4M12 16l4-4',
+  plomb: 'M6 10V6l3-2 3 1 3-1 3 2v6l-3 5H9l-3-4zM9 17v4h6v-4M3 21h18',
+  corde: 'M6 2c12 4 12 16 0 20M6 2v20M10 12h11M18 9l3 3-3 3M9 8h8M9 16h8',
+  hampe: 'M3 21 17 7M17 7l1-4 3 3zM12 5v3M19 12h-3M7 11l6 6M5 13l6 6',
   /* divers */
   lock: 'M5 11h14v10H5zM8 11V7l2-3h4l2 3v4M12 15v3',
   fer: 'M3 9c5-5 13-5 18 0-5-2-7-2-7-2l-1 3h-2l-1-3s-2 0-7 2M12 10v10',
@@ -50,6 +59,6 @@ const D: Record<string, string> = {
   pieds: 'M8 3v10l-3 5v3h14v-3l-6-4V3zM8 7h5M5 18h14',
   talisman: 'M5 2l7 8 7-8M12 10l5 5-5 7-5-7zM12 14v3',
 };
-export type IconId = WeaponId | GiftId | UniqueId | HeroId | `skill_${HeroId}` | GearSlot | Matter | 'lock' | 'coin' | 'check' | 'shard' | 'heat';
+export type IconId = WeaponId | GiftId | UniqueId | NoireId | HeroId | `skill_${HeroId}` | GearSlot | Matter | 'lock' | 'coin' | 'check' | 'shard' | 'heat';
 export const icon = (id: IconId): HTMLElement =>
   markup(`<span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="${D[id] ?? D['lock']}"/></svg></span>`);
