@@ -3,6 +3,7 @@ import { isName, KNOWN, RENOWN, type NameId } from './noms';
 import type { ArmId, FolkId, HeroId, Matters, TaleLine, TraitId } from '../core/types';
 import { LETTERS, type Mail, type Post } from './lettres';
 import { OWN, type Owns } from './propre';
+import { cleanRelay, type Relay } from './releve';
 import { cleanRestes, closed, pileLines, type Restes } from './restes';
 
 /** Issue de la rencontre d'Aubin : 0 le cuir, 1 la résine, 2 sa lance. `turn` : le tour où l'on a choisi. `thanked` : il a tenu parole. */
@@ -20,7 +21,7 @@ export const DOUX_FROM = 2;
 export const guestDue = (d: Doux | undefined, won: number, turn: number): boolean => (!d ? won >= DOUX_FROM : d.step === 'dit' && d.did === 2 && turn > d.turn && (turn - d.turn) % 2 === 1);
 /** Ce qu'il laisse près du feu, à chaque passage. */
 export const LEAVES: readonly Partial<Matters>[] = [{ fer: 2 }, { resine: 2 }, { cuir: 2 }];
-export interface Tale { /** Pioches et masques laissés au bord du chemin. */ restes?: Restes; doux?: Doux; /** Nom reçu à la veillée, par héros. */ noms?: Partial<Record<HeroId, NameId>>; aubin?: AubinTale; /** 0 brisé, 1 tourné vers la vallée, 2 gardé. */ masque?: 0 | 1 | 2; round?: Round; /** Quête propre à chaque héros. */ propre?: Owns; /** Lettres prises, par destinataire. */ lettres?: Mail }
+export interface Tale { /** Dernier héros croisé sur le chemin. */ releve?: Relay; /** Pioches et masques laissés au bord du chemin. */ restes?: Restes; doux?: Doux; /** Nom reçu à la veillée, par héros. */ noms?: Partial<Record<HeroId, NameId>>; aubin?: AubinTale; /** 0 brisé, 1 tourné vers la vallée, 2 gardé. */ masque?: 0 | 1 | 2; round?: Round; /** Quête propre à chaque héros. */ propre?: Owns; /** Lettres prises, par destinataire. */ lettres?: Mail }
 
 /** Ce que chaque issue apprend au héros. */
 export const LEFT: Readonly<Record<'aubin' | 'masque', readonly [TraitId, TraitId, TraitId]>> = { aubin: ['pas_de_guet', 'sang_froid', 'dos_tourne'], masque: ['fer_brise', 'face_vallee', 'masque_garde'] };
@@ -62,6 +63,7 @@ export function cleanTale(v: unknown): Tale {
   const out: Tale = {}; if (!isObj(v)) return out;
   if (isObj(v.aubin) && third(v.aubin.did)) out.aubin = { did: v.aubin.did, turn: turnOf(v.aubin.turn), ...(v.aubin.thanked === true ? { thanked: true as const } : {}) };
   if (third(v.masque)) out.masque = v.masque;
+  const releve = cleanRelay(v.releve); if (releve) out.releve = releve;
   const restes = cleanRestes(v.restes); if (restes) out.restes = restes;
   if (isObj(v.doux)) {
     const { step, did, lead } = v.doux, turn = turnOf(v.doux.turn);

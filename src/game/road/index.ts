@@ -2,7 +2,7 @@
 import type { Vector3 } from 'three';
 import { controls, hint } from '../../core/controls';
 import { NIGHT_PLACES, ORIGIN } from '../../core/route';
-import type { ArmId, Ctx, FoeKind, LevelId, NightSpec, RoadSpot } from '../../core/types';
+import type { ArmId, Ctx, FoeKind, HeroId, LevelId, NightSpec, RoadSpot } from '../../core/types';
 import type { Band } from '../band';
 import { curioOf, CURIOS } from '../curios';
 import { bonusText } from '../economy';
@@ -14,6 +14,7 @@ import { Guet } from './guet';
 import { pisteOf, type Piste } from './piste';
 import { Mathurin } from './mathurin';
 import { Recits, type Around } from './recits';
+import { Releve } from './releve';
 import { Restes } from './restes';
 import { Signes } from './signes';
 import { deep, shunned } from '../restes';
@@ -31,6 +32,7 @@ export interface RoadHost {
   readonly ctx: Ctx; readonly progress: GameProgress;
   /** Les Sourds, dès que leurs modèles sont là ; ils partent avec le chemin, donc jamais gardés d'un pas à l'autre. */ band(): Band | null;
   /** Un dialogue par-dessus la route. Le jeu continue derrière, sauf si un Sourd est éveillé. */ open(d: { speaker: string; text: string; choices?: string[]; onChoice?: (i: number) => void }): void;
+  /** Passe d'un héros à l'autre, sous un voile. `at` : où il se tient ; `then` reçoit la place, en local du chemin, de celui que l'on quitte. */ swap?(who: HeroId, at: At, then: (left: At) => void): void;
 }
 type At = readonly [x: number, z: number];
 /** Couchant, levant. */
@@ -62,14 +64,14 @@ class Life implements RoadLife {
   /** Ceux qui rentrent dès qu'on ne les voit plus. */ private readonly leaving = new Map<Who, At>();
   private planted = false; /** L'astuce du pas léger, déjà dite sur ce trajet. */ private hinted = false; private lodes: Lode[] = [];
   /** Ce que les Sourds tombés ont laissé, tant qu'on ne l'a pas pris. */ private readonly spoils = new Map<string, { at: At; what: Lode['what']; n: number }>();
-  private readonly recits: Recits; private readonly signes: Signes; private readonly mathurin: Mathurin; private readonly restes: Restes;
+  private readonly recits: Recits; private readonly signes: Signes; private readonly mathurin: Mathurin; private readonly restes: Restes; private readonly releve: Releve;
   constructor(private readonly host: RoadHost) {
     this.guet = new Guet(host.ctx, () => host.band(), (rank, kind, at) => this.spoil(rank, kind, at)); this.lone = new Guet(host.ctx, () => host.band());
-    const around: Around = { show: (id, at, arm) => this.show(id, at, arm), say: (speaker, text) => host.open({ speaker, text }), took: (id, rare) => this.took(id, rare), foes: () => this.guet.some, asleep: () => this.guet.asleep, awake: () => this.awake };
-    this.recits = new Recits(host, around); this.signes = new Signes(host, around); this.mathurin = new Mathurin(host, around); this.restes = new Restes(host, around);
+    const around: Around = { show: (id, at, which) => this.show(id, at, which), say: (speaker, text) => host.open({ speaker, text }), took: (id, rare) => this.took(id, rare), foes: () => this.guet.some, asleep: () => this.guet.asleep, awake: () => this.awake };
+    this.recits = new Recits(host, around); this.signes = new Signes(host, around); this.mathurin = new Mathurin(host, around); this.restes = new Restes(host, around); this.releve = new Releve(host, around);
   }
   get awake(): boolean { return this.guet.awake || this.lone.awake; }
-  private show(id: RoadSpot, at: At | null, arm?: ArmId): void { this.host.ctx.level().road?.show(id, at, arm); }
+  private show(id: RoadSpot, at: At | null, which?: ArmId | HeroId): void { this.host.ctx.level().road?.show(id, at, which); }
 
   enter(goal: NightSpec | null, from: LevelId): void {
     const { ctx, progress } = this.host, won = ctx.won?.() ?? 0, { turn } = progress.village, out = from === 'village', full = this.mathurin.cleared ? [] : troop(goal, won), { restes } = progress.village.tale,
@@ -83,7 +85,7 @@ class Life implements RoadLife {
     // Repasser par ici dans le même tour ne relève pas ceux qui sont tombés.
     const tour = `${turn}:${this.side}:${kinds.join()}`;
     if (tour !== this.tour) { this.tour = tour; const [x, z] = SPOTS.foes[this.side]; this.spoils.clear(); this.guet.post(kinds, x, z); } else this.guet.back();
-    this.track(progress.village.road.turn, won); this.recits.enter(won, goal !== null); this.signes.enter(won); this.mathurin.enter(); this.restes.enter(); this.guet.deep = this.lone.deep = deep(restes);
+    this.track(progress.village.road.turn, won); this.recits.enter(won, goal !== null); this.signes.enter(won); this.mathurin.enter(); this.restes.enter(); this.releve.enter(); this.guet.deep = this.lone.deep = deep(restes);
 
     this.show('passant:hughes', SPOTS.hughes);
     this.show('passant:thecle', this.now.goal >= 2 || (!goal && won >= 1) ? SPOTS.thecle : null);
@@ -167,7 +169,7 @@ class Life implements RoadLife {
 
   use(id: RoadSpot): void {
     // On ne cause pas avec un Sourd dans le dos.
-    if (id.startsWith('butin:')) this.take(id); else if (!this.awake) { if (id === 'passant:aubin') this.recits.talk(); else if (id === 'passant:mathurin') this.mathurin.talk(); else this.talk(id.slice(8) as Who); }
+    if (id.startsWith('butin:')) this.take(id); else if (!this.awake) { if (id === 'passant:aubin') this.recits.talk(); else if (id === 'passant:mathurin') this.mathurin.talk(); else if (id === 'passant:releve') this.releve.talk(); else this.talk(id.slice(8) as Who); }
   }
   private take(id: RoadSpot): void {
     const { progress } = this.host, loot = id.slice(6); if (loot === 'lumignon' || progress.looted(loot)) return;

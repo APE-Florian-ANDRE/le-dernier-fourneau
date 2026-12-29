@@ -19,7 +19,7 @@ export type LevelId = 'village' | 'chemin' | 'arene' | NightPlace;
 /** Passages d'un lieu à l'autre, à pied (core/route.ts). */
 export type DoorId = 'portail' | NightPlace;
 /** Ceux que l'on croise sur la route ; Lise et Tobin gardent leurs modèles du village. */
-export type WayfarerId = 'hughes' | 'thecle' | 'lise' | 'tobin' | 'aubin' | 'mathurin';
+export type WayfarerId = 'hughes' | 'thecle' | 'lise' | 'tobin' | 'aubin' | 'mathurin' | 'releve';
 export type WeaponId = 'arme_heros' | 'javelots' | 'braseros' | 'cor_de_brume' | 'chaines' | 'carreaux';
 export type GiftId = 'souffle' | 'cuir_bouilli' | 'coeur' | 'pas_leger' | 'poing' | 'allonge';
 export type UniqueId = 'lame_mere_fonte' | 'coulee_vive' | 'pluie_de_pointes' | 'cor_des_profondeurs' | 'ronde_de_fer' | 'tir_de_barrage';
@@ -118,6 +118,7 @@ export interface Ctx {
   /** Temps qu'il fait ; absent : calme. */ weather?: () => WeatherId;
   /** Réponses données aux personnages (game/choices.ts) : le village en garde la trace. */
   chosen?: () => Readonly<Record<string, number | undefined>>;
+  /** Celui qui attend sur le chemin et celui que l'on mène : leurs corps doivent être là. Vide s'il n'y a personne. */ relay?: () => readonly { hero: HeroId; look: Look | null }[];
   /** Un homme sans masque peut entrer cette nuit : son modèle doit être là. */ guest?: () => boolean;
   /** Ce que les Sourds savent du héros, une fois son nom donné au village ; null avant, et au défi du jour. */ renown?: () => Renown | null;
   /** Abattre celui qui s'est arrêté n'empêche plus les autres de s'arrêter. */ forgiven?: () => boolean;
@@ -228,7 +229,7 @@ export interface Level {
   /** Prend la scène : brouillard, reflet, lampes déjà allumées. `from` : la lumière du lieu quitté. */ wake?(from?: AirState): void;
   /** Rend la scène, garde tout en mémoire. */ sleep?(): void;
   air?(): AirState;
-  /** Chemin seulement : montre ou cache un passant, un objet. Coordonnées locales. */ road?: { show(id: RoadSpot, at: readonly [x: number, z: number] | null, /** Pour l'arme plantée : sa sorte. */ arm?: ArmId): void };
+  /** Chemin seulement : montre ou cache un passant, un objet. Coordonnées locales. */ road?: { show(id: RoadSpot, at: readonly [x: number, z: number] | null, /** Pour l'arme plantée : sa sorte. Pour la relève : le héros. */ which?: ArmId | HeroId): void };
   dispose(): void;
 }
 /** Choses de la route et des arènes avec lesquelles on interagit. */
@@ -374,6 +375,7 @@ export interface Progress {
   /** Établi : pièces que l'on n'a pas encore. */ recipes(): RecipeView[]; craft(id: string): boolean; /** Matière contre un éclat. */ melting(): { need: Matters; ready: boolean }; melt(): boolean;
   /** Porte un geste de maîtrise, ou le retire s'il l'est déjà ; faux si son palier est fermé ou pendant une nuit. */ setArt(h: HeroId, id: ArtId): boolean;
   /** Porte les deux gestes d'un palier, contre le dernier ; ou y renonce. */ setTwin(h: HeroId, tier: 0 | 1): boolean;
+  /** Pli prêté au héros mené, jusqu'au retour au village. */ readonly borrowed: PliId | null;
   /** Se défait du pli de ce héros ; faux s'il n'en a pas, ou pendant une nuit. */ unfold(h: HeroId): boolean;
   /** Accepte l'épreuve d'une voie, la porte ou la quitte ; jamais pendant une nuit. */ setVoie(h: HeroId, id: VoieId): boolean;
   /** Porte un trait, ou le retire ; jamais pendant une nuit. */ setTrait(h: HeroId, id: TraitId): boolean;

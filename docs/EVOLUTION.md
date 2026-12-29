@@ -22,7 +22,7 @@ Le jeu a un combat validé, un village, cinq arènes de nuit reliées à pied, u
 | Village | 6 personnages, quêtes, coffres, équipement, établi | Un village qui change avec les victoires |
 | Arène | 8 champions, Coupe à quatre combats, entraînement, duel par code, serveur hébergé | Classement |
 | Accès | Couleurs contrastées, sang, secousses, balancement, manette, touches au choix, anglais | Relecture de l’anglais |
-| Technique | 1 414 essais, couverture tenue au-dessus de 80 % par GitHub, bancs de mesure, applications | Signature, mises à jour |
+| Technique | 1 424 essais, couverture tenue au-dessus de 80 % par GitHub, bancs de mesure, applications | Signature, mises à jour |
 
 ## Ce qui ne change pas
 
@@ -108,6 +108,7 @@ Règle : un choix ferme une porte et en ouvre une autre. Aucun gain sans prix.
 - **Fait** : les pioches posées et les masques alignés (`restes.ts`). Ce que l'on a fait des Sourds qui s'arrêtaient s'accumule au bord du chemin ; à trois, un choix change la règle pour de bon. À voir avec des joueurs : remarquent-ils la première pioche ?
 - **Fait** : le palier doublé (`pickTwin`). À 60 vagues tenues avec un héros, on peut porter les deux gestes d'un des deux premiers paliers, contre le dernier. À voir avec des joueurs : trouvent-ils le bouton, et renoncent-ils volontiers au dernier palier ?
 - **Fait** : le pli (`pli.ts`). Le geste que l'on fait le plus finit par marquer le héros : un avantage, un prix, et l'on peut s'en défaire. Au banc, nuits 3 à 5 : 226 nuits tenues sur 288 avec le pli de parade, 218 sans ; les quatre autres, mesurés sur 144 nuits, restent dans l'écart du hasard. À voir avec des joueurs : se reconnaissent-ils dans leur pli ?
+- **Fait** : la relève (`releve.ts`). Un héros déjà joué attend sur le chemin, un tour sur trois : il prête son pli pour une nuit, ou l'on échange sa place avec lui. À voir avec des joueurs : changent-ils de héros plus souvent ainsi que par le registre ?
 - **Fait** : chaque voie ajoute un geste, et ne chiffre plus que son prix. Mesuré par `VOIE=1 npx vitest run tests/nuit.test.ts -t voies`. Séisme et Fauche semblent un peu moins payantes que les autres sous la main du robot, à confirmer avec des joueurs.
 
 ### 1.4 « La Fosse ouverte » : l'arène en société

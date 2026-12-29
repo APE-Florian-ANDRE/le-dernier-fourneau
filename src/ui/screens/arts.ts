@@ -55,8 +55,8 @@ export function artsScreen(env: ScreenEnv): ScreenView {
     tabs.forEach((t) => t.setAttribute('aria-pressed', String(t.dataset['hero'] === hero)));
     sub.textContent = still ? 'Vos gestes de cette nuit. Ils se changent au village.' : open === 0 ? `Tenez cinq vagues avec ${first(hero)} pour apprendre un premier geste.` : able ? 'Un geste par palier, ou les deux gestes d’un palier contre le dernier. Ils ne servent pas dans l’arène.' : open === 3 ? `Un geste par palier. À ${TWIN_WAVES} vagues, un palier pourra porter les deux. Vous en êtes à ${held}.` : 'Un geste par palier. Changez-en quand vous voulez, au village. Ils ne servent pas dans l’arène.';
     // Ce que le corps a retenu : on le lit, on s'en défait, on ne le choisit pas.
-    const id = wornPli(p, hero), pli = id && PLIS[id]; fold.hidden = !pli; sub.hidden = !!pli && open > 0;
-    if (pli) fold.replaceChildren(h('strong', null, `Pli : ${pli.name}`), h('span', { title: pli.from }, pli.text), h('span', { class: 'ar-cost' }, pli.cost), still ? '' : h('button', { class: 'ink', type: 'button', 'data-unfold': '', onclick: unfold }, 'S’en défaire'));
+    const lent = hero === p.hero ? env.progress.borrowed : null, id = lent ?? wornPli(p, hero), pli = id && PLIS[id]; fold.hidden = !pli; sub.hidden = !!pli && open > 0;
+    if (pli) fold.replaceChildren(h('strong', null, `Pli : ${pli.name}`), h('span', { title: pli.from }, pli.text), h('span', { class: 'ar-cost' }, pli.cost), lent ? h('span', null, 'Jusqu’à votre retour au village.') : still ? '' : h('button', { class: 'ink', type: 'button', 'data-unfold': '', onclick: unfold }, 'S’en défaire'));
     cards = [];
     body.replaceChildren(...ARTS[hero].map((t, i) => {
       const left = twin !== null && i === 2, shut = i >= open || left, both = twin === i;

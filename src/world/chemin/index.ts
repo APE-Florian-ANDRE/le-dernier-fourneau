@@ -46,6 +46,8 @@ export async function createRoad(ctx: Ctx, o: BuildOptions = {}): Promise<Level>
   gates(st, ctx);
   const folk = placeWayfarers(st, ctx); st.ticks.push((dt) => folk.update(dt));
   const level = await st.finish({}, folk.interactables, { noCast: ['lampe', 'ambre', 'fanal', 'coulee', 'glace', 'neige', 'brindille', 'galerie_lampe'] }); level.road = { show: folk.show };
+  // Un autre héros attend ce tour-ci : il faut son corps.
+  const here = new Set((ctx.relay?.() ?? []).map((r) => r.hero)); level.stale = () => (ctx.relay?.() ?? []).some((r) => !here.has(r.hero));
   return level;
 }
 /** Une pièce à part, que l'on montre ou que l'on cache. */

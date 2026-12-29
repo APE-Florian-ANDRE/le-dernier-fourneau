@@ -1,5 +1,5 @@
 /** Les quêtes du chemin : Aubin, que l'on ne rencontre qu'une fois blessé, ses rondes s'il s'en est remis, et un masque que personne n'a arraché. */
-import type { ArmId, RoadSpot } from '../../core/types';
+import type { ArmId, HeroId, RoadSpot } from '../../core/types';
 import { CAIRN_COUNT, AUBIN_ARM, AUBIN_NEED, AUBIN_PACK, LEFT, ROUNDS, roundsOf, type RoundId } from '../tale';
 import { TRAITS } from '../traits';
 import type { RoadHost } from '.';
@@ -29,7 +29,7 @@ const ON_IT = 'Vous y êtes encore ? Prenez votre temps. Moi, je compte les floc
 const MASK = 'Posé à plat sur la neige, face au ciel. Les attaches ne sont pas rompues. Celui qui le portait l’a ôté lui-même, et il est parti sans.', MASK_DEEDS = ['Le briser', 'Le tourner vers la vallée', 'Le garder sous le manteau', 'Le laisser'] as const, MASK_SEEN = 'Il regarde les lumières d’en bas. La neige ne l’a pas recouvert.';
 
 export interface Around {
-  show(id: RoadSpot, at: At | null, arm?: ArmId): void; say(speaker: string, text: string): void; took(id: RoadSpot, rare: boolean): void;
+  show(id: RoadSpot, at: At | null, which?: ArmId | HeroId): void; say(speaker: string, text: string): void; took(id: RoadSpot, rare: boolean): void;
   /** Il reste des Sourds en travers du chemin. */ foes(): boolean; /** Mètres du dormeur le plus proche. */ asleep(): number; awake(): boolean;
 }
 export class Recits {

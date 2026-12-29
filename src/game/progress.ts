@@ -2,7 +2,7 @@ import { turns } from '../core/weather';
 import { HOURS } from './hours';
 import { stream } from '../core/math';
 import { NEUTRAL } from '../core/mods';
-import type { Renown, TrempeId, ArmId, ArtId, FolkId, TaleLine, TraitId, VoieId, Card, ChestLoot, Ctx, DailyPlan, DailyView, Foe, GearSetId, GearState, HeroId, HeroStats, Look, CurioId, Matters, NightMods, NightReport, OathId, OathView, Profile, Progress, QuestView, RecipeView, RunState, ShopItem, VillageEvent } from '../core/types';
+import type { PliId, Renown, TrempeId, ArmId, ArtId, FolkId, TaleLine, TraitId, VoieId, Card, ChestLoot, Ctx, DailyPlan, DailyView, Foe, GearSetId, GearState, HeroId, HeroStats, Look, CurioId, Matters, NightMods, NightReport, OathId, OathView, Profile, Progress, QuestView, RecipeView, RunState, ShopItem, VillageEvent } from '../core/types';
 import type { Arsenal } from './arsenal';
 import { BANISHES, ELITE_GOLD, GOLD_BY_KIND, HERO_BASE, NIGHT_COUNT, REROLLS, nightBonus, xpToNext } from './balance';
 import { computeMods, isOath, nightShards, oathRank, oathViews, VIGIL, VIGIL_PAYS, vigilGold, vigilShards } from './challenge';
@@ -11,6 +11,7 @@ import { TRIP, tripStops } from './expedition';
 import { payOf } from './fireside';
 import { openTiers, pickArt, pickTwin, wornArts } from './arts';
 import { crease, smooth, wornPli } from './pli';
+import { lentPli, lesson, relayOf } from './releve';
 import { closed, forgiven, lay, pileWord } from './restes';
 import { SURPRISE, surpriseOf, type Surprise } from './surprises';
 import { inPocket, letterFor, POSTAGE } from './lettres';
@@ -23,7 +24,7 @@ import { openVoie, pickVoie, trialOf, voieOf, wornVoie } from './voies';
 import { CHOICES, isChoice, type ChoiceId } from './choices';
 import { FeatWatch, FEATS } from './feats';
 import { pen } from './foebook';
-import { ownsLook } from './looks';
+import { ownsLook, wornLook } from './looks';
 import { CURIO_MAX, curioById, priceFor } from './curios';
 import { canPay, MATTER_MAX, MATTERS, MELT, recipeOf, recipeViews, COMMON_GEAR } from './matter';
 import { OUT } from '../world/village/revival';
@@ -69,6 +70,10 @@ export interface GameProgress extends Progress {
   /** Change la mémoire des rencontres, donne un trait s'il y en a un, et sauvegarde. */ retell(change: (t: Tale) => void, trait?: TraitId): void;
   /** La veillée des noms est due à ce héros ; null sinon. */ readonly veillee: Veillee | null; /** Reçoit l'un des deux noms proposés, une fois pour toutes. */ christen(id: NameId): void;
   /** Ce que les Sourds savent du héros, pendant une nuit. */ readonly renown: Renown | null; /** Un mort ne condamne plus les suivants. */ readonly forgiven: boolean;
+  /** Héros déjà mené qui attend sur le chemin ce tour-ci. */ readonly relay: HeroId | null;
+  /** Son corps et celui du héros mené, à charger avec le chemin. */ readonly pair: readonly { hero: HeroId; look: Look | null }[];
+  /** Prend le pli prêté, si c'est bien celui qu'on lui montre. */ borrow(id: PliId): boolean;
+  /** Celui qui attend devient le héros mené, et l'autre attend à sa place. */ handOver(): HeroId | null;
   /** L'homme sans masque peut entrer à la prochaine nuit. */ readonly guest: boolean;
   /** Ce que quelqu'un a à dire du choix de ce héros ; une seule fois. */ word(who: FolkId): string | null;
   /** Remet la lettre que l'on porte pour lui, et l'or s'il la reçoit intacte ; null s'il n'y en a pas. */ post(who: FolkId): { text: string; gold: number } | null;
@@ -403,7 +408,7 @@ export class ProgressImpl implements GameProgress {
 
   private recompute(): void {
     const { upgrades, equipped, gearLevels } = this.profile;
-    const input: StatsInput = { hero: this.hero, run: this.run, upgrades, equipped, gearLevels, blessed: this.blessed, boons: this.boons, mods: this.rules, surge: this.surge, arts: wornArts(this.profile, this.hero), voie: wornVoie(this.profile, this.hero), trait: wornTrait(this.profile, this.hero), pli: wornPli(this.profile, this.hero) };
+    const input: StatsInput = { hero: this.hero, run: this.run, upgrades, equipped, gearLevels, blessed: this.blessed, boons: this.boons, mods: this.rules, surge: this.surge, arts: wornArts(this.profile, this.hero), voie: wornVoie(this.profile, this.hero), trait: wornTrait(this.profile, this.hero), pli: this.borrowed ?? wornPli(this.profile, this.hero) };
     computeStats(this.cached, input);
     const p = arsenalPower(input);
     this.arsenal?.setPower(p.damage, p.area);
@@ -452,6 +457,11 @@ export class ProgressImpl implements GameProgress {
     const { matter } = this.profile, full = { fer: 0, cuir: 0, resine: 0, ...need }; if (this.inRun || !canPay(matter, full)) return false; this.pay(full); this.save(); return true;
   }
   reward(got: Partial<Matters>, gold: number): void { this.profile.gold += gold; if (Object.keys(got).length) this.add(got); this.save(); }
+  get relay(): HeroId | null { const { village: v } = this; return this.inRun || this.trip || this.profile.nightsWon < 1 || v.turn !== v.road.turn ? null : relayOf(this.profile, v.tale.releve, v.turn, this.hero); }
+  get pair(): readonly { hero: HeroId; look: Look | null }[] { const { village: v, profile: p } = this, who = this.trip ? null : relayOf(p, v.tale.releve, v.road.turn, this.hero); return who ? [who, this.hero].map((h) => ({ hero: h, look: wornLook(p, h) })) : []; }
+  /** Prêté pour la nuit ; le défi du jour, le même pour tous, l'ignore. */ get borrowed(): PliId | null { return this.trial ? null : lentPli(this.village.tale.releve, this.village.turn, this.hero); }
+  borrow(id: PliId): boolean { const { relay: who, village: v } = this; if (!who || lesson(this.profile, v.tale.releve, v.turn, who, this.hero) !== id) return false; this.retell((t) => { t.releve = { turn: v.turn, who, lent: id, to: this.hero }; }); this.recompute(); return true; }
+  handOver(): HeroId | null { const { relay: who, village: v, hero } = this; if (!who) return null; this.setHero(who); this.retell((t) => { t.releve = { ...(t.releve?.turn === v.turn ? t.releve : null), turn: v.turn, who: hero }; }); return who; }
   get guest(): boolean { return guestDue(this.village.tale.doux, this.profile.nightsWon, this.village.road.turn); }
   /** Jamais dans la même vague qu'une quête surprise, ni en veille, ni au défi du jour, ni en expédition. */
   private welcome(index: number, waves: number): void {

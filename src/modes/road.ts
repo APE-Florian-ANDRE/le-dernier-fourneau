@@ -1,8 +1,10 @@
 /** À pied : sur le chemin de la montagne, ou dans une arène au calme, avant et après la nuit. */
-import type { FoeSystem, LevelId, NightSpec, RoadSpot } from '../core/types';
-import { isNight } from '../core/route';
+import { armsOf } from '../core/looks';
+import type { FoeSystem, HeroId, LevelId, NightSpec, RoadSpot } from '../core/types';
+import { isNight, ORIGIN } from '../core/route';
 import { haltLine, HALT_SCRAP, HALTS, haltTitle } from '../game/expedition';
 import { restOf } from '../game/fireside';
+import { wornLook } from '../game/looks';
 import { createRoadLife, type RoadLife } from '../game/road';
 import { NOBODY, type GameHost, type GameMode, type RoadOrder } from './mode';
 
@@ -18,10 +20,10 @@ export class RoadMode implements GameMode<RoadOrder> {
   get live(): ReadonlySet<string> { return this.out && this.life.awake ? ALERT : CALM; }
   private readonly life: RoadLife;
   /** Sur le chemin, et non dans une arène. */ private out = false;
-  private armed = false; /** Secondes depuis la chute ; négatif : debout. */ private fallen = -1;
+  private armed = false; private swapping = false; /** Secondes depuis la chute ; négatif : debout. */ private fallen = -1;
   constructor(private readonly host: GameHost) {
     const { ctx } = host;
-    this.life = createRoadLife({ ctx, progress: host.progress, band: () => (host.band?.ready ? host.band : null), open: (d) => { host.lock.release(); host.ui.show('dialog', d); } });
+    this.life = createRoadLife({ ctx, progress: host.progress, band: () => (host.band?.ready ? host.band : null), open: (d) => { host.lock.release(); host.ui.show('dialog', d); }, swap: (who, at, then) => { void this.swap(who, at, then); } });
     ctx.bus.on('interact:use', (e) => {
       if (host.phase !== 'route' || host.ui.screen !== 'play') return;
       if (e.id === 'feu') this.light(); else if (this.out && /^(passant|butin):/.test(e.id)) this.life.use(e.id as RoadSpot);
@@ -62,6 +64,17 @@ export class RoadMode implements GameMode<RoadOrder> {
     const { foes } = this; if (foes !== NOBODY) { host.band!.quiet(true); foes.update(dt, time); }
     life.step(dt, time);
     if (life.awake !== this.armed) { this.armed = life.awake; host.ctx.player().setCombat(this.armed, true); }
+  }
+  /** D'un héros à l'autre : le voile tombe, on ouvre les yeux à sa place, tourné vers celui que l'on était. */
+  private async swap(who: HeroId, [x, z]: readonly [x: number, z: number], then: (left: readonly [x: number, z: number]) => void): Promise<void> {
+    const { host } = this, { ctx, progress, overlay } = host, look = wornLook(progress.profile, who); if (this.swapping) return; this.swapping = true; overlay.fade(true);
+    try {
+      await Promise.all([new Promise((r) => { setTimeout(r, VEIL * 1000); }), look && ctx.assets.wear(armsOf(who), look)]);
+      // Entre-temps, un Sourd a pu s'éveiller, ou le joueur s'en aller.
+      if (host.phase !== 'route' || !this.out || this.life.awake || this.fallen >= 0 || progress.relay !== who || !progress.handOver()) return;
+      const p = ctx.player(), [ox, oz] = ORIGIN.chemin, was = p.position.clone(), to = was.clone().set(x + ox, 0, z + oz); to.y = ctx.level().heightAt(to.x, to.z);
+      p.setHero(who, look); p.teleport(to, Math.atan2(to.x - was.x, to.z - was.z)); p.setCombat(false, true); then([was.x - ox, was.z - oz]);
+    } finally { this.swapping = false; overlay.fade(false); }
   }
   /** Entre deux feux : une chose, une seule, puis l'on repart. */
   private rest(next: NightSpec): void {

@@ -1,17 +1,17 @@
 /** Corps des passants et objets à ramasser, posés sur le chemin. La route décide qui est là ; ici, on les montre et on les fait vivre. */
 import * as THREE from 'three';
-import type { ArmId, Ctx, Interactable, ModelId, ModelInstance, NpcClip, RoadSpot } from '../../core/types';
+import type { ArmId, Ctx, HeroId, Interactable, Look, ModelId, ModelInstance, NpcClip, RoadSpot } from '../../core/types';
 import type { Stage } from '../stage';
-import { ARMS, SHAPES } from '../../core/looks';
+import { ARMS, armsOf, SHAPES } from '../../core/looks';
 import { bundle, hoard, lumignon, prop, token, type Bundle } from './objets';
 
 export interface Wayfarers {
   /** Rendus au chemin avec `hidden` : `show` les fait paraître. */ interactables: Interactable[];
-  /** Coordonnées locales du chemin ; null cache. */ show(id: RoadSpot, at: readonly [x: number, z: number] | null, arm?: ArmId): void;
+  /** Coordonnées locales du chemin ; null cache. */ show(id: RoadSpot, at: readonly [x: number, z: number] | null, which?: ArmId | HeroId): void;
   update(dt: number): void;
 }
 /** `pace` : vitesse du clip Walk (tools/blender/models). `beat` : aller et retour, en mètres depuis sa place ; sans lui, on attend sur place. `yaw` : où il regarde quand personne ne vient. */
-interface Role { readonly id: RoadSpot; readonly model: ModelId; readonly label: string; readonly yaw: number; readonly pace: number; readonly r: number; readonly beat?: readonly [x: number, z: number]; readonly gear?: Bundle }
+interface Role { readonly id: RoadSpot; readonly model: ModelId; readonly label: string; readonly yaw: number; readonly pace: number; readonly r: number; readonly beat?: readonly [x: number, z: number]; readonly gear?: Bundle; /** Héros de la relève. */ readonly hero?: HeroId }
 export const ROLES: readonly Role[] = [
   { id: 'passant:hughes', model: 'n_hughes', label: 'Parler à Hughes', yaw: 1.9, pace: 0.95, r: 0.4, gear: 'bat' },
   // Elle compte les pas d'une lanterne à l'autre : elle les fait vraiment.
@@ -23,22 +23,33 @@ export const ROLES: readonly Role[] = [
   { id: 'passant:mathurin', model: 'n_mathurin', label: 'S’approcher de lui', yaw: -2.1, pace: 1.15, r: 0.4 },
   { id: 'passant:tobin', model: 'n_tobin', label: 'Écouter Tobin', yaw: -2.4, pace: 1.1, r: 0.3 },
 ];
+const NAMES: Readonly<Record<HeroId, string>> = { brenna: 'Parler à Brenna', oric: 'Parler à Oric', sifa: 'Parler à Sifa', ilse: 'Parler à Ilse' };
+const RELAY = (hero: HeroId): Role => ({ id: 'passant:releve', model: `d_${hero}`, label: NAMES[hero], yaw: 1.06, pace: 1, r: 0.42, hero });
+/** Ses armes en main, dans la parure qu'on lui a choisie. */
+function equip(ctx: Ctx, m: ModelInstance, hero: HeroId, look: Look | null): void {
+  m.root.traverse((o) => { if (o.name.startsWith('acc_')) o.visible = false; });
+  const [right, left] = ARMS[hero], held = ([[right, 'weapon_r'], [left, 'shield_l']] as const).flatMap(([id, at]) => { const bone = id && m.bone(at); if (!id || !bone) return []; const { root } = ctx.assets.spawn(id); bone.add(root); return [[id, root] as const]; });
+  if (look) void ctx.assets.wear(armsOf(hero), look).then(() => { for (const [id, root] of held) ctx.assets.coat(root, id, look); });
+  m.root.traverse((o) => { o.frustumCulled = false; });
+}
 /** Plantée dans la neige : hauteur du milieu de poignée, demi-tour si la pointe est en haut du modèle, et penchant. */
 const PLANTED: Readonly<Record<'w_epee' | 'w_marteau' | 'w_arc' | 'w_lance', readonly [y: number, flip: boolean, lean: number]>> = { w_epee: [0.8, true, 0.16], w_marteau: [0.66, true, 0.22], w_arc: [0.6, false, 0.3], w_lance: [1.12, true, 0.14] };
 /** Mètres : il remarque le héros, lui parle, retourne à ses affaires, l'aura oublié. */
 const NOTICE = 6.5, CHAT = 3.1, LEAVE = 8, FORGET = 24, SEEN = 40;
 const turn = (from: number, to: number): number => Math.atan2(Math.sin(to - from), Math.cos(to - from));
 
-interface Folk { role: Role; m: ModelInstance; spot: Interactable; gear: THREE.Group | null; home: THREE.Vector2; yaw: number; clip: NpcClip | ''; /** Fin du geste en cours. */ left: number; met: boolean; near: boolean; /** Marche : vers le bout ou vers la place, et pause avant de repartir. */ away: boolean; wait: number; speed: number }
+interface Folk { role: Role; m: ModelInstance; spot: Interactable; gear: THREE.Group | null; home: THREE.Vector2; yaw: number; clip: NpcClip | 'Salute' | ''; /** Fin du geste en cours. */ left: number; met: boolean; near: boolean; /** Marche : vers le bout ou vers la place, et pause avant de repartir. */ away: boolean; wait: number; speed: number }
 interface Thing { root: THREE.Object3D; spot: Interactable | null }
 
 export function placeWayfarers(st: Stage, ctx: Ctx): Wayfarers {
   const [ox, oz] = st.origin, eye = new THREE.Vector3(), interactables: Interactable[] = [], things = new Map<RoadSpot, Thing>(), y = (x: number, z: number): number => st.plan.heightAt(x, z);
   const spotOf = (id: RoadSpot, label: string, radius: number): Interactable => { const s: Interactable = { id, label, position: new THREE.Vector3(), radius, hidden: true }; interactables.push(s); return s; };
-  const folk = ROLES.map((role): Folk => {
+  // Les corps des héros n'ont pas les gestes des gens d'ici : ils saluent de l'arme, et parlent sans bouger les mains.
+  const pair = ctx.relay?.() ?? [];
+  const folk = [...ROLES, ...pair.map((r) => RELAY(r.hero))].map((role): Folk => {
     const m = ctx.assets.spawn(role.model), gear = role.gear ? bundle(role.gear, st.mats) : null;
     // Les modèles sont partagés par la bibliothèque : dans ce groupe-là, le lieu ne libère pas leur géométrie.
-    m.root.visible = false; st.props.group.add(m.root); if (gear) { gear.visible = false; st.ground.add(gear); }
+    m.root.visible = false; st.props.group.add(m.root); if (gear) { gear.visible = false; st.ground.add(gear); } if (role.hero) equip(ctx, m, role.hero, pair.find((r) => r.hero === role.hero)?.look ?? null);
     return { role, m, gear, spot: spotOf(role.id, role.label, 2.6), home: new THREE.Vector2(), yaw: role.yaw, clip: '', left: 0, met: false, near: false, away: false, wait: 0, speed: 0 };
   });
   const purse = ctx.assets.spawn('p_bourse'); purse.root.visible = false; purse.root.scale.multiplyScalar(1.3); st.props.group.add(purse.root);
@@ -85,7 +96,7 @@ export function placeWayfarers(st: Stage, ctx: Ctx): Wayfarers {
     return walls(p, radius);
   };
 
-  const has = (f: Folk, clip: NpcClip): number => { for (const c of f.m.clips) if (c.name === clip) return c.duration; return 0; };
+  const has = (f: Folk, clip: NpcClip | 'Salute'): number => { for (const c of f.m.clips) if (c.name === clip) return c.duration; return 0; };
   const loop = (f: Folk, clip: NpcClip, fade = 0.35): void => { if (clip !== f.clip) { f.clip = clip; f.m.play(clip, { fade }); } };
   const put = (f: Folk, x: number, z: number): void => { const h = y(x, z); f.m.root.position.set(x, h, z); f.spot.position.set(x + ox, h, z + oz); };
   /** Un aller et retour au pas de son clip ; vrai tant qu'on marche. */
@@ -100,8 +111,8 @@ export function placeWayfarers(st: Stage, ctx: Ctx): Wayfarers {
   };
   return {
     interactables,
-    show(id, at, arm) {
-      const f = folk.find((k) => k.role.id === id);
+    show(id, at, which) {
+      const f = folk.find((k) => k.role.id === id && (at ? !k.role.hero || k.role.hero === which : !k.role.hero || k.m.root.visible));
       if (f) {
         const same = !!at && f.m.root.visible && f.home.x === at[0] && f.home.y === at[1]; if (same) return;
         f.m.root.visible = !!at; f.spot.hidden = !at; if (f.gear) f.gear.visible = !!at; if (!at) return;
@@ -109,7 +120,7 @@ export function placeWayfarers(st: Stage, ctx: Ctx): Wayfarers {
         if (f.gear) f.gear.position.set(at[0], y(at[0], at[1]), at[1]);
         return;
       }
-      const t = things.get(id); if (!t) return; if (at && id === 'butin:arme') plant(arm);
+      const t = things.get(id); if (!t) return; if (at && id === 'butin:arme') plant(which as ArmId | undefined);
       const rock = t.root.userData['rock'] as THREE.Object3D | undefined; if (rock) rock.visible = !!at;
       t.root.visible = !!at; if (t.spot) t.spot.hidden = !at; if (!at) return;
       const h = y(at[0], at[1]); t.root.position.set(at[0], h, at[1]);
@@ -125,8 +136,8 @@ export function placeWayfarers(st: Stage, ctx: Ctx): Wayfarers {
         if (f.left > 0) f.left -= dt;
         if (f.near) {
           f.speed = 0; f.yaw += turn(f.yaw, Math.atan2(dx, dz)) * (1 - Math.exp(-4.2 * dt));
-          if (!f.met && f.left <= 0) { f.met = true; const s = has(f, 'Greet'); if (s) { f.left = s - 0.25; f.clip = 'Greet'; f.m.play('Greet', { fade: 0.25, loop: false, restart: true }); } }
-          if (f.left <= 0) loop(f, d < (f.clip === 'Talk' ? CHAT + 0.6 : CHAT) ? 'Talk' : 'Idle');
+          if (!f.met && f.left <= 0) { f.met = true; const hi = f.role.hero ? 'Salute' : 'Greet', s = has(f, hi); if (s) { f.left = s - 0.25; f.clip = hi; f.m.play(hi, { fade: 0.25, loop: false, restart: true }); } }
+          if (f.left <= 0) loop(f, !f.role.hero && d < (f.clip === 'Talk' ? CHAT + 0.6 : CHAT) ? 'Talk' : 'Idle');
         } else if (f.left <= 0) {
           const walking = stroll(f, dt); if (!walking && !f.role.beat) f.yaw += turn(f.yaw, f.role.yaw) * (1 - Math.exp(-2.5 * dt));
           loop(f, walking ? 'Walk' : 'Idle', 0.25);
