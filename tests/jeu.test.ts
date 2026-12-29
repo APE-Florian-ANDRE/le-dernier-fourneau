@@ -335,6 +335,15 @@ describe('nuit perdue : on redescend à pied', () => {
     expect(disposed).toHaveLength(n); expect(game.ctx.foes().aliveCount()).toBe(0); expect(game.progress.inRun).toBe(false); expect(game.progress.profile.nightsWon).toBe(1); expect(game.trek.goal).toBeNull();
     expect(fire().hidden).toBeFalsy(); game.ctx.bus.emit('interact:use', { id: 'feu' }); expect(game.phase).toBe('night'); expect(game.progress.inRun).toBe(true);
   });
+  it('retentée depuis le bilan, elle reprend sur place ; devant une porte, elle repart du feu', async () => {
+    game.progress.profile.nightsWon = 1; await game.startNight(1); furnish(); run(9); const p = game.ctx.player(), l = game.ctx.level(), gate = Object.values(l.gates)[0]![0]!;
+    const fall = (): void => { hurt(999); run(4); expect(h.screen).toBe('report'); }, retry = async (): Promise<void> => { act().startNight(1); act().startNight(1); await vi.waitFor(() => expect(game.phase).toBe('night')); };
+    let far = l.spawn.position.clone(); for (const dx of [3, -3]) { const at = l.spawn.position.clone(); at.x += dx; if (Object.values(l.gates).every((g) => g.every((k) => k.distanceTo(at) > 13))) far = at; }
+    p.position.copy(far); fall(); const { x, z } = p.position; await retry();
+    expect(Math.hypot(p.position.x - x, p.position.z - z)).toBeLessThan(0.05); expect([p.alive, p.hp, game.ctx.foes().aliveCount(), game.progress.inRun]).toEqual([true, game.progress.stats().maxHp, 0, true]);
+    run(9); expect(game.ctx.foes().aliveCount()).toBeGreaterThan(0);
+    p.position.set(gate.x, 0, gate.z); fall(); await retry(); expect(Math.hypot(p.position.x - l.spawn.position.x, p.position.z - l.spawn.position.z)).toBeLessThan(0.05);
+  });
   it('abandonnée depuis la pause, elle est perdue une seule fois, même en insistant', async () => {
     game.progress.profile.nightsWon = 1; await game.startNight(1); furnish(); run(9); const end = vi.spyOn(game.progress, 'endRun'); act().walkHome(); expect(game.busy).toBe(false);
     act().pause(); act().walkHome(); act().walkHome(); act().toVillage(); await vi.waitFor(() => expect(game.phase).toBe('route'));

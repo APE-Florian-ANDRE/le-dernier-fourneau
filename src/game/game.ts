@@ -39,6 +39,8 @@ import { Trek } from './trek';
 
 /** Millisecondes pour qu'un voile se ferme sur un lieu déjà prêt. */
 const VEIL = 260;
+/** Mètres : plus près d'une porte des Sourds, un nouvel essai repart du feu, pas de l'endroit où l'on est tombé. */
+const CLEAR = 12;
 interface Modes { village: VillageMode; route?: RoadMode; night?: NightMode; duel?: DuelMode; essai?: PracticeMode }
 
 export class Game implements GameHost {
@@ -301,7 +303,22 @@ export class Game implements GameHost {
     if (this.modes.night?.due) return;
     const spec = this.specOf(n, force); if (this.busy || !spec) return;
     this.lock.request();
+    if (this.onSpot(spec)) { await this.again(spec); return; }
     await this.go('night', { spec, onFoot: false });
+  }
+  /** Bilan d'une nuit perdue ici même : on peut la reprendre sans bouger, sauf devant une porte. */
+  private onSpot(spec: NightSpec): boolean {
+    if (this.phase !== 'report' || this.mode?.id !== 'night' || this.modes.night!.tenue || !this.places.holds(spec.place)) return false;
+    const { doors, gates } = this.ctx.level(), { x, z } = this.player.position;
+    return !!doors && !Object.values(gates).some((l) => l.some((g) => Math.hypot(g.x - x, g.z - z) < CLEAR));
+  }
+  /** Sous un voile court, les Sourds s'en vont, l'on se relève et la nuit recommence. */
+  private async again(spec: NightSpec): Promise<void> {
+    this.busy = true; this.setControl(false); this.overlay.fade(true);
+    await new Promise((r) => { setTimeout(r, VEIL); });
+    this.busy = false; this.timers.clear(); this.warp.reset();
+    const p = this.player; p.teleport(p.position.clone(), p.yaw);
+    this.slip('night', { spec, onFoot: true }); this.overlay.fade(false);
   }
   /** Au village et sur la route, choisir une nuit donne un but : on y va à pied. */
   private setGoal(n: number): void {
