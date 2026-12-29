@@ -41,6 +41,7 @@ class Mouse extends Event { button: number; movementX: number; movementY: number
  * PLI=parade, esquive, visage, bourrade ou coup : le pli du corps ; le bilan dit aussi quels gestes le robot a faits.
  * RENFORT=1 : Mathurin tient le feu avec le héros.
  * GLAS=0 : la grande cloche pendue au village ; 1 : rendue au fond.
+ * PASSE=oric : la compétence d'un autre héros (game/passes.ts).
  * NOIRE=faim : une braise noire gardée pour toujours (game/noires.ts).
  * SAISON=gel : quel hiver l'on vit (game/saisons.ts) ; gel:0 ou gel:1, sa quête une fois tranchée ; gel:q, promise.
  * TOUR=parade:ecart : le tour de main, moment puis effet.
@@ -92,6 +93,7 @@ function play(hero: HeroId, night: number, seed: number, god: boolean, bought: R
   if (ENV['PLI']) progress.profile.plis[hero] = { n: { [ENV['PLI']]: 50 }, on: ENV['PLI'] as PliId };
   if (ENV['SAISON']) { const [id, did] = ENV['SAISON'].split(':'), v = progress.village as VillageMemory; v.saison = id as SaisonId; if (did) v.tale.conte = did === 'q' ? { step: 'promis' } : { step: 'dit', did: Number(did) as 0 | 1 }; }
   if (ENV['TOUR']) { const [on, what] = ENV['TOUR'].split(':'); progress.profile.tours[hero] = { on: on as TourWhen, what: what as TourWhat, turn: 0 }; progress.setHero(hero); }
+  if (ENV['PASSE'] && ENV['PASSE'] !== hero) { progress.profile.passes[hero] = { by: ENV['PASSE'] as HeroId, on: true }; progress.setHero(hero); }
   if (ENV['NOIRE']) { progress.profile.noires[hero] = { n: 3, last: ENV['NOIRE'] as NoireId, kept: true }; progress.setHero(hero); }
   if (ENV['CICATRICE']) { const [kind, way] = ENV['CICATRICE'].split(':'); progress.profile.scars[hero] = { kind: kind as FoeKind, way: Number(way) as 0 | 1 }; progress.setHero(hero); }
   if (ENV['LECON']) { progress.profile.held[hero] = 99; progress.profile.learned[hero] = ENV['LECON'] as ArtId; progress.setHero(hero); }

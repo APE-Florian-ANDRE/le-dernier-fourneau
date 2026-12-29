@@ -18,7 +18,7 @@ export interface HaulHooks {
 
 export class Haul {
   private stage: 'off' | 'windup' | 'out' | 'pull' | 'back' = 'off';
-  private t = 0; private cast: Cast = 'droit';
+  private t = 0; private cast: Cast = 'droit'; /** Où finissent les prises : au bout de l'arme. */ private near: number = HAUL.near; private grip: { damage: number; stagger: number } = HAUL;
   private dx = 0; private dz = -1; private yaw = 0;
   /** Chemin fait par le grappin, et là où il s'arrête. */ private run = 0; private stop = 0;
   private readonly at = new THREE.Vector3();
@@ -32,7 +32,7 @@ export class Haul {
   /** Treuil : c'est elle que la chaîne emporte, vers ce point. Null sinon. */
   get winch(): THREE.Vector3 | null { return this.stage === 'pull' && this.cast === 'treuil' && this.held[0] ? this.held[0].position : null; }
   /** `wait` : temps d'armement ; un champion le laisse voir plus longtemps. */
-  begin(cast: Cast, wait: number = HAUL.windup): void { this.cast = cast; this.stage = 'windup'; this.t = HAUL.windup - wait; this.held.length = 0; }
+  begin(cast: Cast, wait: number = HAUL.windup, near: number = HAUL.near, grip: { damage: number; stagger: number } = HAUL): void { this.cast = cast; this.near = near; this.grip = grip; this.stage = 'windup'; this.t = HAUL.windup - wait; this.held.length = 0; }
 
   update(dt: number, feet: THREE.Vector3, yaw: number, damage: number): void {
     if (this.stage === 'off') return;
@@ -98,7 +98,7 @@ export class Haul {
     const point = new THREE.Vector3(f.position.x + x / l * f.radius * 0.75, f.position.y + f.height * 0.6, f.position.z + z / l * f.radius * 0.75), finish = f.finishable === true;
     // La poussée va vers elle : c'est aussi ce qui dit « traction » à un duelliste.
     const pull = f.duelist ? HAUL.duel : 1.5;
-    f.takeHit({ amount: blow(f, damage * HAUL.damage), dir: 'up', kind: 'slam', source: 'hero', stagger: HAUL.stagger, point, push: new THREE.Vector3(x / l * pull, 0, z / l * pull) });
+    f.takeHit({ amount: blow(f, damage * this.grip.damage), dir: 'up', kind: 'slam', source: 'hero', stagger: this.grip.stagger, point, push: new THREE.Vector3(x / l * pull, 0, z / l * pull) });
     this.hooks.touched(f, finish && !f.alive, point);
   }
   /** La chaîne se tend : chacun est ramené au bout du fer, côte à côte s'ils sont plusieurs. */
@@ -110,11 +110,11 @@ export class Haul {
     if (this.cast === 'treuil') return;
     const n = kept.length;
     if (this.cast === 'rafle') {
-      for (const f of kept) { const x = f.position.x - this.at.x, z = f.position.z - this.at.z, d = Math.max(0.05, Math.hypot(x, z)), k = Math.min(1, HAUL.near / d); f.haul?.(this.at.x + x * k, this.at.z + z * k, HAUL.pull); }
+      for (const f of kept) { const x = f.position.x - this.at.x, z = f.position.z - this.at.z, d = Math.max(0.05, Math.hypot(x, z)), k = Math.min(1, this.near / d); f.haul?.(this.at.x + x * k, this.at.z + z * k, HAUL.pull); }
       return;
     }
     kept.forEach((f, i) => {
-      const side = (i - (n - 1) / 2) * HAUL.apart, d = Math.min(HAUL.near, (f.position.x - this.at.x) * this.dx + (f.position.z - this.at.z) * this.dz);
+      const side = (i - (n - 1) / 2) * HAUL.apart, d = Math.min(this.near, (f.position.x - this.at.x) * this.dx + (f.position.z - this.at.z) * this.dz);
       f.haul?.(this.at.x + this.dx * d - this.dz * side, this.at.z + this.dz * d + this.dx * side, HAUL.pull);
     });
   }

@@ -57,36 +57,38 @@ export const ARTS: Readonly<Record<HeroId, readonly [Tier, Tier, Tier]>> = {
 
 /** Vagues tenues avec un héros avant de pouvoir porter les deux gestes d'un même palier. */
 export const TWIN_WAVES = 60;
-type Book = Pick<Profile, 'held' | 'arts'> & Partial<Pick<Profile, 'twin' | 'learned'>>;
+type Book = Pick<Profile, 'held' | 'arts'> & Partial<Pick<Profile, 'twin' | 'learned' | 'passes'>>;
 /** Paliers ouverts pour ce héros, de 0 à 3. */
 export const openTiers = (p: Book, h: HeroId): number => ART_WAVES.filter((n) => (p.held[h] ?? 0) >= n).length;
 /** Geste appris d'un autre héros (`lecons.ts`) : il tient lieu de premier palier. */
 export const learnt = (p: Partial<Pick<Profile, 'learned'>>, h: HeroId): ArtId | null => p.learned?.[h] ?? null;
+/** Compétence d'un autre héros dont il se sert (`passes.ts`) : son dernier palier, qui changeait la sienne, est fermé. */
+export const passOf = (p: Partial<Pick<Profile, 'passes'>>, h: HeroId): HeroId | null => { const m = p.passes?.[h]; return m?.on ? m.by : null; };
 export const canTwin = (p: Book, h: HeroId): boolean => (p.held[h] ?? 0) >= TWIN_WAVES;
 /** Palier porté en double, ou null. Le dernier est alors fermé : la grande compétence reste celle des débuts. */
-export const twinOf = (p: Book, h: HeroId): 0 | 1 | null => (canTwin(p, h) && !(learnt(p, h) && p.twin?.[h] === 0) ? p.twin?.[h] ?? null : null);
+export const twinOf = (p: Book, h: HeroId): 0 | 1 | null => (canTwin(p, h) && !passOf(p, h) && !(learnt(p, h) && p.twin?.[h] === 0) ? p.twin?.[h] ?? null : null);
 /** Gestes qui agissent : un par palier ouvert, et du bon héros ; ou deux, un, et aucun. */
 export function wornArts(p: Book, h: HeroId): ArtId[] {
   const mine = p.arts[h] ?? [], open = openTiers(p, h), twin = twinOf(p, h), got = learnt(p, h);
   return ARTS[h].flatMap((t, i) => {
     if (i === 0 && got) return [got];
-    if (i >= open || (twin !== null && i === 2)) return [];
+    if (i >= open || (i === 2 && (twin !== null || passOf(p, h)))) return [];
     return i === twin ? t.arts.map((a) => a.id) : t.arts.filter((a) => mine.includes(a.id)).slice(0, 1).map((a) => a.id);
   });
 }
 /** Paliers ouverts où rien n'est encore choisi. */
-export const unpicked = (p: Book, h: HeroId): number => { const worn = wornArts(p, h), twin = twinOf(p, h); return ARTS[h].filter((t, i) => i < openTiers(p, h) && !(twin !== null && i === 2) && !(i === 0 && learnt(p, h)) && !t.arts.some((a) => worn.includes(a.id))).length; };
+export const unpicked = (p: Book, h: HeroId): number => { const worn = wornArts(p, h), twin = twinOf(p, h); return ARTS[h].filter((t, i) => i < openTiers(p, h) && !(i === 2 && (twin !== null || passOf(p, h))) && !(i === 0 && learnt(p, h)) && !t.arts.some((a) => worn.includes(a.id))).length; };
 /** Porte un geste à la place de son voisin, ou le retire. Faux si le palier est fermé, doublé, ou le geste d'un autre. */
 export function pickArt(p: Book, h: HeroId, id: ArtId): boolean {
   const i = ARTS[h].findIndex((t) => t.arts.some((a) => a.id === id)), twin = twinOf(p, h);
-  if (i < 0 || i >= openTiers(p, h) || (i === 0 && learnt(p, h)) || (twin !== null && (i === twin || i === 2))) return false;
+  if (i < 0 || i >= openTiers(p, h) || (i === 0 && learnt(p, h)) || (i === 2 && passOf(p, h)) || (twin !== null && (i === twin || i === 2))) return false;
   const pair = ARTS[h][i]!.arts.map((a) => a.id), had = p.arts[h] ?? [], rest = had.filter((a) => !pair.includes(a));
   p.arts[h] = wornArts(p, h).includes(id) ? rest : [...rest, id];
   return true;
 }
 /** Double ce palier, ou revient à un geste par palier. Les choix d'avant sont gardés. */
-export function pickTwin(p: Pick<Profile, 'held' | 'arts' | 'twin'> & Partial<Pick<Profile, 'learned'>>, h: HeroId, tier: 0 | 1): boolean {
-  if (!canTwin(p, h) || (tier === 0 && learnt(p, h))) return false;
+export function pickTwin(p: Pick<Profile, 'held' | 'arts' | 'twin'> & Partial<Pick<Profile, 'learned' | 'passes'>>, h: HeroId, tier: 0 | 1): boolean {
+  if (!canTwin(p, h) || passOf(p, h) || (tier === 0 && learnt(p, h))) return false;
   if (p.twin[h] === tier) delete p.twin[h]; else p.twin[h] = tier;
   return true;
 }

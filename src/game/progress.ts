@@ -10,7 +10,7 @@ import { computeMods, isOath, nightShards, oathRank, oathViews, VIGIL, VIGIL_PAY
 import { DAILY, dailyEnd, dailyView } from './daily';
 import { TRIP, tripStops } from './expedition';
 import { payOf } from './fireside';
-import { openTiers, pickArt, pickTwin, wornArts } from './arts';
+import { openTiers, pickArt, pickTwin, wornArts, passOf } from './arts';
 import { mend, scarStat, wound, woundLine, woundOf } from './cicatrices';
 import { HOLDS } from './renfort';
 import { GLAS_FROM, glasLine } from './glas';
@@ -18,6 +18,7 @@ import { crease, smooth, wornPli } from './pli';
 import { letterDue, letterText, PACT_TRAIT, pactKept, pactLine } from './pacte';
 import { CONTE_GOAL, conteLine, CONTES, finOf } from './contes';
 import { burnt, CLEAN, cleanHands, keptNoire, NOIRE, noireCard, noireDue, noireLine, omen, settle } from './noires';
+import { flipPass, takePass } from './passes';
 import { SAISONS, seasoned, type SaisonId } from './saisons';
 import { cleared, WINTERS, type Keep } from './hivers';
 import { learnTour, tourFree, tourLine, tourOf, tourReady } from './tour';
@@ -454,7 +455,7 @@ export class ProgressImpl implements GameProgress {
 
   private recompute(): void {
     const { upgrades, equipped, gearLevels } = this.profile;
-    const input: StatsInput = { hero: this.hero, run: this.run, upgrades, equipped, gearLevels, blessed: this.blessed, boons: this.boons, mods: this.rules, surge: this.surge, arts: wornArts(this.profile, this.hero), voie: wornVoie(this.profile, this.hero), trait: wornTrait(this.profile, this.hero), kept: rootOf(this.profile, this.hero), pli: this.borrowed ?? wornPli(this.profile, this.hero), scar: scarStat(this.profile, this.hero), tour: tourOf(this.profile, this.hero), noire: this.run.noire ?? keptNoire(this.profile, this.hero) };
+    const input: StatsInput = { hero: this.hero, run: this.run, upgrades, equipped, gearLevels, blessed: this.blessed, boons: this.boons, mods: this.rules, surge: this.surge, arts: wornArts(this.profile, this.hero), voie: wornVoie(this.profile, this.hero), trait: wornTrait(this.profile, this.hero), kept: rootOf(this.profile, this.hero), pli: this.borrowed ?? wornPli(this.profile, this.hero), scar: scarStat(this.profile, this.hero), tour: tourOf(this.profile, this.hero), noire: this.run.noire ?? keptNoire(this.profile, this.hero), skill: passOf(this.profile, this.hero) };
     computeStats(this.cached, input);
     const p = arsenalPower(input);
     this.arsenal?.setPower(p.damage, p.area);
@@ -499,6 +500,8 @@ export class ProgressImpl implements GameProgress {
   mend(way: 0 | 1): boolean { if (this.inRun || !mend(this.profile, this.hero, way)) return false; this.recompute(); this.save(); return true; }
   setVoie(h: HeroId, id: VoieId): boolean { if (this.inRun || !pickVoie(this.profile, h, id)) return false; this.recompute(); this.save(); return true; }
   setTrait(h: HeroId, id: TraitId): boolean { if (this.inRun || !pickTrait(this.profile, h, id)) return false; this.recompute(); this.save(); return true; }
+  takePass(): boolean { const { relay: who } = this; if (!who || !takePass(this.profile, who, this.hero)) return false; this.recompute(); this.save(); return true; }
+  flipPass(h: HeroId): boolean { if (this.inRun || !flipPass(this.profile, h)) return false; this.recompute(); this.save(); return true; }
   learn(id: ArtId): boolean { const { relay: who } = this; if (!who || !learn(this.profile, who, this.hero, id)) return false; this.recompute(); this.save(); return true; }
   keepTrait(h: HeroId): boolean { if (this.inRun || !keepTrait(this.profile, h)) return false; this.recompute(); this.save(); return true; }
   private get memory(): Memory { return { tale: this.village.tale, chosen: this.village.chosen, hero: this.hero, vigil: this.profile.bestVigil }; }

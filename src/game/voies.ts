@@ -1,6 +1,6 @@
 /** Voies : l'évolution d'une classe. Deux par héros. Chacune ajoute un geste (joué par `player/hero.ts`) et ne chiffre que son prix. Elle prolonge un penchant de la maîtrise, s'ouvre par une épreuve unique, et s'endort si l'on change de gestes. */
 import type { HeroId, HeroStats, Profile, VoieId } from '../core/types';
-import { ARTS, wornArts } from './arts';
+import { ARTS, passOf, wornArts } from './arts';
 import type { Goal } from './quests';
 
 export interface Voie { id: VoieId; name: string; text: string; cost: string; /** L'épreuve, à réussir en une seule nuit. */ trial: string; goal: Goal; apply(s: HeroStats): void }
@@ -26,13 +26,13 @@ export const VOIES: Readonly<Record<HeroId, readonly [Voie, Voie]>> = {
   ],
 };
 export const voieOf = (id: VoieId): Voie => Object.values(VOIES).flat().find((v) => v.id === id)!;
-type Book = Pick<Profile, 'held' | 'arts' | 'voies'> & Partial<Pick<Profile, 'twin' | 'learned'>>;
+type Book = Pick<Profile, 'held' | 'arts' | 'voies'> & Partial<Pick<Profile, 'twin' | 'learned' | 'passes'>>;
 /** Gestes portés de ce penchant, 0 à 3. */
 export const leaning = (p: Book, h: HeroId, side: 0 | 1): number => { const worn = wornArts(p, h); return ARTS[h].filter((t) => worn.includes(t.arts[side].id)).length; };
 /** `scellee` : trop tôt. `gestes` : il manque des gestes de ce penchant. `libre` : l'épreuve s'accepte. `epreuve` : en cours. `ouverte`, `portee`. `endormie` : portée, mais les gestes ont changé. */
 export type VoieState = 'scellee' | 'gestes' | 'libre' | 'epreuve' | 'ouverte' | 'portee' | 'endormie';
 export function voieState(p: Book, h: HeroId, side: 0 | 1): VoieState {
-  const { id } = VOIES[h][side], v = p.voies[h], fit = leaning(p, h, side) >= VOIE_ARTS;
+  const { id } = VOIES[h][side], v = p.voies[h], fit = leaning(p, h, side) >= VOIE_ARTS && !(id === 'haleuse' && passOf(p, h)); // sans sa chaîne, la voie d'Ilse dort
   if (v?.open.includes(id)) return v.worn === id ? (fit ? 'portee' : 'endormie') : fit ? 'ouverte' : 'gestes';
   if ((p.held[h] ?? 0) < VOIE_WAVES) return 'scellee';
   return !fit ? 'gestes' : v?.trial === id ? 'epreuve' : 'libre';

@@ -119,7 +119,7 @@ export function heroCues(k: Kit): { update(dt: number): void; dispose(): void } 
     if (e.run && strides % 2 === 0) voices.play('sangle', { gap: 0.3, gain: 0.14, spread: 0.12, prio: 0, send: 0.1 });
   }));
   off.push(bus.on('player:skill', () => {
-    const h = hero();
+    const h = ctx.stats().skill ?? hero();
     if (h === 'brenna') { say('ralliement', 1.3); voices.play('corne', { rate: 1.5, gain: 0.45, delay: 0.06, prio: 3, send: 0.6 }); mix.duck(0.5, 0.6, 0.8); }
     else if (h === 'oric') { say('ralliement', 1); voices.play('whoosh_marteau', { rate: 0.8, rateTo: 0.7, gain: 1.3, delay: 0.12, prio: 3 }); }
     else if (h === 'ilse') { say('ralliement', 0.9); voices.play('whoosh_lance', { rate: 0.85, delay: 0.24, gain: 1.1, prio: 3 }); voices.play('chaine', { rate: 1.35, delay: 0.28, gain: 1.5, prio: 3, pan: -0.15 }); }

@@ -258,6 +258,7 @@ export interface HeroStats {
   /** Pli pris à force de se battre d'une même façon. Absent en arène. */ pli?: PliId;
   /** Cicatrice : ce que cette sorte de Sourds inflige et encaisse, en multiplicateurs. Absente en arène. */ scar?: { readonly kind: FoeKind; readonly hurts: number; readonly deals: number };
   /** Tour de main composé par le joueur. Absent en arène. */ tour?: Tour;
+  /** Compétence apprise d'un autre héros, à la place de la sienne. Absente en arène. */ skill?: HeroId;
   /** Trempe choisie à l'enclume, avec le geste qu'elle donne à l'arme cette nuit. Absente en arène. */ trempe?: TrempeId;
   /** Pièce d'équipement portée aux mains : elle se voit sur les bras. Absente en arène. */ hands?: string;
 }
@@ -393,6 +394,7 @@ export interface Progress {
   /** Se défait du pli de ce héros ; faux s'il n'en a pas, ou pendant une nuit. */ unfold(h: HeroId): boolean;
   /** Accepte l'épreuve d'une voie, la porte ou la quitte ; jamais pendant une nuit. */ setVoie(h: HeroId, id: VoieId): boolean;
   /** Porte un trait, ou le retire ; jamais pendant une nuit. */ setTrait(h: HeroId, id: TraitId): boolean;
+  /** Apprend du héros croisé sur le chemin sa compétence ; faux s'il ne peut pas la montrer. */ takePass(): boolean; /** S'en sert, ou reprend la sienne. */ flipPass(h: HeroId): boolean;
   /** Apprend du héros croisé sur le chemin le geste qu'il porte ; faux s'il n'a rien à enseigner. */ learn(id: ArtId): boolean;
   /** Une braise noire qui ne s'éteint plus, pour le héros mené. */ readonly ember: NoireId | null; /** La garder pour toujours, ou la rendre au feu. */ settleEmber(keep: boolean): boolean;
   /** La rebouteuse ferme la blessure du héros mené, pour toujours ; faux s'il n'en a pas, ou pendant une nuit. */ mend(way: 0 | 1): boolean;
@@ -420,6 +422,7 @@ export interface Profile { version: 1; gold: number; hero: HeroId; nightsWon: nu
   /** Braises noires prises, et la dernière. `kept` : gardée pour toujours, ou rendue au feu. À lire par `game/noires.ts`. */ noires: Partial<Record<HeroId, { n: number; last: NoireId; kept?: boolean }>>;
   /** Blessure laissée par une chute, puis la façon dont elle s'est fermée. À lire par `woundOf` et `scarOf`. */ scars: Partial<Record<HeroId, { kind: FoeKind; way?: 0 | 1 }>>;
   /** Palier dont on porte les deux gestes, contre le dernier. À lire par `twinOf`. */ twin: Partial<Record<HeroId, 0 | 1>>;
+  /** Compétence apprise d'un autre héros ; `on` : il s'en sert. À lire par `passOf` et `learntPass`. */ passes: Partial<Record<HeroId, { by: HeroId; on: boolean }>>;
   /** Geste appris d'un autre héros, pour toujours, à la place du premier palier. À lire par `lessonOf`. */ learned: Partial<Record<HeroId, ArtId>>;
   /** Voies ouvertes, celle que l'on porte, et l'épreuve acceptée. À lire par `wornVoie`. */ voies: Partial<Record<HeroId, { open: VoieId[]; worn?: VoieId; trial?: VoieId }>>;
   /** Traits reçus en route, et celui de chaque héros. À lire par `wornTrait`. */ traits: TraitId[]; bent: Partial<Record<HeroId, TraitId>>;

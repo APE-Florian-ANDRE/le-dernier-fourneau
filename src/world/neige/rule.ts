@@ -66,7 +66,7 @@ export const snowRule = (walls: readonly Spot[]): ArenaPlan['rule'] => (ctx, h) 
       ctx.bus.on('projectile', (e) => { const s = shots[nextShot]!; nextShot = (nextShot + 1) % shots.length; s.e = e; s.x = e.object.position.x - zero.x; s.z = e.object.position.z - zero.z; }),
       ctx.bus.on('telegraph', (e) => { if (e.shape !== 'circle') return; const r = rings[nextRing]!; nextRing = (nextRing + 1) % rings.length; r.owner = e.ownerId; r.x = e.at.x - zero.x; r.z = e.at.z - zero.z; r.due = clock + e.time; }),
       ctx.bus.on('telegraph:cancel', (e) => { for (const r of rings) if (r.owner === e.ownerId) r.due = -1; }),
-      ctx.bus.on('player:skill', () => { if (ctx.stats().hero === 'oric') anvil = clock; }),
+      ctx.bus.on('player:skill', () => { const s = ctx.stats(); if ((s.skill ?? s.hero) === 'oric') anvil = clock; }),
       ctx.bus.on('world:clang', clang),
     );
   };

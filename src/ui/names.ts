@@ -67,7 +67,7 @@ export const UNIQUES: Record<UniqueId, string> = {
   cor_des_profondeurs: 'Cor des profondeurs', ronde_de_fer: 'Ronde de fer', tir_de_barrage: 'Tir de barrage',
 };
 export const GATES: Record<GateId, string> = { col: 'Le col', galerie: 'La galerie', corniche: 'La corniche' };
-export const skillName = (s: HeroStats): string => heroOf(s.hero).skill;
+export const skillName = (s: HeroStats): string => heroOf(s.skill ?? s.hero).skill;
 
 export interface Command { keys: string[]; what: string }
 /** Commandes de l'appareil en main. */

@@ -25,7 +25,7 @@ export function worldCues(k: Kit): { update(dt: number): void; dispose(): void }
   off.push(bus.on('player:skill', () => { anvil = clock + 0.9; }));
   off.push(bus.on('world:clang', ({ point, surface }) => {
     const i = slams.findIndex((s) => s.t >= clock && Math.hypot(s.x - point.x, s.z - point.z) < 0.8);
-    let hero = false; try { hero = anvil >= clock && ctx.stats().hero === 'oric'; } catch { /* aucun héros */ }
+    let hero = false; try { const s = ctx.stats(); hero = anvil >= clock && (s.skill ?? s.hero) === 'oric'; } catch { /* aucun héros */ }
     if (i >= 0 || hero) {
       if (i >= 0) slams.splice(i, 1); else anvil = -1;
       voices.play('masse', { at: point, prio: 4, gain: hero ? 1.25 : 1.1, reach: 4.5, send: 0.7 });

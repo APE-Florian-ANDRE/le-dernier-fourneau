@@ -134,7 +134,7 @@ export class Impacts {
   /** La chaîne se tend : la prise décolle du sol. */
   chain(e: GameEvents['player:chain']): void { this.puff(e.at, this.kit.surface(e.at.x, e.at.z), 9, 1.3); }
   skill(e: GameEvents['player:skill']): void {
-    const k = this.kit, q = k.ctx.player().position, hero = k.ctx.stats().hero;
+    const k = this.kit, q = k.ctx.player().position, st = k.ctx.stats(), hero = st.skill ?? st.hero;
     if (hero === 'oric') { this.anvilIn = 0.42; return; }
     if (hero === 'brenna') {
       k.matter.emit(M.shockFire, q.x, q.y + 0.1, q.z, 0, 0, 0, 7);

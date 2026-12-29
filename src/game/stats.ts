@@ -13,12 +13,12 @@ import { voieOf } from './voies';
 /** Ce que les ensembles complets réveillent en plein combat : coups embrasés, vivacité, palier d'élan. */
 export interface Surge { flame: boolean; swift: boolean; tier: number; /** Feu d'expédition : -1 mort, 1 tout près d'un feu vif. */ fire?: -1 | 0 | 1 }
 export interface StatsInput { hero: HeroId; run: RunState; upgrades: Record<string, number>; equipped: Profile['equipped']; gearLevels: Profile['gearLevels']; blessed: boolean; boons?: readonly BoonId[];
-  /** Règles de la nuit. */ mods?: Readonly<NightMods>; surge?: Readonly<Surge>; /** Gestes de maîtrise portés. */ arts?: readonly ArtId[]; /** Voie et trait portés. */ voie?: VoieId | null; trait?: TraitId | null; /** Trait gardé pour toujours. */ kept?: TraitId | null; /** Pli du corps. */ pli?: PliId | null; /** Cicatrice fermée. */ scar?: HeroStats['scar']; /** Tour de main. */ tour?: HeroStats['tour'] | null; /** Braise noire, de la nuit ou gardée. */ noire?: NoireId | null }
+  /** Règles de la nuit. */ mods?: Readonly<NightMods>; surge?: Readonly<Surge>; /** Gestes de maîtrise portés. */ arts?: readonly ArtId[]; /** Voie et trait portés. */ voie?: VoieId | null; trait?: TraitId | null; /** Trait gardé pour toujours. */ kept?: TraitId | null; /** Pli du corps. */ pli?: PliId | null; /** Cicatrice fermée. */ scar?: HeroStats['scar']; /** Tour de main. */ tour?: HeroStats['tour'] | null; /** Braise noire, de la nuit ou gardée. */ noire?: NoireId | null; /** Compétence d'un autre. */ skill?: HeroId | null }
 
 /** Recalcule tout dans `out`, objet stable que le joueur peut garder en référence. */
 export function computeStats(out: HeroStats, i: StatsInput): HeroStats {
   Object.assign(out, HERO_BASE[i.hero]);
-  if (i.arts?.length) out.arts = i.arts; else delete out.arts; if (i.voie) out.voie = i.voie; else delete out.voie; if (i.pli) out.pli = i.pli; else delete out.pli; if (i.scar) out.scar = i.scar; else delete out.scar; if (i.tour) out.tour = i.tour; else delete out.tour; delete out.arm; delete out.trempe;
+  if (i.arts?.length) out.arts = i.arts; else delete out.arts; if (i.voie) out.voie = i.voie; else delete out.voie; if (i.pli) out.pli = i.pli; else delete out.pli; if (i.scar) out.scar = i.scar; else delete out.scar; if (i.tour) out.tour = i.tour; else delete out.tour; if (i.skill) { out.skill = i.skill; out.skillCooldown = HERO_BASE[i.skill].skillCooldown; } else delete out.skill; delete out.arm; delete out.trempe;
   if (i.equipped.mains) out.hands = i.equipped.mains; else delete out.hands;
   const b = sumBonus(i.upgrades, i.equipped, i.gearLevels);
   const g = (id: Parameters<typeof giftLevel>[1]) => giftLevel(i.run, id);

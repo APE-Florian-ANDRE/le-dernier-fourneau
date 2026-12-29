@@ -15,7 +15,7 @@ import { BOW } from './tuning';
 import type { SwingMachine } from './swing';
 import {
   BOW_AIM, BOW_AWAY, BOW_ELBOW, BOW_IDLE, CUTS, FIST, FIST_ELBOW, GUARDS, HAFT_GRIP, IDLE, RAISED, SHIELD_AWAY, SHIELD_FOREARM, SHIELD_GUARDS, SHIELD_IDLE, SHIELD_UPPER, SHIELD_VIA,
-  SLAMMED, STRING_ELBOW, THRUST, copyPose, mixPose, newPose, type Pose,
+  HURL, SLAMMED, STRING_ELBOW, THRUST, copyPose, mixPose, newPose, type Pose,
 } from './poses';
 
 export interface ViewState {
@@ -69,7 +69,7 @@ export class ViewModel {
   private run = 0;
   private breath = 0;
   private skill = 0;
-  private skillFor = 0;
+  private skillFor = 0; /** De qui vient la compétence en cours. */ private cast: HeroId = 'brenna';
   private hold = 0;
   private armL: ArmHold | null = null;
   private armR: ArmHold | null = null;
@@ -220,12 +220,15 @@ export class ViewModel {
     this.shift.kick(0, 0.4, 1.7 * power); this.turn.kick(2.2 * power, 0, 1.2);
     this.hold = 0.26; this.twang = this.ring = 0;
   }
-  castSkill(time: number): void {
-    this.hush();
+  /** `as` : le héros dont c'est la compétence. */
+  castSkill(time: number, as: HeroId = this.hero): void {
+    this.hush(); this.cast = as;
     this.skill = 0; this.skillFor = time;
-    this.arms?.play('Skill', { loop: false, duration: time, restart: true, fade: 0.08 }); this.hold = time;
+    // La chaîne d'Ilse ne s'abat pas : Oric pousse la hampe devant lui, Brenna garde l'épée basse et ouvre le bouclier.
+    const clip = as !== 'ilse' ? 'Skill' : this.hero === 'oric' ? 'Thrust' : this.hero === 'brenna' ? 'Idle' : 'Skill';
+    this.arms?.play(clip, { loop: clip === 'Idle', duration: clip === 'Idle' ? undefined : time, restart: clip !== 'Idle', fade: 0.08 }); this.hold = time;
     // La Volée part sans corde bandée au préalable : la main se pose sur la corde tirée, pas à l'origine de l'arc.
-    if (this.hero === 'sifa') this.nock.position.set(0, NOCK.y, NOCK.rest + NOCK.draw * BOW.volleyDraw);
+    if (this.hero === 'sifa' && as === 'sifa') this.nock.position.set(0, NOCK.y, NOCK.rest + NOCK.draw * BOW.volleyDraw);
   }
   act(what: HeroGesture): void {
     this.hush();
@@ -278,9 +281,9 @@ export class ViewModel {
     return leaving;
   }
   /** Halage : la main gauche a quitté la hampe. */
-  private get throwing(): boolean { return this.hero === 'ilse' && this.skillFor > 0 && this.skill < THROW_BACK; }
+  private get throwing(): boolean { return this.hero === 'ilse' && this.cast === 'ilse' && this.skillFor > 0 && this.skill < THROW_BACK; }
   /** Poing d'où part la chaîne, repère du monde. */
-  fist(out: THREE.Vector3): boolean { if (this.hero !== 'ilse' || !this.held.visible) return false; this.palm.getWorldPosition(out); return true; }
+  fist(out: THREE.Vector3): boolean { if (!this.held.visible) return false; const from = this.hero === 'ilse' ? this.palm : this.hero === 'sifa' ? this.boneR : this.boneL; if (!from) return false; from.getWorldPosition(out); return true; }
   /** Amène la main droite où le geste la veut. */
   private guide(dt: number, cam: THREE.Camera): void {
     const e = this.emotes, track = e.now?.r;
@@ -420,8 +423,10 @@ export class ViewModel {
   private targetRight(s: ViewState): number {
     const w = s.swing;
     if (this.hero === 'ilse') return this.targetSpear(s);
-    if (this.skillFor > 0 && this.hero !== 'sifa') {
-      const low = this.hero === 'oric' && this.skill > 0.36;
+    if (this.skillFor > 0 && (this.hero !== 'sifa' || this.cast !== 'sifa')) {
+      // Onde : l'arme monte, puis s'abat. Chaîne : la main qui tient l'arme s'efface. Cri : elle reste levée.
+      if (this.cast === 'ilse') { copyPose(goalR, this.hero === 'sifa' ? HURL : IDLE[this.hero]); return 20; }
+      const low = this.cast === 'oric' && this.skill > 0.36;
       copyPose(goalR, low ? SLAMMED : RAISED);
       return low ? 34 : 12;
     }
@@ -443,6 +448,7 @@ export class ViewModel {
   }
   private targetSpear(s: ViewState): number {
     const w = s.swing, e = this.emotes;
+    if (this.skillFor > 0 && this.cast === 'oric') { const low = this.skill > 0.36; copyPose(goalR, low ? SPEAR_CUTS.down.end : SPEAR_CUTS.down.windup); return low ? 34 : 12; }
     if (this.skillFor > 0) { copyPose(goalR, this.skill < THROW_BACK ? SPEAR_PLANTED : IDLE.ilse); return 13; }
     if (e.now?.r) { sampleTrack(e.now.r, e.age, goalR); return 18; }
     if (w.busy) {
@@ -462,6 +468,8 @@ export class ViewModel {
       this.frontHand(goalL.p); goalL.q.copy(this.right.q); return this.freed > 0.02 ? 12 : Infinity;
     }
     if (e.now?.l) { sampleTrack(e.now.l, e.age, goalL); return 16; }
+    // Une compétence apprise : l'arc s'écarte, le bouclier aussi.
+    if (this.skillFor > 0 && this.cast !== this.hero) { copyPose(goalL, this.hero === 'sifa' ? BOW_AWAY : SHIELD_AWAY); return 16; }
     if (this.hero === 'sifa') {
       // Entre deux tirs rapprochés, l'arc reste en visée au lieu de balayer le centre.
       copyPose(goalL, s.drawing ? BOW_AIM : s.swing.busy || s.guardUp ? BOW_AWAY : this.twang < 0.6 ? BOW_AIM : BOW_IDLE);

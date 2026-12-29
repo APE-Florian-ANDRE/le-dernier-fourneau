@@ -79,8 +79,8 @@ export class Bot {
       if ((t.left -= dt) < -0.1 || !t.foe.alive) this.threats.splice(i, 1);
     }
     const escape = this.clearStones(dt), foe = this.wounded(dt) ?? this.nearest();
-    const hero = this.game.ctx.stats().hero, lance = hero === 'ilse';
-    this.tap('KeyE', !!foe && (lance ? this.dist(foe) > 2.6 && this.dist(foe) < 8 : this.dist(foe) < 3.5) && p.skill.cooldown <= 0);
+    const st = this.game.ctx.stats(), hero = st.hero, lance = hero === 'ilse', haul = (st.skill ?? hero) === 'ilse';
+    this.tap('KeyE', !!foe && (haul ? this.dist(foe) > 2.6 && this.dist(foe) < 8 : this.dist(foe) < 3.5) && p.skill.cooldown <= 0);
     if (!foe && this.off()) { this.button(0, false); this.button(2, false); this.follow(this.post!, dt, true); return; }
     if (!foe) { this.walk(0, 0); this.button(0, false); this.button(2, false); return; }
     const d = this.dist(foe); const sifa = hero === 'sifa';

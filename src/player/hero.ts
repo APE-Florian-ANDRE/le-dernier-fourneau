@@ -144,7 +144,7 @@ export class Hero implements PlayerSystem {
     });
     this.haul = new Haul(ctx, {
       thrown: () => this.shake(0.2), hand: (out) => this.view.fist(out),
-      caught: (first, count) => { this.shake(0.35); ctx.bus.emit('hitstop', { ms: 55 }); this.combo.gain(COMBO.hit * Math.min(3, count)); if (this.walks('haleuse')) { this.riposte = Math.max(this.riposte, VOIE.haleuse); this.art('haleuse', 0.5, first.position); } ctx.bus.emit('player:chain', { what: 'prise', at: first.position.clone() }); },
+      caught: (first, count) => { this.shake(0.35); ctx.bus.emit('hitstop', { ms: 55 }); this.combo.gain(COMBO.hit * Math.min(3, count)); if (this.walks('haleuse') || (this.id ?? ctx.stats().hero) !== 'ilse') { this.riposte = Math.max(this.riposte, VOIE.haleuse); this.art('haleuse', 0.5, first.position); } ctx.bus.emit('player:chain', { what: 'prise', at: first.position.clone() }); },
       touched: (foe, finished, at) => { if (finished) this.execute(foe, at); },
     });
     this.crash = new AnvilStrike(ctx, () => this.shake(0.3), (_first, foe, finished, at) => { if (finished) this.execute(foe, at); });
@@ -541,7 +541,8 @@ export class Hero implements PlayerSystem {
     }
     if (this.skillPress <= 0 || this.skill.cooldown > 0 || this.skill.active > 0 || this.swing.phase === 'active' || this.casting) return;
     this.skillPress = 0;
-    const id = this.id ?? st.hero;
+    // Une compétence apprise d'un autre garde ses règles à lui ; le corps, lui, reste celui du héros.
+    const own = this.id ?? st.hero, id = st.skill ?? own; if (own === 'sifa') this.bow.cancel();
     this.skill.cooldown = st.skillCooldown;
     this.swing.cancel(); this.shove.cancel(); this.lower(); this.queued = null; this.holding = false; this.shovePress = 0;
     let duration: number = SKILL.anvilWindup;
@@ -550,10 +551,10 @@ export class Hero implements PlayerSystem {
       duration = this.skill.active = defi ? ART.defi.time : this.has('serment') ? ART.serment.time : SKILL.rallyTime;
       if (defi) this.jolt('defi', this.position, ART.defi);
       this.breath.free = true; this.breath.exhausted = false;
-      this.view.castSkill(0.55); this.brieve('skill', 0.55); this.shake(0.3);
-    } else if (id === 'oric') { this.anvil.begin(this.has('faille') ? FAILLE : this.has('appel') ? APPEL : SLAM); this.view.castSkill(0.75); }
-    else if (id === 'ilse') { duration = HAUL.windup; this.haul.begin(this.has('rafle') ? 'rafle' : this.has('treuil') ? 'treuil' : 'droit'); this.view.castSkill(THROW_TIME); this.brieve('skill', THROW_TIME); }
-    else { duration = 0.4; this.bow.cancel(); this.view.castSkill(0.4); this.volley(st); this.brieve('skill', 0.4); }
+      this.view.castSkill(0.55, id); this.brieve('skill', 0.55); this.shake(0.3);
+    } else if (id === 'oric') { this.anvil.begin(this.has('faille') ? FAILLE : this.has('appel') ? APPEL : SLAM); this.view.castSkill(0.75, id); }
+    else if (id === 'ilse') { duration = HAUL.windup; this.haul.begin(this.has('rafle') ? 'rafle' : this.has('treuil') ? 'treuil' : 'droit', HAUL.windup, HAUL.near * WEAPONS[own].reach / WEAPONS.ilse.reach, own === 'ilse' ? HAUL : HAUL.lent); this.view.castSkill(THROW_TIME, id); this.brieve('skill', THROW_TIME); }
+    else { duration = 0.4; this.view.castSkill(0.4, id); this.volley(st); this.brieve('skill', 0.4); }
     this.ctx.bus.emit('player:skill', { name: SKILL.names[id], duration });
   }
   private volley(st: HeroStats): void {

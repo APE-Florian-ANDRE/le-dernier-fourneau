@@ -108,6 +108,7 @@ export const HAUL = {
   /** Durée de la traction, distance où ils finissent, écart entre deux prises côte à côte. */
   pull: 0.34, near: 2.3, apart: 0.85,
   damage: 0.5, stagger: 1.5,
+  /** Apprise d'Ilse, sans sa lance : la prise est plus rude, et reste plus longtemps à portée d'une arme courte. */ lent: { damage: 0.9, stagger: 2.4 },
   /** Rafle : demi-angle, portée, temps du passage, prises. Treuil : allure du héros, sous celle de l'esquive, et où il s'arrête. */
   sweep: { half: 0.8, range: 5.2, time: 0.24, most: 6 }, winch: { speed: 8.2, near: 2.1 },
   /** En duel : élan donné à celui qui est pris, et temps d'armement en plus d'un champion, pour qu'on ait celui de s'écarter. */ duel: 15, warn: 0.28,

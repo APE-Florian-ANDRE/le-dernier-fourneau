@@ -53,7 +53,7 @@ export class Kit {
       this.weapons[i]!.set(w ? (w.unique ?? w.id) : '', w ? w.level : 0, w && w.id !== 'arme_heros' ? w.cooldown01 : 0);
       this.gifts[i]!.set(g ? g.id : '', g ? g.level : 0, 0);
     }
-    if (st.hero !== this.hero) { this.hero = st.hero; this.skillArt.replaceChildren(icon(`skill_${st.hero}`)); this.name.set(skillName(st)); }
+    const who = st.skill ?? st.hero; if (who !== this.hero) { this.hero = who; this.skillArt.replaceChildren(icon(`skill_${who}`)); this.name.set(skillName(st)); }
     const ready = sk.cooldown <= 0 && sk.active <= 0;
     this.skillVeil.set(st.skillCooldown > 0 ? sk.cooldown / st.skillCooldown : 0);
     this.skillTime.set(sk.active > 0 || sk.cooldown <= 0 ? '' : Math.ceil(sk.cooldown));

@@ -55,6 +55,8 @@ export const THRUST: SwingPoses = {
 };
 /** Arme levée au-dessus du front : cri, coup d'enclume. */
 export const RAISED = blade([0.17, 0.08, -0.62], [-0.12, 0.97, -0.12], [0, -0.1, -1]);
+/** Main droite de Sifa, qui lance la chaîne d'Ilse. */
+export const HURL = blade([0.16, -0.18, -0.74], [0.1, 0.5, -0.86], [0, -0.86, -0.5]);
 export const SLAMMED = blade([0.04, -0.4, -0.66], [0, -0.32, -0.95], [0, -0.95, 0.3]);
 export const IDLE: Record<HeroId, Pose> = {
   brenna: blade([0.31, -0.3, -0.6], [-0.26, 0.7, -0.66], [-0.4, -0.5, -0.7]),

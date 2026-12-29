@@ -1,6 +1,7 @@
 /** Un autre héros sur le chemin : ce qu'il propose, et la place qu'il prend si on la lui laisse. */
 import type { ArtId, HeroId, RoadSpot } from '../../core/types';
 import { left, offered, PASSED, taught } from '../lecons';
+import { PASS, PASSES, passFrom } from '../passes';
 import { PLIS, wornPli } from '../pli';
 import { lesson, RELAY_NAMES, SHOWN, VOICES } from '../releve';
 import type { RoadHost } from '.';
@@ -26,8 +27,16 @@ export class Releve {
       acts.push({ say: LEARN, go: () => { if (this.who !== who || !progress.borrow(pli)) return; around.say(name, SHOWN[pli]); host.ctx.bus.emit('village:note', { title: d.name, line: 'Jusqu’à votre retour au village.', time: 6 }); } });
     }
     const art = offered(profile, who, hero); if (art) acts.push({ say: TEACH, go: () => this.teach(who, art) });
+    if (passFrom(profile, who, hero)) acts.push({ say: PASS.ask, go: () => this.pass(who) });
     acts.push({ say: SWAP, go: () => { if (this.who === who && !around.awake()) host.swap?.(who, this.at, (left) => { this.stand(left); host.ctx.bus.emit('village:note', { title: RELAY_NAMES[hero], line: VOICES[hero].stay, time: 6 }); }); } });
     host.open({ speaker: name, text: lines.join('\n'), choices: [...acts.map((a) => a.say), LATER], onChoice: (i) => acts[i]?.go() });
+  }
+  /** Sa compétence à la place de la vôtre : le prix d'abord. */
+  private pass(who: HeroId): void {
+    const { host, around } = this, { progress } = host, by = passFrom(progress.profile, who, progress.profile.hero); if (!by) return; const d = PASSES[by], name = RELAY_NAMES[who];
+    host.open({ speaker: name, text: [`Compétence : ${d.name}`, d.text, ...(d.more ? [d.more] : []), ...PASS.rule].join('\n'), choices: [PASS.take, PASS.think], onChoice: (i) => {
+      if (i !== 0 || this.who !== who || !progress.takePass()) return; around.say(name, d.done); host.ctx.bus.emit('village:note', { title: d.name, line: PASS.news, time: 6 });
+    } });
   }
   /** On lit ce que l'on gagne et ce que l'on ferme avant de dire oui : cela ne se refait pas. */
   private teach(who: HeroId, art: ArtId): void {
