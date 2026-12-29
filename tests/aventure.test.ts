@@ -11,7 +11,11 @@ import type { Band } from '../src/game/band';
 import { cleanSave, loadSave, type VillageMemory } from '../src/game/profile';
 import { createGameProgress } from '../src/game/progress';
 import { createRoadLife, SPOTS } from '../src/game/road';
+import { letterOf, LETTERS, POSTAGE, UNDER, type Mail } from '../src/game/lettres';
+import { OWN } from '../src/game/propre';
 import { TALES } from '../src/game/road/recits';
+import { GLIMPSE, letterAt, SIGNS } from '../src/game/road/signes';
+import { curioOf } from '../src/game/curios';
 import { SURPRISE, surpriseOf, SURPRISES } from '../src/game/surprises';
 import { AUBIN_PACK, cleanTale, LEFT, ROUNDS, roundsOf, taleLines, type RoundId, type Tale } from '../src/game/tale';
 import { pickTrait, TRAIT_IDS, TRAITS, wornTrait } from '../src/game/traits';
@@ -108,7 +112,7 @@ describe('le masque', () => {
 describe('les lieux', () => {
   const s = road.solids(); s.seal();
   it('chacun à sa place : au sol, hors des murs, loin des dormeurs', () => {
-    for (const at of [TALES.hurt, TALES.guard, TALES.pack, TALES.mask, ...TALES.cairns]) {
+    for (const at of [...Object.values(SIGNS), TALES.hurt, TALES.guard, TALES.pack, TALES.mask, ...TALES.cairns]) {
       const p = new THREE.Vector3(at[0], 0, at[1]); s.push(p, 0.4); expect(Math.hypot(p.x - at[0], p.z - at[1]), at.join()).toBeLessThan(0.02); for (const [x, z] of SPOTS.foes) expect(Math.hypot(at[0] - x, at[1] - z), at.join()).toBeGreaterThan(9);
     }
   });
@@ -125,7 +129,7 @@ const diff = (h: HeroId, f: (s: HeroStats) => void): { up: number; down: number;
 describe('traits et voies', () => {
   it('chacun donne et prend, et rien ne pèse plus d’un cinquième', () => {
     for (const h of HERO_IDS) { for (const t of TRAIT_IDS) { const d = diff(h, TRAITS[t].apply); expect(d.up, t).toBeGreaterThan(0); expect(d.down, t).toBeGreaterThan(0); expect(d.top, `${h} ${t}`).toBeLessThanOrEqual(0.15); } for (const v of VOIES[h]) { const d = diff(h, v.apply); expect(d.up, v.id).toBeGreaterThan(0); expect(d.down, v.id).toBeGreaterThan(0); expect(d.top, v.id).toBeLessThanOrEqual(0.181); } }
-    expect(new Set(Object.values(LEFT).flat()).size).toBe(TRAIT_IDS.length);
+    expect(new Set([...Object.values(LEFT).flat(), ...HERO_IDS.flatMap((h) => OWN[h].answers.map((a) => a.trait))]).size).toBe(TRAIT_IDS.length); for (const h of HERO_IDS) for (const a of OWN[h].answers) expect(TRAITS[a.trait].hero).toBe(h);
   });
   it('l’armure reste sous son plafond', () => { const { ctx } = fakeWorld(), p = createGameProgress(ctx, new MemoryStore()); p.profile.traits.push('masque_garde'); for (const h of HERO_IDS) { p.setHero(h); p.setTrait(h, 'masque_garde'); expect(p.stats().armor).toBeLessThanOrEqual(ARMOR_CAP); } });
   it('un trait se porte, se retire, et ne s’invente pas ; rien ne bouge pendant une nuit', () => {
@@ -172,9 +176,61 @@ describe('la mémoire', () => {
     expect(cleanTale({ aubin: { did: 1, turn: -4, thanked: 1 }, masque: 2, round: { id: 'cairns', turn: 3, lit: [2, 2, 9, 0], over: 'x' } })).toEqual({ aubin: { did: 1, turn: 0 }, masque: 2, round: { id: 'cairns', turn: 3, lit: [0, 2] } });
   });
   it('le journal ne dit que ce que l’on a vécu', () => {
-    expect(taleLines({}, 3)).toEqual([]); const t: Tale = { aubin: { did: 0, turn: 1 }, round: { id: 'cairns', turn: 3, lit: [1] } }; expect(taleLines(t, 3).map((l) => l.state)).toEqual(['encours', 'unique']); expect(taleLines(t, 4)).toHaveLength(1);
+    expect(taleLines({}, 3, 'brenna')).toEqual([]); const t: Tale = { aubin: { did: 0, turn: 1 }, round: { id: 'cairns', turn: 3, lit: [1] } }; expect(taleLines(t, 3, 'brenna').map((l) => l.state)).toEqual(['encours', 'unique']); expect(taleLines(t, 4, 'brenna')).toHaveLength(1);
   });
   it('un premier trait se porte d’office, le suivant se choisit', () => {
     const { ctx } = fakeWorld(), p = createGameProgress(ctx, new MemoryStore()), h = p.profile.hero, give = (t: TraitId): void => p.retell(() => undefined, t); give('fer_brise'); give('dos_tourne'); give('dos_tourne'); expect(p.profile.traits).toEqual(['fer_brise', 'dos_tourne']); expect(wornTrait(p.profile, h)).toBe('fer_brise'); expect(pickTrait(p.profile, h, 'sang_froid')).toBe(false);
   });
+});
+
+describe('la quête propre à chaque héros', () => {
+  const as = (h: HeroId, won = 2) => { const j = trip(won, 4); j.progress.setHero(h); j.enter(); return j; }, id = (h: HeroId): RoadSpot => `butin:signe:${h}`;
+  /** Une nuit où l'on fait ce que le signe demandait. */
+  const night = (j: ReturnType<typeof as>, h: HeroId, times: number): void => {
+    j.progress.startRun(h); const { n, on } = OWN[h].goal; expect(n).toBeGreaterThan(times < 1 ? 0 : 1);
+    const { bus } = j.ctx, f = new FakeFoe(bus, 0, 1, 10, on === 'kill' ? 'piocheur' : 'rodeur'), at = f.position.clone().setY(f.height * 0.95);
+    for (let i = 0; i < times; i++) {
+      if (on === 'parry') bus.emit('player:hurt', { amount: 0, hp: 100, maxHp: 100, result: 'parried', dir: 'left' } as never); else if (on === 'execute') bus.emit('player:execute', { foe: f, at } as never);
+      if (on === 'head') bus.emit('foe:hit', { foe: f, amount: 10, point: at, push: new THREE.Vector3(), dir: 'left', kind: 'arrow', crit: false, killed: true, source: 'hero' });
+      if (on !== 'parry') bus.emit('foe:death', { foe: f, point: at });
+    }
+    j.progress.endRun(true, 1);
+  };
+  it('chacun ne voit que le sien, dès la première nuit tenue', () => {
+    for (const h of HERO_IDS) { const j = as(h); for (const o of HERO_IDS) expect(j.shown.get(id(o)), `${h} ${o}`).toEqual(o === h ? SIGNS[h] : null); }
+    const j = as('oric', 0); expect(j.shown.get(id('oric'))).toBeNull();
+  });
+  it('le signe se laisse deviner, une fois par trajet', () => { const j = as('brenna'), [x, z] = SIGNS.brenna, n = (): number => j.notes.filter((t) => t === '').length; j.stand(x - GLIMPSE - 2, z); j.run(0.1); const far = n(); j.stand(x - 4, z); j.run(0.2); expect(n()).toBe(far + 1); j.run(1); expect(n()).toBe(far + 1); });
+  it('refusée, elle attend ; acceptée, elle se tient en une nuit, et se tranche une seule fois', () => {
+    for (const h of HERO_IDS) for (const did of [0, 1] as const) {
+      const j = as(h), d = OWN[h], own = () => j.v.tale.propre?.[h]; j.life.use(id(h)); j.said.at(-1)!.onChoice!(1); expect(own()).toBeUndefined(); j.said.at(-1)!.onChoice!(0); expect(own()).toEqual({ step: 'promis' }); expect(j.progress.tale()[0]!.text).toBe(d.goalText);
+      j.life.use(id(h)); expect(j.said.at(-1)!.choices).toBeUndefined();
+      night(j, h, d.goal.n - 1); expect(own()!.step, h).toBe('promis'); night(j, h, d.goal.n); expect(own()!.step, h).toBe('tenu');
+      j.next(); j.life.use(id(h)); const ask = j.said.at(-1)!; expect(ask.choices).toHaveLength(3); ask.onChoice!(2); expect(own()!.step).toBe('tenu'); ask.onChoice!(did); ask.onChoice!(1 - did); expect(own()).toEqual({ step: 'dit', did });
+      expect(j.progress.profile.traits).toEqual([d.answers[did].trait]); expect(wornTrait(j.progress.profile, h)).toBe(d.answers[did].trait);
+      j.next(); expect(j.shown.get(id(h))).toEqual(d.answers[did].gone ? null : SIGNS[h]); expect(j.progress.tale().at(-1)!.text).toBe(d.answers[did].told);
+      expect(j.progress.word(d.who === 'tobin' ? 'maud' : 'tobin')).toBeNull(); expect(j.progress.word(d.who)).toBe(d.answers[did].word); expect(j.progress.word(d.who)).toBeNull(); expect(loadSave(j.store).village.tale.propre).toEqual({ [h]: { step: 'dit', did, said: true } });
+    }
+  });
+  it('un trait de héros ne se prête pas', () => { const { profile: p } = loadSave(null); p.traits.push('marque_tenue'); expect(pickTrait(p, 'sifa', 'marque_tenue')).toBe(false); p.bent.sifa = 'marque_tenue'; expect(wornTrait(p, 'sifa')).toBeNull(); expect(pickTrait(p, 'oric', 'marque_tenue')).toBe(true); });
+  it('la nuit d’un autre héros ne compte pas', () => { const j = as('brenna'); j.life.use(id('brenna')); j.said.at(-1)!.onChoice!(0); j.progress.setHero('oric'); j.progress.startRun('oric'); for (let i = 0; i < 12; i++) j.ctx.bus.emit('player:hurt', { amount: 0, hp: 100, maxHp: 100, result: 'parried', dir: 'left' } as never); j.progress.endRun(true, 1); expect(j.v.tale.propre!.brenna!.step).toBe('promis'); });
+});
+
+describe('les lettres cachetées', () => {
+  it('un tour sur deux, l’une après l’autre, jamais pour un absent, jamais là où dort la trouvaille', () => {
+    expect(letterOf({}, 4, 5)).toBeNull(); expect(letterOf({}, 5, 0)).toBeNull(); expect(letterOf({ lise: 'fermee' }, 5, 5)).toBeNull(); expect(letterOf({ lise: 'ouverte' }, 5, 5)!.who).toBe('maud');
+    const m: Mail = {}, met: string[] = []; for (let t = 1; t < 30; t += 2) { const l = letterOf(m, t, 1); if (l) { met.push(l.who); m[l.who] = 'remise'; } } expect(met).not.toContain('odile'); expect(met).toHaveLength(5); expect(letterOf(m, 31, 3)!.who).toBe('odile'); m.odile = 'lue'; expect(letterOf(m, 33, 5)).toBeNull();
+    for (let t = 0; t < 12; t++) expect(letterAt(t)).not.toEqual(curioOf(t).at); expect(new Set(LETTERS.map((l) => l.who)).size).toBe(6);
+  });
+  it('portée fermée, elle vaut de l’or ; ouverte, ce qu’elle cachait, et un mot plus froid', () => {
+    for (const open of [false, true]) {
+      const j = trip(1, 5); j.enter(); expect(j.shown.get('butin:lettre')).toEqual(letterAt(5)); const had = { ...j.progress.profile.matter }, gold = j.progress.profile.gold; j.life.use('butin:lettre'); const ask = j.said.at(-1)!; ask.onChoice!(2); expect(j.v.tale.lettres).toBeUndefined();
+      ask.onChoice!(open ? 1 : 0); ask.onChoice!(open ? 0 : 1); expect(j.v.tale.lettres).toEqual({ lise: open ? 'ouverte' : 'fermee' }); expect(j.progress.profile.matter.fer - had.fer).toBe(open ? UNDER.fer : 0); if (open) expect(j.said.at(-1)!.text).toBe(LETTERS[0]!.text);
+      expect(j.progress.tale().map((l) => l.text)).toEqual([LETTERS[0]!.to]); j.enter(); expect(j.shown.get('butin:lettre')).toBeNull();
+      expect(j.progress.post('maud')).toBeNull(); expect(j.progress.post('lise')).toEqual({ text: open ? LETTERS[0]!.broken : LETTERS[0]!.sealed, gold: open ? 0 : POSTAGE }); expect(j.progress.post('lise')).toBeNull(); expect(j.progress.profile.gold).toBe(gold + (open ? 0 : POSTAGE)); expect(j.progress.tale()).toEqual([]);
+      // Remise, elle ne laisse pas la suivante paraître au même tour.
+      j.enter(); expect(j.shown.get('butin:lettre')).toBeNull(); j.v.road.taken.length = 0; j.next(); j.next(); expect(j.shown.get('butin:lettre')).toEqual(letterAt(7));
+    }
+  });
+  it('une sauvegarde abîmée ne casse rien', () => { expect(cleanTale({ propre: { oric: { step: 'dit' }, sifa: { step: 'tenu', did: 1 }, x: 1, ilse: { step: 'dit', did: 1, said: 2 } }, lettres: { lise: 'lue', maud: 'x', roi: 'lue' } })).toEqual({ propre: { sifa: { step: 'tenu' }, ilse: { step: 'dit', did: 1 } }, lettres: { lise: 'lue' } }); expect(cleanTale({ propre: 3, lettres: [] })).toEqual({}); });
 });

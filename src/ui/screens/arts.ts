@@ -1,7 +1,7 @@
 /** Maîtrise : trois paliers de deux gestes, puis la voie où ils mènent, et les traits rapportés du chemin. Se choisit au calme, se change quand on veut ; se lit pendant la nuit. */
 import type { ArtId, HeroId, TraitId, VoieId } from '../../core/types';
 import { ART_WAVES, ARTS, openTiers, wornArts } from '../../game/arts';
-import { TRAITS, wornTrait } from '../../game/traits';
+import { suits, TRAITS, wornTrait } from '../../game/traits';
 import { VOIE_ARTS, VOIE_WAVES, VOIES, leaning, voieState, type VoieState } from '../../game/voies';
 import type { ScreenEnv, ScreenView } from '../data';
 import { digit } from '../data';
@@ -26,7 +26,7 @@ export function artsScreen(env: ScreenEnv): ScreenView {
   function paths(): HTMLElement {
     const held = p.held[hero] ?? 0, shut = held < VOIE_WAVES;
     return h('section', { class: `ar-tier ar-path${shut ? ' ar-shut' : ''}`, 'aria-label': 'Votre voie' },
-      h('h2', null, 'Votre voie', h('span', { class: 'jr-state' }, shut ? icon('lock') : null, shut ? `${held} vagues tenues sur ${VOIE_WAVES}` : '')),
+      h('h2', null, 'Votre voie', h('span', { class: 'jr-state' }, shut ? icon('lock') : null, shut ? `${held} vagues sur ${VOIE_WAVES}` : '')),
       ...VOIES[hero].map((v, i) => {
         const side = i as 0 | 1, st = voieState(p, hero, side), n = cards.length + 1, on = st === 'portee' || st === 'epreuve' || st === 'endormie';
         const need = st === 'gestes' || st === 'endormie' ? `Il faut ${VOIE_ARTS} de ces gestes : ${ARTS[hero].map((t) => t.arts[side].name).join(', ')}. Vous en portez ${leaning(p, hero, side)}.` : st === 'libre' || st === 'epreuve' ? `Épreuve : ${v.trial}` : '';
@@ -39,9 +39,9 @@ export function artsScreen(env: ScreenEnv): ScreenView {
   }
   /** Les traits : rien tant qu'aucune rencontre n'en a laissé. */
   function traits(): void {
-    const worn = wornTrait(p, hero);
-    marks.hidden = p.traits.length === 0;
-    marks.replaceChildren(...(p.traits.length ? [h('h2', null, 'Un trait, au plus')] : []), ...p.traits.map((id) => {
+    const worn = wornTrait(p, hero), mine = p.traits.filter((id) => suits(id, hero));
+    marks.hidden = mine.length === 0;
+    marks.replaceChildren(...(mine.length ? [h('h2', null, 'Un trait, au plus')] : []), ...mine.map((id) => {
       const t = TRAITS[id], on = worn === id;
       return h('button', { class: 'ar-mark', type: 'button', 'data-trait': id, title: t.from, 'aria-pressed': String(on), 'aria-disabled': String(still), onclick: () => bend(id) },
         h('strong', null, t.name), h('span', null, t.text), h('span', { class: 'ar-cost' }, t.cost), h('span', { class: 'jr-state' }, on ? icon('check') : null, on ? 'Porté' : ''));
@@ -55,7 +55,7 @@ export function artsScreen(env: ScreenEnv): ScreenView {
     body.replaceChildren(...ARTS[hero].map((t, i) => {
       const shut = i >= open;
       return h('section', { class: `ar-tier${shut ? ' ar-shut' : ''}`, 'aria-label': t.name },
-        h('h2', null, t.name, h('span', { class: 'jr-state' }, shut ? icon('lock') : null, shut ? `${held} vagues tenues sur ${ART_WAVES[i]!}` : '')),
+        h('h2', null, t.name, h('span', { class: 'jr-state' }, shut ? icon('lock') : null, shut ? `${held} vagues sur ${ART_WAVES[i]!}` : '')),
         ...t.arts.map((a) => {
           const on = worn.includes(a.id), n = cards.length + 1;
           const c = h('button', { class: 'ar-card', type: 'button', 'data-art': a.id, 'aria-pressed': String(on), 'aria-disabled': String(shut || still), onclick: () => pick(a.id) },

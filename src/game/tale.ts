@@ -1,12 +1,14 @@
 /** Ce que les rencontres du chemin ont laissé : quêtes uniques, ronde du jour. Une partie n'en garde qu'une version, celle que l'on a choisie. */
-import type { ArmId, Matters, TaleLine, TraitId } from '../core/types';
+import type { ArmId, FolkId, HeroId, Matters, TaleLine, TraitId } from '../core/types';
+import { LETTERS, type Mail, type Post } from './lettres';
+import { OWN, type Owns } from './propre';
 
 /** Issue de la rencontre d'Aubin : 0 le cuir, 1 la résine, 2 sa lance. `turn` : le tour où l'on a choisi. `thanked` : il a tenu parole. */
 export interface AubinTale { did: 0 | 1 | 2; turn: number; thanked?: true }
 export type RoundId = 'cairns' | 'compter' | 'menage';
 /** Ronde acceptée. `lit` : cairns rallumés. `over` : finie, ou manquée. */
 export interface Round { id: RoundId; turn: number; lit: number[]; over?: 'tenue' | 'manquee' }
-export interface Tale { aubin?: AubinTale; /** 0 brisé, 1 tourné vers la vallée, 2 gardé. */ masque?: 0 | 1 | 2; round?: Round }
+export interface Tale { aubin?: AubinTale; /** 0 brisé, 1 tourné vers la vallée, 2 gardé. */ masque?: 0 | 1 | 2; round?: Round; /** Quête propre à chaque héros. */ propre?: Owns; /** Lettres prises, par destinataire. */ lettres?: Mail }
 
 /** Ce que chaque issue apprend au héros. */
 export const LEFT: Readonly<Record<'aubin' | 'masque', readonly [TraitId, TraitId, TraitId]>> = { aubin: ['pas_de_guet', 'sang_froid', 'dos_tourne'], masque: ['fer_brise', 'face_vallee', 'masque_garde'] };
@@ -25,9 +27,12 @@ export const roundsOf = (turn: number, foes: boolean): RoundId[] => (foes ? [(['
 const AUBIN_TOLD = ['Vous lui avez bandé la jambe avec votre cuir.', 'Vous lui avez laissé de quoi faire un feu.', 'Vous avez pris le fer de sa lance. On ne l’a pas revu sur le chemin.'] as const;
 const MASK_TOLD = ['Vous l’avez brisé.', 'Vous l’avez tourné vers la vallée.', 'Vous l’avez gardé.'] as const;
 /** Pour le journal, la ronde d'abord. Ce qu'on n'a pas encore rencontré n'est jamais annoncé. */
-export function taleLines(t: Tale, turn: number): TaleLine[] {
+export function taleLines(t: Tale, turn: number, hero: HeroId): TaleLine[] {
   const out: TaleLine[] = [], { round, aubin, masque } = t;
   if (round && round.turn === turn) { const d = ROUNDS[round.id]; out.push({ title: d.title, text: round.id === 'cairns' && !round.over ? [d.goalText, `${round.lit.length} sur ${CAIRN_COUNT}.`].join(' ') : d.goalText, state: round.over ?? 'encours' }); }
+  const own = t.propre?.[hero], d = OWN[hero];
+  if (own) out.push(own.step === 'dit' ? { title: d.title, text: d.answers[own.did ?? 0].told, state: 'unique' } : { title: d.title, text: own.step === 'promis' ? d.goalText : 'La nuit est faite. Retournez voir, sur le chemin.', state: 'encours' });
+  for (const l of LETTERS) { const s = t.lettres?.[l.who]; if (s === 'fermee' || s === 'ouverte') out.push({ title: s === 'fermee' ? 'Une lettre cachetée, à remettre' : 'Une lettre ouverte, à remettre', text: l.to, state: 'encours' }); }
   if (aubin) out.push({ title: 'Aubin, garde de la descente', text: AUBIN_TOLD[aubin.did], state: 'unique' });
   if (masque !== undefined) out.push({ title: 'Le masque ôté', text: MASK_TOLD[masque], state: 'unique' });
   return out;
@@ -36,10 +41,17 @@ export function taleLines(t: Tale, turn: number): TaleLine[] {
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
 const third = (v: unknown): v is 0 | 1 | 2 => v === 0 || v === 1 || v === 2;
 const turnOf = (v: unknown): number => (typeof v === 'number' && Number.isFinite(v) ? Math.min(1e6, Math.max(0, Math.floor(v))) : 0);
+const POSTS: readonly Post[] = ['fermee', 'ouverte', 'remise', 'lue'];
 export function cleanTale(v: unknown): Tale {
   const out: Tale = {}; if (!isObj(v)) return out;
   if (isObj(v.aubin) && third(v.aubin.did)) out.aubin = { did: v.aubin.did, turn: turnOf(v.aubin.turn), ...(v.aubin.thanked === true ? { thanked: true as const } : {}) };
   if (third(v.masque)) out.masque = v.masque;
+  if (isObj(v.propre)) for (const h of Object.keys(OWN) as HeroId[]) {
+    const o = v.propre[h]; if (!isObj(o)) continue;
+    if (o.step === 'promis' || o.step === 'tenu') (out.propre ??= {})[h] = { step: o.step };
+    else if (o.step === 'dit' && (o.did === 0 || o.did === 1)) (out.propre ??= {})[h] = { step: 'dit', did: o.did, ...(o.said === true ? { said: true as const } : {}) };
+  }
+  if (isObj(v.lettres)) for (const { who } of LETTERS) { const s = v.lettres[who]; if (POSTS.includes(s as Post)) (out.lettres ??= {})[who as FolkId] = s as Post; }
   if (isObj(v.round) && typeof v.round.id === 'string' && Object.hasOwn(ROUNDS, v.round.id)) {
     const { lit, over } = v.round;
     out.round = { id: v.round.id as RoundId, turn: turnOf(v.round.turn), lit: Array.isArray(lit) ? [0, 1, 2].filter((i) => lit.includes(i)) : [], ...(over === 'tenue' || over === 'manquee' ? { over } : {}) };

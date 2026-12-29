@@ -1,7 +1,7 @@
 /** Traits : ce qu'une rencontre laisse au héros. Chacun vient d'un choix que l'on ne refait pas ; on n'en porte qu'un, et il a son prix. */
 import type { HeroId, HeroStats, Profile, TraitId } from '../core/types';
 
-export interface Trait { name: string; /** D'où il vient. */ from: string; text: string; cost: string; apply(s: HeroStats): void }
+export interface Trait { /** Celui d'un seul héros, laissé par sa quête propre. */ hero?: HeroId; name: string; /** D'où il vient. */ from: string; text: string; cost: string; apply(s: HeroStats): void }
 export const TRAITS: Readonly<Record<TraitId, Trait>> = {
   pas_de_guet: { name: 'Pas de guet', from: 'Aubin vous a montré comment il pose le pied.', text: 'Marche et course 4 % plus vives.', cost: '6 PV de moins.', apply: (s) => { s.speed *= 1.04; s.maxHp -= 6; } },
   sang_froid: { name: 'Sang froid', from: 'Aubin a attendu une nuit entière, et vous a dit comment.', text: 'Fenêtre de parade allongée de 0,02 s.', cost: 'La course coûte 12 % de souffle en plus.', apply: (s) => { s.parryWindow += 0.02; s.runCost *= 1.12; } },
@@ -9,13 +9,23 @@ export const TRAITS: Readonly<Record<TraitId, Trait>> = {
   fer_brise: { name: 'Fer brisé', from: 'Vous avez brisé le masque que l’un d’eux avait ôté.', text: 'Coups 5 % plus vifs.', cost: 'Endurance réduite de 6.', apply: (s) => { s.swingTime *= 0.95; s.maxStamina -= 6; } },
   face_vallee: { name: 'Face à la vallée', from: 'Vous avez tourné le masque vers les lumières d’en bas.', text: 'Le souffle revient 10 % plus vite.', cost: 'Dégâts réduits de 4 %.', apply: (s) => { s.staminaRegen *= 1.1; s.damage *= 0.96; } },
   masque_garde: { name: 'Masque gardé', from: 'Vous portez sous le manteau le masque de l’un d’eux.', text: 'Armure +4 %.', cost: 'Marche et course 4 % plus lentes.', apply: (s) => { s.armor += 0.04; s.speed *= 0.96; } },
+  trois_lattes: { hero: 'brenna', name: 'Trois lattes', from: 'Vous portez les noms des trois que vous aviez envoyés devant.', text: 'Endurance +10.', cost: 'Le cri de ralliement revient 8 % moins vite.', apply: (s) => { s.maxStamina += 10; s.skillCooldown *= 1.08; } },
+  garde_relevee: { hero: 'brenna', name: 'Garde relevée', from: 'Vous avez rendu votre garde à ses maisons. Il ne reste que votre voix.', text: 'Le cri de ralliement revient 13 % plus vite.', cost: '8 PV de moins.', apply: (s) => { s.skillCooldown *= 0.87; s.maxHp -= 8; } },
+  marque_tenue: { hero: 'oric', name: 'Marque tenue', from: 'Vous avez laissé votre marque à la vue de tous.', text: 'La garde encaisse 13 % de mieux.', cost: 'Marche et course 4 % plus lentes.', apply: (s) => { s.guardEfficiency *= 1.13; s.speed *= 0.96; } },
+  fer_refondu: { hero: 'oric', name: 'Fer refondu', from: 'Vous avez refondu le fer d’une pioche qui portait votre marque.', text: 'Coups 7 % plus vifs.', cost: 'Dégâts réduits de 3 %.', apply: (s) => { s.swingTime *= 0.93; s.damage *= 0.97; } },
+  signe_tenu: { hero: 'sifa', name: 'Signe tenu', from: 'Trois pierres, une flèche : quelqu’un sait que vous attendez.', text: 'Les traits partent 8 % plus vite et portent plus loin.', cost: 'Le souffle revient 7 % moins vite.', apply: (s) => { s.reach *= 1.08; s.staminaRegen *= 0.93; } },
+  fleche_reprise: { hero: 'sifa', name: 'Flèche reprise', from: 'Vous avez repris la flèche : quelqu’un sait que vous venez.', text: 'La course coûte 14 % de souffle en moins.', cost: '5 PV de moins.', apply: (s) => { s.runCost *= 0.86; s.maxHp -= 5; } },
+  croc_laisse: { hero: 'ilse', name: 'Croc laissé', from: 'Vous avez laissé le croc à la personne qui l’avait remonté.', text: 'Allonge +6 %.', cost: 'Le halage revient 8 % moins vite.', apply: (s) => { s.reach *= 1.06; s.skillCooldown *= 1.08; } },
+  corde_renouee: { hero: 'ilse', name: 'Corde renouée', from: 'Vous avez renoué la corde que quelqu’un avait tranchée pour vous.', text: 'Le halage revient 13 % plus vite.', cost: 'Endurance réduite de 8.', apply: (s) => { s.skillCooldown *= 0.87; s.maxStamina -= 8; } },
 };
 export const TRAIT_IDS = Object.keys(TRAITS) as TraitId[];
+/** Un trait né de la quête d'un héros ne va qu'à lui. */
+export const suits = (t: TraitId, h: HeroId): boolean => (TRAITS[t].hero ?? h) === h;
 type Book = Pick<Profile, 'traits' | 'bent'>;
-export const wornTrait = (p: Book, h: HeroId): TraitId | null => { const t = p.bent[h]; return t && p.traits.includes(t) ? t : null; };
+export const wornTrait = (p: Book, h: HeroId): TraitId | null => { const t = p.bent[h]; return t && p.traits.includes(t) && suits(t, h) ? t : null; };
 /** Le porte, ou le retire s'il l'est déjà. */
 export function pickTrait(p: Book, h: HeroId, id: TraitId): boolean {
-  if (!p.traits.includes(id)) return false;
+  if (!p.traits.includes(id) || !suits(id, h)) return false;
   if (p.bent[h] === id) delete p.bent[h]; else p.bent[h] = id;
   return true;
 }

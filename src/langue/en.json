@@ -1592,7 +1592,7 @@
  "Vos gestes de cette nuit. Ils se changent au village.": "Your moves for tonight. Change them in the village.",
  "Un geste par palier. Changez-en quand vous voulez, au village. Ils ne servent pas dans l’arène.": "One move per tier. Change it whenever you like, in the village. They have no effect in the arena.",
  "Tenez cinq vagues avec {0} pour apprendre un premier geste.": "Hold five waves with {0} to learn a first move.",
- "{0} vagues tenues sur {1}": "{0} waves held out of {1}",
+ "{0} vagues sur {1}": "{0} waves of {1}",
  "Choisi": "Chosen",
  "Le bouclier": "The shield",
  "Renvoi": "Send-back",

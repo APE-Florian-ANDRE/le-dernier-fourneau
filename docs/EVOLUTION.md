@@ -22,7 +22,7 @@ Le jeu a un combat validé, un village, cinq arènes de nuit reliées à pied, u
 | Village | 6 personnages, quêtes, coffres, équipement, établi | Un village qui change avec les victoires |
 | Arène | 8 champions, Coupe à quatre combats, entraînement, duel par code, serveur hébergé | Classement |
 | Accès | Couleurs contrastées, sang, secousses, balancement, manette, touches au choix, anglais | Relecture de l’anglais |
-| Technique | 1 239 essais, couverture tenue au-dessus de 80 % par GitHub, bancs de mesure, applications | Signature, mises à jour |
+| Technique | 1 247 essais, couverture tenue au-dessus de 80 % par GitHub, bancs de mesure, applications | Signature, mises à jour |
 
 ## Ce qui ne change pas
 
@@ -100,7 +100,9 @@ Règle : un choix ferme une porte et en ouvre une autre. Aucun gain sans prix.
 - **Fait** : la ronde du jour, valable un seul tour : rallumer les cairns, compter les dormeurs, dégager la route (`tale.ts`).
 - **Fait** : l'imprévu, un objectif qui surgit pendant une vague, deux nuits sur trois environ (`surprises.ts`).
 - **Fait** : deux voies par héros après 40 vagues tenues, ouvertes par une épreuve en une nuit, endormies si l'on change de gestes (`voies.ts`).
-- **À faire** : une quête unique propre à chaque héros ; une lettre cachetée, à livrer ou à ouvrir ; des voies qui changent un geste, pas seulement des valeurs.
+- **Fait** : une quête propre à chaque héros (`propre.ts`, `road/signes.ts`) : un signe sur le chemin, une nuit à tenir à sa façon, puis un choix entre deux traits que lui seul peut porter. Quelqu'un en dit un mot au village.
+- **Fait** : six lettres cachetées (`lettres.ts`), l'une après l'autre, un tour sur deux. Remise intacte, elle vaut de l'or ; ouverte, on prend ce que cachait la pierre.
+- **À faire** : des voies qui changent un geste, pas seulement des valeurs.
 
 ### 1.4 « La Fosse ouverte » : l'arène en société
 

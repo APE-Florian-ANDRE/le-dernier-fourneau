@@ -7,6 +7,7 @@ import { bonusText, CHEST_GEAR, gearById } from './economy';
 import { CHOICES, isChoice } from './choices';
 import { BENCH_LINES, DOG_LINES, RISEN_LINES, STALL_LINES, BOONS, CONTRACTS, MARBLES } from './errands';
 import { BREMOND_DONE, bremondLine, MINE_ASK, mineAnswer, NEIGHBOUR_NAME, odileLine, outLine } from './neighbours';
+import { inPocket } from './lettres';
 import type { GameProgress } from './progress';
 import { questGear, questTitle } from './quests';
 import { anselinLine, DOOR_TELLERS, liseLine, liseTopics, MARBLES_DONE, marblesLost, maudLine, NEWS_LINES, NPC_NAME, OPENED_LINES, QUEST_YES, askAgain, questAsk, tobinLine, WELCOME, type Teller } from './villagers';
@@ -38,6 +39,8 @@ export class VillageTalk {
   }
   /** Le mot de chacun sur la nuit passée, une seule fois par retour ; null s'il l'a déjà dit. */
   private news(who: Teller): string | null {
+    // Ce que le héros a choisi pour lui-même passe avant la nuit.
+    const own = who === 'rebouteuse' || who === 'banc' ? null : this.progress.word(who); if (own) return own;
     const { news } = this.progress.village;
     if (!news || this.told.has(who)) return null;
     this.told.add(who);
@@ -184,7 +187,12 @@ export class VillageTalk {
   }
   /** Boutique ou coffre : ouverts aussitôt, sauf s'il y a une quête à proposer ou à rendre. */
   /** On a de quoi montrer : une réplique de plus, chez tout le monde. `back` : retour au personnage. */
-  private oddments(npc: FolkId, back: () => void): Reply[] { return this.progress.profile.curios.length ? [['Montrer une trouvaille', () => this.wares(npc, back)]] : []; }
+  private oddments(npc: FolkId, back: () => void): Reply[] { return [...this.mail(npc, back), ...this.trinkets(npc, back)]; }
+  private mail(npc: FolkId, back: () => void): Reply[] {
+    if (!inPocket(this.progress.village.tale.lettres, npc)) return [];
+    return [[npc === 'tobin' ? 'Une lettre pour toi' : 'Une lettre pour vous', () => { const p = this.progress.post(npc); if (!p) { back(); return; } this.menu(npc, p.gold ? [p.text, '', `Reçu : ${p.gold} or.`].join('\n') : p.text, [['Voilà qui est fait', back]]); }]];
+  }
+  private trinkets(npc: FolkId, back: () => void): Reply[] { return this.progress.profile.curios.length ? [['Montrer une trouvaille', () => this.wares(npc, back)]] : []; }
   /** Quatre au plus à la fois, les plus anciennes d'abord ; chacun dit son prix, et l'on peut toujours garder. */
   private wares(npc: FolkId, back: () => void): void {
     const kinds = [...new Set(this.progress.profile.curios)].slice(0, 4).map((id) => curioById(id)!);
@@ -201,7 +209,7 @@ export class VillageTalk {
       const note = now?.state === 'active' ? `${line} « ${now.title} » : ${now.count} sur ${now.goal}.` : line;
       if (npc === 'maud') this.open('shop', { note }); else this.open('chest', { note, pool: CHEST_GEAR.map((g) => g.id) });
     };
-    if ((!q || q.state === 'active') && !this.progress.asking(npc) && !this.progress.profile.curios.length) { shop(); return; }
+    if ((!q || q.state === 'active') && !this.progress.asking(npc) && !this.oddments(npc, shop).length) { shop(); return; }
     this.menu(npc, line, [[npc === 'maud' ? 'Voir la forge' : 'Voir le coffre', shop], ...this.questReply(npc, shop, () => this.use(npc)), ...this.oddments(npc, shop), ['Plus tard']]);
   }
 

@@ -40,7 +40,7 @@ export type ModelId =
   | 'p_gradin' | 'p_banniere' | 'p_gong'
   | 'n_maud' | 'n_anselin' | 'n_lise' | 'n_tobin'
   /** Croisés sur la route, et la bourse perdue. */
-  | 'n_hughes' | 'n_thecle' | 'p_bourse' | 'p_ferraille' | 'p_cuir' | 'p_resine' | 'p_sac' | `p_${CurioId}` | 'n_odile' | 'n_bremond' | 'n_aubin' | 'p_masque' | 'p_fournee'
+  | 'n_hughes' | 'n_thecle' | 'p_bourse' | 'p_ferraille' | 'p_cuir' | 'p_resine' | 'p_sac' | `p_${CurioId}` | 'n_odile' | 'n_bremond' | 'n_aubin' | 'p_masque' | 'p_role' | 'p_fer' | 'p_fleche' | 'p_croc' | 'p_lettre' | 'p_fournee'
   /** Pièces que l'on frappe : trappe de la nuit 3, cloche de la nuit 5. */
   | 'p_trappe' | 'p_cloche'
   /** Bêtes du village ; le corbeau a un corps posé et un corps en vol. */
@@ -242,7 +242,8 @@ export interface HeroStats {
 /** Armes trouvées en route : un avantage, un défaut, une nuit. */
 export type ArmId = 'arme_lourde' | 'arme_limee' | 'arme_longue' | 'arme_epaisse';
 /** Traits laissés par les rencontres du chemin ; un seul porté par héros. */
-export type TraitId = 'pas_de_guet' | 'sang_froid' | 'dos_tourne' | 'fer_brise' | 'face_vallee' | 'masque_garde';
+export type TraitId = 'pas_de_guet' | 'sang_froid' | 'dos_tourne' | 'fer_brise' | 'face_vallee' | 'masque_garde'
+  /* laissés par la quête propre à chaque héros */ | 'trois_lattes' | 'garde_relevee' | 'marque_tenue' | 'fer_refondu' | 'signe_tenu' | 'fleche_reprise' | 'croc_laisse' | 'corde_renouee';
 /** Voies : l'évolution d'une classe, deux par héros. */
 export type VoieId = 'rempart' | 'fer_de_lance' | 'seisme' | 'enclume' | 'tireuse' | 'volante' | 'faucheuse' | 'haleuse';
 /** Une ligne de l'aventure, pour le journal. */
@@ -373,7 +374,7 @@ export interface Profile { version: 1; gold: number; hero: HeroId; nightsWon: nu
 export interface ShopItem { id: string; name: string; text: string; price: number; level: number; max: number }
 export interface ChestLoot { id: string; name: string; text: string; rarity: 'commun' | 'rare' | 'précieux'; slot?: GearSlot; /** Éclats rendus par un doublon. */ shards?: number }
 export interface VillageEvent { id: VillageEventId; speaker: string; text: string; choices: string[] }
-export interface NightReport { won: boolean; night: number; time: number; kills: number; level: number; gold: number; record: boolean; /** Voie que cette nuit vient d'ouvrir. */ voie?: string; hint?: string;
+export interface NightReport { won: boolean; night: number; time: number; kills: number; level: number; gold: number; record: boolean; /** Voie que cette nuit vient d'ouvrir. */ voie?: string; /** Quête propre au héros dont la nuit est faite : son titre. */ signe?: string; hint?: string;
   /** Avis du tableau accepté avant la nuit. */ contract?: { text: string; done: boolean; gold: number };
   /** Ferveur de la nuit et première fois qu'elle est tenue. */ heat?: number; heatRecord?: boolean;
   /** Éclats gagnés. */ shards?: number; /** Veille sans fin : vagues tenues. */ vigil?: number; daily?: NightOutcomeDaily;

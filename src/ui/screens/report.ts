@@ -48,6 +48,7 @@ export function reportScreen(env: ScreenEnv, data: unknown): ScreenView {
   const foe = !r.won && r.killer && canDrill(env.progress.profile, r.killer) ? r.killer : null;
   const train = foe && h('button', { class: 'ink', type: 'button', onclick: () => env.actions.practice(foe, r.daily ? DAILY : r.night) }, `S’exercer : ${pageOf(foe).name}`);
   const news = (r.opened ?? []).flatMap((o) => (OPENED[o] ? [OPENED[o]] : []));
+  if (r.signe) news.unshift([`« ${r.signe} » : la nuit est faite.`, ' Retournez voir, sur le chemin.']);
   if (r.voie) news.unshift([`Voie ouverte : ${r.voie}.`, ' Vous la suivez déjà. Tout se change dans la maîtrise.']);
   const last = r.won && r.night === 5;
   const lines = [

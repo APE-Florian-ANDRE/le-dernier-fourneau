@@ -49,6 +49,9 @@ export function placeWayfarers(st: Stage, ctx: Ctx): Wayfarers {
   const odd = { boussole: ['Ramasser la boussole', 1.6], cle: ['Ramasser la clé', 1.5], cheval: ['Ramasser le jouet', 1.4], medaille: ['Ramasser la médaille', 1.7], poincon: ['Ramasser l’étui', 1.5], rouleau: ['Ramasser le rouleau', 1.3] } as const;
   for (const k of Object.keys(odd) as (keyof typeof odd)[]) rough(`butin:${k}`, `p_${k}`, odd[k][0], odd[k][1] * 1.3);
   rough('butin:sac', 'p_sac', 'Fouiller le sac', 1.35); rough('butin:paquet', 'p_sac', 'Prendre le paquet d’Aubin', 1.1); rough('butin:masque', 'p_masque', 'Regarder le masque', 1.15);
+  // Un signe par héros, et la lettre du tour, un peu grandie pour qu'on la voie sur la neige.
+  rough('butin:signe:brenna', 'p_role', 'Regarder la planche', 1.55); rough('butin:signe:oric', 'p_fer', 'Regarder le fer', 1.6); rough('butin:signe:sifa', 'p_fleche', 'Regarder la flèche', 1.6); rough('butin:signe:ilse', 'p_croc', 'Regarder le croc', 1.7);
+  rough('butin:lettre', 'p_lettre', 'Ramasser la lettre', 1.35);
   // La ronde des cairns : l'invite d'abord, puis le lumignon que l'on a planté.
   for (let i = 0; i < 3; i++) {
     const none = new THREE.Group(), glow = lumignon(st.mats); none.visible = glow.visible = false; st.ground.add(none, glow);

@@ -9,6 +9,8 @@ import { computeMods, isOath, nightShards, oathRank, oathViews, VIGIL, VIGIL_PAY
 import { DAILY, dailyEnd, dailyView } from './daily';
 import { openTiers, pickArt, wornArts } from './arts';
 import { SURPRISE, surpriseOf, type Surprise } from './surprises';
+import { inPocket, letterFor, POSTAGE } from './lettres';
+import { OWN, OWN_GOAL } from './propre';
 import { taleLines, type Tale } from './tale';
 import { pickTrait, wornTrait } from './traits';
 import { openVoie, pickVoie, trialOf, voieOf, wornVoie } from './voies';
@@ -51,6 +53,8 @@ export interface GameProgress extends Progress {
   /** Emporte l'arme d'un garde pour la prochaine nuit ; elle remplace celle que l'on portait déjà. */ takeArm(id: string, arm: ArmId): boolean;
   /** Emporte une pièce trouvée en route ; portée d'office si sa place est libre. */ takePiece(id: string, gear: string): boolean;
   /** Change la mémoire des rencontres, donne un trait s'il y en a un, et sauvegarde. */ retell(change: (t: Tale) => void, trait?: TraitId): void;
+  /** Ce que quelqu'un a à dire du choix de ce héros ; une seule fois. */ word(who: FolkId): string | null;
+  /** Remet la lettre que l'on porte pour lui, et l'or s'il la reçoit intacte ; null s'il n'y en a pas. */ post(who: FolkId): { text: string; gold: number } | null;
   /** Donne de la matière ; faux s'il en manque. */ spend(need: Partial<Matters>): boolean; /** Verse ce qu'une ronde rapporte. */ reward(got: Partial<Matters>, gold: number): void;
   /** Retient la promesse de Hughes, et sauvegarde ; null : elle est derrière nous. */ vow(v: Vow | null): void;
   readonly inRun: boolean;
@@ -179,6 +183,7 @@ export class ProgressImpl implements GameProgress {
     this.rules = daily ? { ...computeMods(daily.oaths), seed: daily.seed } : computeMods(this.unlocked('serments') ? this.profile.oaths : {});
     this.inRun = true;
     this.book.begin(); this.chance = null; const test = trialOf(this.profile, this.hero); if (test && !daily) this.book.side(test.id, test.name, test.goal);
+    if (!daily && this.village.tale.propre?.[this.hero]?.step === 'promis') this.book.side(OWN_GOAL, OWN[this.hero].title, OWN[this.hero].goal);
     this.recompute();
     this.save();
   }
@@ -238,6 +243,7 @@ export class ProgressImpl implements GameProgress {
       const moved = this.book.end({ won, died, night, heat, kills: r.kills, hp01: Math.max(0, l.low) });
       if (moved.length) report.quests = moved; this.chance = null;
       const passed = this.book.reached.find((id): id is VoieId => id === trialOf(p, this.hero)?.id); if (passed) { openVoie(p, this.hero, passed); report.voie = voieOf(passed).name; }
+      const own = v.tale.propre?.[this.hero]; if (own?.step === 'promis' && this.book.reached.includes(OWN_GOAL)) { own.step = 'tenu'; report.signe = OWN[this.hero].title; }
       if (this.counted) { v.used = []; v.turn++; v.news = report.contract?.done ? 'avis' : kept ? 'tenue' : 'perdue'; } else v.used = v.used.filter((u) => u === 'cadeau');
     }
     this.inRun = false; this.trial = null; this.blessed = this.lent = false; this.boons = []; this.hand = [];
@@ -370,7 +376,15 @@ export class ProgressImpl implements GameProgress {
   }
   setVoie(h: HeroId, id: VoieId): boolean { if (this.inRun || !pickVoie(this.profile, h, id)) return false; this.recompute(); this.save(); return true; }
   setTrait(h: HeroId, id: TraitId): boolean { if (this.inRun || !pickTrait(this.profile, h, id)) return false; this.recompute(); this.save(); return true; }
-  tale(): TaleLine[] { return taleLines(this.village.tale, this.village.road.turn); }
+  tale(): TaleLine[] { return taleLines(this.village.tale, this.village.road.turn, this.hero); }
+  word(who: FolkId): string | null {
+    const own = this.village.tale.propre?.[this.hero], d = OWN[this.hero]; if (own?.step !== 'dit' || own.said || d.who !== who) return null;
+    own.said = true; this.save(); return d.answers[own.did ?? 0].word;
+  }
+  post(who: FolkId): { text: string; gold: number } | null {
+    const mail = this.village.tale.lettres, l = letterFor(who), state = mail?.[who]; if (this.inRun || !mail || !l || !inPocket(mail, who)) return null;
+    const whole = state === 'fermee', gold = whole ? POSTAGE : 0; mail[who] = whole ? 'remise' : 'lue'; this.profile.gold += gold; this.save(); return { text: whole ? l.sealed : l.broken, gold };
+  }
   retell(change: (t: Tale) => void, trait?: TraitId): void {
     change(this.village.tale); const p = this.profile;
     // Le premier trait se porte d'office par le héros qui l'a mérité ; ensuite, on choisit dans la maîtrise.
