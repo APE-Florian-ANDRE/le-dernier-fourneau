@@ -8,7 +8,9 @@ import { CHOICES, isChoice } from './choices';
 import { BENCH_LINES, DOG_LINES, RISEN_LINES, STALL_LINES, BOONS, CONTRACTS, hotSpots, MARBLES, tempersFor, TREMPE_LINES } from './errands';
 import { BREMOND_DONE, bremondLine, MINE_ASK, SKY_ASK, skyLine, mineAnswer, NEIGHBOUR_NAME, odileLine, outLine } from './neighbours';
 import { inPocket } from './lettres';
+import { NAMES as EPITHETS, type NameId } from './noms';
 import type { GameProgress } from './progress';
+import { atFire, EVENING, VEILLEE_FROM } from './veillee';
 import { questGear, questTitle } from './quests';
 import { anselinLine, DOOR_TELLERS, liseLine, liseTopics, MARBLES_DONE, marblesLost, maudLine, NEWS_LINES, NPC_NAME, OPENED_LINES, QUEST_YES, askAgain, questAsk, tobinLine, WELCOME, type Teller } from './villagers';
 
@@ -16,17 +18,18 @@ import { anselinLine, DOOR_TELLERS, liseLine, liseTopics, MARBLES_DONE, marblesL
 type Reply = [label: string, then?: () => void];
 const NAMES: Readonly<Record<FolkId, string>> = { ...NPC_NAME, ...NEIGHBOUR_NAME };
 
+const NAMING = 'Dans les histoires, ils ont tous un deuxième nom. On en a trouvé deux pour toi, et on n’arrive pas à choisir.', CHRISTENED = 'Alors c’est écrit. Le registre du village ne gardait que les morts. Voilà le premier nom de vivant.';
 export class VillageTalk {
   private greeted = false;
   private visits = { anselin: 0, tobin: 0, bench: 0, stall: 0, dog: 0, odile: 0 };
   /** Qui a déjà parlé de la dernière nuit, à ce retour. */
   private readonly told = new Set<Teller>();
-  private turn = -1;
-  constructor(private readonly ctx: Ctx, private readonly progress: GameProgress, private readonly ui: Ui, private readonly freeMouse: () => void, private readonly seat: (at: THREE.Vector3, yaw: number) => void, private readonly arena: () => void = () => undefined) {}
+  private turn = -1; /** Retour où la veillée a été annoncée. */ private called = -1; /** Durée restante de la dernière annonce. */ private quiet = 0; /** On a laissé filer la journée : on prévient quand le rond est fait. */ private waiting = false;
+  constructor(private readonly ctx: Ctx, private readonly progress: GameProgress, private readonly ui: Ui, private readonly freeMouse: () => void, private readonly seat: (at: THREE.Vector3, yaw: number) => void, private readonly arena: () => void = () => undefined, /** Laisse filer la journée jusqu'à cette heure. */ private readonly wait: (hour: number) => void = () => undefined) {}
 
   /** À chaque arrivée : les billes déjà ramassées ne reparaissent pas, la nuit perdue ne se retente plus d'ici. */
   tidy(): void {
-    this.progress.comeHome(); this.hide();
+    this.waiting = false; this.progress.comeHome(); this.hide();
   }
   private hide(): void {
     const list = this.ctx.level().interactables, found = this.progress.village.marbles;
@@ -61,9 +64,14 @@ export class VillageTalk {
     if (opened) this.open('dialog', { speaker: NPC_NAME.lise, text: opened, onChoice: () => this.event() }); else this.event();
   }
   /** Une nuit tenue de plus : on dit ce que le village y a gagné, dès que rien d'autre ne parle. */
-  rise(): void {
+  rise(dt = 0): void {
+    this.quiet -= dt;
     const n = this.progress.takeRisen();
-    if (n) this.note('Val-Tison se relève', RISEN_LINES[Math.min(n, RISEN_LINES.length) - 1]!, 6);
+    if (n) { this.note('Val-Tison se relève', RISEN_LINES[Math.min(n, RISEN_LINES.length) - 1]!, 6); return; }
+    if (this.waiting && atFire(this.ctx.hour?.() ?? 0) && this.gathered()) { this.waiting = false; this.note('Au foyer', 'Le rond est fait. Il reste une place.', 5); return; }
+    // Une fois par retour, quand plus rien d'autre ne s'affiche.
+    if (this.quiet > 0 || this.called === this.progress.village.turn || this.progress.profile.nightsWon < VEILLEE_FROM || !this.progress.veillee) return;
+    this.called = this.progress.village.turn; this.note('Ce soir, au foyer', 'Tout Val-Tison veille pour vous. Allez au feu quand vous voudrez.', 6);
   }
   /** Ce qui vient de s'ouvrir au registre ; null si Lise l'a déjà dit. */
   private unveil(): string | null { return this.progress.takeOpened().map((w) => OPENED_LINES[w]).join('\n') || null; }
@@ -83,7 +91,7 @@ export class VillageTalk {
       case 'portail': this.nights(); break;
       case 'arene': this.arena(); break;
       case 'puits': this.prepare('puits', 'drink', 'well', 'L’eau vous glace les dents, puis les idées.', 'Un seau suffit. Le reste attendra votre retour.'); break;
-      case 'foyer': this.prepare('foyer', 'warm', 'hearth', 'Vous remettez une bûche. La chaleur vous suit jusque dans les os.', 'Vous avez déjà chaud. Le feu, lui, se porte bien.'); break;
+      case 'foyer': if (this.hearth()) break; this.prepare('foyer', 'warm', 'hearth', 'Vous remettez une bûche. La chaleur vous suit jusque dans les os.', 'Vous avez déjà chaud. Le feu, lui, se porte bien.'); break;
       case 'tableau': this.board(); break;
       case 'enclume': this.anvil(); break;
       case 'etal': this.note('L’étal', STALL_LINES[this.visits.stall++ % STALL_LINES.length]!, 5); break;
@@ -119,11 +127,38 @@ export class VillageTalk {
       this.note(`Bille ${n} sur ${MARBLES}`, n < MARBLES ? 'Du verre soufflé, encore tiède de lumière.' : 'Elles y sont toutes. Tobin sera content.');
     }
   }
-  private note(title: string, line: string, time?: number): void { this.ctx.bus.emit('village:note', { title, line, time }); }
+  private note(title: string, line: string, time?: number): void { this.quiet = time ?? 3.2; this.ctx.bus.emit('village:note', { title, line, time }); }
   private prepare(what: 'puits' | 'foyer', gesture: 'drink' | 'warm', act: 'well' | 'hearth', first: string, again: string): void {
     const b = BOONS[what === 'puits' ? 'eau' : 'chaleur'], ok = this.progress.prepare(what);
     this.ctx.bus.emit('hero:gesture', { what: gesture }); this.ctx.bus.emit('village:act', { what: act });
     this.note(ok ? `Prochaine nuit : ${b.text}` : '', ok ? first : again, 4);
+  }
+  /** Les cinq nuits tenues, le foyer propose la veillée des noms ; faux s'il n'y a rien à proposer. */
+  private hearth(): boolean {
+    if (!this.progress.veillee) return false;
+    const { hours } = this.ctx.settings, dark = !hours || atFire(this.ctx.hour?.() ?? 0), here = !hours || this.gathered(), log = (): void => this.log();
+    const fuel: Reply[] = this.progress.village.used.includes('foyer') ? [] : [['Remettre une bûche', log]];
+    this.menuAs('Le foyer', !hours ? 'Personne n’a voulu attendre le soir. Chacun a quelque chose à dire de vous.' : !dark ? 'Ce soir, on veille pour vous. D’ici là, il reste un peu de jour.' : here ? 'Ils sont là. On vous a gardé une place.' : 'Ils arrivent, chacun à son pas. On vous a gardé une place.',
+      [...(dark && here ? [['Écouter', () => { this.vigil(0); }] as Reply] : dark ? [] : [['Attendre le soir', () => { this.waiting = true; this.wait(EVENING.from); }] as Reply]), ...fuel, ['Plus tard']]);
+    return true;
+  }
+  /** Le rond est fait : tous assis, à un près. */
+  private gathered(): boolean {
+    const list = this.ctx.level().interactables, fire = list.find((o) => o.id === 'foyer'); if (!fire) return true;
+    return list.filter((o) => Object.hasOwn(NAMES, o.id) && Math.hypot(o.position.x - fire.position.x, o.position.z - fire.position.z) < 5.5).length >= Object.keys(NAMES).length - 1;
+  }
+  private log(): void { this.prepare('foyer', 'warm', 'hearth', 'Vous remettez une bûche. La chaleur vous suit jusque dans les os.', 'Vous avez déjà chaud. Le feu, lui, se porte bien.'); }
+  /** Une voix après l'autre, puis Tobin propose deux noms. */
+  private vigil(i: number): void {
+    const v = this.progress.veillee, { bus } = this.ctx; if (!v) return;
+    if (i === 0) bus.emit('village:act', { what: 'sit' });
+    const voice = v.voices[i]; bus.emit('village:tell', { who: voice?.who ?? 'tobin' });
+    if (voice) { this.open('dialog', { speaker: NAMES[voice.who], text: voice.text, onChoice: () => { this.vigil(i + 1); } }); return; }
+    const [a, b] = v.names, take = (id: NameId): Reply => [EPITHETS[id].name, () => {
+      this.progress.christen(id); bus.emit('village:tell', { who: 'anselin' });
+      this.open('dialog', { speaker: NAMES.anselin, text: CHRISTENED, onChoice: () => { bus.emit('village:tell', { who: null }); this.note(EPITHETS[id].name, EPITHETS[id].told, 7); } });
+    }];
+    this.menu('tobin', [NAMING, `${EPITHETS[a].name}, ${EPITHETS[a].why}.`, `${EPITHETS[b].name}, ${EPITHETS[b].why}.`].join('\n'), [take(a), take(b), ['Encore un peu de feu', () => { bus.emit('village:tell', { who: null }); }]]);
   }
   private board(): void {
     const { village } = this.progress, list = this.progress.contracts(), cur = village.contract;
@@ -185,8 +220,9 @@ export class VillageTalk {
       else say(worn ? `${what}\nCette pièce prendrait la place de : ${worn.name}.` : what, ['La porter', () => { this.progress.equip(g.id); again(); }], ['La ranger', again]);
     }]];
   }
-  private menu(npc: FolkId, text: string, replies: Reply[]): void {
-    this.open('dialog', { speaker: NAMES[npc], text, choices: replies.map((r) => r[0]), onChoice: (i: number) => { replies[i]?.[1]?.(); } });
+  private menu(npc: FolkId, text: string, replies: Reply[]): void { this.menuAs(NAMES[npc], text, replies); }
+  private menuAs(speaker: string, text: string, replies: Reply[]): void {
+    this.open('dialog', { speaker, text, choices: replies.map((r) => r[0]), onChoice: (i: number) => { replies[i]?.[1]?.(); } });
   }
   /** Boutique ou coffre : ouverts aussitôt, sauf s'il y a une quête à proposer ou à rendre. */
   /** On a de quoi montrer : une réplique de plus, chez tout le monde. `back` : retour au personnage. */

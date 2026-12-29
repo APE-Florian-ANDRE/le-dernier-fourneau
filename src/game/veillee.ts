@@ -1,0 +1,70 @@
+/** La veillée des noms : les cinq nuits tenues, le village raconte au feu ce que ce joueur-ci a fait, puis lui donne un nom entre deux. Pur : lit la mémoire, n'écrit rien. */
+import type { FolkId, HeroId } from '../core/types';
+import type { Chosen } from './choices';
+import { NAME_IDS, TRADE, type NameId } from './noms';
+import type { Tale } from './tale';
+
+export const VEILLEE_FROM = 5;
+/** Heures où tout le monde est assis au feu (world/village/routine.ts). */
+export const EVENING = { from: 19.6, to: 5.4 } as const;
+export const atFire = (hour: number): boolean => hour >= EVENING.from || hour < EVENING.to;
+export interface Memory { tale: Tale; chosen: Chosen; hero: HeroId; /** Meilleure veille sans fin, en vagues. */ vigil: number }
+export interface Voice { who: FolkId; text: string }
+
+type Told = (m: Memory) => string | null | undefined;
+const of = (i: number | undefined, ...lines: string[]): string | undefined => (i === undefined ? undefined : lines[i]);
+const own = (h: HeroId, a: string, b: string): Told => ({ hero, tale }) => { const o = tale.propre?.[h]; return hero === h && o?.step === 'dit' ? (o.did === 1 ? b : a) : null; };
+const mail = (t: Tale): { whole: number; read: number } => { const s = Object.values(t.lettres ?? {}); return { whole: s.filter((k) => k === 'remise').length, read: s.filter((k) => k === 'lue' || k === 'ouverte').length }; };
+
+/** Dans l'ordre où l'on parle. Chacun dit la première chose qu'il a vue ; à défaut, la dernière de sa liste, vraie pour tous. */
+const WITNESS: readonly (readonly [FolkId, readonly Told[], string])[] = [
+  ['anselin', [
+    own('brenna', 'Trois lattes sous un manteau. Je les ai entendues claquer à chaque marche du portail. J’ai prié pour trois, cet hiver, sans demander pourquoi.', 'Une planche de douze noms est rentrée au village sous un bras. Les neuf qui restaient ont dormi chez eux. Je l’ai vu, et je l’écris.'),
+    ({ chosen }) => of(chosen.anselin_4, 'Il y a trois masques au portail, et l’on se découvre en passant. Avant vous, on crachait.', 'Il y a un cairn sous les sapins, avec sa lampe, et quelqu’un le déneige avant moi le matin. Je fais semblant de ne pas savoir qui.'),
+  ], 'Je tiens le compte des coffres, pas celui des gens. Le vôtre, je l’ai tenu quand même : autant de retours que de départs. Je n’avais jamais vu ces deux colonnes tomber juste.'],
+  ['lise', [
+    own('sifa', 'Au col, il y a trois pierres et une flèche que personne ne touche. J’ai dit aux jeunes : ça, c’est quelqu’un qui attend.', 'Un fil bleu est redescendu du col, noué à une flèche. Ma sœur en a un pareil. Depuis, je regarde plus loin que d’habitude.'),
+    ({ tale }) => of(tale.aubin?.did, 'Aubin garde la descente sur ses deux jambes. Il a encore votre cuir au mollet. Il dit que c’est pour le froid.', 'Aubin a gardé un peu de la résine que vous lui aviez laissée. Il ne la brûle pas. Il attend quelqu’un à qui la donner.', 'Aubin n’est pas redescendu. J’ai suivi sa trace jusqu’au deuxième cairn, puis la neige l’avait prise. Je note, c’est mon métier. Je ne demande rien.'),
+    ({ chosen }) => of(chosen.lise_2, 'Le feu de guet brûle au-dessus du portail. J’ai vu des lumières y répondre, de l’autre côté de la vallée. Deux, puis cinq.', 'Les lanternes du chemin sont pleines. J’ai compté hier ceux qui rentraient à la nuit. Avant, il n’y avait rien à compter.'),
+  ], 'J’ai cinq aubes au registre, à la suite, sans une rature. Il n’y avait pas la place d’écrire comment. J’ai débordé dans la marge.'],
+  ['odile', [
+    ({ tale: { doux: d } }) => (!d ? null : d.step === 'abattu' ? 'On m’a parlé d’un homme aux mains vides, devant votre feu. Je lui avais gardé un pain. Je l’ai émietté pour les corbeaux.' : d.step === 'epargne' ? 'Il y a un homme qui s’est chauffé à votre feu, et vous l’avez laissé faire. On en parle au four. On en parle bas, et l’on en parle bien.' : of(d.did, 'Celui de la dernière lanterne ne vient pas jusqu’au four. Je pose son pain à mi-chemin. Le lendemain, il y a un caillou rond à la place. J’en ai sept.', 'Celui qui garde le chemin mange debout, tourné vers les sapins. Je lui ai demandé qui il attendait. Il a montré tout le monde.', 'Il est redescendu avec deux pains. Un pour lui. Je ne lui ai pas demandé pour qui était l’autre.')),
+    ({ chosen }) => of(chosen.odile_1, 'La maie est vide tous les soirs, et personne ne s’est battu pour la dernière tranche. Cet hiver encore, on fermait sa porte pour manger.', 'La maie du portail est vide tous les matins. Le linge est plié. Ceux du fond plient le linge, maintenant.'),
+  ], 'Je rouvre à six heures, et il y a la queue. C’est tout ce que j’ai à dire, et je le dis la gorge serrée.'],
+  ['maud', [
+    own('oric', 'Il y a là-haut un fer avec un petit marteau dans un cercle, planté au bord du chemin. Quand on signe son travail, on le signe aussi quand il a mal tourné.', 'Vous m’avez apporté un fer de pioche, et vous l’avez refondu sans un mot. J’ai tenu le soufflet. Cela, je ne l’avais fait que pour ma mère.'),
+    ({ chosen }) => of(chosen.maud_6, 'La poche d’Ysaure verse droit. Elle n’avait jamais versé que pour en faire monter d’autres. Je lui apprends autre chose.', 'La poche d’Ysaure tient la braise de tout le village. Les petits y font griller des pommes. Elle doit être furieuse, là-haut.'),
+    ({ chosen }) => of(chosen.maud_4, 'L’enclume de ma mère a repris le travail. Elle me corrige encore, à la note qu’elle rend.', 'Ils frappent tous l’enclume de ma mère en passant. À toute heure. Je me plains beaucoup, et je dors très bien.'),
+  ], 'Vous me rendez le fer plus abîmé que je ne vous le donne. C’est bon signe. Celui qui revient intact, c’est qu’on ne l’a pas sorti.'],
+  ['bremond', [
+    own('ilse', 'Il y a un croc, là-haut, tourné vers le torrent. J’ai tiré des hommes de l’eau, dans le temps. On ne reprend pas ce qui a servi à ça. Vous le saviez.', 'Une corde renouée, cela fait un bruit à part, un petit claquement au nœud. Je l’entends quand vous rentrez. C’est à ça que je sais que tout le monde peut dormir.'),
+    ({ tale }) => of(tale.masque, 'Un masque a cassé, sur les hauteurs. Je l’ai entendu dans la pierre. D’habitude, après la fonte, il y a la cloche. Cette fois, il n’y a rien eu.', 'Il y a un masque tourné vers nous, sur les hauteurs. Je n’y vois plus. Mais on me l’a dit, et depuis je m’assois de ce côté.', 'Il y a de la fonte sous votre manteau. Elle sonne à chaque pas. Je ne sais pas pourquoi vous la gardez. Je sais que l’on ne garde pas une chose pareille pour rien.'),
+  ], 'Moi, je n’ai rien vu, je n’y vois plus. Mais je frappe trois coups au sol, le soir, et rien ne répond. C’est la plus belle chose que l’on m’ait racontée.'],
+  ['tobin', [
+    ({ tale }) => { const m = mail(tale); return m.read > m.whole ? 'Toi, les lettres, tu les ouvres. Tu dis que c’est la neige. J’ai essayé avec de la neige : ça ne marche pas.' : m.whole > 0 ? 'Toi, les lettres, tu les portes sans les ouvrir. Moi, j’aurais regardé. Juste un coin.' : null; },
+    ({ chosen }) => of(chosen.tobin_2, 'Mon ruban est encore en haut du mât. Il a tenu tout l’hiver. Toi aussi.', 'Le wagonnet de papa a sa place, là, tu vois ? Je laisse la couverture dedans. Tu peux t’asseoir, si tu veux. Toi, tu as le droit.'),
+  ], 'Moi, je suis resté au portail chaque fois que tu montais. Et chaque fois, j’ai gardé ta place près du feu, avec mon pied, comme ça.'],
+];
+/** Six voix, toujours : une par habitant. */
+export const voicesOf = (m: Memory): Voice[] => WITNESS.map(([who, list, last]) => { for (const f of list) { const text = f(m); if (text) return { who, text }; } return { who, text: last }; });
+
+/** Ce que chaque acte pèse dans chaque nom. */
+function weights({ tale: t, chosen: c, hero, vigil }: Memory): Partial<Record<NameId, number>> {
+  const w: Partial<Record<NameId, number>> = { [TRADE[hero]]: 0.5 }, add = (id: NameId, n: number, when: boolean): void => { if (when) w[id] = (w[id] ?? 0) + n; };
+  const m = mail(t), o = t.propre?.[hero], did = o?.step === 'dit' ? o.did ?? 0 : null, d = t.doux, a = t.aubin?.did;
+  add('ouverte', 2, a === 0); add('ouverte', 2, !!d && d.step !== 'abattu'); add('ouverte', 1, c.odile_1 === 1); add('ouverte', 1, c.odile_1 === 0);
+  add('fonte', 2, a === 2); add('fonte', 2, d?.step === 'abattu'); add('fonte', 1, t.masque === 0);
+  add('veille', 2, a === 1); add('veille', 1, c.lise_2 !== undefined); add('veille', 1, c.maud_6 === 1); add('veille', 1, t.masque === 1); add('veille', 1, vigil >= 10);
+  add('noms', 2, t.masque === 2); add('noms', 1, c.anselin_4 !== undefined); add('noms', 1, m.whole >= 2); add('noms', 2, hero === 'brenna' && did === 0); add('noms', 1, c.tobin_2 !== undefined);
+  add('cire', 2, m.read > m.whole); add('cire', 1, m.read >= 3);
+  add('chante', 1, c.maud_4 !== undefined); add('chante', 1, c.maud_6 === 0); add('chante', 2, hero === 'oric' && did === 1);
+  add('neige', 2, d?.did === 1); add('neige', 2, hero === 'sifa' && did === 1); add('neige', 1, c.lise_2 === 1);
+  add(TRADE[hero], 2, did !== null && !(hero === 'brenna' && did === 0) && !(hero === 'oric' && did === 1) && !(hero === 'sifa' && did === 1));
+  return w;
+}
+/** Deux noms, du plus mérité au moins. Celui du métier complète toujours. */
+export function namesFor(m: Memory): readonly [NameId, NameId] {
+  const w = weights(m), all = NAME_IDS.filter((id) => (w[id] ?? 0) > 0).sort((x, y) => w[y]! - w[x]! || NAME_IDS.indexOf(x) - NAME_IDS.indexOf(y));
+  if (all.length < 2) all.push('veille');
+  return [all[0]!, all[1]!];
+}

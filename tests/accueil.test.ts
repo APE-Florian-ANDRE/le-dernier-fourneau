@@ -39,7 +39,7 @@ describe('nom', () => {
 
 describe('titre et pause', () => {
   const env = (o: Partial<Profile>, mode: string | null = null, resume = vi.fn(), goArena = vi.fn()): ScreenEnv => ({
-    progress: { profile: { ...defaultProfile(), ...o }, run: { kills: 0, level: 1, weapons: [], gifts: [] }, quests: () => [] }, from: () => 'title', night: () => ({ on: false, vigil: false, held: false }), drill: () => null, road: () => false, place: () => (mode ? 'arene' : 'village'),
+    progress: { profile: { ...defaultProfile(), ...o }, run: { kills: 0, level: 1, weapons: [], gifts: [] }, quests: () => [], legend: () => null }, from: () => 'title', night: () => ({ on: false, vigil: false, held: false }), drill: () => null, road: () => false, place: () => (mode ? 'arene' : 'village'),
     actions: { resume, arena: { state: () => ({ mode }) } }, goArena,
   }) as unknown as ScreenEnv;
   it('une quête acceptée ou un duel joué ouvre « Reprendre »', async () => {
@@ -76,6 +76,11 @@ describe('accueil au village', () => {
     const v = village(1), sat = vi.fn(), p = v.ctx.player(); v.ctx.bus.on('hero:sit', sat); v.mode.enter({ back: false, onFoot: false }); v.run(2); v.ui.show('play'); p.position.set(3, 0, 5); p.yaw = 1.2;
     v.ctx.level().interactables.push({ id: 'banc:0', label: '', position: p.position.clone(), radius: 2, seat: { at: p.position.clone().set(5, 0, 5), yaw: 0 } }); v.ctx.bus.emit('interact:use', { id: 'banc:0' });
     let last = p.position.x; for (let i = 0; i < 90; i++) { v.run(1 / 60); expect(p.position.x - last).toBeLessThan(0.12); last = p.position.x; } expect(p.position.x).toBeCloseTo(5); expect(p.yaw).toBe(1.2); expect(sat.mock.calls).toEqual([[{ slow: true }]]);
+  });
+  it('attendre le soir : la journée file sans saut, s’arrête à l’heure dite, puis reprend son pas', () => {
+    const v = village(5), foyer = { id: 'foyer' as const, label: '', position: v.ctx.player().position.clone(), radius: 2 }; let reply: ((i: number) => void) | undefined; v.progress.takeRisen(); v.progress.takeOpened(); v.ctx.level().interactables.push(foyer); const show = v.ui.show.bind(v.ui); v.ui.show = (s, d) => { show(s, d); reply = (d as { onChoice?: (i: number) => void } | undefined)?.onChoice; };
+    v.mode.enter({ back: false, onFoot: false }); v.run(2); v.ui.show('play'); v.progress.setHour(9); const seen: number[] = [], hour = (): number => v.progress.village.hour; v.ctx.hour = hour; v.ctx.bus.emit('interact:use', { id: 'foyer' }); reply!(0); v.ui.show('play');
+    let s = 0; while (hour() < 19.6 && s < 60) { const h = hour(); v.run(1 / 60); seen.push(hour() - h); s += 1 / 60; } expect(s).toBeLessThan(12); expect(s).toBeGreaterThan(5); expect(Math.max(...seen)).toBeLessThan(0.05); expect(hour()).toBeCloseTo(19.6); v.run(5); expect(hour()).toBeLessThan(19.8);
   });
   it('titre, arène, Échap : Lise attend, puis parle une seule fois', () => {
     const v = village(); v.mode.enter({ back: false, onFoot: false }); v.ctx.bus.emit('interact:use', { id: 'arene' });

@@ -25,6 +25,7 @@ const eye = new THREE.Vector3();
 export class Villagers {
   readonly group = new THREE.Group(); readonly interactables: Interactable[] = []; /** Obstacles mouvants. */ readonly bodies: Body[] = [];
   private all: Npc[] = []; private off: () => void; private hour: number; private rnd = mulberry32(904);
+  /** Quelqu'un raconte : personne ne le coupe. */ private held = false;
   /** Causerie : qui parle, temps avant le suivant. */ private speaker: Npc | null = null; private pause = 1.5; private hum = 12;
   constructor(private ctx: Ctx, steer: Steer = straight) {
     this.group.userData.shared = true; this.hour = ctx.hour?.() ?? NOON;
@@ -35,7 +36,10 @@ export class Villagers {
       this.loop(n, this.rest(n), 0); m.mixer.update(this.all.length * 0.9); this.group.add(m.root); this.all.push(n); this.bodies.push(w); this.interactables.push(spot);
     }
     // « maud_2 » : la quête porte le nom de qui la donne.
-    this.off = ctx.bus.on('quest:claimed', (e) => { const n = this.all.find((k) => e.id.startsWith(`${k.id}_`)); if (n) this.once(n, 'Give'); });
+    // À la veillée des noms, la parole ne tourne plus au hasard.
+    const told = ctx.bus.on('village:tell', ({ who }) => { this.held = who !== null; const n = this.all.find((k) => k.id === who) ?? null; this.speaker = n?.there && n.stop.fire ? n : null; this.pause = 1.5; if (this.speaker) ctx.bus.emit('village:life', { what: 'murmure', who: this.speaker.id, at: this.speaker.w.at }); });
+    const gave = ctx.bus.on('quest:claimed', (e) => { const n = this.all.find((k) => e.id.startsWith(`${k.id}_`)); if (n) this.once(n, 'Give'); });
+    this.off = () => { told(); gave(); };
   }
   /** Où est quelqu'un en ce moment. */
   where(id: FolkId): Walker { return this.all.find((n) => n.id === id)!.w; }
@@ -65,7 +69,7 @@ export class Villagers {
   /** À la veillée, chacun parle à son tour ; seul en chemin, Tobin fredonne. */
   private chatter(dt: number): void {
     const { rnd, ctx } = this, round = this.all.filter((n) => n.there && n.stop.fire && n.left <= 0);
-    if ((this.pause -= dt) <= 0) {
+    if (!this.held && (this.pause -= dt) <= 0) {
       // La parole va à qui a le moins parlé.
       const was = this.speaker, wait = round.filter((n) => n !== was), least = Math.min(...wait.map((n) => n.said)), next = wait.filter((n) => n.said === least); this.speaker = round.length > 1 ? next[Math.floor(rnd() * next.length)]! : null; this.pause = 3.4 + rnd() * 3;
       if (this.speaker) this.speaker.said++;

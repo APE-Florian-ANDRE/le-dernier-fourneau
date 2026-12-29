@@ -1,4 +1,5 @@
 /** Ce que les rencontres du chemin ont laissé : quêtes uniques, ronde du jour. Une partie n'en garde qu'une version, celle que l'on a choisie. */
+import { isName, type NameId } from './noms';
 import type { ArmId, FolkId, HeroId, Matters, TaleLine, TraitId } from '../core/types';
 import { LETTERS, type Mail, type Post } from './lettres';
 import { OWN, type Owns } from './propre';
@@ -18,7 +19,7 @@ export const DOUX_FROM = 2;
 export const guestDue = (d: Doux | undefined, won: number, turn: number): boolean => (!d ? won >= DOUX_FROM : d.step === 'dit' && d.did === 2 && turn > d.turn && (turn - d.turn) % 2 === 1);
 /** Ce qu'il laisse près du feu, à chaque passage. */
 export const LEAVES: readonly Partial<Matters>[] = [{ fer: 2 }, { resine: 2 }, { cuir: 2 }];
-export interface Tale { doux?: Doux; aubin?: AubinTale; /** 0 brisé, 1 tourné vers la vallée, 2 gardé. */ masque?: 0 | 1 | 2; round?: Round; /** Quête propre à chaque héros. */ propre?: Owns; /** Lettres prises, par destinataire. */ lettres?: Mail }
+export interface Tale { doux?: Doux; /** Nom reçu à la veillée, par héros. */ noms?: Partial<Record<HeroId, NameId>>; aubin?: AubinTale; /** 0 brisé, 1 tourné vers la vallée, 2 gardé. */ masque?: 0 | 1 | 2; round?: Round; /** Quête propre à chaque héros. */ propre?: Owns; /** Lettres prises, par destinataire. */ lettres?: Mail }
 
 /** Ce que chaque issue apprend au héros. */
 export const LEFT: Readonly<Record<'aubin' | 'masque', readonly [TraitId, TraitId, TraitId]>> = { aubin: ['pas_de_guet', 'sang_froid', 'dos_tourne'], masque: ['fer_brise', 'face_vallee', 'masque_garde'] };
@@ -62,6 +63,7 @@ export function cleanTale(v: unknown): Tale {
     const { step, did, lead } = v.doux, turn = turnOf(v.doux.turn);
     if (step === 'epargne' || step === 'abattu') out.doux = { step, turn }; else if (step === 'dit' && third(did)) out.doux = { step, did, turn, ...(lead !== undefined ? { lead: turnOf(lead) } : {}) };
   }
+  if (isObj(v.noms)) for (const h of Object.keys(OWN) as HeroId[]) { const n = v.noms[h]; if (isName(n)) (out.noms ??= {})[h] = n; }
   if (isObj(v.propre)) for (const h of Object.keys(OWN) as HeroId[]) {
     const o = v.propre[h]; if (!isObj(o)) continue;
     if (o.step === 'promis' || o.step === 'tenu') (out.propre ??= {})[h] = { step: o.step };

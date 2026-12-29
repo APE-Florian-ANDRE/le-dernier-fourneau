@@ -92,6 +92,8 @@ export interface GameEvents {
   /** Vie du village, à entendre d'où elle vient : causerie, rire, air fredonné, corbeaux qui s'envolent. */
   'village:life': { what: 'murmure' | 'rire' | 'fredon' | 'envol'; who?: import('./types').FolkId; at: { x: number; y: number; z: number } };
   /** Petit message sans panneau, au village. */
+  /** À la veillée des noms, la parole passe à quelqu'un ; null : elle retourne à tous. */
+  'village:tell': { who: import('./types').FolkId | null };
   'village:note': { title: string; line: string; time?: number };
   'anvil:strike': { good: boolean };
   /** Trempe choisie à l'enclume ; `hot` : laissée à la braise. */ 'anvil:quench': { hot: boolean };

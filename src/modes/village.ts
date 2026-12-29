@@ -1,7 +1,7 @@
 /** Val-Tison entre les nuits. */
 import type * as THREE from 'three';
 import { mouthOf, PASSAGES } from '../core/route';
-import { later } from '../game/hours';
+import { HOURS, later } from '../game/hours';
 import { VillageTalk } from '../game/village';
 import type { LevelId } from '../core/types';
 import type { GameHost, GameMode, VillageOrder } from './mode';
@@ -16,12 +16,13 @@ export class VillageMode implements GameMode<VillageOrder> {
   readonly live: ReadonlySet<string> = new Set(['play', 'dialog', 'shop', 'chest', 'nights', 'anvil', 'etabli', 'gear', 'journal', 'carnet', 'faits', 'maitrise', 'arena']);
   private readonly talk: VillageTalk;
   /** Secondes de jeu avant l'accueil ; négatif : déjà fait. */ private due = -1; /** Encore dans la galerie, ou à peine sorti. */ private walkingIn = false;
+  /** Heure attendue : la journée file jusque-là. */ private until: number | null = null;
   /** Banc où le héros s'est assis. */ private seat: THREE.Vector3 | null = null;
 
   /** Les deux pas qui mènent au banc. */ private walk: { from: THREE.Vector3; to: THREE.Vector3; t: number; span: number } | null = null;
   constructor(private readonly host: GameHost) {
     const { ctx, progress, ui, lock } = host;
-    this.talk = new VillageTalk(ctx, progress, ui, () => lock.release(), (at) => this.sitDown(at), () => host.openArena());
+    this.talk = new VillageTalk(ctx, progress, ui, () => lock.release(), (at) => this.sitDown(at), () => host.openArena(), (hour) => { this.until = hour; });
     ctx.bus.on('interact:use', (e) => {
       if (host.phase !== 'village' || ui.screen !== 'play') return;
       // Le salon de l'arène met parfois du temps à venir : l'accueil ne passe pas devant.
@@ -39,7 +40,7 @@ export class VillageMode implements GameMode<VillageOrder> {
     // Rentrer clôt l'expédition : le feu suivant ne se rejoint plus.
     if (host.trek.goal?.leg?.n) host.trek.aim(null);
     if (back) host.progress.rollVillageEvent();
-    this.seat = this.walk = null;
+    this.seat = this.walk = this.until = null;
     this.talk.tidy();
     if (onFoot) host.ctx.player().setCombat(false, true); else host.place(false);
     const stairs = pit && host.ctx.level().interactables.find((i) => i.id === 'arene')?.seat; if (stairs) { host.ctx.player().teleport(stairs.at, stairs.yaw); host.ctx.bus.emit('pit:door', { at: stairs.at }); }
@@ -53,8 +54,9 @@ export class VillageMode implements GameMode<VillageOrder> {
     this.approach(dt);
     const { progress } = this.host, at = this.host.ctx.player().position;
     if (this.seat && Math.hypot(at.x - this.seat.x, at.z - this.seat.z) > 0.3) this.seat = null;
-    progress.setHour(later(progress.village.hour, dt, !!this.seat));
-    if (this.due < 0) { if (this.host.ui.screen === 'play') this.talk.rise(); return; }
+    if (this.until !== null) { const h = later(progress.village.hour, dt * HOURS.waiting, false); if (progress.village.hour < this.until && h >= this.until) { progress.setHour(this.until); this.until = null; } else progress.setHour(h); }
+    else progress.setHour(later(progress.village.hour, dt, !!this.seat));
+    if (this.due < 0) { if (this.host.ui.screen === 'play') this.talk.rise(dt); return; }
     if (this.host.ui.screen !== 'play') { this.due = Math.min(this.due, GREET); return; }
     if (this.walkingIn && at.z < INSIDE) return;
     this.walkingIn = false;

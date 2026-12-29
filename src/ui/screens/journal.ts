@@ -1,7 +1,9 @@
 /** Journal : à gauche les quatre suites, à droite la quête visée en détail. */
-import type { NpcId, QuestView, TaleLine } from '../../core/types';
+import type { FolkId, NpcId, QuestView, TaleLine } from '../../core/types';
 import { unpicked } from '../../game/arts';
 import { CURIOS } from '../../game/curios';
+import { NEIGHBOUR_NAME } from '../../game/neighbours';
+import { NPC_NAME } from '../../game/villagers';
 import { VOIES, voieState } from '../../game/voies';
 import type { ScreenEnv, ScreenView } from '../data';
 import { digit, questOf } from '../data';
@@ -10,6 +12,7 @@ import { icon } from '../icons';
 import { VILLAGERS } from '../names';
 
 type Who = (typeof VILLAGERS)[number];
+const FOLK: Record<FolkId, string> = { ...NPC_NAME, ...NEIGHBOUR_NAME }, SITE = 'https://ape-florian-andre.github.io/le-dernier-fourneau/';
 const STATE: Record<QuestView['state'], string> = { prete: 'À rendre', active: 'En cours', offerte: 'Proposée', scellee: 'Scellée', faite: 'Rendue' };
 const TOLD: Record<TaleLine['state'], string> = { encours: 'En cours', tenue: 'Faite', manquee: 'Manquée', unique: 'Une seule fois' };
 const counted = (q: QuestView): boolean => q.state === 'active' || q.state === 'prete';
@@ -75,10 +78,17 @@ export function journalScreen(env: ScreenEnv): ScreenView {
   /** Ce que le chemin a donné à vivre, et ce que l'on y a répondu. */
   const story = (): void => {
     for (const r of rows) r.setAttribute('aria-pressed', 'false');
-    const told = env.progress.tale();
-    detail.replaceChildren(h('p', { class: 'jr-who' }, 'Sur le chemin'), h('h2', null, 'Votre aventure'),
+    const told = env.progress.tale(), legend = env.progress.legend(), say = h('p', { class: 'jr-hint', role: 'status' });
+    const copy = async (): Promise<void> => {
+      // Ce qui est affiché, dans la langue affichée.
+      const text = [...detail.querySelectorAll('h2, blockquote, .jr-from')].map((e) => e.textContent).join('\n');
+      try { await navigator.clipboard.writeText([text, SITE].join('\n\n')); say.textContent = 'Copié. L’histoire est à vous, racontez-la.'; } catch { say.textContent = 'La copie a été refusée.'; }
+      say.scrollIntoView({ block: 'nearest' });
+    };
+    detail.replaceChildren(h('p', { class: 'jr-who' }, 'Sur le chemin'), h('h2', null, legend ? legend.name : 'Votre aventure'), ...(legend ? [h('p', { class: 'jr-step' }, legend.told)] : []),
       ...told.flatMap((t) => [h('p', { class: 'jr-goal' }, h('b', null, TOLD[t.state]), h('span', null, t.title)), h('p', { class: 'jr-done' }, t.text)]),
-      h('p', { class: 'jr-hint' }, told.length ? 'Ce que vous avez choisi ne se choisit pas deux fois.' : 'Rien pour l’instant. Le chemin de la montagne n’est pas toujours désert.'));
+      h('p', { class: 'jr-hint' }, told.length ? 'Ce que vous avez choisi ne se choisit pas deux fois.' : 'Rien pour l’instant. Le chemin de la montagne n’est pas toujours désert.'),
+      ...(legend ? [h('p', { class: 'jr-who' }, 'Ce que l’on raconte de vous'), ...legend.voices.flatMap((v) => [h('p', { class: 'jr-from' }, FOLK[v.who]), h('blockquote', { class: 'jr-text' }, v.text)]), h('button', { class: 'ink jr-copy', type: 'button', onclick: () => { void copy(); } }, 'Copier votre histoire'), say] : []));
   };
   const turnIn = lines.filter((l) => l.now?.state === 'prete').length;
   const best = lines.find((l) => l.now?.state === 'prete') ?? lines.find((l) => l.now?.state === 'active') ?? lines.find((l) => l.now?.state === 'offerte') ?? lines[0]!;

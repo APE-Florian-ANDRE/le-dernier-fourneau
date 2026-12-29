@@ -14,6 +14,8 @@ import { SURPRISE, surpriseOf, type Surprise } from './surprises';
 import { inPocket, letterFor, POSTAGE } from './lettres';
 import { OWN, OWN_GOAL } from './propre';
 import { guestDue, LEAVES, taleLines, type Tale } from './tale';
+import { NAMES, type NameId } from './noms';
+import { namesFor, VEILLEE_FROM, voicesOf, type Memory, type Voice } from './veillee';
 import { pickTrait, TRAITS, wornTrait } from './traits';
 import { openVoie, pickVoie, trialOf, voieOf, wornVoie } from './voies';
 import { CHOICES, isChoice, type ChoiceId } from './choices';
@@ -42,6 +44,7 @@ export interface Trip { held: number; gold: number; shards: number; study: boole
 export interface NightOutcome extends NightReport { opened?: Opening[]; prepared?: boolean }
 
 /** Le contrat Progress, plus ce dont la boucle de jeu a besoin. */
+export interface Veillee { voices: Voice[]; names: readonly [NameId, NameId] }
 export interface GameProgress extends Progress {
   /** `trip` : premier feu d'une expédition. */ startRun(hero: HeroId, daily?: DailyPlan, trip?: boolean): void;
   /** Expédition en cours : feux tenus, et ce qu'ils ont déjà rapporté. */ readonly trip: Trip | null;
@@ -62,6 +65,7 @@ export interface GameProgress extends Progress {
   /** Emporte l'arme d'un garde pour la prochaine nuit ; elle remplace celle que l'on portait déjà. */ takeArm(id: string, arm: ArmId): boolean;
   /** Emporte une pièce trouvée en route ; portée d'office si sa place est libre. */ takePiece(id: string, gear: string): boolean;
   /** Change la mémoire des rencontres, donne un trait s'il y en a un, et sauvegarde. */ retell(change: (t: Tale) => void, trait?: TraitId): void;
+  /** La veillée des noms est due à ce héros ; null sinon. */ readonly veillee: Veillee | null; /** Reçoit l'un des deux noms proposés, une fois pour toutes. */ christen(id: NameId): void;
   /** L'homme sans masque peut entrer à la prochaine nuit. */ readonly guest: boolean;
   /** Ce que quelqu'un a à dire du choix de ce héros ; une seule fois. */ word(who: FolkId): string | null;
   /** Remet la lettre que l'on porte pour lui, et l'or s'il la reçoit intacte ; null s'il n'y en a pas. */ post(who: FolkId): { text: string; gold: number } | null;
@@ -419,6 +423,10 @@ export class ProgressImpl implements GameProgress {
   }
   setVoie(h: HeroId, id: VoieId): boolean { if (this.inRun || !pickVoie(this.profile, h, id)) return false; this.recompute(); this.save(); return true; }
   setTrait(h: HeroId, id: TraitId): boolean { if (this.inRun || !pickTrait(this.profile, h, id)) return false; this.recompute(); this.save(); return true; }
+  private get memory(): Memory { return { tale: this.village.tale, chosen: this.village.chosen, hero: this.hero, vigil: this.profile.bestVigil }; }
+  get veillee(): Veillee | null { return this.inRun || this.profile.nightsWon < VEILLEE_FROM || this.village.tale.noms?.[this.hero] ? null : { voices: voicesOf(this.memory), names: namesFor(this.memory) }; }
+  christen(id: NameId): void { if (this.veillee?.names.includes(id)) this.retell((t) => { (t.noms ??= {})[this.hero] = id; }); }
+  legend(): { name: string; told: string; voices: Voice[] } | null { const id = this.village.tale.noms?.[this.hero]; return id ? { name: NAMES[id].name, told: NAMES[id].told, voices: voicesOf(this.memory) } : null; }
   tale(): TaleLine[] { return taleLines(this.village.tale, this.village.road.turn, this.hero); }
   word(who: FolkId): string | null {
     const own = this.village.tale.propre?.[this.hero], d = OWN[this.hero]; if (own?.step !== 'dit' || own.said || d.who !== who) return null;

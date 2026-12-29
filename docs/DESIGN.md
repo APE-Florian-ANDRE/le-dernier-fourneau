@@ -366,6 +366,23 @@ Après deux nuits tenues, un homme sans masque ni pioche entre à la deuxième v
 
 « Je veux y réfléchir » laisse la question ouverte. Une partie qui avait déjà rendu ces quêtes la retrouve chez le personnage. La réponse donnée est définitive.
 
+### La veillée des noms
+
+Une fois les cinq nuits tenues, et une fois par héros. Le foyer propose d'attendre le soir : la journée file, les habitants viennent au feu à pied, et l'on est prévenu quand le rond est fait. Six voix, une par habitant, disent chacune la première chose qu'elles ont vue parmi les choix du joueur ; à défaut, une phrase vraie pour tout le monde. Tobin propose ensuite les deux noms les plus mérités.
+
+| Nom | Ce qui le vaut |
+|---|---|
+| Main-Ouverte | Le cuir d'Aubin, Mathurin épargné, le pain d'Odile |
+| Cœur-de-Fonte | Aubin laissé là, Mathurin abattu, le masque brisé |
+| Veille-Tard | La résine d'Aubin, les feux du village, une longue veille sans fin |
+| Porte-Noms | Le masque gardé, la planche de Brenna portée jusqu'au bout, les lettres intactes |
+| Cire-Rompue | Plus de lettres ouvertes que remises |
+| Fer-qui-Chante | Le fer refondu d'Oric, l'enclume de Maud, la poche d'Ysaure à la forge |
+| Pas-de-Neige | Mathurin gardien du chemin, le fil de Sifa, les lanternes de Lise |
+| Premier-Rang, Main-de-Forge, Œil-du-Col, Tient-la-Corde | Le métier du héros : toujours possible |
+
+Le nom ne donne aucun avantage. Il s'affiche au titre et au journal, page « Aventure », où le récit peut se copier. « Encore un peu de feu » remet le choix à plus tard. Si l'heure est figée dans les réglages, on n'attend pas le soir.
+
 ## Maîtrise
 
 Trois paliers par héros, deux gestes par palier, un seul porté (`src/game/arts.ts`). Les paliers s'ouvrent à 5, 14 et 26 vagues tenues **avec ce héros**. Le choix est gratuit et se change au village (journal, touche M) ; de nuit, il se lit seulement. Aucun geste ne donne de chiffre dans son texte, et chacun a une contrepartie.

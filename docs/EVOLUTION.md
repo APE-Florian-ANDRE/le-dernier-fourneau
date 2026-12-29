@@ -22,7 +22,7 @@ Le jeu a un combat validé, un village, cinq arènes de nuit reliées à pied, u
 | Village | 6 personnages, quêtes, coffres, équipement, établi | Un village qui change avec les victoires |
 | Arène | 8 champions, Coupe à quatre combats, entraînement, duel par code, serveur hébergé | Classement |
 | Accès | Couleurs contrastées, sang, secousses, balancement, manette, touches au choix, anglais | Relecture de l’anglais |
-| Technique | 1 360 essais, couverture tenue au-dessus de 80 % par GitHub, bancs de mesure, applications | Signature, mises à jour |
+| Technique | 1 375 essais, couverture tenue au-dessus de 80 % par GitHub, bancs de mesure, applications | Signature, mises à jour |
 
 ## Ce qui ne change pas
 
@@ -72,6 +72,7 @@ Après Vorgar, la cloche sonne encore, plus bas. On descend dans les galeries de
 | Village qui se reconstruit : toits, étals, habitants de retour | M | **Fait** pour le décor : chaque nuit tenue rend quelque chose (feux et volets, toits, étal, fanions, lanternes). Deux voisins sortent aussi de chez eux : Brémond après la première nuit, Odile avec son étal. Brémond répond à une seule question par retour sur la nuit qui vient ; Odile fait choisir où poser sa fournée. À voir avec des joueurs : la réponse de Brémond change-t-elle leur nuit ? |
 | Choix de quête avec une conséquence visible | M | **Fait** : un choix par personnage, sans gain chiffré, dont le village garde la trace. Celui de la poche d'Ysaure change aussi une règle : une trempe de plus, ou un feu d'expédition qui repart une fois. À voir avec des joueurs : hésitent-ils, et remarquent-ils le résultat ? |
 | Une quête dont l'issue se joue à l'épée | M | **Fait** : Mathurin, l'homme sans masque (`src/game/road/mathurin.ts`). Il entre une nuit les mains vides ; l'abattre ou le laisser se chauffer décide de la suite. À voir avec des joueurs : combien le frappent avant d'avoir compris |
+| Une fin qui raconte la partie de chacun | M | **Fait** : la veillée des noms (`src/game/veillee.ts`). Les cinq nuits tenues, le village vient au feu et six voix disent ce que ce héros a fait ; Tobin propose deux noms mérités, on en garde un. Le récit se relit et se copie depuis le journal. À voir avec des joueurs : attendent-ils le soir, et partagent-ils leur histoire |
 | Arbre de maîtrise par héros, 6 à 8 nœuds qui changent un geste | M | **Fait** : trois paliers de deux gestes exclusifs par héros, chacun avec sa contrepartie. À voir avec des joueurs : quels gestes ne sont jamais choisis ? |
 | Quatrième héros : **Ilse Morvane**, lance et chaîne, qui attire et tient à distance | G | **Fait** : modèle, armes, parures, six gestes de maîtrise et deux championnes d'arène. À voir avec des joueurs : la distance se comprend-elle sans explication ? |
 
