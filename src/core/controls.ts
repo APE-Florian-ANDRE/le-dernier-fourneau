@@ -2,12 +2,12 @@
  * Le jeu raisonne en touches d'origine (`KeyE`, `Space`) ; ce fichier traduit celles que le joueur a choisies. */
 import type { Settings } from './types';
 
-export type ActionId = 'avant' | 'arriere' | 'gauche' | 'droite' | 'courir' | 'esquive' | 'saut' | 'action' | 'estoc' | 'arme' | 'vague' | 'journal';
+export type ActionId = 'avant' | 'arriere' | 'gauche' | 'droite' | 'courir' | 'doux' | 'esquive' | 'saut' | 'action' | 'estoc' | 'arme' | 'vague' | 'journal';
 export type Keys = Partial<Record<ActionId, string>>;
 export const ACTIONS: readonly { id: ActionId; code: string; what: string }[] = [
   { id: 'avant', code: 'KeyW', what: 'Avancer' }, { id: 'arriere', code: 'KeyS', what: 'Reculer' },
   { id: 'gauche', code: 'KeyA', what: 'Aller à gauche' }, { id: 'droite', code: 'KeyD', what: 'Aller à droite' },
-  { id: 'courir', code: 'ShiftLeft', what: 'Courir' }, { id: 'esquive', code: 'Space', what: 'Esquiver la nuit, sauter au village' },
+  { id: 'courir', code: 'ShiftLeft', what: 'Courir' }, { id: 'doux', code: 'KeyX', what: 'Marcher à pas légers, hors combat' }, { id: 'esquive', code: 'Space', what: 'Esquiver la nuit, sauter au village' },
   { id: 'saut', code: 'KeyC', what: 'Sauter pendant la nuit' }, { id: 'action', code: 'KeyE', what: 'Compétence la nuit, interagir au village' },
   { id: 'estoc', code: 'KeyF', what: 'Estoc' }, { id: 'arme', code: 'KeyR', what: 'Regarder son arme de près' },
   { id: 'vague', code: 'KeyG', what: 'Appeler la vague suivante' }, { id: 'journal', code: 'KeyJ', what: 'Journal des quêtes, au village' },
@@ -37,7 +37,9 @@ const trim = (all: Record<ActionId, string>): Keys => Object.fromEntries(ACTIONS
 /** Relit une sauvegarde : une touche inconnue ou en double rend tout l'ensemble à l'origine. */
 export function cleanKeys(v: unknown): Keys {
   if (typeof v !== 'object' || v === null) return {};
-  const all = Object.fromEntries(ACTIONS.map((a) => { const c = (v as Record<string, unknown>)[a.id]; return [a.id, typeof c === 'string' && bindable(c) ? c : a.code]; })) as Record<ActionId, string>;
+  const raw = v as Record<string, unknown>, all = Object.fromEntries(ACTIONS.map((a) => { const c = raw[a.id]; return [a.id, typeof c === 'string' && bindable(c) ? c : a.code]; })) as Record<ActionId, string>;
+  // Réglage d'avant les pas légers : si leur touche était déjà prise, ils en reçoivent une libre et le joueur garde tout le reste.
+  if (raw.doux === undefined) { const used = new Set(ACTIONS.filter((a) => a.id !== 'doux').map((a) => all[a.id])); all.doux = ['KeyX', 'KeyV', 'KeyB', 'KeyN'].concat(ACTIONS.map((a) => a.code)).find((c) => !used.has(c)) ?? all.doux; }
   return new Set(Object.values(all)).size === ACTIONS.length ? trim(all) : {};
 }
 
@@ -73,7 +75,7 @@ let bound: Bound = { keys: {}, swapMouse: false };
 export const readFrom = (s: Bound): void => { bound = s; };
 /** Nom de la commande sur l'appareil en main. */
 export function hint(id: HintId): string {
-  if (controls.device === 'manette') return id === 'avant' || id === 'arriere' || id === 'gauche' || id === 'droite' ? 'Stick gauche' : padName(PAD[id]!);
+  if (controls.device === 'manette') return id === 'avant' || id === 'arriere' || id === 'gauche' || id === 'droite' || id === 'doux' ? 'Stick gauche' : padName(PAD[id]!);
   if (id === 'frapper' || id === 'garder') return (id === 'frapper') !== bound.swapMouse ? 'Clic gauche' : 'Clic droit';
   if (id === 'pause' || id === 'retour') return 'Échap';
   if (id === 'valider') return 'Entrée';

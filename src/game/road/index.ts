@@ -1,5 +1,6 @@
 /** Ce qui vit sur la route : passants, butin, Sourds en travers du chemin. Les passants renseignent, ils n'arment pas ; la route, elle, donne de quoi forger. */
 import type { Vector3 } from 'three';
+import { controls, hint } from '../../core/controls';
 import { NIGHT_PLACES, ORIGIN } from '../../core/route';
 import type { Ctx, FoeKind, LevelId, NightSpec, RoadSpot } from '../../core/types';
 import type { Band } from '../band';
@@ -52,7 +53,7 @@ class Life implements RoadLife {
   /** Le côté des Sourds pour ce tour, et ce tour-là. */ private side: Side = 0; private tour = ''; private trodden = '';
   /** Phrases déjà dites par chacun depuis qu'on est là. */ private readonly said: Record<Who, number> = { hughes: 0, thecle: 0, lise: 0, tobin: 0 };
   /** Ceux qui rentrent dès qu'on ne les voit plus. */ private readonly leaving = new Map<Who, At>();
-  private planted = false; private lodes: Lode[] = [];
+  private planted = false; /** L'astuce du pas léger, déjà dite sur ce trajet. */ private hinted = false; private lodes: Lode[] = [];
   /** Ce que les Sourds tombés ont laissé, tant qu'on ne l'a pas pris. */ private readonly spoils = new Map<string, { at: At; what: Lode['what']; n: number }>();
   constructor(private readonly host: RoadHost) { this.guet = new Guet(host.ctx, () => host.band(), (rank, kind, at) => this.spoil(rank, kind, at)); this.lone = new Guet(host.ctx, () => host.band()); }
   get awake(): boolean { return this.guet.awake || this.lone.awake; }
@@ -60,7 +61,7 @@ class Life implements RoadLife {
 
   enter(goal: NightSpec | null, from: LevelId): void {
     const { ctx, progress } = this.host, won = ctx.won?.() ?? 0, { turn } = progress.village, out = from === 'village', kinds = troop(goal, won);
-    this.spec = goal; this.now = { goal: goal?.index ?? 0, won }; this.planted = false; this.leaving.clear(); for (const k of Object.keys(this.said) as Who[]) this.said[k] = 0;
+    this.spec = goal; this.now = { goal: goal?.index ?? 0, won }; this.planted = this.hinted = false; this.leaving.clear(); for (const k of Object.keys(this.said) as Who[]) this.said[k] = 0;
     // Hughes tient parole au prochain départ du village où des Sourds barrent la route, et pour tout ce tour ; sans lui, ils changent de côté à chaque retour.
     let vow = progress.village.road.hughes;
     if (vow && vow.turn === undefined && out && kinds.length) { vow = { side: vow.side, turn }; progress.vow(vow); this.tour = ''; } else if (vow?.turn !== undefined && vow.turn !== turn) { progress.vow(null); vow = undefined; }
@@ -126,8 +127,13 @@ class Life implements RoadLife {
   /** Derrière les Sourds s'il y en a, sinon à l'écart. */
   private get purse(): At { return troop(this.spec, this.now.won).length ? SPOTS.purse[this.side] : SPOTS.alone; }
   step(dt: number): void {
-    this.guet.step(dt); this.lone.step(dt); if (!this.leaving.size) return;
+    this.guet.step(dt); this.lone.step(dt); this.hush(); if (!this.leaving.size) return;
     const p = this.host.ctx.player().position; for (const [who, [x, z]] of this.leaving) if (Math.hypot(p.x - ORIGIN.chemin[0] - x, p.z - ORIGIN.chemin[1] - z) > GONE) { this.leaving.delete(who); this.show(`passant:${who}`, null); }
+  }
+  /** Dit une fois par trajet, au premier dormeur en vue : on peut passer sans le réveiller. */
+  private hush(): void {
+    if (this.hinted || this.awake || !(this.guet.dozing || this.lone.dozing)) return; this.hinted = true;
+    this.host.ctx.bus.emit('village:note', { title: 'Ça dort, par là', time: 6, line: controls.device === 'manette' ? 'Poussez à peine le stick : à pas légers, ils ne sentiront rien.' : `Tenez ${hint('doux')} pour marcher à pas légers : ils ne sentiront rien.` });
   }
   leave(): void { this.guet.leave(); this.lone.leave(); this.host.ctx.bus.emit('road:trail', { steps: [] }); }
 

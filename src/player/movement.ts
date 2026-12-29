@@ -1,6 +1,7 @@
 /** Déplacement : accélération, saut, esquive, collisions, pas, balancement. Aucune allocation par image. */
 import * as THREE from 'three';
 import type { Ctx } from '../core/types';
+import { HUSH } from '../core/hush';
 import { clamp, damp } from '../core/math';
 import { MOVE } from './tuning';
 
@@ -26,7 +27,7 @@ export class Movement {
   private jumpWait = 0;
   private dodgeWait = 0;
   private readonly dodgeDir = new THREE.Vector3();
-  private readonly stepEvent = { surface: 'stone' as ReturnType<ReturnType<Ctx['level']>['surfaceAt']>, run: false };
+  private readonly stepEvent = { surface: 'stone' as ReturnType<ReturnType<Ctx['level']>['surfaceAt']>, run: false, soft: false };
 
   constructor(private readonly ctx: Ctx, readonly position: THREE.Vector3, readonly velocity: THREE.Vector3) {}
 
@@ -105,12 +106,12 @@ export class Movement {
     if (p.y > ground || this.vy > 0) return;
     this.dip = clamp(-this.vy * 0.022, 0, 0.2);
     this.smoothY = p.y;
-    p.y = ground; this.vy = 0; this.air = 0; this.grounded = true;
-    this.step();
+    p.y = ground; this.vy = 0; this.grounded = true;
+    this.step(); this.air = 0;
   }
   private step(): void {
     this.stepEvent.surface = this.ctx.level().surfaceAt(this.position.x, this.position.z);
-    this.stepEvent.run = this.running;
+    this.stepEvent.run = this.running; this.stepEvent.soft = this.air === 0 && Math.hypot(this.velocity.x, this.velocity.z) < HUSH;
     this.ctx.bus.emit('player:step', this.stepEvent);
   }
   /** Les corps se repoussent : on ne marche pas au travers d'un Sourd. */

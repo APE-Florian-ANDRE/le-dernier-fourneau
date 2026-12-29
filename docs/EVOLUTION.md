@@ -22,7 +22,7 @@ Le jeu a un combat validé, un village, cinq arènes de nuit reliées à pied, u
 | Village | 6 personnages, quêtes, coffres, équipement, établi | Un village qui change avec les victoires |
 | Arène | 8 champions, Coupe à quatre combats, entraînement, duel par code, serveur hébergé | Classement |
 | Accès | Couleurs contrastées, sang, secousses, balancement, manette, touches au choix, anglais | Relecture de l’anglais |
-| Technique | 1 171 essais, couverture tenue au-dessus de 80 % par GitHub, bancs de mesure, applications | Signature, mises à jour |
+| Technique | 1 177 essais, couverture tenue au-dessus de 80 % par GitHub, bancs de mesure, applications | Signature, mises à jour |
 
 ## Ce qui ne change pas
 
@@ -113,7 +113,7 @@ Des essais courts, jetables. Chacun répond à une question ; si la réponse est
 
 | Essai | Question | On continue si |
 |---|---|---|
-| Ouïe : les Sourds n'entendent pas, mais sentent les vibrations du sol | Marcher doucement peut-il devenir une tactique ? | Les joueurs s'en servent sans qu'on leur dise |
+| Ouïe : les Sourds n'entendent pas, mais sentent les vibrations du sol. **Posée sur la route seulement** : à pas légers, on passe près d'un dormeur | Marcher doucement devient-il une tactique ? | Les joueurs s'en servent sans qu'on leur redise |
 | Forge active : frapper soi-même son arme avant la nuit | Le rituel plaît-il encore à la dixième fois ? | On ne cherche pas à le passer |
 | Temps de la montagne : tempête, dégel, éboulement | Une même nuit devient-elle différente ? | Les choix de cartes changent |
 | Le poids du feu : le fourneau baisse si on le néglige | Défendre un objectif enrichit-il le combat ? | Plus de décisions, pas plus de stress |

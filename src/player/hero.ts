@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import type { DuelAnim } from '../core/duel';
 import type { ArtId, Ctx, Dir, Foe, HeroEmote, HeroId, HeroStats, HitResult, IncomingHit, Look, OutgoingHit, PlayerSystem } from '../core/types';
+import { HUSH } from '../core/hush';
 import { clamp } from '../core/math';
 import { modsOf } from '../core/mods';
 import { AnvilStrike, APPEL, FAILLE, FRACAS, SLAM } from './anvil';
@@ -752,6 +753,7 @@ export class Hero implements PlayerSystem {
     i.strafe = active ? k.strafe : 0; i.forward = active ? k.forward : 0; i.speed = st.speed * k.pace;
     const held = this.dazed > 0 || this.guard.up || this.swing.busy || this.bow.drawing || this.casting;
     i.run = active && k.run && !held && !tired;
+    if (active && !this.combat && k.soft) { i.run = false; i.speed = Math.min(i.speed * MOVE.softFactor, HUSH * 0.9); }
     i.factor = this.dazed > 0 ? REELING : this.casting ? 0.3 : this.guard.up ? MOVE.guardFactor : this.bow.drawing ? MOVE.drawFactor
       : this.swing.busy ? MOVE.swingFactor : tired ? MOVE.exhaustedFactor : 1;
     if (this.shove.busy && this.carry && this.move.grounded) {

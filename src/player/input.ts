@@ -89,5 +89,7 @@ export class PlayerInput {
   /** Stick à moitié poussé : on marche plus lentement. Au clavier, toujours 1. */
   get pace(): number { const l = Math.hypot(controls.move.x, controls.move.y); return l > 0 && l < 1 ? Math.max(0.35, l) : 1; }
   get run(): boolean { return this.has('ShiftLeft', 'ShiftLeft') === 1; }
+  /** Pas légers, hors combat. */
+  get soft(): boolean { return this.has('KeyX', 'KeyX') === 1; }
   dispose(): void { this.clear(); this.ac.abort(); }
 }

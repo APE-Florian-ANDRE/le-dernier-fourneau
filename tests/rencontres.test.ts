@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { describe, expect, it, vi } from 'vitest';
 import { AssetLibrary } from '../src/core/assets';
 import { modsOf } from '../src/core/mods';
+import { HUSH } from '../src/core/hush';
 import { mouthOf, NIGHT_PLACES, ORIGIN, PASSAGES, passagesOf } from '../src/core/route';
 import type { Ctx, LevelId, ModelId, NightSpec, RoadSpot } from '../src/core/types';
 import { createFoes } from '../src/foes';
@@ -38,8 +39,10 @@ function trip(won = 1, turn = 0) {
   ctx.level = () => level; ctx.won = () => won;
   const progress = createGameProgress(ctx, new MemoryStore()), village = progress.village as { turn: number }; progress.profile.nightsWon = won; village.turn = turn;
   const foes = createFoes(ctx); ctx.foes = () => foes; const band = { foes } as unknown as Band, host = { ready: true };
-  const life = createRoadLife({ ctx, progress, band: () => (host.ready ? band : null), open: (d) => { said.push(d); } }), hero = ctx.player() as unknown as { position: THREE.Vector3; alive: boolean };
-  const stand = (x: number, z: number): void => { hero.position.set(x + OX, 0, z + OZ); };
+  const life = createRoadLife({ ctx, progress, band: () => (host.ready ? band : null), open: (d) => { said.push(d); } }), hero = ctx.player() as unknown as { position: THREE.Vector3; velocity: THREE.Vector3; alive: boolean };
+  hero.velocity ??= new THREE.Vector3();
+  /** Il arrive en marchant, sauf vitesse donnée. */
+  const stand = (x: number, z: number, speed = 4): void => { hero.position.set(x + OX, 0, z + OZ); hero.velocity.set(speed, 0, 0); };
   let t = 0; const run = (s: number): void => { for (let i = Math.round(s / DT); i > 0; i--) { nav.tick(); foes.update(DT, t += DT); life.step(DT, t); } };
   const units = (): FoeUnit[] => foes.list.filter((f) => f.alive) as unknown as FoeUnit[], last = (): Said => said.at(-1)!;
   const kill = (u: FoeUnit): void => { u.takeHit({ amount: 1e6, dir: 'left', kind: 'heavy', source: 'hero', point: u.position.clone(), push: new THREE.Vector3(1, 0, 0) }); };
@@ -50,7 +53,9 @@ type Trip = ReturnType<typeof trip>;
 /** Sourds de la nuit `n`, au couchant, déjà parus. */
 const met = (n = 3): Trip => { const j = trip(n - 1); j.life.enter(night(n), 'village'); j.run(0.1); return j; };
 /** Droit devant celui qui veille, à `d` mètres. */
-const before = (j: Trip, d: number): void => { const p = j.units()[0]!.position; j.stand(p.x - OX + d, p.z - OZ); };
+const before = (j: Trip, d: number, speed?: number): void => { const p = j.units()[0]!.position; j.stand(p.x - OX + d, p.z - OZ, speed); };
+/** Le temps qu'un pas ordinaire lui parvienne. */
+const FELT = GUET.felt + 2 * DT;
 
 describe('qui barre la route', () => {
   it('personne avant la première nuit tenue, ni au retour ; trois au plus, jamais d’archer', () => {
@@ -77,10 +82,10 @@ describe('l’éveil et le renoncement', () => {
   it('à plus de huit mètres ils ne bougent pas ; à huit, ils se lèvent, et l’arme sort', () => {
     const j = met(); before(j, GUET.wake + 0.05); const at = j.units().map((u) => u.position.clone()); j.run(4);
     expect(j.life.awake).toBe(false); j.units().forEach((u, i) => expect(u.position.distanceTo(at[i]!)).toBeLessThan(0.02));
-    const alert = vi.fn(); j.ctx.bus.on('foe:voice', alert); before(j, GUET.wake - 0.05); j.run(DT); expect(j.life.awake).toBe(true); expect(alert).toHaveBeenCalledTimes(1);
+    const alert = vi.fn(); j.ctx.bus.on('foe:voice', alert); before(j, GUET.wake - 0.05); j.run(FELT); expect(j.life.awake).toBe(true); expect(alert).toHaveBeenCalledTimes(1);
   });
   it('une seconde pour voir venir : la braise monte, le masque se tourne, personne n’avance', () => {
-    const j = met(), u = j.units()[0]!; j.stand(-34 + 4, 6 - 6); const from = u.position.clone(); j.run(GUET.stir * 0.7);
+    const j = met(), u = j.units()[0]!; j.stand(-34 + 4, 6 - 6); const from = u.position.clone(); j.run(FELT + GUET.stir * 0.7);
     expect(u.body.heat).toBeGreaterThan(0.2); expect(u.position.distanceTo(from)).toBeLessThan(0.05); const { x, z } = j.hero.position, want = Math.atan2(x - u.position.x, z - u.position.z); expect(Math.abs(Math.sin((want - u.heading) / 2))).toBeLessThan(0.15);
     j.run(1.6); expect(u.position.distanceTo(from)).toBeGreaterThan(0.8);
   });
@@ -89,18 +94,33 @@ describe('l’éveil et le renoncement', () => {
     j.stand(SPOTS.foes[0][0] + GUET.leash - 0.1, 6); j.run(DT); expect(j.life.awake).toBe(true); j.stand(SPOTS.foes[0][0] + GUET.leash, 6); j.run(DT); expect(j.life.awake).toBe(false);
     j.run(20); for (const u of j.units()) { expect(Math.hypot(u.position.x - OX + 34, u.position.z - OZ - 6)).toBeLessThan(2.6); expect(u.wishSpeed).toBe(0); }
     // Rentrés, ils se relèvent pour qui revient.
-    before(j, 7); j.run(DT); expect(j.life.awake).toBe(true);
+    before(j, 7); j.run(FELT); expect(j.life.awake).toBe(true);
+  });
+  it('à pas légers ou immobile, on passe tout près sans qu’ils sentent rien ; les frôler les réveille', () => {
+    const j = met(); before(j, 2, HUSH - 0.1); j.run(6); expect(j.life.awake).toBe(false); before(j, 3, 0); j.run(3); expect(j.life.awake).toBe(false);
+    before(j, GUET.brush - 0.05, 0); j.run(DT); expect(j.life.awake).toBe(true);
+  });
+  it('un pas de trop se rattrape : la braise s’avive, puis retombe si l’on s’arrête', () => {
+    const j = met(), heat = (): number => j.units()[0]!.body.heat; before(j, 4); j.run(GUET.felt * 0.7); expect(j.life.awake).toBe(false); expect(heat()).toBeGreaterThan(0.15);
+    before(j, 4, 0); j.run(1); expect(heat()).toBe(0); expect(j.life.awake).toBe(false); before(j, 4); j.run(FELT); expect(j.life.awake).toBe(true);
+  });
+  it('sauter près d’eux les réveille, même sans avancer', () => { const j = met(); before(j, 5, 0); j.hero.velocity.y = 2; j.run(FELT); expect(j.life.awake).toBe(true); });
+  it('éveillés et sur le retour, ils ne se laissent plus prendre au pas léger', () => {
+    const j = met(); before(j, 6); j.run(2.5); j.stand(SPOTS.foes[0][0] + GUET.leash, 6); j.run(DT); expect(j.life.awake).toBe(false); before(j, 6, 1); j.run(DT); expect(j.life.awake).toBe(true);
+  });
+  it('l’astuce se dit une fois par trajet, avec la touche du joueur', () => {
+    const j = met(), said: string[] = []; j.ctx.bus.on('village:note', (e) => { said.push(e.line); }); before(j, GUET.near - 1, 0); j.run(1); before(j, 20, 0); j.run(1); before(j, GUET.near - 1, 0); j.run(1); expect(said).toEqual(['Tenez X pour marcher à pas légers : ils ne sentiront rien.']);
   });
   it('une galerie protège, même toute proche', () => {
     const j = met(); before(j, 5); j.run(2); expect(j.life.awake).toBe(true); const [x, z] = PASSAGES.forge.at; j.hero.position.set(x, 0, z); j.run(DT); expect(j.life.awake).toBe(false);
   });
-  it('on ne cause pas avec un Sourd dans le dos', () => { const j = met(); before(j, 5); j.run(0.2); j.life.use('passant:hughes'); expect(j.said).toHaveLength(0); });
+  it('on ne cause pas avec un Sourd dans le dos', () => { const j = met(); before(j, 5); j.run(FELT); j.life.use('passant:hughes'); expect(j.said).toHaveLength(0); });
   it('celui qui est tombé reste à terre pour ce tour ; les autres, chassés avec l’arène voisine, reviennent', () => {
     const j = met(); before(j, 7); j.run(0.1); j.kill(j.units()[0]!); expect(j.units()).toHaveLength(1);
     j.stand(0, 26); j.run(0.1); j.host.ready = false; j.foes.clear(); j.run(0.2); expect(j.units()).toHaveLength(0); expect(j.life.awake).toBe(false);
     j.host.ready = true; j.run(0.2); expect(j.units()).toHaveLength(1);
     j.life.leave(); j.foes.clear(); j.life.enter(night(3), 'forge'); j.run(0.2); expect(j.units()).toHaveLength(1);
-    before(j, 7); j.run(0.1); j.kill(j.units()[0]!); j.run(0.2); expect(j.life.awake).toBe(false); j.stand(0, 26); j.run(0.3); expect(j.units()).toHaveLength(0);
+    before(j, 7); j.run(FELT); j.kill(j.units()[0]!); j.run(0.2); expect(j.life.awake).toBe(false); j.stand(0, 26); j.run(0.3); expect(j.units()).toHaveLength(0);
   });
   it('jamais ils ne paraissent sous les yeux du héros', () => {
     const j = trip(2); j.life.enter(night(3), 'village'); j.stand(-34 + GUET.shy - 1, 6); j.run(1); expect(j.units()).toHaveLength(0); j.stand(-34 + GUET.shy + 0.1, 6); j.run(0.1); expect(j.units()).toHaveLength(2);

@@ -1,13 +1,14 @@
 /** Les Sourds en travers du chemin : au repos à leur place, ils ne se lèvent que si l'on vient trop près, et renoncent si l'on s'en va. */
 import * as THREE from 'three';
 import { inGallery, ORIGIN, passagesOf } from '../../core/route';
+import { HUSH } from '../../core/hush';
 import { modsOf } from '../../core/mods';
 import type { Ctx, FoeKind } from '../../core/types';
 import type { FoeUnit } from '../../foes/unit';
 import type { Band } from '../band';
 
-/** Mètres et secondes. `wake` : d'un Sourd au héros. `leash` : du héros à leur place. `shy` : jamais d'apparition sous ses yeux. */
-export const GUET = { wake: 8, leash: 25, shy: 22, stir: 1, hardness: 0.85, lost: 45 } as const;
+/** Mètres et secondes. `wake` : d'un Sourd au héros qui marche. `brush` : à pas légers, il faut le frôler. `felt` : un pas de trop se rattrape s'il est bref. `near` : distance où l'on prévient le joueur. `leash` : du héros à leur place. `shy` : jamais d'apparition sous ses yeux. */
+export const GUET = { wake: 8, brush: 1.25, felt: 0.3, near: 14, leash: 25, shy: 22, stir: 1, hardness: 0.85, lost: 45 } as const;
 /** Autour de leur place, vers l'intérieur puis en retrait. Le premier est celui qui veille. */
 const RANKS: readonly (readonly [x: number, z: number, turn: number])[] = [[0, 0, 0], [0.9, 1.9, -0.7], [0.7, -1.8, 0.8]];
 /** Hors de la portée du cerveau : tant qu'il reste du temps à attendre, un Sourd ne pense à rien. */
@@ -15,12 +16,17 @@ const NEVER = 1e3;
 type Phase = 'repos' | 'eveil' | 'chasse' | 'retour';
 interface Post { readonly kind: FoeKind; readonly at: THREE.Vector3; readonly yaw: number; u: FoeUnit | null; fell: boolean }
 
+/** Il a senti : le héros marche, saute ou retombe. Immobile ou à pas légers, le sol ne dit rien. */
+const loud = (v: THREE.Vector3): boolean => Math.abs(v.y) > 0.1 || Math.hypot(v.x, v.z) > HUSH;
+
 export class Guet {
+  /** Secondes de pas sentis dans son sommeil. */ private felt = 0; private far = Infinity;
   private posts: Post[] = []; private readonly place = new THREE.Vector3(); private phase: Phase = 'repos'; private t = 0; private out = false; private readonly dir = new THREE.Vector3();
   constructor(private readonly ctx: Ctx, private readonly band: () => Band | null, private readonly fell: (rank: number, kind: FoeKind, at: THREE.Vector3) => void = () => undefined) {
     ctx.bus.on('foe:death', (e) => { this.posts.forEach((p, i) => { if (p.u && p.u === e.foe) { p.fell = true; p.u = null; this.fell(i, p.kind, e.foe.position); } }); });
   }
   get awake(): boolean { return this.phase === 'eveil' || this.phase === 'chasse'; }
+  /** Quelqu'un dort assez près pour que l'on ait à choisir son pas. */ get dozing(): boolean { return this.phase === 'repos' && this.far < GUET.near; }
   /** Il en reste au moins un, paru ou non. */ get some(): boolean { for (const p of this.posts) if (!p.fell) return true; return false; }
   /** Prend position autour de `x, z`, en local du chemin. Rien n'apparaît encore. */
   post(kinds: readonly FoeKind[], x: number, z: number): void {
@@ -33,7 +39,7 @@ export class Guet {
   /** Ils ont eu ce qu'ils voulaient : plus personne ici jusqu'au prochain retour. */
   sated(): void { for (const p of this.posts) { p.fell = true; p.u = null; } this.rest(); }
   back(): void { this.out = true; }
-  private rest(): void { this.phase = 'repos'; this.t = 0; }
+  private rest(): void { this.phase = 'repos'; this.t = this.felt = 0; this.far = Infinity; }
 
   step(dt: number): void {
     if (!this.out || !this.some) { if (this.phase !== 'repos') this.rest(); return; }
@@ -43,11 +49,18 @@ export class Guet {
     if (!band) return;
     if (this.phase === 'repos') { if (far >= GUET.shy) this.muster(band); }
     let near = Infinity; for (const p of this.posts) if (p.u) near = Math.min(near, Math.hypot(p.u.position.x - h.x, p.u.position.z - h.z));
-    if (near === Infinity) return;
+    this.far = near; if (near === Infinity) return;
     const away = far >= GUET.leash || this.sheltered(h.x, h.z);
     switch (this.phase) {
-      case 'repos': case 'retour':
-        if (near <= GUET.wake && !away && hero.alive) this.stir(); else if (this.phase === 'retour') this.home(dt, far); else for (const p of this.posts) if (p.u) hold(p.u);
+      case 'repos':
+        // Il dort. Un pas ordinaire lui parvient ; sa braise s'avive, et l'on a le temps de s'arrêter.
+        if (!away && hero.alive && near <= GUET.brush) { this.stir(); break; }
+        this.felt = !away && hero.alive && near <= GUET.wake && loud(hero.velocity) ? this.felt + dt : Math.max(0, this.felt - dt * 0.5);
+        if (this.felt >= GUET.felt) { this.stir(); break; }
+        for (const p of this.posts) if (p.u) { hold(p.u); p.u.body.heat = this.felt / GUET.felt * 0.3; }
+        break;
+      case 'retour':
+        if (near <= GUET.wake && !away && hero.alive) this.stir(); else this.home(dt, far);
         break;
       case 'eveil':
         this.t += dt; for (const p of this.posts) if (p.u) { hold(p.u); p.u.turnTo(Math.atan2(h.x - p.u.position.x, h.z - p.u.position.z), 3.4, dt); p.u.body.heat = Math.min(1, this.t / GUET.stir) * 0.55; }
@@ -58,7 +71,7 @@ export class Guet {
     }
   }
   private stir(): void {
-    this.phase = 'eveil'; this.t = 0;
+    this.phase = 'eveil'; this.t = this.felt = 0;
     for (const p of this.posts) if (p.u) { this.ctx.bus.emit('foe:voice', { foe: p.u, what: 'alert' }); break; }
   }
   private sheltered(x: number, z: number): boolean { for (const p of passagesOf('chemin')) if (inGallery(p, x, z)) return true; return false; }

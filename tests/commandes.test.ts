@@ -20,7 +20,7 @@ describe('touches au choix', () => {
   it('un conflit échange les deux touches : aucune action n’en reste privée', () => {
     let k: Keys = rebind({}, 'esquive', 'KeyC'); expect(k).toEqual({ esquive: 'KeyC', saut: 'Space' }); expect(canon(k, 'KeyC')).toBe('Space'); expect(canon(k, 'Space')).toBe('KeyC');
     k = rebind(k, 'esquive', 'Space'); expect(k).toEqual({});
-    k = {}; let r = 7; for (let i = 0; i < 400; i++) { r = (r * 16807) % 2147483647; const codes = ['KeyA', 'KeyE', 'Digit4', 'Space', 'ShiftRight', 'KeyP', 'Numpad1', 'KeyW']; k = rebind(k, ACTIONS[r % 12]!.id, codes[(r >> 5) % 8]!); expect(new Set(ACTIONS.map((a) => codeOf(k, a.id))).size).toBe(12); }
+    k = {}; let r = 7; for (let i = 0; i < 400; i++) { r = (r * 16807) % 2147483647; const codes = ['KeyA', 'KeyE', 'Digit4', 'Space', 'ShiftRight', 'KeyP', 'Numpad1', 'KeyW']; k = rebind(k, ACTIONS[r % ACTIONS.length]!.id, codes[(r >> 5) % 8]!); expect(new Set(ACTIONS.map((a) => codeOf(k, a.id))).size).toBe(ACTIONS.length); }
   });
   it('une touche libérée ne fait plus rien ; les touches réservées sont refusées', () => {
     expect(canon(rebind({}, 'action', 'KeyP'), 'KeyE')).toBe(''); for (const c of ['Escape', 'Enter', 'Tab', 'ArrowUp', 'F5', 'ControlLeft', 'MetaLeft']) expect(rebind({}, 'action', c)).toEqual({});
@@ -29,6 +29,10 @@ describe('touches au choix', () => {
     expect(cleanSettings({ keys: { action: 'KeyP' }, padLook: 99, rumble: false })).toMatchObject({ keys: { action: 'KeyP' }, padLook: 3, rumble: false, padInvert: false });
     expect(cleanSettings({ volume: 0.5 })).toMatchObject({ keys: {}, padLook: 1, rumble: true });
     for (const bad of [null, 3, 'x', [], { action: 'Escape' }, { action: 'KeyW' }, { zzz: 'KeyP' }]) expect(cleanKeys(bad)).toEqual({});
+  });
+  it('une partie d’avant les pas légers garde ses touches, même si elle se servait de X', () => {
+    expect(cleanKeys({ action: 'KeyX' })).toEqual({ action: 'KeyX', doux: 'KeyV' }); expect(cleanKeys({ action: 'KeyX', estoc: 'KeyV' })).toEqual({ action: 'KeyX', estoc: 'KeyV', doux: 'KeyB' });
+    const k = rebind({}, 'action', 'KeyX'); expect(k).toEqual({ action: 'KeyX', doux: 'KeyE' }); expect(cleanKeys(k)).toEqual(k);
   });
   it('les textes nomment la touche choisie, le bon bouton de souris, ou la manette', () => {
     readFrom({ keys: { esquive: 'KeyP' }, swapMouse: true }); expect(fill('{esquive}, {frapper}, {garder}')).toBe('P, Clic droit, Clic gauche'); expect(fill('{la souris|le stick}')).toBe('la souris');

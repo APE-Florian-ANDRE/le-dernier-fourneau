@@ -78,5 +78,11 @@
  "Résine +{0}": "Resin +{0}",
  "commune": "common",
  "Creuser dans la neige": "Dig in the snow",
- "Des fois, des pas quittent le sentier. S’ils sont nets, un garde a caché quelque chose au bout. Si un pied traîne, quelqu’un attend à côté.": "Sometimes footprints leave the path. If they’re clean, a guard hid something at the end. If one foot drags, someone is waiting beside it."
+ "Des fois, des pas quittent le sentier. S’ils sont nets, un garde a caché quelque chose au bout. Si un pied traîne, quelqu’un attend à côté.": "Sometimes footprints leave the path. If they’re clean, a guard hid something at the end. If one foot drags, someone is waiting beside it.",
+ "Marcher à pas légers, hors combat": "Tread softly, out of combat",
+ "Marcher à pas légers, hors combat : un Sourd qui dort ne sent rien": "Tread softly, out of combat: a sleeping Tolled feels nothing",
+ "Se déplacer, plus ou moins vite ; à peine poussé, un Sourd qui dort ne sent rien": "Move, faster or slower; barely pushed, a sleeping Tolled feels nothing",
+ "Ça dort, par là": "Something sleeps nearby",
+ "Poussez à peine le stick : à pas légers, ils ne sentiront rien.": "Barely push the stick: tread softly and they won’t feel a thing.",
+ "Tenez {0} pour marcher à pas légers : ils ne sentiront rien.": "Hold {0} to tread softly: they won’t feel a thing."
 }

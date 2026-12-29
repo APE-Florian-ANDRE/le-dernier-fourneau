@@ -106,7 +106,7 @@ export function heroCues(k: Kit): { update(dt: number): void; dispose(): void } 
 
   off.push(bus.on('player:step', (e) => {
     left = !left; strides++;
-    voices.play(`pas_${e.surface}`, { gap: 0.12, gain: (e.run ? 1.35 : 1) * (hero() === 'oric' ? 1.2 : hero() === 'sifa' ? 0.75 : 1), rate: (hero() === 'oric' ? 0.88 : 1) * (left ? 1.03 : 0.97), spread: 0.07, pan: left ? -0.09 : 0.09, prio: 1, send: ECHO[e.surface] });
+    voices.play(`pas_${e.surface}`, { gap: 0.12, gain: (e.run ? 1.35 : e.soft ? 0.4 : 1) * (hero() === 'oric' ? 1.2 : hero() === 'sifa' ? 0.75 : 1), rate: (hero() === 'oric' ? 0.88 : 1) * (left ? 1.03 : 0.97), spread: 0.07, pan: left ? -0.09 : 0.09, prio: 1, send: ECHO[e.surface] });
     // À la course, les courroies battent une foulée sur deux.
     if (e.run && strides % 2 === 0) voices.play('sangle', { gap: 0.3, gain: 0.14, spread: 0.12, prio: 0, send: 0.1 });
   }));

@@ -14,7 +14,7 @@ export interface GameEvents {
   'player:dodge': Record<string, never>;
   /** Une respiration commence ; `force` : 0,2 au repos, 1 à bout de souffle. */
   'player:breath': { out: boolean; force: number };
-  'player:step': { surface: Surface; run: boolean };
+  'player:step': { surface: Surface; run: boolean; /** À pas légers : rien ne passe dans le sol. */ soft?: boolean };
   'player:skill': { name: string; duration: number };
   'player:death': { by: FoeKind | null };
   /** Esquive au tout dernier instant : bref ralenti et riposte renforcée. */

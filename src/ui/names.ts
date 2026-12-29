@@ -75,6 +75,7 @@ export function commands(): Command[] {
   return [
     { keys: [hint('avant'), hint('gauche'), hint('arriere'), hint('droite')], what: 'Se déplacer' },
     { keys: [hint('courir')], what: 'Courir' },
+    { keys: [`${hint('doux')} maintenu`], what: 'Marcher à pas légers, hors combat : un Sourd qui dort ne sent rien' },
     { keys: [hit], what: 'Frapper, dans le sens du mouvement de souris' },
     { keys: [`${hit} maintenu`], what: 'Enchaîner les coups ; bander l’arc avec Sifa' },
     { keys: [hint('estoc'), 'Clic molette'], what: 'Estoc' },
@@ -94,7 +95,7 @@ export function commands(): Command[] {
 export function padCommands(): Command[] {
   const b = (id: HintId): string => padName(PAD[id]!);
   return [
-    { keys: ['Stick gauche'], what: 'Se déplacer, plus ou moins vite' },
+    { keys: ['Stick gauche'], what: 'Se déplacer, plus ou moins vite ; à peine poussé, un Sourd qui dort ne sent rien' },
     { keys: [b('courir'), 'L3'], what: 'Courir ; L3 garde l’allure' },
     { keys: ['Stick droit'], what: 'Regarder ; son mouvement donne le sens du coup et de la garde' },
     { keys: [b('frapper')], what: 'Frapper, maintenu pour enchaîner ou bander l’arc' },

@@ -3,7 +3,7 @@ import type { HeroId } from '../core/types';
 
 export const MOVE = {
   radius: 0.36, eyeHeight: 1.66,
-  runFactor: 1.5, guardFactor: 0.58, swingFactor: 0.82, drawFactor: 0.6, backFactor: 0.8, exhaustedFactor: 0.8,
+  runFactor: 1.5, guardFactor: 0.58, swingFactor: 0.82, drawFactor: 0.6, backFactor: 0.8, exhaustedFactor: 0.8, softFactor: 0.42,
   accel: 11, brake: 9, airAccel: 2.2,
   jumpSpeed: 3.7, jumpCooldown: 0.35, gravity: 13, coyote: 0.1,
   dodgeSpeed: 8.6, dodgeTime: 0.3, dodgeInvulnerable: 0.28, dodgeCooldown: 0.42,
