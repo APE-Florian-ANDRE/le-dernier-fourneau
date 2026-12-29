@@ -135,3 +135,13 @@ export const ART = {
   /** Part de la force rendue par la pointe, part de souffle en plus, et distance à laquelle elle atteint encore. */ herisson: { damage: 0.6, cost: 1.6, beyond: 0.9 },
   repli: 11, talon: 0.9,
 };
+/** Gestes des voies : le prix de chacune est dans `game/voies.ts`. */
+export const VOIE = {
+  rempart: { radius: 3.2, stagger: 0.8 },
+  /** Élan donné au coup porté en courant, sous celui de la Fente. */ fer_de_lance: { step: 8, stagger: 0.7 },
+  seisme: { radius: 4.2, stagger: 1 },
+  enclume: { push: 6, stagger: 0.45 },
+  /** Part du temps de tension. */ tireuse: 0.5,
+  volante: { damage: 0.8, power: 0.75 },
+  /** Secondes pour s'en servir. */ faucheuse: 4, haleuse: 1.5,
+};

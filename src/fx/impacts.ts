@@ -119,10 +119,10 @@ export class Impacts {
   art(e: GameEvents['player:art']): void {
     const s = this.kit.surface(e.at.x, e.at.z);
     if (e.id === 'fracas') this.slam(e.at, e.radius * 0.8, false);
-    else if (e.id === 'defi') this.slam(e.at, e.radius);
-    else if (e.id === 'ronde' || e.id === 'couronne' || e.id === 'moulinet') this.ring(e.at, e.radius);
+    else if (e.id === 'defi' || e.id === 'rempart' || e.id === 'seisme') this.slam(e.at, e.radius);
+    else if (e.id === 'ronde' || e.id === 'couronne' || e.id === 'moulinet' || e.id === 'faucheuse') this.ring(e.at, e.radius);
     else if (e.id === 'serment') this.motes(e.at, 12, 0.8);
-    else if (e.id === 'percee' || e.id === 'bond' || e.id === 'belier' || e.id === 'repli') this.puff(e.at, s, 10, 1.4);
+    else if (e.id === 'percee' || e.id === 'bond' || e.id === 'belier' || e.id === 'repli' || e.id === 'fer_de_lance' || e.id === 'enclume') this.puff(e.at, s, 10, 1.4);
     else this.sparks(e.at, 0, 0.6, 0, 8, 3);
   }
   /** La chaîne se tend : la prise décolle du sol. */

@@ -55,14 +55,15 @@ export function heroCues(k: Kit): { update(dt: number): void; dispose(): void } 
     say('effort', 1.1, 0.02);
   }));
   off.push(bus.on('player:art', ({ id, at }) => {
-    if (id === 'fracas') voices.play('bourrade', { at, prio: 3, rate: 0.6, gain: 1.2, send: 0.35 });
+    if (id === 'fracas' || id === 'seisme') voices.play('bourrade', { at, prio: 3, rate: 0.6, gain: 1.2, send: 0.35 });
     else if (id === 'ronde') voices.play('whoosh_marteau', { prio: 3, rate: 1.5, rateTo: 1.1, gain: 0.7 });
-    else if (id === 'renvoi' || id === 'ricochet' || id === 'cloue') voices.play('instant', { at, prio: 2, gap: 0.08, rate: 1.4, gain: 0.45 });
-    else if (id === 'moulinet') voices.play('whoosh_lance', { prio: 3, rate: 0.9, rateTo: 1.15 });
+    else if (id === 'renvoi' || id === 'ricochet' || id === 'cloue' || id === 'tireuse' || id === 'volante' || id === 'haleuse') voices.play('instant', { at, prio: 2, gap: 0.08, rate: 1.4, gain: 0.45 });
+    else if (id === 'rempart' || id === 'enclume') voices.play('bourrade', { at, prio: 3, rate: 0.8, gain: 0.9, send: 0.2 });
+    else if (id === 'moulinet' || id === 'faucheuse') voices.play('whoosh_lance', { prio: 3, rate: 0.9, rateTo: 1.15 });
     else if (id === 'herisson') voices.play('chair_pointe', { at, prio: 3, gap: 0.08, gain: 0.7 });
     else if (id === 'talon') voices.play('manche', { at, prio: 3, gap: 0.08, gain: 0.8 });
     else if (id === 'repli') voices.play('esquive', { prio: 2, gain: 0.6 });
-    else if (id === 'percee' || id === 'bond') voices.play('esquive', { prio: 3 });
+    else if (id === 'percee' || id === 'bond' || id === 'fer_de_lance') voices.play('esquive', { prio: 3 });
   }));
   off.push(bus.on('player:chain', ({ at }) => { voices.play('chaine', { at, rate: 0.8, gain: 1.7, prio: 4, send: 0.3 }); voices.play('acier', { at, rate: 0.75, gain: 0.7, prio: 3 }); }));
   // Le choc fatal est déjà joué au contact ; on n'ajoute que ce qui distingue la mise à mort.

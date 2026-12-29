@@ -14,7 +14,7 @@ export interface StatsInput { hero: HeroId; run: RunState; upgrades: Record<stri
 /** Recalcule tout dans `out`, objet stable que le joueur peut garder en référence. */
 export function computeStats(out: HeroStats, i: StatsInput): HeroStats {
   Object.assign(out, HERO_BASE[i.hero]);
-  if (i.arts?.length) out.arts = i.arts; else delete out.arts; delete out.arm;
+  if (i.arts?.length) out.arts = i.arts; else delete out.arts; if (i.voie) out.voie = i.voie; else delete out.voie; delete out.arm;
   if (i.equipped.mains) out.hands = i.equipped.mains; else delete out.hands;
   const b = sumBonus(i.upgrades, i.equipped, i.gearLevels);
   const g = (id: Parameters<typeof giftLevel>[1]) => giftLevel(i.run, id);

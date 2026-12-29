@@ -2,12 +2,13 @@
 import * as THREE from 'three';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { GameEvents } from '../src/core/events';
-import type { ArtId, Dir, HeroId, HeroStats, IncomingHit, OutgoingHit } from '../src/core/types';
+import type { ArtId, Dir, HeroId, HeroStats, IncomingHit, OutgoingHit, VoieId } from '../src/core/types';
 import { duelSheet } from '../src/game/arena';
 import { ART_WAVES, ARTS, openTiers, unpicked, wornArts } from '../src/game/arts';
 import { HERO_BASE, HERO_IDS } from '../src/game/balance';
 import { cleanSave, loadSave } from '../src/game/profile';
 import { createGameProgress } from '../src/game/progress';
+import { VOIES } from '../src/game/voies';
 import { createPlayer } from '../src/player';
 import { ART, MOVE, SHOVE, SKILL, STAMINA, WEAPONS } from '../src/player/tuning';
 import { FakeFoe, fakeWorld, MemoryStore } from './aide';
@@ -119,6 +120,48 @@ describe('Sifa', () => {
   it('Faisceau et Couronne', () => {
     const go = (...arts: ArtId[]) => { const a = arena('sifa', ...arts), l = [a.at(0, -9), a.at(0, 4)]; key('KeyE'); a.run(0.05); key('KeyE', false); a.run(1.5); return { n: l.map((f) => a.hits(f).length), shot: a.of('projectile').length }; };
     expect(go()).toMatchObject({ shot: 5 }); expect(go().n[0]).toBeLessThan(3); expect(go('faisceau')).toEqual({ n: [5, 0], shot: 5 }); const c = go('couronne'); expect(c.shot).toBe(10); expect(c.n[1]).toBeGreaterThan(0);
+  });
+});
+
+describe('voies', () => {
+  const walk = (h: HeroId, v?: VoieId) => { const a = arena(h); if (v) a.st.voie = v; return a; };
+  const doomed = (a: ReturnType<typeof arena>, x: number, z: number): FakeFoe => { const f = a.at(x, z, 10); Object.defineProperty(f, 'finishable', { get: () => f.alive }); return f; };
+  const shaken = (...l: FakeFoe[]) => { const s = l.map((f) => vi.spyOn(f, 'stagger')); return () => s.map((x) => x.mock.calls.length); };
+  it('chacune ajoute un geste sans chiffre, et chiffre son prix', () => {
+    for (const v of HERO_IDS.flatMap((h) => VOIES[h])) { expect(v.text).not.toMatch(/[\d%—']/); const s = { ...HERO_BASE.brenna }; v.apply(s); expect(s, v.id).not.toEqual(HERO_BASE.brenna); }
+  });
+  it('Rempart : la parade ébranle ceux qui serrent, pas les autres ni le chef', () => {
+    const go = (v?: VoieId) => { const a = walk('brenna', v), l = [a.at(1.5, -1), a.at(0, -8), a.at(-1.5, -1)]; Object.defineProperty(l[2], 'kind', { value: 'sonneur' }); const n = shaken(...l); a.guard(0.08); expect(a.hero.receiveHit(a.hurt())).toBe('parried'); return n(); };
+    expect(go('rempart')).toEqual([1, 0, 0]); expect(go()).toEqual([0, 0, 0]);
+  });
+  it('Fer de lance : en pleine course seulement', () => {
+    const go = (run: boolean, v?: VoieId) => { const a = walk('brenna', v), f = a.at(0, run ? -5.2 : -1.8), n = shaken(f); if (run) { key('KeyW'); key('ShiftLeft'); a.run(0.4); } a.slash('left'); key('KeyW', false); key('ShiftLeft', false); return { n: n()[0], hit: a.hits(f).length > 0, art: a.arts() }; };
+    expect(go(true, 'fer_de_lance')).toMatchObject({ n: 1, hit: true, art: ['fer_de_lance'] }); expect(go(false, 'fer_de_lance')).toMatchObject({ n: 0, hit: true }); expect(go(true).n).toBe(0);
+  });
+  it('Séisme : la mise à mort ébranle autour du corps', () => {
+    const go = (v?: VoieId) => { const a = walk('oric', v); doomed(a, 0, -1.6); const n = shaken(a.at(2.5, -3), a.at(0, -9)); a.slash('down'); expect(a.of('player:execute')).toHaveLength(1); return n(); };
+    expect(go('seisme')).toEqual([1, 0]); expect(go()).toEqual([0, 0]);
+  });
+  it('Enclume : gardé du bon côté, il reste sur place et repousse ; le chef tient bon', () => {
+    const go = (v?: VoieId, kind = 'rodeur', side = true) => { const a = walk('oric', v), f = a.at(0, -1.5); Object.defineProperty(f, 'kind', { value: kind }); a.guard(0.8); const dir: Dir = side ? a.hero.guard.dir : a.hero.guard.dir === 'left' ? 'right' : 'left'; expect(a.hero.receiveHit(a.hurt({ sourceId: f.id, amount: 24, dir }))).toBe('blocked'); a.run(0.5); return { z: gone(a), n: a.hits(f).length }; };
+    const on = go('enclume'), off = go(); expect(on.z).toBeCloseTo(0, 2); expect(on.n).toBe(1); expect(off.z).toBeGreaterThan(0.05); expect(off.n).toBe(0); expect(go('enclume', 'sonneur').n).toBe(0); expect(go('enclume', 'rodeur', false).n).toBe(0);
+  });
+  it('Franc-tir : un trait au visage hâte le suivant, une seule fois', () => {
+    const go = (up: number, v?: VoieId) => { const a = walk('sifa', v); a.at(0, -5); a.hero.pitch = up; const draw = (): number => { button(0); a.run(0.2); const d = a.hero.draw; a.run(0.8); button(0, false); a.run(1.2); a.hero.pitch = -0.12; return d; }; draw(); return [draw(), draw()] as const; };
+    const head = Math.atan2(new FakeFoe(arena('sifa').ctx.bus, 0, 0, 1).height * 0.93 - 1.5, 5), face = go(head, 'tireuse'), body = go(-0.12, 'tireuse'), none = go(head);
+    expect(face[0]).toBeGreaterThan(face[1] + 0.15); expect(face[1]).toBeCloseTo(body[1], 2); expect(body[0]).toBeCloseTo(body[1], 2); expect(none[0]).toBeCloseTo(none[1], 2);
+  });
+  it('Pied volant : l’esquive parfaite répond d’un trait, l’esquive en avance non', () => {
+    const go = (wait: number, v?: VoieId) => { const a = walk('sifa', v), f = a.at(0, -6); key('Space'); a.run(0.03 + wait); key('Space', false); expect(a.hero.receiveHit(a.hurt({ sourceId: f.id, from: f.position }))).toBe('dodged'); a.run(1.2); return a.hits(f).length; };
+    expect(go(0, 'volante')).toBe(1); expect(go(0)).toBe(0); expect(go(0.2, 'volante')).toBe(0);
+  });
+  it('Fauche : après une mise à mort, un seul tour complet', () => {
+    const go = (v?: VoieId) => { const a = walk('ilse', v); doomed(a, 0, -2.2); a.slash('left'); expect(a.of('player:execute')).toHaveLength(1); const back = a.at(0, 2.4); a.slash('left'); const n = a.hits(back).length; a.slash('right'); return [n, a.hits(back).length]; };
+    expect(go('faucheuse')).toEqual([1, 1]); expect(go()).toEqual([0, 0]);
+  });
+  it('Halage : la chaîne tendue ouvre une riposte', () => {
+    const go = (v?: VoieId) => { const a = walk('ilse', v), f = a.at(0, -6); key('KeyE'); a.run(0.05); key('KeyE', false); a.run(1); f.position.set(0, 0, -2.4); a.slash('left'); return a.hits(f).at(-1)!.crit === true; };
+    expect(go('haleuse')).toBe(true); expect(go()).toBe(false);
   });
 });
 
