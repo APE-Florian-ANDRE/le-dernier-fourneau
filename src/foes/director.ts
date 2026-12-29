@@ -4,7 +4,7 @@ import { isChief } from '../core/chief';
 import type { Ctx, Foe, FoeKind, GateId, NightDirector, NightSpec, PlaceRule, Renown, WaveSpec } from '../core/types';
 import { stream } from '../core/math';
 import { modsOf } from '../core/mods';
-import { BOSS, SPECS, YIELD } from './specs';
+import { BOSS, GLAS, sinks, SPECS, YIELD } from './specs';
 import type { Foes } from './system';
 import type { FoeUnit } from './unit';
 
@@ -144,7 +144,8 @@ export class Director implements NightDirector {
     for (const g of ALL) this.gateFree[g] = 0;
     for (const g of w.groups) for (let i = 0, c = isChief(g.kind) ? g.count : Math.max(1, Math.round(g.count * many)); i < c; i++) this.queue.push({ kind: g.kind, at: g.delay + i * 0.35 });
     this.queue.sort((a, b) => a.at - b.at);
-    if (this.favour === 'clemence') for (let i = this.queue.length - 1, left = Math.min(YIELD.held, Math.floor(this.queue.length / YIELD.per)); i >= 0 && left > 0; i--) if (!isChief(this.queue[i].kind)) { this.queue.splice(i, 1); left--; }
+    if (this.favour === 'clemence') this.spare(Math.min(YIELD.held, Math.floor(this.queue.length / YIELD.per)));
+    if (!n.daily && this.ctx.chosen?.()['glas'] === 1 && sinks(this.wave, n.waves.length, !!n.next)) this.spare(Math.floor(this.queue.length / GLAS.per));
     this.favour = null;
     if (n.next && (this.wave + 1) % PACE.vigilElite === 0) {
       const e = this.queue.find((q, i) => !isChief(q.kind) && i >= this.queue.length / 3);
@@ -153,6 +154,9 @@ export class Director implements NightDirector {
     this.rule(n)?.wave?.(this.wave);
     this.ctx.bus.emit('wave:start', { index: this.wave, total: n.next ? 0 : n.waves.length, title: w.title, line: w.line });
   }
+
+  /** Les derniers de la file ne montent pas ; le chef, lui, vient toujours. */
+  private spare(left: number): void { for (let i = this.queue.length - 1; i >= 0 && left > 0; i--) if (!isChief(this.queue[i].kind)) { this.queue.splice(i, 1); left--; } }
 
   private fight(n: NightSpec): void {
     const foes = this.ctx.foes(), cap = PACE.cap[Math.min(PACE.cap.length, Math.max(1, n.index)) - 1];

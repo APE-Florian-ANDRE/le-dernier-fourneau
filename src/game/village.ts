@@ -207,7 +207,7 @@ export class VillageTalk {
   /** La réplique qui aborde la quête, à glisser parmi les autres. `back` : retour aux fonctions du personnage, `again` : le réaborder. */
   private questReply(npc: NpcId, back: () => void, again: () => void): Reply[] {
     const due = this.progress.asking(npc);
-    return [...(due ? [[askAgain(questTitle(due)), () => { this.decide(npc, back); }] as Reply] : []), ...this.questLine(npc, back, again)];
+    return [...(due ? [[due === 'glas' ? 'La grande cloche, qu’en fait-on ?' : askAgain(questTitle(due)), () => { this.decide(npc, back); }] as Reply] : []), ...this.questLine(npc, back, again)];
   }
   /** La question laissée par une quête rendue ; `next` : ce qui suit la réponse. Rien à trancher : on passe. */
   private decide(npc: FolkId, next: () => void): void {

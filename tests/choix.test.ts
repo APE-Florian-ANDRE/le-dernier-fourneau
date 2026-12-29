@@ -13,14 +13,14 @@ import { BARRELS, BENCHES, BOARD, CHEST, doorstep, HALF, HOUSES, local, MANNEQUI
 import { fakeWorld, MemoryStore } from './aide';
 
 type Talk = { choices: string[]; text: string; onChoice(i: number): void };
-function village(won = 5) {
+function village(won = 4) {
   const { ctx } = fakeWorld(), store = new MemoryStore(), p = createGameProgress(ctx, store), shown: { s: Screen; d: Talk }[] = [], notes: string[] = [], acts: string[] = []; p.profile.nightsWon = won;
   ctx.bus.on('village:note', (e) => notes.push(e.line)); ctx.bus.on('village:act', (e) => acts.push(e.what));
   const talk = new VillageTalk(ctx, p, { show: (s: Screen, d: unknown) => { shown.push({ s, d: d as Talk }); } } as unknown as Ui, () => undefined, () => undefined), last = () => shown.at(-1)!;
   return { ctx, p, store, talk, last, notes, acts, choose: (re: RegExp) => { const i = last().d.choices.findIndex((c) => re.test(c)); expect(i, String(re)).toBeGreaterThanOrEqual(0); last().d.onChoice(i); } };
 }
-/** Ceux qu'une quête amène ; Odile, elle, demande dès que son étal est monté. */
-const LINKED = CHOICE_IDS.filter((id): id is Exclude<typeof id, 'odile_1'> => id !== 'odile_1'), npcOf = (id: (typeof LINKED)[number]): NpcId => CHOICES[id].npc as NpcId;
+/** Ceux qu'une quête amène ; Odile demande dès que son étal est monté, et Lise parle de la grande cloche une fois les cinq nuits tenues. */
+const LINKED = CHOICE_IDS.filter((id): id is Exclude<typeof id, 'odile_1' | 'glas'> => id !== 'odile_1' && id !== 'glas'), npcOf = (id: (typeof LINKED)[number]): NpcId => CHOICES[id].npc as NpcId;
 const stepOf = (id: string, npc: NpcId): number => QUESTS[npc].findIndex((q) => q.id === id);
 /** Maud ne pose sa seconde question qu'après la première. */
 const before = (id: string): { maud_4?: 0 } => (id === 'maud_6' ? { maud_4: 0 } : {});
@@ -28,9 +28,9 @@ const ready = (id: string, npc: NpcId) => { const step = stepOf(id, npc); return
 
 describe('choix', () => {
   it('un par personnage, deux pour Maud, sur une vraie quête, dans le ton du jeu, avec une trace pour chaque réponse', () => {
-    expect([...new Set(LINKED.map(npcOf))].sort()).toEqual([...QUEST_NPCS].sort()); expect(LINKED.filter((id) => npcOf(id) === 'maud')).toEqual(['maud_4', 'maud_6']); expect(CHOICE_IDS.length).toBe(LINKED.length + 1); expect(Object.keys(DEEDS).sort()).toEqual([...CHOICE_IDS].sort());
+    expect([...new Set(LINKED.map(npcOf))].sort()).toEqual([...QUEST_NPCS].sort()); expect(LINKED.filter((id) => npcOf(id) === 'maud')).toEqual(['maud_4', 'maud_6']); expect(CHOICE_IDS.length).toBe(LINKED.length + 2); expect(Object.keys(DEEDS).sort()).toEqual([...CHOICE_IDS].sort());
     for (const id of CHOICE_IDS) {
-      const c = CHOICES[id]; if (c.npc !== 'odile') expect(stepOf(id, c.npc as NpcId), id).toBeGreaterThanOrEqual(0);
+      const c = CHOICES[id]; if (id !== 'odile_1' && id !== 'glas') expect(stepOf(id, c.npc as NpcId), id).toBeGreaterThanOrEqual(0);
       const all = [c.ask, ...c.answers.flatMap((a) => [a.say, a.reply, a.name, a.seen])].join(' '); expect(all).not.toMatch(/[—–']/); expect(all).not.toMatch(/\d/);
       if (c.npc === 'tobin') expect(c.ask + c.answers.map((a) => a.reply).join()).not.toMatch(/vous/i);
       c.answers.forEach((a, i) => { const d = DEEDS[id]![i as 0 | 1]; expect(d.works.length).toBeGreaterThan(0); expect(!!d.look, `${id} ${i}`).toBe(a.seen !== ''); });

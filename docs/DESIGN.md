@@ -444,6 +444,15 @@ Trois paliers par héros, deux gestes par palier, un seul porté (`src/game/arts
 
   Les armes automatiques et l’arène n’en tiennent pas compte.
 
+- **La grande cloche** (`src/game/glas.ts`, `src/game/knell.ts`, `GLAS` dans `src/foes/specs.ts`, `village.chosen.glas`) : une question de Lise après la cinquième nuit, une seule réponse par partie, pour tous les héros.
+
+  | Réponse | Au village | La nuit |
+  |---|---|---|
+  | La pendre | la cloche fendue sur la place (`p_glas`) | sous 30 % de vie, une fois par nuit, tous les Sourds sauf les chefs chancellent 2,2 s |
+  | La rendre | le traîneau vide près du portail (`p_traineau`) | un Sourd sur quatre manque à la dernière vague, ou toutes les cinq vagues en veille |
+
+  Une expédition compte pour une seule nuit, chaque feu a sa dernière vague. Le défi du jour et l’arène n’en tiennent pas compte. Vorgar garde sa propre cloche quand on rejoue sa nuit.
+
 - **La caisse des avis** (`src/game/enquete.ts`, `src/world/village/indices.ts`, `tale.enquete`) : ouverte à la quatrième nuit tenue. `culprit(lot)` désigne Odile, Brémond ou le père Anselin. Chaque trace innocente toujours la même personne, d’après ce qu’elle dit de sa nuit (la clé, la canne, la farine) ; si c’est elle, la trace est brouillée. Deux traces écartent donc deux suspects, et l’on peut toujours conclure.
 
   | Issue | Avis du tableau | Le reste |

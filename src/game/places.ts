@@ -21,7 +21,7 @@ export const ROAD_FOES: readonly FoeKind[] = ['rodeur', 'piocheur'];
 /** Décor de chaque lieu : chargé en y allant, libéré en le quittant. Un modèle oublié ici s'affiche en volume de remplacement. */
 export const MODELS: Readonly<Record<LevelId, readonly ModelId[]>> = {
   village: ['n_maud', 'n_anselin', 'n_lise', 'n_tobin', 'n_bremond', 'n_odile', 'a_chien', 'a_corbeau', 'a_corbeau_vol', 'p_enclume', 'p_coffre', 'p_soufflet', 'p_tonneau', 'p_charrette', 'p_mannequin', 'p_ratelier', 'p_banniere', 'p_etal', 'p_brasero',
-    'p_aieule', 'p_poche', 'p_memorial', 'p_cairn', 'p_lanterne', 'p_ruban', 'p_wagonnet', 'p_fournee'],
+    'p_aieule', 'p_poche', 'p_memorial', 'p_cairn', 'p_lanterne', 'p_ruban', 'p_wagonnet', 'p_fournee', 'p_glas', 'p_traineau'],
   // Lise et Tobin sont les modèles du village : en marchant, ils passent d'un lieu à l'autre sans se recharger.
   chemin: ['n_hughes', 'n_thecle', 'n_lise', 'n_tobin', 'n_aubin', 'n_mathurin', 'p_masque', 'p_role', 'p_fer', 'p_fleche', 'p_croc', 'p_pioche', 'p_visage', 'p_lettre', 'p_lampe_mine', 'p_lampe_guet', 'p_bourse', 'p_ferraille', 'p_cuir', 'p_resine', 'p_sac', 'p_boussole', 'p_cle', 'p_cheval', 'p_medaille', 'p_poincon', 'p_rouleau', 'p_lanterne', 'p_charrette', 'p_tonneau', 'p_wagonnet', 'p_cairn', 'p_brasero', ...ROAD_FOES.map((k): ModelId => `f_${k}`)],
   forge: ['p_enclume', 'p_brasero', 'p_soufflet', 'p_tonneau', 'p_charrette'],

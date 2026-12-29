@@ -1,4 +1,4 @@
-/** Ce qu'un personnage laisse trancher une fois sa quête rendue, ou, pour Odile, dès qu'elle a rouvert son étal. Deux réponses, aucun gain chiffré : le village en garde la trace (world/village/deeds.ts). La poche d'Ysaure, elle, change aussi une règle : une trempe de plus, ou un feu qui repart. */
+/** Ce qu'un personnage laisse trancher une fois sa quête rendue, ou, pour Odile, dès qu'elle a rouvert son étal. Deux réponses, aucun gain chiffré : le village en garde la trace (world/village/deeds.ts). La poche d'Ysaure et la grande cloche, elles, changent aussi une règle : une trempe de plus, ou un feu qui repart ; un répit au bord de la chute, ou une dernière vague moins nombreuse (`glas.ts`). */
 import type { FolkId } from '../core/types';
 
 export interface Answer { say: string; reply: string; /** Ce que l'on lit devant l'ouvrage ; vide s'il est hors de portée. */ name: string; seen: string }
@@ -30,6 +30,13 @@ export const CHOICES = {
     answers: [
       { say: 'Le feu de guet, en haut', reply: 'Je monterai l’allumer moi-même. S’il reste quelqu’un là-haut, il saura où nous sommes.', name: '', seen: '' },
       { say: 'Les lanternes du chemin', reply: 'Alors le chemin sera clair. J’ai vu trop de gens s’arrêter là où finit la lumière.', name: 'Les lanternes du chemin', seen: 'L’huile est neuve, la mèche droite. Lise passe les vérifier chaque soir.' },
+    ],
+  },
+  glas: {
+    npc: 'lise', ask: 'Quand Vorgar est tombé, la neige a glissé derrière le puits. Dessous, il y avait une cloche plus haute que Tobin, fendue. La sienne n’en était que l’écho. À dix, avec un traîneau, on peut la bouger une fois. On la pend ici, et quand vous serez près de tomber, je frappe : ils n’entendent qu’elle, ils s’arrêteront. Ou on la rend au fond, d’où elle vient. Ceux qui montent les derniers l’entendront, et quelques-uns feront demi-tour. Que voulez-vous ?',
+    answers: [
+      { say: 'Qu’on la pende ici', reply: 'Alors je garderai le maillet. Une fois par nuit, pas deux : fendue comme elle est, elle n’y tiendrait pas. À votre prochain retour, elle sera sur la place.', name: 'La grande cloche', seen: 'La fêlure monte jusqu’à l’épaule. Vous posez la main dessus, et elle bourdonne encore.' },
+      { say: 'Rendez-la au fond', reply: 'On la descendra au bout des cordes, sans un mot. À la dernière vague, un sur quatre restera en bas avec elle. Vous aurez moins à craindre, et moins à prendre.', name: 'La grande cloche', seen: 'Le traîneau est revenu vide. Il reste un éclat de bronze sur les planches, et personne n’y touche.' },
     ],
   },
   odile_1: {

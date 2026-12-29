@@ -164,6 +164,10 @@ export const CLAIM = { hp: { 1: 1.5, 2: 2.1, 3: 2.8 }, least: 60, near: 5 } as c
 /** Le dernier d'une vague, quand il reconnaît le nom du héros. `wait` : le temps de choisir. `grace` : un coup déjà parti ne l'atteint pas. `near`, `far` : ni sous la lame, ni hors de vue. `every` : vagues d'écart, de nuit et de veille. `held` : ceux qu'il retient, un pour `per`. */
 export const YIELD = { wait: 8, grace: 1.2, span: 70, near: 4, far: 9, every: 2, vigilEvery: 4, held: 2, per: 4, kinds: ['piocheur', 'rodeur'] as readonly FoeKind[], ember: 0.12 } as const;
 
+/** La grande cloche, selon ce qu'on en a fait. Pendue : part de vie sous laquelle elle sonne, secondes où ils s'arrêtent. Rendue : un Sourd sur `per` ne monte pas, à la dernière vague, ou toutes les `vigilEvery` en veille. */
+export const GLAS = { low: 0.3, hold: 2.2, per: 4, vigilEvery: 5 } as const;
+export const sinks = (wave: number, total: number, vigil: boolean): boolean => (vigil ? (wave + 1) % GLAS.vigilEvery === 0 : total > 1 && wave === total - 1);
+
 /** Règles communes au groupe. */
 export const PACK = {
   /** Jetons d'attaque, chef compris. */

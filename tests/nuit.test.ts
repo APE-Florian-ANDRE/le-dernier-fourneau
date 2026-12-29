@@ -18,6 +18,7 @@ import { dailyPlan } from '../src/game/daily';
 import { createPlayer } from '../src/player';
 import { PACE } from '../src/foes/director';
 import { ARTS } from '../src/game/arts';
+import { Knell } from '../src/game/knell';
 import { Mountain } from '../src/game/mountain';
 import type { WeatherId } from '../src/core/weather';
 import { FIRE as CLOCHE_FIRE } from '../src/world/cloche/plan';
@@ -37,6 +38,7 @@ class Mouse extends Event { button: number; movementX: number; movementY: number
 /** `BILAN=1 npx vitest run tests/nuit.test.ts` joue 75 nuits pour juger l'équilibre ; BILAN=oric n'en joue que 25.
  * MAITRISE=oric mesure chaque geste seul, puis les deux branches (GESTE=sans,belier pour n'en garder que certains, NUITS=3,4).
  * PLI=parade, esquive, visage, bourrade ou coup : le pli du corps ; le bilan dit aussi quels gestes le robot a faits.
+ * GLAS=0 : la grande cloche pendue au village ; 1 : rendue au fond.
  * CICATRICE=piocheur:0 : la cicatrice serrée (0) ou ouverte (1) laissée par cette sorte de Sourds.
  * LECON=belier : le geste appris d'un autre héros, à la place du premier palier.
  * TRAITS=dos_tourne,main_lourde : le trait porté, puis celui que l'on a gardé.
@@ -89,7 +91,8 @@ function play(hero: HeroId, night: number, seed: number, god: boolean, bought: R
   if (ENV['DOUBLE']) { progress.profile.held[hero] = 99; if (!progress.setTwin(hero, Number(ENV['DOUBLE']) as 0 | 1)) throw new Error('palier refusé'); }
   if (oaths.length) { progress.profile.nightsWon = 5; for (const [id, n] of oaths) progress.setOath(id, n); }
   player = createPlayer(ctx, new EventTarget() as unknown as HTMLElement); foes = createFoes(ctx);
-  const director = createDirector(ctx), mountain = new Mountain(ctx); const pickups = new Pickups(ctx, (n) => progress.addXp(n));
+  const glas = ENV['GLAS'] ? (Number(ENV['GLAS']) as 0 | 1) : undefined; if (glas !== undefined) ctx.chosen = () => ({ glas });
+  const director = createDirector(ctx), mountain = new Mountain(ctx), knell = new Knell(ctx, () => glas); const pickups = new Pickups(ctx, (n) => progress.addXp(n));
   ctx.bus.on('wave:end', () => pickups.callAll()); ctx.bus.on('night:dawn', () => pickups.callAll());
   const bot = new Bot({ phase: 'night', ctx } as unknown as Game); bot.enable(true);
   const seen = { won: false, dead: false, peak: 0, hurt: 0, results: {} as Record<string, number>, levels: 0, acts: {} as Record<string, number>, tier: 0, arts: 0 };
@@ -101,6 +104,7 @@ function play(hero: HeroId, night: number, seed: number, god: boolean, bought: R
   if (god) player.receiveHit = () => 'ignored';
   progress.startRun(hero, daily, !!trip); player.setHero(hero); player.setCombat(true); player.teleport(level.spawn.position, 0); player.setControl(true);
   // Duel seul : aucune vague, mais la renommée qu'elles auraient donnée.
+  knell.start(true, !!spec.next);
   director.start(duel ? { ...spec, waves: [] } : spec); let rule = spec.next ? level.vigil : level.rule; rule?.start(); if (spec.next) for (const id of (ENV['NOIR'] ?? '').split(',')) level.targets?.find((x) => x.id === `lampe:${id}`)?.struck(); if (ENV['CIEL']) { ctx.weather = () => ENV['CIEL'] as WeatherId; mountain.start(); }
   if (duel) progress.addXp(duel);
   const fight = { from: 0, windups: {} as Record<string, number>, open: 0, hp: 1 };
@@ -126,7 +130,7 @@ function play(hero: HeroId, night: number, seed: number, god: boolean, bought: R
   }
   fire.stop(); const wave = director.wave; bot.enable(false); player.setControl(false);
   const report = progress.endRun(seen.won, trip ? TRIP.code : night);
-  mountain.stop(); director.stop(); foes.clear(); pickups.dispose(); progress.dispose(); player.dispose();
+  knell.stop(); mountain.stop(); director.stop(); foes.clear(); pickups.dispose(); progress.dispose(); player.dispose();
   return { ...seen, legs, fight: { ...fight, time: t - fight.from }, t, wave, report, armes: progress.run.weapons.map((w) => `${w.unique ?? w.id}${w.level}`), dons: progress.run.gifts.map((g) => `${g.id}${g.level}`) };
 }
 

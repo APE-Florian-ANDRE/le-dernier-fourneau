@@ -22,7 +22,7 @@ Le jeu a un combat validé, un village, cinq arènes de nuit reliées à pied, u
 | Village | 6 personnages, quêtes, coffres, équipement, établi | Un village qui change avec les victoires |
 | Arène | 8 champions, Coupe à quatre combats, entraînement, duel par code, serveur hébergé | Classement |
 | Accès | Couleurs contrastées, sang, secousses, balancement, manette, touches au choix, anglais | Relecture de l’anglais |
-| Technique | 1 526 essais, couverture tenue au-dessus de 80 % par GitHub, bancs de mesure, applications | Signature, mises à jour |
+| Technique | 1 534 essais, couverture tenue au-dessus de 80 % par GitHub, bancs de mesure, applications | Signature, mises à jour |
 
 ## Ce qui ne change pas
 
@@ -119,6 +119,7 @@ Règle : un choix ferme une porte et en ouvre une autre. Aucun gain sans prix.
 - **Fait** : la leçon (`lecons.ts`). Un héros croisé sur le chemin peut enseigner le geste de garde ou d’épaule qu’il porte lui-même. Il remplace pour toujours le premier palier de l’élève, une seule fois par héros. La façon dont on joue l’un décide de ce que l’autre peut apprendre. Au banc, nuits 3 à 5, sur 144 nuits : 111 tenues sans leçon, 111 avec Moulinet, 107 avec Hérisson ; les autres, mesurés sur 48 nuits, restent dans l’écart du hasard. Le robot ne se sert ni de Percée ni de Renvoi : leur poids n’est pas mesuré. À voir avec des joueurs : changent-ils le geste d’un héros exprès pour l’enseigner à un autre ?
 - **Fait** : la caisse des avis (`enquete.ts`). Après quatre nuits tenues, l’or du tableau disparaît. Trois suspects, trois traces à regarder, une seule accusation. Le coupable vient du tirage de la partie : deux joueurs n’ont pas forcément la même réponse. Puis il reste à choisir qui le saura. À voir avec des joueurs : comprennent-ils que l’indice qui ne dit rien de sûr parle aussi ?
 - **Fait** : la cicatrice (`cicatrices.ts`). Une chute laisse la blessure de celui qui a frappé en dernier. La rebouteuse la ferme, serrée ou à l’air, une fois pour toutes : perdre fait aussi évoluer le héros. Mesuré sur 144 nuits : 111 tenues sans, de 106 à 117 avec.
+- **Fait** : la grande cloche (`glas.ts`, `knell.ts`). Les cinq nuits tenues, Lise demande quoi faire d’une cloche fendue : la pendre au village, où elle arrête les Sourds une fois par nuit, ou la rendre au fond, où elle retient un quart de la dernière vague. Mesuré sur 192 nuits : 149 et 151 tenues, contre 152 sans. À voir avec des joueurs : le répit leur sert-il mieux qu’au robot ?
 - **Fait** : chaque voie ajoute un geste, et ne chiffre plus que son prix. Mesuré par `VOIE=1 npx vitest run tests/nuit.test.ts -t voies`. Séisme et Fauche semblent un peu moins payantes que les autres sous la main du robot, à confirmer avec des joueurs.
 
 ### 1.4 « La Fosse ouverte » : l'arène en société
@@ -175,7 +176,7 @@ Chacune est de taille P et peut se glisser entre deux chantiers.
 | Équilibre | Garder les bancs, mais trancher avec des joueurs | Toujours |
 | Taille du code | Environ 21 600 lignes : pas de nouveau lieu sans partager le code des nuits | 1.2 |
 | Signature | Certificats Apple et Windows, payants, avant toute diffusion large | Avant la page publique |
-| Sauvegarde | **Fait** : vingt parties écrites par le code de leur époque (`tests/sauvegardes`), relues sans perte à chaque essai. En ajouter une quand la forme change | Chaque version |
+| Sauvegarde | **Fait** : vingt et une parties écrites par le code de leur époque (`tests/sauvegardes`), relues sans perte à chaque essai. En ajouter une quand la forme change | Chaque version |
 | Mesures de jeu | Seulement avec accord du joueur, sans identité | 1.1 |
 
 ## Équilibre : ce que l'on sait et ce que l'on ignore

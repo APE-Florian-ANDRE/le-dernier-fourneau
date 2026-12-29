@@ -12,6 +12,7 @@ import { TRIP, tripStops } from './expedition';
 import { payOf } from './fireside';
 import { openTiers, pickArt, pickTwin, wornArts } from './arts';
 import { mend, scarStat, wound, woundLine, woundOf } from './cicatrices';
+import { GLAS_FROM, glasLine } from './glas';
 import { crease, smooth, wornPli } from './pli';
 import { culprit, openCase, payFor, readClue, REFILL, type Suspect } from './enquete';
 import { learn } from './lecons';
@@ -482,7 +483,7 @@ export class ProgressImpl implements GameProgress {
   mark(at: MarkId): boolean { const { road } = this.village; if (this.tenant !== 'thecle' || this.looted('logis') || this.looted(at)) return false; road.taken.push('logis'); this.retell((t) => { t.logis!.mark = { at, turn: road.turn }; }); return true; }
   christen(id: NameId): void { if (this.veillee?.names.includes(id)) this.retell((t) => { (t.noms ??= {})[this.hero] = id; }); }
   legend(): { name: string; told: string; voices: Voice[] } | null { const id = this.village.tale.noms?.[this.hero]; return id ? { name: NAMES[id].name, told: NAMES[id].told, voices: voicesOf(this.memory) } : null; }
-  tale(): TaleLine[] { const w = woundLine(this.profile, this.hero), l = taleLines(this.village.tale, this.village.road.turn, this.hero, this.village.lot); return w ? [w, ...l] : l; }
+  tale(): TaleLine[] { const w = woundLine(this.profile, this.hero), l = taleLines(this.village.tale, this.village.road.turn, this.hero, this.village.lot); const g = glasLine(this.village.chosen.glas); return [...(w ? [w] : []), ...l, ...(g ? [g] : [])]; }
   word(who: FolkId): string | null {
     const own = this.village.tale.propre?.[this.hero], d = OWN[this.hero]; if (own?.step !== 'dit' || own.said || d.who !== who) { const w = pileWord(this.village.tale.restes, who); if (w) this.save(); return w; }
     own.said = true; this.save(); return d.answers[own.did ?? 0].word;
@@ -882,7 +883,8 @@ export class ProgressImpl implements GameProgress {
     // Odile n'a pas de quête : elle demande dès qu'elle est à son étal.
     if (npc === 'odile') return this.profile.nightsWon >= OUT.odile && chosen.odile_1 === undefined ? 'odile_1' : null;
     for (const { id, npc: who, state } of this.quests()) if (who === npc && state === 'faite' && isChoice(id) && chosen[id] === undefined) return id;
-    return null;
+    // La cloche ne vient d'aucune quête : Lise en parle une fois Vorgar tombé.
+    return npc === 'lise' && this.profile.nightsWon >= GLAS_FROM && chosen.glas === undefined ? 'glas' : null;
   }
   choose(id: ChoiceId, answer: 0 | 1): boolean {
     if (this.inRun || this.asking(CHOICES[id].npc) !== id) return false;
