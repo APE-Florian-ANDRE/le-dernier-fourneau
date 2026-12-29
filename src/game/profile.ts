@@ -38,7 +38,7 @@ export interface Vow { side: 0 | 1; turn?: number }
 const cleanVow = (v: unknown): { hughes?: Vow } => (isObj(v) && (v.side === 0 || v.side === 1) ? { hughes: { side: v.side, ...(v.turn === undefined ? {} : { turn: int(v.turn, 0, 0, 1e6) }) } } : {});
 export const PURSE = { id: 'bourse', max: 16 } as const;
 const NPCS: readonly NpcId[] = ['maud', 'anselin', 'lise', 'tobin'];
-export const USABLE = ['puits', 'foyer', 'enclume', 'cadeau'] as const;
+export const USABLE = ['puits', 'foyer', 'enclume', 'cadeau', 'mine:0', 'mine:1', 'mine:2'] as const;
 export interface SaveData { profile: Profile; village: VillageMemory }
 
 export const defaultSettings = (): Settings => ({

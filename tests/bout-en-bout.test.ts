@@ -12,7 +12,7 @@ import type { Ctx, GameActions, HeroId, LevelId, ModelId, OutgoingHit } from '..
 import { CHAMPIONS } from '../src/game/arena';
 import { Bot } from '../src/game/bot';
 import type { Game } from '../src/game/game';
-import { MODELS, modelsOf } from '../src/game/places';
+import { MODELS, modelsOf, neededAt } from '../src/game/places';
 import { loadSave } from '../src/game/profile';
 import { SPOTS } from '../src/game/road';
 import { GUET } from '../src/game/road/guet';
@@ -78,7 +78,7 @@ class Side {
   get weight(): [number, number] { let n = 0, o = 0; for (const s of (this.game.ctx.bus as unknown as { map: Map<string, Set<unknown>> }).map.values()) n += s.size; this.game.ctx.scene.traverse(() => { o++; }); return [n, o]; }
   /** Modèles gardés en mémoire. */
   get kept(): Set<ModelId> { return new Set((this.game.ctx.assets as unknown as { cache: Map<ModelId, unknown> }).cache.keys()); }
-  only(place: LevelId): void { for (const [id, list] of Object.keys(MODELS).map((k) => [k, modelsOf(k as LevelId)]) as [LevelId, ModelId[]][]) for (const m of list) expect(this.kept.has(m), `${place} : ${m} de ${id}`).toBe(modelsOf(place).includes(m)); }
+  only(place: LevelId): void { const due = neededAt(place, this.game.ctx.won?.() ?? 5); for (const [id, list] of Object.keys(MODELS).map((k) => [k, modelsOf(k as LevelId)]) as [LevelId, ModelId[]][]) for (const m of list) expect(this.kept.has(m), `${place} : ${m} de ${id}`).toBe(due.includes(m)); }
 }
 
 /** Fait vivre les jeux au rythme du monde réel jusqu'à ce que `ok` soit vrai. */

@@ -19,10 +19,10 @@ Le jeu a un combat validé, un village, cinq arènes de nuit reliées à pied, u
 | Combat | 4 héros, 4 directions, parade, bourrade, élan, mises à mort | L'avis de joueurs sur Ilse |
 | Nuits | 5 nuits dans 5 arènes, un chemin à pied, serments, élites, veille sans fin | Un deuxième chef |
 | Ennemis | 5 Sourds et Vorgar | Des ennemis qui obligent à jouer autrement |
-| Village | 4 personnages, quêtes, coffres, équipement | Un village qui change avec les victoires |
+| Village | 6 personnages, quêtes, coffres, équipement | Un village qui change avec les victoires |
 | Arène | 8 champions, Coupe à quatre combats, entraînement, duel par code, serveur hébergé | Classement |
 | Accès | Couleurs contrastées, sang, secousses, balancement, manette, touches au choix, anglais | Relecture de l’anglais |
-| Technique | 1 119 essais, couverture tenue au-dessus de 80 % par GitHub, bancs de mesure, applications | Signature, mises à jour |
+| Technique | 1 130 essais, couverture tenue au-dessus de 80 % par GitHub, bancs de mesure, applications | Signature, mises à jour |
 
 ## Ce qui ne change pas
 
@@ -69,7 +69,7 @@ Après Vorgar, la cloche sonne encore, plus bas. On descend dans les galeries de
 
 | Chantier | Taille | Ce que ça change |
 |---|---|---|
-| Village qui se reconstruit : toits, étals, habitants de retour | M | **Fait** pour le décor : chaque nuit tenue rend quelque chose (feux et volets, toits, étal, fanions, lanternes). De nouveaux habitants visibles restent à modeler |
+| Village qui se reconstruit : toits, étals, habitants de retour | M | **Fait** pour le décor : chaque nuit tenue rend quelque chose (feux et volets, toits, étal, fanions, lanternes). Deux voisins sortent aussi de chez eux : Brémond après la première nuit, Odile avec son étal. Brémond répond à une seule question par retour sur la nuit qui vient ; Odile fait choisir où poser sa fournée. À voir avec des joueurs : la réponse de Brémond change-t-elle leur nuit ? |
 | Choix de quête avec une conséquence visible | M | **Fait** : un choix par personnage, sans gain chiffré, dont le village garde la trace. À voir avec des joueurs : hésitent-ils, et remarquent-ils le résultat ? |
 | Arbre de maîtrise par héros, 6 à 8 nœuds qui changent un geste | M | **Fait** : trois paliers de deux gestes exclusifs par héros, chacun avec sa contrepartie. À voir avec des joueurs : quels gestes ne sont jamais choisis ? |
 | Quatrième héros : **Ilse Morvane**, lance et chaîne, qui attire et tient à distance | G | **Fait** : modèle, armes, parures, six gestes de maîtrise et deux championnes d'arène. À voir avec des joueurs : la distance se comprend-elle sans explication ? |

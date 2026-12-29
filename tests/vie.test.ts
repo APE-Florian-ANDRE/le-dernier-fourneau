@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import { WILD } from '../src/audio/sfx/wild';
 import { mulberry32 } from '../src/core/math';
-import type { Ctx, NpcId } from '../src/core/types';
+import type { Ctx, FolkId } from '../src/core/types';
 import { WEATHER, type WeatherId } from '../src/core/weather';
 import { DOG_LINES } from '../src/game/errands';
 import { HOURS } from '../src/game/hours';
@@ -17,7 +17,7 @@ import { shove, Walker } from '../src/world/village/walker';
 import { fakeWorld } from './aide';
 import { realModels } from './modeles';
 
-const IDS = ['maud', 'anselin', 'lise', 'tobin'] as const;
+const IDS = ['maud', 'anselin', 'lise', 'tobin', 'odile', 'bremond'] as const;
 const gap = (a: readonly [number, number], b: readonly [number, number]): number => Math.hypot(a[0] - b[0], a[1] - b[1]);
 const built = (() => { const s = solids(); s.seal(); return { s, nav: new Nav(HALF, s, spawn) }; })();
 
@@ -48,7 +48,7 @@ describe('horaires', () => {
     }
   });
   it('les œuvres laissées par les choix ne gênent personne', () => {
-    for (const a of [0, 1]) { const s = solids(true, obstacles(deedsOf({ maud_4: a, anselin_4: a, lise_2: a, tobin_2: a }))); s.seal(); for (const id of IDS) for (const p of ROUTINE[id]) expect(s.distance(p.at[0], p.at[1]), `${id} ${p.from} h, réponse ${a}`).toBeGreaterThan(0.3); for (const p of [RUG, KENNEL]) expect(s.distance(p[0], p[1])).toBeGreaterThan(0.3); }
+    for (const a of [0, 1]) { const s = solids(true, obstacles(deedsOf({ maud_4: a, anselin_4: a, lise_2: a, tobin_2: a, odile_1: a }))); s.seal(); for (const id of IDS) for (const p of ROUTINE[id]) expect(s.distance(p.at[0], p.at[1]), `${id} ${p.from} h, réponse ${a}`).toBeGreaterThan(0.3); for (const p of [RUG, KENNEL]) expect(s.distance(p[0], p[1])).toBeGreaterThan(0.3); }
   });
   it('les cheminées fument plus au réveil et au souper ; les bêtes se terrent par gros temps', () => {
     const [night, morning, noon, evening] = [3, 7.2, 12.5, 19].map(chimneysAt) as [number, number, number, number]; expect(morning).toBeGreaterThan(noon * 1.5); expect(evening).toBeGreaterThan(noon * 1.5); expect(evening).toBeGreaterThan(night); expect(chimneysAt(0)).toBeCloseTo(chimneysAt(24), 6);
@@ -57,14 +57,14 @@ describe('horaires', () => {
   });
 });
 
-interface Man { id: NpcId; clip: string; there: boolean; w: Walker; stop: Stop; m: { root: THREE.Object3D } }
+interface Man { id: FolkId; clip: string; there: boolean; w: Walker; stop: Stop; m: { root: THREE.Object3D } }
 async function town(hour = 9.5, sky: WeatherId = 'calme') {
-  const { ctx } = fakeWorld(1), clock = { hour, sky }, heard: { what: string; who?: NpcId }[] = []; await realModels(ctx, [...IDS.map((n) => `n_${n}` as const), 'a_chien', 'a_corbeau', 'a_corbeau_vol']);
+  const { ctx } = fakeWorld(1), clock = { hour, sky }, heard: { what: string; who?: FolkId }[] = []; await realModels(ctx, [...IDS.map((n) => `n_${n}` as const), 'a_chien', 'a_corbeau', 'a_corbeau_vol']);
   Object.assign(ctx, { hour: () => clock.hour, weather: () => clock.sky } satisfies Partial<Ctx>); ctx.bus.on('village:life', (e) => heard.push({ what: e.what, ...(e.who ? { who: e.who } : null) }));
   const steer = built.nav.steer.bind(built.nav), eye = (x: number, z: number): void => { ctx.camera.position.set(x, 1.7, z); ctx.camera.updateMatrixWorld(true); }; eye(0, 200);
   const v = new Villagers(ctx, steer), b = new Beasts(ctx, v.where('tobin'), steer), all = (v as unknown as { all: Man[] }).all, bodies = [...v.bodies, ...b.bodies];
   const run = (s: number, each?: () => void, flow = 0): void => { for (let i = 0; i < s * 30; i++) { clock.hour = (clock.hour + flow / 30) % 24; built.nav.tick(); v.update(1 / 30); b.update(1 / 30, bodies); each?.(); } };
-  return { ctx, clock, heard, eye, v, b, all, bodies, run, man: (id: NpcId) => all.find((n) => n.id === id)! };
+  return { ctx, clock, heard, eye, v, b, all, bodies, run, man: (id: FolkId) => all.find((n) => n.id === id)! };
 }
 describe('trajets', () => {
   it('une journée entière : personne ne traverse un mur ni un voisin, chacun arrive à l’heure', async () => {
@@ -97,8 +97,8 @@ describe('trajets', () => {
     expect(shove(t.bodies, new THREE.Vector3(0, 0, 20), 0.35)).toBe(false);
   });
   it('à la veillée, un seul parle à la fois et l’on entend sa voix ; seul, Tobin fredonne', async () => {
-    const t = await town(21); const talk = new Set<string>(); t.run(60, () => { const s = t.all.filter((n) => n.clip === 'Talk'); expect(s.length).toBeLessThan(2); for (const n of s) talk.add(n.id); }); expect(talk.size).toBe(4);
-    const said = t.heard.filter((h) => h.what === 'murmure' || h.what === 'rire'); expect(said.length).toBeGreaterThan(8); expect(said.length).toBeLessThan(20); expect(said.every((h) => h.who)).toBe(true);
+    const t = await town(21); const talk = new Set<string>(); t.run(110, () => { const s = t.all.filter((n) => n.clip === 'Talk'); expect(s.length).toBeLessThan(2); for (const n of s) talk.add(n.id); }); expect(talk.size).toBe(6);
+    const said = t.heard.filter((h) => h.what === 'murmure' || h.what === 'rire'); expect(said.length).toBeGreaterThan(8); expect(said.length).toBeLessThan(36); expect(said.every((h) => h.who)).toBe(true);
     const day = await town(9.5); day.run(70); expect(day.heard.map((h) => h.what)).toContain('fredon'); expect(day.heard.some((h) => h.what === 'murmure')).toBe(false);
   });
 });

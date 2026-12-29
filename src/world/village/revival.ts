@@ -1,5 +1,10 @@
 /** Val-Tison se relève : ce que chaque nuit tenue rend au village. Décor seul, aucun chiffre ne change. */
 
+import type { NeighbourId } from '../../core/types';
+
+/** Nuit tenue à partir de laquelle chaque voisin sort de chez lui : Brémond dès la première, Odile quand son étal est monté. */
+export const OUT: Readonly<Record<NeighbourId, number>> = { bremond: 1, odile: 3 };
+export const neighbours = (won: number): NeighbourId[] => (Object.keys(OUT) as NeighbourId[]).filter((id) => won >= OUT[id]);
 /** Nuit à partir de laquelle la maison a de nouveau du feu, dans l'ordre du plan. La sixième attend la cloche tue, comme le disent les voix derrière les portes. */
 const LIT: readonly number[] = [0, 2, 0, 1, 1, 5, 0];
 /** Toits crevés au premier jour. */

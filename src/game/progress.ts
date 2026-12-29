@@ -2,7 +2,7 @@ import { turns } from '../core/weather';
 import { HOURS } from './hours';
 import { stream } from '../core/math';
 import { NEUTRAL } from '../core/mods';
-import type { ArtId, NpcId, Card, ChestLoot, Ctx, DailyPlan, DailyView, Foe, GearSetId, GearState, HeroId, HeroStats, Look, NightMods, NightReport, OathId, OathView, Profile, Progress, QuestView, RunState, ShopItem, VillageEvent } from '../core/types';
+import type { ArtId, FolkId, Card, ChestLoot, Ctx, DailyPlan, DailyView, Foe, GearSetId, GearState, HeroId, HeroStats, Look, NightMods, NightReport, OathId, OathView, Profile, Progress, QuestView, RunState, ShopItem, VillageEvent } from '../core/types';
 import type { Arsenal } from './arsenal';
 import { BANISHES, ELITE_GOLD, GOLD_BY_KIND, HERO_BASE, NIGHT_COUNT, REROLLS, nightBonus, xpToNext } from './balance';
 import { computeMods, isOath, nightShards, oathRank, oathViews, VIGIL, VIGIL_PAYS, vigilGold, vigilShards } from './challenge';
@@ -12,6 +12,7 @@ import { CHOICES, isChoice, type ChoiceId } from './choices';
 import { FeatWatch, FEATS } from './feats';
 import { pen } from './foebook';
 import { ownsLook } from './looks';
+import { OUT } from '../world/village/revival';
 import { QuestBook } from './quests';
 import { applyCard, drawCards, readyUniques, RECIPES, type CardKey } from './cards';
 import { bonusText, chestCost, DUPLICATE_GOLD, DUPLICATE_SHARDS, EVENT_COST, EVENT_DISCOUNT, EVENT_IDS, EVENTS, gearById, gearLevel, gearScale, gearViews, levelCost, REFORGE_COST, reforgeable, rollGear, setCount, setViews, shopItems, sumBonus, SURGE, type Gear } from './economy';
@@ -66,8 +67,12 @@ export interface GameProgress extends Progress {
   knock(i: number): { name: string; line: string; gold: number };
   /** Ce qui attend la prochaine nuit, en clair. */
   ready(): string[];
+  /** Ce que Brémond a dit de la nuit qui vient, depuis le dernier retour ; null s'il n'a pas répondu. */
+  readonly mine: number | null;
+  /** Une seule question par retour ; false s'il a déjà répondu. */
+  askMine(i: number): boolean;
   /** Quête rendue dont la question attend encore sa réponse. */
-  asking(npc: NpcId): ChoiceId | null;
+  asking(npc: FolkId): ChoiceId | null;
   /** Répond une fois pour toutes ; false si la question n'est pas posée. */
   choose(id: ChoiceId, answer: 0 | 1): boolean;
   resetProfile(): void;
@@ -507,6 +512,11 @@ export class ProgressImpl implements GameProgress {
     this.save();
     return true;
   }
+  get mine(): number | null { const u = this.village.used.find((x) => x.startsWith('mine:')); return u ? Number(u.slice(5)) : null; }
+  askMine(i: number): boolean {
+    if (this.mine !== null || !this.once(`mine:${i}`)) return false;
+    this.save(); return true;
+  }
   knock(i: number): { name: string; line: string; gold: number } {
     const gold = i === giftDoor(this.village.turn) && this.profile.nightsWon > 0 && this.once('cadeau') ? DOOR_GIFT : 0;
     if (gold) { this.profile.gold += gold; this.save(); }
@@ -596,8 +606,10 @@ export class ProgressImpl implements GameProgress {
     return c.thanks;
   }
 
-  asking(npc: NpcId): ChoiceId | null {
+  asking(npc: FolkId): ChoiceId | null {
     const { chosen } = this.village;
+    // Odile n'a pas de quête : elle demande dès qu'elle est à son étal.
+    if (npc === 'odile') return this.profile.nightsWon >= OUT.odile && chosen.odile_1 === undefined ? 'odile_1' : null;
     for (const { id, npc: who, state } of this.quests()) if (who === npc && state === 'faite' && isChoice(id) && chosen[id] === undefined) return id;
     return null;
   }

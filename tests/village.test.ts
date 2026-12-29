@@ -1,6 +1,7 @@
 /** Village vivant : préparatifs, avis, billes, portes, enclume ; et tout ce qui s'y trouve est accessible. */
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
+import { neighbours } from '../src/world/village/revival';
 import { BOON_IDS, BOONS, CONTRACT_IDS, CONTRACTS, DOOR_GIFT, DOORS, doorLine, giftDoor, MARBLES, posted } from '../src/game/errands';
 import { EVENTS } from '../src/game/economy';
 import { cleanSave, loadSave, type Store } from '../src/game/profile';
@@ -81,11 +82,14 @@ describe('nouvelles de la nuit', () => {
     avis: (s: ReturnType<typeof setup>) => { s.p.accept('sans_faiblir'); s.p.startRun('brenna'); s.p.endRun(true, 1); s.p.takeOpened(); } };
   const ISSUES = ['tenue', 'perdue', 'avis'] as const;
   /** Ce que dit un habitant, un seuil ou un banc quand on s'adresse à lui. */
+  const DOOR = { odile: 'porte:0', bremond: 'porte:2' } as const;
   const hear = (s: ReturnType<typeof setup>, id: string): string => {
-    const a = s.shown.length, b = s.notes.length; s.talk.use(id);
+    const a = s.shown.length, b = s.notes.length;
+    // Brémond et Odile disent la nouvelle là où ils sont : derrière leur porte, ou dehors.
+    s.talk.use((id === 'odile' || id === 'bremond') && !neighbours(s.p.profile.nightsWon).includes(id) ? DOOR[id] : id);
     return s.shown.length > a ? String(s.shown.at(-1)!.d.text ?? s.shown.at(-1)!.d.note) : s.notes.length > b ? s.notes.at(-1)!.line : '';
   };
-  const WHERE: [Teller, string][] = [['maud', 'maud'], ['anselin', 'anselin'], ['lise', 'lise'], ['tobin', 'tobin'], ['odile', 'porte:0'], ['bremond', 'porte:2'], ['rebouteuse', 'porte:6'], ['banc', 'banc:0']];
+  const WHERE: [Teller, string][] = [['maud', 'maud'], ['anselin', 'anselin'], ['lise', 'lise'], ['tobin', 'tobin'], ['odile', 'odile'], ['bremond', 'bremond'], ['rebouteuse', 'porte:6'], ['banc', 'banc:0']];
 
   it('tenue, perdue ou avis payé ; un abandon ne change rien', () => {
     for (const k of ISSUES) {
@@ -112,7 +116,7 @@ describe('nouvelles de la nuit', () => {
     v.freeChests = 1; expect(hear(s, 'anselin')).toBe(anselinLine(1, 0)); v.freeChests = 0; expect(hear(s, 'anselin')).toBe(NEWS_LINES.anselin.tenue);
     v.event = 'fete_du_feu'; expect(hear(s, 'tobin')).toBe(EVENTS.fete_du_feu.text); v.event = null;
     v.marbles = [0, 1, 2, 3, 4]; expect(hear(s, 'tobin')).toBe(MARBLES_DONE); expect(hear(s, 'tobin')).toBe(NEWS_LINES.tobin.tenue);
-    v.turn = Array.from({ length: 9 }, (_, t) => t).find((t) => giftDoor(t) === 2)!; expect(hear(s, 'porte:2')).toContain(`${DOOR_GIFT} pièces`); expect(hear(s, 'porte:2')).toBe(NEWS_LINES.bremond.tenue);
+    v.turn = Array.from({ length: 9 }, (_, t) => t).find((t) => giftDoor(t) === 2)!; expect(hear(s, 'porte:2')).toContain(`${DOOR_GIFT} pièces`); expect(hear(s, 'bremond')).toContain(NEWS_LINES.bremond.tenue);
   });
   it('partie effacée : les nouvelles repartent de zéro', () => {
     const s = setup(); outcome.tenue(s); hear(s, 'maud'); s.p.resetProfile(); expect(s.p.village.news).toBeNull();

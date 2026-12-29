@@ -1,20 +1,22 @@
 /** Interactions de Val-Tison : qui parle, et quel écran s'ouvre. */
 import type * as THREE from 'three';
-import type { Ctx, NpcId, QuestView, Ui } from '../core/types';
+import type { Ctx, FolkId, NpcId, QuestView, Ui } from '../core/types';
 import { NIGHTS, VIGIL_SPEC } from '../foes/nights';
 import { bonusText, CHEST_GEAR, gearById } from './economy';
 import { CHOICES, isChoice } from './choices';
 import { BENCH_LINES, DOG_LINES, RISEN_LINES, STALL_LINES, BOONS, CONTRACTS, MARBLES } from './errands';
+import { BREMOND_DONE, bremondLine, MINE_ASK, mineAnswer, NEIGHBOUR_NAME, odileLine, outLine } from './neighbours';
 import type { GameProgress } from './progress';
 import { questGear, questTitle } from './quests';
 import { anselinLine, DOOR_TELLERS, liseLine, liseTopics, MARBLES_DONE, marblesLost, maudLine, NEWS_LINES, NPC_NAME, OPENED_LINES, QUEST_YES, askAgain, questAsk, tobinLine, WELCOME, type Teller } from './villagers';
 
 /** Une réponse possible et sa suite ; sans suite, le dialogue se referme. */
 type Reply = [label: string, then?: () => void];
+const NAMES: Readonly<Record<FolkId, string>> = { ...NPC_NAME, ...NEIGHBOUR_NAME };
 
 export class VillageTalk {
   private greeted = false;
-  private visits = { anselin: 0, tobin: 0, bench: 0, stall: 0, dog: 0 };
+  private visits = { anselin: 0, tobin: 0, bench: 0, stall: 0, dog: 0, odile: 0 };
   /** Qui a déjà parlé de la dernière nuit, à ce retour. */
   private readonly told = new Set<Teller>();
   private turn = -1;
@@ -72,6 +74,8 @@ export class VillageTalk {
       // Le conseil de Lise sert à la nuit suivante : la nouvelle le précède, sans le remplacer.
       case 'lise': this.lise([this.unveil(), this.news('lise'), liseLine(profile.nightsWon)].filter(Boolean).join('\n')); break;
       case 'tobin': this.tobin(); break;
+      case 'odile': this.odile(); break;
+      case 'bremond': this.bremond(); break;
       case 'portail': this.nights(); break;
       case 'arene': this.arena(); break;
       case 'puits': this.prepare('puits', 'drink', 'well', 'L’eau vous glace les dents, puis les idées.', 'Un seau suffit. Le reste attendra votre retour.'); break;
@@ -93,11 +97,11 @@ export class VillageTalk {
       bus.emit('village:act', { what: 'sit' });
       this.note('', this.news('banc') ?? BENCH_LINES[(this.visits.bench++ + i) % BENCH_LINES.length]!, 5);
     } else if (id.startsWith('porte:')) {
-      const r = this.progress.knock(i), who = DOOR_TELLERS[i];
+      const r = this.progress.knock(i), out = outLine(i, this.progress.profile.nightsWon) !== null, who = out ? undefined : DOOR_TELLERS[i];
       bus.emit('hero:gesture', { what: 'reach' }); bus.emit('village:act', { what: 'knock' });
       if (r.gold) bus.emit('village:act', { what: 'gift' });
       // Le don remplace la réplique : on ne refuse pas d'ouvrir en tendant de l'or.
-      this.note(r.name, r.gold > 0 ? `La porte s’entrouvre. Une main vous tend ${r.gold} pièces, puis se retire.` : (who && this.news(who)) ?? r.line, 5);
+      this.note(r.name, r.gold > 0 ? out ? `Personne. Sur le seuil, un mouchoir noué, à votre nom : ${r.gold} pièces.` : `La porte s’entrouvre. Une main vous tend ${r.gold} pièces, puis se retire.` : (who && this.news(who)) ?? r.line, 5);
     } else if (id.startsWith('oeuvre:')) {
       const k = id.slice(7), a = this.progress.village.chosen[k as keyof typeof CHOICES], w = isChoice(k) && a !== undefined ? CHOICES[k].answers[a] : null;
       if (!w?.seen) return;
@@ -150,7 +154,7 @@ export class VillageTalk {
     return [...(due ? [[askAgain(questTitle(due)), () => { this.decide(npc, back); }] as Reply] : []), ...this.questLine(npc, back, again)];
   }
   /** La question laissée par une quête rendue ; `next` : ce qui suit la réponse. Rien à trancher : on passe. */
-  private decide(npc: NpcId, next: () => void): void {
+  private decide(npc: FolkId, next: () => void): void {
     const id = this.progress.asking(npc);
     if (!id) { next(); return; }
     const { ask, answers } = CHOICES[id], pick = (i: 0 | 1): Reply => [answers[i].say, () => { this.progress.choose(id, i); this.menu(npc, answers[i].reply, [['Merci', next]]); }];
@@ -174,8 +178,8 @@ export class VillageTalk {
       else say(worn ? `${what}\nCette pièce prendrait la place de : ${worn.name}.` : what, ['La porter', () => { this.progress.equip(g.id); again(); }], ['La ranger', again]);
     }]];
   }
-  private menu(npc: NpcId, text: string, replies: Reply[]): void {
-    this.open('dialog', { speaker: NPC_NAME[npc], text, choices: replies.map((r) => r[0]), onChoice: (i: number) => { replies[i]?.[1]?.(); } });
+  private menu(npc: FolkId, text: string, replies: Reply[]): void {
+    this.open('dialog', { speaker: NAMES[npc], text, choices: replies.map((r) => r[0]), onChoice: (i: number) => { replies[i]?.[1]?.(); } });
   }
   /** Boutique ou coffre : ouverts aussitôt, sauf s'il y a une quête à proposer ou à rendre. */
   private trade(npc: 'maud' | 'anselin', line: string): void {
@@ -204,6 +208,21 @@ export class VillageTalk {
     const replies: Reply[] = [...this.questReply('tobin', again, again)];
     if (!village.marblesPaid) replies.push(['Et tes billes ?', () => say(marblesLost(village.marbles))]);
     if (replies.length) this.menu('tobin', text, [...replies, ['À plus tard']]); else say(text);
+  }
+
+  /** Odile donne son mot, puis laisse trancher où va sa fournée. */
+  private odile(): void {
+    const text = this.news('odile') ?? odileLine(this.progress.profile.nightsWon, this.visits.odile++);
+    if (this.progress.asking('odile')) this.menu('odile', text, [['Vous vouliez me demander quelque chose ?', () => this.decide('odile', () => undefined)], ['Bonne fournée']]);
+    else this.menu('odile', text, [['Bonne fournée']]);
+  }
+  /** Une seule question par retour ; la réponse se relit autant qu'on veut. */
+  private bremond(): void {
+    const { nightsWon: won } = this.progress.profile, text = this.news('bremond'), say = (i: number): void => this.menu('bremond', mineAnswer(won, i) ?? bremondLine(won), [['Merci']]);
+    if (mineAnswer(won, 0) === null) { this.menu('bremond', text ?? bremondLine(won), [['Reposez-vous']]); return; }
+    const told = this.progress.mine;
+    if (told !== null) { this.menu('bremond', text ?? BREMOND_DONE, [['Redites-le-moi', () => say(told)], ['À plus tard']]); return; }
+    this.menu('bremond', [text, bremondLine(won)].filter(Boolean).join('\n'), [...MINE_ASK.map((q, i): Reply => [q, () => { this.progress.askMine(i); say(i); }]), ['Plus tard']]);
   }
 
   private event(): void {

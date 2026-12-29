@@ -1,7 +1,7 @@
 /** La journée de chacun à Val-Tison : où il se tient selon l'heure, et vers quoi il regarde. Pur : ni modèle, ni horloge. */
-import type { NpcId } from '../../core/types';
+import type { FolkId } from '../../core/types';
 import { WEATHER, type Air } from '../../core/weather';
-import { BOARD, CHEST, HEARTH, local, NPC_AT, PORCH, PORTAL, SMITHY, WAGON, WELL } from './plan';
+import { BOARD, CHEST, HEARTH, local, NPC_AT, PORCH, PORTAL, SMITHY, STALL, WAGON, WELL } from './plan';
 
 type Point = readonly [number, number];
 /** `post` : son poste, où il travaille. `fire` : la veillée, où l'on cause. */
@@ -10,22 +10,28 @@ const look = (at: Point, to: { x: number; z: number }): number => Math.atan2(to.
 const stop = (from: number, at: Point, to: { x: number; z: number }): Stop => ({ from, at, yaw: look(at, to) });
 /** Place autour du feu, entre les bancs et hors des deux allées ; angle en degrés depuis l'arrivée. */
 const ring = (deg: number, r = 3.8): Point => { const a = (deg * Math.PI) / 180; return [HEARTH.x + Math.sin(a) * r, HEARTH.z + Math.cos(a) * r]; };
-const fire = (from: number, deg: number): Stop => ({ ...stop(from, ring(deg), HEARTH), fire: true });
-const post = (from: number, id: NpcId, yaw: number): Stop => ({ from, at: NPC_AT[id], yaw, post: true });
+const fire = (from: number, deg: number, r?: number): Stop => ({ ...stop(from, ring(deg, r), HEARTH), fire: true });
+const post = (from: number, id: FolkId, yaw: number): Stop => ({ from, at: NPC_AT[id], yaw, post: true });
 
 const forge = (h: number): Stop => post(h, 'maud', SMITHY.ry + 0.35);
 const chest = (h: number): Stop => post(h, 'anselin', look(NPC_AT.anselin, CHEST));
 const board = (h: number): Stop => post(h, 'lise', BOARD.ry - 0.3);
+const stall = (h: number): Stop => post(h, 'odile', STALL.ry - 0.5);
+const gate = (h: number): Stop => post(h, 'bremond', look(NPC_AT.bremond, { x: 0, z: -17 }));
 /** Dans l'ordre des heures. Au matin et au retour d'une nuit, chacun est à son poste. Personne ne disparaît : le soir, on se retrouve au feu. */
-export const ROUTINE: Readonly<Record<NpcId, readonly Stop[]>> = {
+export const ROUTINE: Readonly<Record<FolkId, readonly Stop[]>> = {
   maud: [forge(6), stop(12, [6.1, 7.7], WELL), forge(13.3), fire(18.7, 75)],
   // Il marche lentement : du portail, il va droit au feu.
   anselin: [chest(6.2), stop(14, [-2.3, -21.6], PORTAL), fire(17.4, -100)],
   lise: [board(5.8), stop(13, [5.3, 10.8], WELL), board(14.4), fire(19.2, 150)],
   tobin: [post(6.4, 'tobin', look(NPC_AT.tobin, HEARTH)), stop(10.6, local(SMITHY, -3.6, 5.6), SMITHY), stop(12.2, [-9.4, 5.2], WAGON), stop(14, local(PORCH, 2.6, 4.2), PORCH), stop(16, [9.6, 12.6], WELL), fire(18, 35)],
+  // Elle vend le matin, porte son panier au puits à midi.
+  odile: [stall(5.6), stop(12.6, [10.2, 7.6], WELL), stall(14.2), fire(18.4, -122, 4.3)],
+  // Il écoute le sol devant le portail, puis se rapproche du feu avant les autres.
+  bremond: [gate(6), stop(12.2, [-5.4, 9.8], HEARTH), gate(14.6), fire(17, -77, 4.4)],
 };
 const during = <T extends { from: number }>(list: readonly T[], hour: number): T => { let s = list[list.length - 1]!; for (const k of list) if (k.from <= hour) s = k; return s; };
-export const stopAt = (id: NpcId, hour: number): Stop => during(ROUTINE[id], hour);
+export const stopAt = (id: FolkId, hour: number): Stop => during(ROUTINE[id], hour);
 
 /** Grand vent ou forte neige : les bêtes se terrent. */
 export const rough = (air: Readonly<Air>): boolean => air.wind > 1.4 || air.snow > 2;

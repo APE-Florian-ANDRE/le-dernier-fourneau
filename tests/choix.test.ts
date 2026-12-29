@@ -19,22 +19,24 @@ function village(won = 5) {
   const talk = new VillageTalk(ctx, p, { show: (s: Screen, d: unknown) => { shown.push({ s, d: d as Talk }); } } as unknown as Ui, () => undefined, () => undefined), last = () => shown.at(-1)!;
   return { ctx, p, store, talk, last, notes, acts, choose: (re: RegExp) => { const i = last().d.choices.findIndex((c) => re.test(c)); expect(i, String(re)).toBeGreaterThanOrEqual(0); last().d.onChoice(i); } };
 }
+/** Ceux qu'une quête amène ; Odile, elle, demande dès que son étal est monté. */
+const LINKED = CHOICE_IDS.filter((id): id is Exclude<typeof id, 'odile_1'> => id !== 'odile_1'), npcOf = (id: (typeof LINKED)[number]): NpcId => CHOICES[id].npc as NpcId;
 const stepOf = (id: string, npc: NpcId): number => QUESTS[npc].findIndex((q) => q.id === id);
 const ready = (id: string, npc: NpcId) => { const step = stepOf(id, npc); return { step, count: QUESTS[npc][step]!.goal.n, accepted: true }; };
 
 describe('choix', () => {
   it('un par personnage, sur une vraie quête, dans le ton du jeu, avec une trace pour chaque réponse', () => {
-    expect(CHOICE_IDS.map((id) => CHOICES[id].npc).sort()).toEqual([...QUEST_NPCS].sort()); expect(Object.keys(DEEDS).sort()).toEqual([...CHOICE_IDS].sort());
+    expect(LINKED.map(npcOf).sort()).toEqual([...QUEST_NPCS].sort()); expect(CHOICE_IDS.length).toBe(LINKED.length + 1); expect(Object.keys(DEEDS).sort()).toEqual([...CHOICE_IDS].sort());
     for (const id of CHOICE_IDS) {
-      const c = CHOICES[id]; expect(stepOf(id, c.npc), id).toBeGreaterThanOrEqual(0);
+      const c = CHOICES[id]; if (c.npc !== 'odile') expect(stepOf(id, c.npc as NpcId), id).toBeGreaterThanOrEqual(0);
       const all = [c.ask, ...c.answers.flatMap((a) => [a.say, a.reply, a.name, a.seen])].join(' '); expect(all).not.toMatch(/[—–']/); expect(all).not.toMatch(/\d/);
       if (c.npc === 'tobin') expect(c.ask + c.answers.map((a) => a.reply).join()).not.toMatch(/vous/i);
       c.answers.forEach((a, i) => { const d = DEEDS[id]![i as 0 | 1]; expect(d.works.length).toBeGreaterThan(0); expect(!!d.look, `${id} ${i}`).toBe(a.seen !== ''); });
     }
   });
   it('posée après les remerciements, répondue une fois, sauvée, et rien n’est gagné', () => {
-    for (const id of CHOICE_IDS) for (const a of [0, 1] as const) {
-      const { npc, answers, ask } = CHOICES[id], v = village(); v.p.profile.quests[npc] = ready(id, npc);
+    for (const id of LINKED) for (const a of [0, 1] as const) {
+      const { answers, ask } = CHOICES[id], npc = npcOf(id), v = village(); v.p.profile.quests[npc] = ready(id, npc);
       expect(v.p.asking(npc)).toBeNull(); expect(v.p.choose(id, a)).toBe(false);
       v.talk.use(npc); v.choose(/C’est fait/); const { gold, shards } = v.p.profile, chests = v.p.village.freeChests, gear = v.p.profile.gear.length;
       v.choose(/Merci/); expect(v.last().d.text).toBe(ask); v.choose(new RegExp(answers[a].say)); expect(v.last().d.text).toBe(answers[a].reply);
@@ -46,8 +48,8 @@ describe('choix', () => {
     }
   });
   it('remise à plus tard, ou quête rendue avant cette version : la question reste à portée', () => {
-    for (const id of CHOICE_IDS) {
-      const { npc, ask } = CHOICES[id], v = village(); v.p.profile.quests[npc] = { step: stepOf(id, npc) + 1, count: 0, accepted: false }; v.p.payMarbles();
+    for (const id of LINKED) {
+      const { ask } = CHOICES[id], npc = npcOf(id), v = village(); v.p.profile.quests[npc] = { step: stepOf(id, npc) + 1, count: 0, accepted: false }; v.p.payMarbles();
       for (let k = 0; k < 3; k++) { v.talk.use(npc); v.choose(/J’ai réfléchi/); expect(v.last().d.text).toBe(ask); v.choose(/y réfléchir/); }
       expect(v.p.asking(npc)).toBe(id); v.talk.use(npc); v.choose(/J’ai réfléchi/); v.last().d.onChoice(1); expect(v.p.village.chosen[id]).toBe(1);
     }

@@ -27,6 +27,10 @@ export const DEEDS: Readonly<Record<string, readonly [Deed, Deed]>> = {
     { works: [{ prop: 'p_brasero', x: RIDGE.x, y: RIDGE.y, z: RIDGE.z, ry: 0.4, scale: 1.5 }], beacon: true },
     { works: POSTS.map(([x, z]) => ({ prop: 'p_lanterne', x, z, ry: x < 0 ? Math.PI / 2 : -Math.PI / 2, solid: 0.14 })), look: { x: POSTS[0]![0], z: POSTS[0]![1], label: 'Regarder la lanterne', radius: 1.4 } },
   ],
+  odile_1: [
+    one({ prop: 'p_fournee', x: 3.6, z: -5.4, ry: face(3.6, -5.4), solid: 0.62 }, 'Regarder la fournée', 1.8),
+    one({ prop: 'p_fournee', x: 4.9, z: -24, ry: -0.95, solid: 0.62 }, 'Regarder la fournée', 1.8),
+  ],
   tobin_2: [
     { works: [{ prop: 'p_ruban', x: MAST.x, z: MAST.z, y: 3.1, ry: -0.72 }], look: { ...MAST, label: 'Regarder le ruban', radius: 1.4 } },
     one({ prop: 'p_wagonnet', x: 5.9, z: 2.9, ry: 0.9, solid: 0.72 }, 'Regarder le wagonnet', 1.8),

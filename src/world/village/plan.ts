@@ -53,6 +53,7 @@ export const INNER_TREES: readonly (readonly [number, number, number])[] = [[-25
 export const BARRELS: readonly (readonly [number, number])[] = [[9.4, -9.9], [18.4, -2.2], [-15.6, 9.2], [-16.3, 9.8], [9.8, 15.2]];
 export const NPC_AT = {
   maud: [...local(SMITHY, -0.6, 3.5)] as [number, number], anselin: [...local(CHEST, 1.5, 0.35)] as [number, number], lise: [...local(BOARD, 1.75, 0.8)] as [number, number], tobin: [3.4, 5.1] as [number, number],
+  odile: [...local(STALL, 1.95, 0.45)] as [number, number], bremond: [4.7, -21.2] as [number, number],
 };
 
 export function heightAt(x: number, z: number): number {

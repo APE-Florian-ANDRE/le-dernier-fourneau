@@ -36,8 +36,10 @@ describe('relèvement', () => {
     expect(cleanSave({ gold: 0, nightsWon: 1, village: { risen: 99 } }).village.risen).toBe(1);
   });
   it('l’étal ne touche rien, et tout reste accessible à pied avec ou sans lui', () => {
-    for (const at of [...HOUSES.map((_h, i) => doorstep(i)), ...BARRELS, ...BENCHES, ...MARBLES_AT, ...Object.values(NPC_AT), [BOARD.x, BOARD.z] as const, [CHEST.x, CHEST.z] as const, [WELL.x, WELL.z] as const, [MANNEQUIN.x, MANNEQUIN.z] as const])
+    for (const at of [...HOUSES.map((_h, i) => doorstep(i)), ...BARRELS, ...BENCHES, ...MARBLES_AT, ...Object.entries(NPC_AT).filter(([id]) => id !== 'odile').map(([, at]) => at), [BOARD.x, BOARD.z] as const, [CHEST.x, CHEST.z] as const, [WELL.x, WELL.z] as const, [MANNEQUIN.x, MANNEQUIN.z] as const])
       expect(Math.hypot(at[0] - STALL.x, at[1] - STALL.z), at.join()).toBeGreaterThan(2.4);
+    // Odile tient l'étal : à côté, sans être dedans.
+    { const d = Math.hypot(NPC_AT.odile[0] - STALL.x, NPC_AT.odile[1] - STALL.z); expect(d).toBeGreaterThan(1.8); expect(d).toBeLessThan(2.4); }
     // Le chemin du portail garde sa largeur.
     for (const x of [-1.4, 1.4]) for (const z of [-0.8, 0.8]) expect(local(STALL, x, z)[0]).toBeGreaterThan(2);
     for (const stall of [false, true]) {

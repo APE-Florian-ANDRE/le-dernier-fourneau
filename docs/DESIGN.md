@@ -72,7 +72,7 @@ Dons : `souffle` (endurance), `cuir_bouilli` (armure), `coeur` (PV), `pas_leger`
 Uniques, six en tout (arme 5 + don ; trois plus bas, « Pièces uniques ajoutées ») : arme_heros+poing = **Lame de la Mère-Fonte** (coups enflammés) ; braseros+coeur = **Coulée vive** ; javelots+pas_leger = **Pluie de pointes**.
 
 ## Village de Val-Tison (entre les nuits ; salon du jeu : portail vers la nuit, porche vers l'arène)
-Exploration libre à pied, sans combat, de jour. PNJ : **Maud** l'armurière (améliorations permanentes), **Père Anselin** le coffrier (coffres : or → équipement aléatoire), **Lise** la guetteuse (tableau des nuits), **Tobin** l'enfant (événements).
+Exploration libre à pied, sans combat, de jour. PNJ : **Maud** l'armurière (améliorations permanentes), **Père Anselin** le coffrier (coffres : or → équipement aléatoire), **Lise** la guetteuse (tableau des nuits), **Tobin** l'enfant (événements). Deux voisins les rejoignent quand le village se relève : **Brémond**, l'ancien mineur, et **Odile**, la boulangère (`src/game/neighbours.ts`). Ils n'ont ni quête ni boutique ; ce que dit Brémond est contrôlé contre les données des nuits par `tests/voisins.test.ts`.
 Événements spéciaux tirés entre les nuits : `marchand_ambulant` (rabais 30 %), `blesse_du_col` (choix : payer 40 or ou refuser ; bonus à la nuit suivante), `fete_du_feu` (coffre offert). Portail vers la montagne : « Monter en nuit » ou « Descendre à l'arène ».
 Les quatre personnages travaillent (`Work`), saluent au retour (`Greet`), remettent la récompense d'une quête (`Give`) et font le public de l'arène (`Cheer`).
 Sauvegarde locale `fourneau.v1` ; avant un import, l'ancienne passe dans `fourneau.v1.avant`, une sauvegarde illisible dans `fourneau.v1.abime`. `fourneau.v1.veille` est le reçu d'une veille en cours : après un arrêt brutal, les vagues tenues sont payées au lancement suivant, une seule fois.
@@ -90,6 +90,8 @@ Sauvegarde locale `fourneau.v1` ; avant un import, l'ancienne passe dans `fourne
 | Portes (7) | frapper | répliques selon l'avancée ; une maison donne 8 or par retour |
 | Billes (5) | ramasser | rapportées à Tobin : un coffre offert, une seule fois |
 | Lise, Tobin | sujets de conversation | conseils et histoire |
+| Brémond, dès une nuit tenue | poser une question, une seule par retour | par où viennent les Sourds, qui craindre, ou que vaut le terrain de la nuit suivante ; la réponse se relit. Plus rien à demander après la cinquième nuit |
+| Odile, dès trois nuits tenues | choisir où va sa fournée, une fois | décor seul, voir les choix |
 | Habitants, trois portes, bancs | parler, frapper, s'asseoir | un mot sur la dernière nuit (tenue, perdue, avis payé), une fois par retour ; rabais, coffre offert, conseils et pièces passent d'abord |
 
 Les préparatifs servent une fois par retour et se lisent dans le registre des nuits.
@@ -319,6 +321,7 @@ Une fois la quête rendue, le personnage demande de trancher (`src/game/choices.
 | Anselin, « Les masques sans nom » | Les masques pendent près du portail | Un cairn et sa lampe, sous les sapins |
 | Lise, « Le poste de la corniche » | Un feu de guet brûle sur la roche, au-dessus du portail | Quatre lanternes bordent le chemin |
 | Tobin, « Le ruban bleu » | Le ruban flotte en haut du mât | Le wagonnet de son père attend près du feu |
+| Odile, sans quête, dès que son étal est monté | Une maie de pain près du foyer | La même maie au portail, pour ceux du fond |
 
 « Je veux y réfléchir » laisse la question ouverte. Une partie qui avait déjà rendu ces quêtes la retrouve chez le personnage. La réponse donnée est définitive.
 

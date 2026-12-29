@@ -1,6 +1,6 @@
 /** Sons du monde : impacts, projectiles, arsenal, annonces, récompenses, interface. */
 import type * as THREE from 'three';
-import type { NpcId, Surface } from '../../core/types';
+import type { FolkId, Surface } from '../../core/types';
 import type { SoundName } from '../bank';
 import type { Voice } from '../mix/voices';
 import type { Kit } from './kit';
@@ -12,7 +12,7 @@ interface Flight { object: THREE.Object3D; alive: () => boolean; voice: Voice; d
 const FLIGHTS = 6;
 
 /** Hauteur de voix de chacun. */
-const TIMBRE: Readonly<Record<NpcId, number>> = { maud: 1.3, anselin: 0.86, lise: 1.42, tobin: 1.72 };
+const TIMBRE: Readonly<Record<FolkId, number>> = { maud: 1.3, anselin: 0.86, lise: 1.42, tobin: 1.72, odile: 1.22, bremond: 0.78 };
 export function worldCues(k: Kit): { update(dt: number): void; dispose(): void } {
   const { ctx, voices, mix, later } = k, { bus } = ctx, off: (() => void)[] = [];
   const flights: Flight[] = [];

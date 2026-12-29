@@ -24,6 +24,9 @@ export type WeaponId = 'arme_heros' | 'javelots' | 'braseros' | 'cor_de_brume' |
 export type GiftId = 'souffle' | 'cuir_bouilli' | 'coeur' | 'pas_leger' | 'poing' | 'allonge';
 export type UniqueId = 'lame_mere_fonte' | 'coulee_vive' | 'pluie_de_pointes' | 'cor_des_profondeurs' | 'ronde_de_fer' | 'tir_de_barrage';
 export type NpcId = 'maud' | 'anselin' | 'lise' | 'tobin';
+/** Voisins sortis de chez eux à mesure que le village se relève : on leur parle, ils n'ont ni quête ni boutique. */
+export type NeighbourId = 'bremond' | 'odile';
+export type FolkId = NpcId | NeighbourId;
 export type VillageEventId = 'marchand_ambulant' | 'blesse_du_col' | 'fete_du_feu';
 export type Surface = 'stone' | 'snow' | 'wood' | 'metal' | 'dirt';
 
@@ -37,7 +40,7 @@ export type ModelId =
   | 'p_gradin' | 'p_banniere' | 'p_gong'
   | 'n_maud' | 'n_anselin' | 'n_lise' | 'n_tobin'
   /** Croisés sur la route, et la bourse perdue. */
-  | 'n_hughes' | 'n_thecle' | 'p_bourse'
+  | 'n_hughes' | 'n_thecle' | 'p_bourse' | 'n_odile' | 'n_bremond' | 'p_fournee'
   /** Pièces que l'on frappe : trappe de la nuit 3, cloche de la nuit 5. */
   | 'p_trappe' | 'p_cloche'
   /** Bêtes du village ; le corbeau a un corps posé et un corps en vol. */
@@ -217,7 +220,7 @@ export type RoadSpot = 'feu' | `passant:${WayfarerId}` | `butin:${string}`;
 /** Choses du village avec lesquelles on interagit ; les suffixes numérotent les maisons, bancs et billes du plan. */
 export type VillageSpot = 'portail' | 'puits' | 'foyer' | 'tableau' | 'enclume' | 'mannequin' | 'arene' | 'etal' | 'chien' | `banc:${number}` | `porte:${number}` | `bille:${number}` | `oeuvre:${string}`;
 /** `prop` : objet à cacher une fois ramassé. */
-export interface Interactable { id: NpcId | VillageSpot | RoadSpot; label: string; position: THREE.Vector3; radius: number; /** Absent pour l'instant : ni invite ni touche. */ hidden?: boolean; prop?: THREE.Object3D; /** Place assise : où se poser et vers où regarder. */ seat?: { at: THREE.Vector3; yaw: number } }
+export interface Interactable { id: FolkId | VillageSpot | RoadSpot; label: string; position: THREE.Vector3; radius: number; /** Absent pour l'instant : ni invite ni touche. */ hidden?: boolean; prop?: THREE.Object3D; /** Place assise : où se poser et vers où regarder. */ seat?: { at: THREE.Vector3; yaw: number } }
 
 /** Valeurs finales du héros, recalculées par la progression ; lues par le joueur. */
 export interface HeroStats {

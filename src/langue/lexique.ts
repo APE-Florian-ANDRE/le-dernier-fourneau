@@ -7,6 +7,7 @@ import sape from './en/sape.json';
 import fonte from './en/fonte.json';
 import cloche from './en/cloche.json';
 import film from './en/film.json';
+import voisins from './en/voisins.json';
 
-export const PARTS: Readonly<Record<string, Record<string, string>>> = { en: base, chemin, rencontres, neige, sape, fonte, cloche, film };
+export const PARTS: Readonly<Record<string, Record<string, string>>> = { en: base, chemin, rencontres, neige, sape, fonte, cloche, film, voisins };
 export default Object.assign({}, ...Object.values(PARTS)) as Record<string, string>;

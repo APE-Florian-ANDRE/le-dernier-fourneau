@@ -1,5 +1,6 @@
 /** Ce qu'on peut faire à Val-Tison entre deux nuits : petits préparatifs, avis du tableau, billes de Tobin, portes. Données et fonctions pures. */
 import type { HeroStats, RunState } from '../core/types';
+import { outLine } from './neighbours';
 import type { NightLog } from './report';
 
 /* ---------- préparatifs : une fois par retour, valables la nuit suivante ---------- */
@@ -57,7 +58,7 @@ export const DOORS: readonly Door[] = [
 ];
 export const doorLine = (i: number, won: number): { name: string; line: string } => {
   const d = DOORS[i % DOORS.length]!;
-  return { name: d.name, line: d.lines[won >= 5 ? 2 : won >= 2 ? 1 : 0] };
+  return { name: d.name, line: outLine(i % DOORS.length, won) ?? d.lines[won >= 5 ? 2 : won >= 2 ? 1 : 0] };
 };
 /** La maison qui glisse quelques pièces à ce retour ; celle où personne ne répond n'en donne jamais. */
 export const giftDoor = (turn: number): number => { const i = (turn * 3 + 2) % DOORS.length; return i === 5 ? 0 : i; };

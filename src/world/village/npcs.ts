@@ -1,15 +1,16 @@
 /** Habitants : ils suivent leur journée (routine.ts), saluent le héros, se tournent vers lui, parlent et remettent leur dû. Le soir, ils causent autour du feu. */
 import * as THREE from 'three';
 import { mulberry32 } from '../../core/math';
-import type { Ctx, Interactable, ModelInstance, NpcClip, NpcId } from '../../core/types';
+import type { Ctx, FolkId, Interactable, ModelInstance, NpcClip } from '../../core/types';
+import { neighbours } from './revival';
 import { stopAt, type Stop } from './routine';
 import { straight, Walker, type Body, type Steer } from './walker';
 
-const LABELS: Record<NpcId, string> = { maud: 'Parler à Maud, l’armurière', anselin: 'Ouvrir les coffres du père Anselin', lise: 'Consulter le tableau de guet de Lise', tobin: 'Écouter Tobin' };
+const LABELS: Record<FolkId, string> = { maud: 'Parler à Maud, l’armurière', anselin: 'Ouvrir les coffres du père Anselin', lise: 'Consulter le tableau de guet de Lise', tobin: 'Écouter Tobin', odile: 'Parler à Odile, la boulangère', bremond: 'Parler au vieux Brémond' };
 /** Loin de leur poste : ils ont toujours leurs clés et leur registre sur eux. */
-const ABROAD: Partial<Record<NpcId, string>> = { anselin: 'Demander un coffre au père Anselin', lise: 'Demander le registre à Lise' };
+const ABROAD: Partial<Record<FolkId, string>> = { anselin: 'Demander un coffre au père Anselin', lise: 'Demander le registre à Lise' };
 /** Vitesse du clip Walk de chacun (tools/blender/models/n_*.py). */
-export const PACES: Readonly<Record<NpcId, number>> = { maud: 1.05, anselin: 0.7, lise: 1.15, tobin: 1.1 };
+export const PACES: Readonly<Record<FolkId, number>> = { maud: 1.05, anselin: 0.7, lise: 1.15, tobin: 1.1, odile: 0.95, bremond: 0.7 };
 /** Distances : il remarque le héros, lui parle, retourne à l'ouvrage, l'aura oublié et le saluera de nouveau. */
 const NOTICE = 6.5, CHAT = 3.1, LEAVE = 8, FORGET = 24;
 /** Un saut d'heure (retour de nuit, réglage) : chacun est déjà à sa place. */
@@ -19,7 +20,7 @@ const LOST = 80;
 /** Heure d'un village dont personne ne donne l'heure. */
 export const NOON = 9.5;
 /** `left` : temps restant d'un geste unique, qui prime sur tout le reste. */
-interface Npc { id: NpcId; m: ModelInstance; w: Walker; clip: NpcClip; near: boolean; met: boolean; left: number; /** Tours de parole. */ said: number; stop: Stop; there: boolean; late: number; spot: Interactable }
+interface Npc { id: FolkId; m: ModelInstance; w: Walker; clip: NpcClip; near: boolean; met: boolean; left: number; /** Tours de parole. */ said: number; stop: Stop; there: boolean; late: number; spot: Interactable }
 const eye = new THREE.Vector3();
 export class Villagers {
   readonly group = new THREE.Group(); readonly interactables: Interactable[] = []; /** Obstacles mouvants. */ readonly bodies: Body[] = [];
@@ -27,7 +28,7 @@ export class Villagers {
   /** Causerie : qui parle, temps avant le suivant. */ private speaker: Npc | null = null; private pause = 1.5; private hum = 12;
   constructor(private ctx: Ctx, steer: Steer = straight) {
     this.group.userData.shared = true; this.hour = ctx.hour?.() ?? NOON;
-    for (const id of ['maud', 'anselin', 'lise', 'tobin'] as const) {
+    for (const id of ['maud', 'anselin', 'lise', 'tobin', ...neighbours(ctx.won?.() ?? 5)] as const) {
       const m = ctx.assets.spawn(`n_${id}`), stop = stopAt(id, this.hour), w = new Walker(m.root, PACES[id], 0.36, steer);
       const spot: Interactable = { id, label: LABELS[id], position: new THREE.Vector3(), radius: id === 'tobin' ? 2.2 : 2.6 };
       const n: Npc = { id, m, w, clip: 'Talk', near: false, met: false, left: 0, said: 0, stop, there: true, late: 0, spot }; this.settle(n);
@@ -37,7 +38,7 @@ export class Villagers {
     this.off = ctx.bus.on('quest:claimed', (e) => { const n = this.all.find((k) => e.id.startsWith(`${k.id}_`)); if (n) this.once(n, 'Give'); });
   }
   /** Où est quelqu'un en ce moment. */
-  where(id: NpcId): Walker { return this.all.find((n) => n.id === id)!.w; }
+  where(id: FolkId): Walker { return this.all.find((n) => n.id === id)!.w; }
   private has(n: Npc, clip: NpcClip): number { return n.m.clips.find((c) => c.name === clip)?.duration ?? 0; }
   /** Un clip absent se rabat sur le repos. */
   private loop(n: Npc, clip: NpcClip, fade = 0.35): void {

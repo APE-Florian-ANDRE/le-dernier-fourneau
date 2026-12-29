@@ -6,9 +6,10 @@ import { armsOf } from '../core/looks';
 import { dropSkeletons, type AssetLibrary } from '../core/assets';
 import { FramePacer } from '../core/pace';
 import { isNight } from '../core/route';
-import type { Ctx, FoeKind, HeroId, Level, LevelId, Look, ModelId, NightSpec } from '../core/types';
+import type { Ctx, FoeKind, HeroId, Level, LevelId, Look, ModelId, NeighbourId, NightSpec } from '../core/types';
 import { NIGHTS } from '../foes/nights';
 import { createLevel } from '../world';
+import { OUT } from '../world/village/revival';
 import { LOAF_MODEL, SLAG_MODEL } from './balance';
 
 /** Le héros et ses armes, gardés d'un lieu à l'autre. */
@@ -17,8 +18,8 @@ const HERO: readonly ModelId[] = ['fps_arms', 'w_epee', 'w_bouclier', 'w_marteau
 export const ROAD_FOES: readonly FoeKind[] = ['rodeur', 'piocheur'];
 /** Décor de chaque lieu : chargé en y allant, libéré en le quittant. Un modèle oublié ici s'affiche en volume de remplacement. */
 export const MODELS: Readonly<Record<LevelId, readonly ModelId[]>> = {
-  village: ['n_maud', 'n_anselin', 'n_lise', 'n_tobin', 'a_chien', 'a_corbeau', 'a_corbeau_vol', 'p_enclume', 'p_coffre', 'p_soufflet', 'p_tonneau', 'p_charrette', 'p_mannequin', 'p_ratelier', 'p_banniere', 'p_etal', 'p_brasero',
-    'p_aieule', 'p_memorial', 'p_cairn', 'p_lanterne', 'p_ruban', 'p_wagonnet'],
+  village: ['n_maud', 'n_anselin', 'n_lise', 'n_tobin', 'n_bremond', 'n_odile', 'a_chien', 'a_corbeau', 'a_corbeau_vol', 'p_enclume', 'p_coffre', 'p_soufflet', 'p_tonneau', 'p_charrette', 'p_mannequin', 'p_ratelier', 'p_banniere', 'p_etal', 'p_brasero',
+    'p_aieule', 'p_memorial', 'p_cairn', 'p_lanterne', 'p_ruban', 'p_wagonnet', 'p_fournee'],
   // Lise et Tobin sont les modèles du village : en marchant, ils passent d'un lieu à l'autre sans se recharger.
   chemin: ['n_hughes', 'n_thecle', 'n_lise', 'n_tobin', 'p_bourse', 'p_lanterne', 'p_charrette', 'p_tonneau', 'p_wagonnet', 'p_cairn', 'p_brasero', ...ROAD_FOES.map((k): ModelId => `f_${k}`)],
   forge: ['p_enclume', 'p_brasero', 'p_soufflet', 'p_tonneau', 'p_charrette'],
@@ -40,6 +41,8 @@ const nightOf = (id: LevelId): NightSpec | null => (id === 'forge' ? null : NIGH
 export const kindsAt = (id: LevelId): readonly FoeKind[] => (isNight(id) ? kindsOf(nightOf(id)) : []);
 /** Tout ce qu'un lieu demande. */
 export const modelsOf = (id: LevelId): readonly ModelId[] => (isNight(id) ? [...MODELS[id], ...troopOf(nightOf(id))] : MODELS[id]);
+/** Ce qu'il faut charger maintenant : un voisin encore enfermé chez lui ne pèse rien. */
+export const neededAt = (id: LevelId, won: number): readonly ModelId[] => (id === 'village' ? modelsOf(id).filter((m) => !(Object.keys(OUT) as NeighbourId[]).some((n) => m === `n_${n}` && won < OUT[n])) : modelsOf(id));
 
 /** Ce que la première image doit déjà montrer. `dress` : le héros et son arme ; `draw` : une image complète, ombres et effets compris. */
 export interface FirstLook { dress(): void; draw(): void; /** On arrive en marchant : les effets propres au lieu se posent. */ arrive(): void }
@@ -96,7 +99,7 @@ export class Places {
 
   /** Télécharge les modèles d'un lieu ; sans effet s'ils sont déjà là. */
   async fetch(id: LevelId, onProgress?: (k: number) => void): Promise<void> {
-    await this.library.preload([...HERO, ...modelsOf(id)], onProgress);
+    await this.library.preload([...HERO, ...neededAt(id, this.ctx.won?.() ?? 5)], onProgress);
     const { hero, look } = this.worn(); if (look) await this.library.wear(armsOf(hero), look);
   }
 
@@ -145,7 +148,7 @@ export class Places {
     await pace();
     await this.crew.call(id); await pace();
     room.state = 'modeles';
-    for (const m of modelsOf(id)) { await this.library.preload([m]); await pace(); }
+    for (const m of neededAt(id, this.ctx.won?.() ?? 5)) { await this.library.preload([m]); await pace(); }
     room.state = 'decor';
     const level = room.level = await createLevel(id, this.ctx, { pace: this.pacer, asleep: true });
     await pace();

@@ -1,8 +1,8 @@
-/** Ce qu'un personnage laisse trancher une fois sa quête rendue. Deux réponses, aucune récompense : le village en garde la trace (world/village/deeds.ts). */
-import type { NpcId } from '../core/types';
+/** Ce qu'un personnage laisse trancher une fois sa quête rendue, ou, pour Odile, dès qu'elle a rouvert son étal. Deux réponses, aucune récompense : le village en garde la trace (world/village/deeds.ts). */
+import type { FolkId } from '../core/types';
 
 export interface Answer { say: string; reply: string; /** Ce que l'on lit devant l'ouvrage ; vide s'il est hors de portée. */ name: string; seen: string }
-export interface Choice { npc: NpcId; ask: string; answers: readonly [Answer, Answer] }
+export interface Choice { npc: FolkId; ask: string; answers: readonly [Answer, Answer] }
 export const CHOICES = {
   maud_4: {
     npc: 'maud', ask: 'Reste à savoir où la poser. Ici, elle reprendrait le travail. Sur la place, n’importe qui pourrait la frapper, et se rappeler la note. Je n’arrive pas à choisir. Choisissez, vous.',
@@ -23,6 +23,13 @@ export const CHOICES = {
     answers: [
       { say: 'Le feu de guet, en haut', reply: 'Je monterai l’allumer moi-même. S’il reste quelqu’un là-haut, il saura où nous sommes.', name: '', seen: '' },
       { say: 'Les lanternes du chemin', reply: 'Alors le chemin sera clair. J’ai vu trop de gens s’arrêter là où finit la lumière.', name: 'Les lanternes du chemin', seen: 'L’huile est neuve, la mèche droite. Lise passe les vérifier chaque soir.' },
+    ],
+  },
+  odile_1: {
+    npc: 'odile', ask: 'Mon four donne plus de pain que nous n’avons de bouches. C’est nouveau. Je peux garnir une maie près du foyer, que chacun se serve sans frapper aux portes. Ou la laisser au portail, la nuit, pour ceux du fond. Ils ont mangé de mon pain trente ans. On ne sait jamais ce qui leur reste.',
+    answers: [
+      { say: 'Près du foyer, pour le village', reply: 'Alors ce sera la table de tout le monde. Il faudra que je cuise plus tôt. Tant mieux, je ne dormais pas.', name: 'La fournée d’Odile', seen: 'Elle était pleine ce matin. Personne ne dit qui s’est servi, et personne ne le demande.' },
+      { say: 'Au portail, pour ceux du fond', reply: 'On dira que je suis folle. Je couperai les tranches épaisses, ils ont les mains lourdes, à présent.', name: 'La fournée d’Odile', seen: 'Il y avait une miche de plus hier soir. Le linge a été replié avec soin.' },
     ],
   },
   tobin_2: {
