@@ -102,7 +102,7 @@ export class Recits {
     }
     const { round } = this; if (round) { say(round.over ? round.over === 'tenue' ? KEPT : MISSED : ON_IT); return; }
     if (!this.goal) { say(HOME); return; }
-    const list = roundsOf(turn, around.foes());
+    const list = roundsOf(progress.roadFate, around.foes());
     host.open({ speaker: 'Aubin', text: ROUND_ASK, choices: [...list.map((r) => ROUNDS[r].say), NOT_NOW], onChoice: (i) => { const id = list[i]; if (id) this.start(id); } });
   }
   private help(i: 0 | 1 | 2): void {

@@ -103,7 +103,7 @@ class Life implements RoadLife {
   }
   /** Matières et sac du tour : le même tour, le même chemin, quel que soit le côté par où l'on revient. */
   private lay(): void {
-    const { progress } = this.host, { turn } = progress.village.road; this.lodes = lodesOf(turn);
+    const { progress } = this.host, turn = progress.roadFate; this.lodes = lodesOf(turn);
     for (const what of ['fer', 'cuir', 'resine'] as const) for (const k of [0, 1] as const) { const l = this.lodes.find((o) => o.id === `${what}:${k}`); this.show(`butin:${what}:${k}`, l && !progress.looted(l.id) ? l.at : null); }
     for (const what of ['fer', 'cuir'] as const) for (let k = 2; k < 5; k++) { const s = this.spoils.get(`${what}:${k}`); this.show(`butin:${what}:${k}`, s ? s.at : null); }
     const found = curioOf(turn); for (const c of CURIOS) this.show(`butin:${c.id}`, c.id === found.curio.id && !progress.looted('curio') ? found.at : null);
@@ -112,7 +112,7 @@ class Life implements RoadLife {
   }
   /** L'arme plantée : on l'emporte pour une nuit, on la brise, ou on la laisse à son garde. */
   private pull(): void {
-    const { host } = this, { progress } = host, found = bladeOf(progress.village.road.turn, this.now.won); if (this.awake || !found) return;
+    const { host } = this, { progress } = host, found = bladeOf(progress.roadFate, this.now.won); if (this.awake || !found) return;
     const { name, text } = BOONS[found.arm], line = `Prochaine nuit : ${text}.`;
     host.open({
       speaker: name, text: [ARM_LINES[found.arm], line, 'Elle ne tiendra pas plus d’une nuit.', ...(progress.village.boons.some(isArm) ? ['Elle remplacera celle que vous avez déjà trouvée.'] : [])].join('\n'),
@@ -125,7 +125,7 @@ class Life implements RoadLife {
   }
   /** La piste du tour. Une fois la cache vidée, les pas restent : on sait que l'on est déjà venu. */
   private track(turn: number, won: number): void {
-    const { ctx, progress } = this.host, [ox, oz] = ORIGIN.chemin, key = `${turn}:${won}`, p = this.piste = pisteOf(turn, won);
+    const { ctx, progress } = this.host, [ox, oz] = ORIGIN.chemin, key = `${turn}:${won}`, p = this.piste = pisteOf(progress.roadFate, won);
     if (key !== this.trodden) { this.trodden = key; this.lone.post(p.lame && !progress.looted('cache') ? ['rodeur'] : [], ...p.foe); } else this.lone.back();
     this.show('butin:cache', progress.looted('cache') ? null : p.at); ctx.bus.emit('road:trail', { steps: p.steps.map((s) => ({ ...s, x: s.x + ox, z: s.z + oz })) });
   }
@@ -137,7 +137,7 @@ class Life implements RoadLife {
   }
   /** On n'emporte qu'une pièce : l'autre reste au garde. Ou l'on défait le tout. */
   private open(): void {
-    const { host } = this, { progress } = host, { pieces } = packOf(progress.village.road.turn, progress.profile.gear), scrap = (): void => { if (progress.takeMatter('sac', SCRAP)) this.took('butin:sac', true); };
+    const { host } = this, { progress } = host, { pieces } = packOf(progress.roadFate, progress.profile.gear), scrap = (): void => { if (progress.takeMatter('sac', SCRAP)) this.took('butin:sac', true); };
     if (this.awake) return; if (!pieces.length) { scrap(); return; }
     host.open({
       speaker: 'Sac abandonné', text: `Un garde l’a posé là, et n’est pas revenu. Vous n’emporterez qu’une chose.\n${pieces.map((g) => `${g.name}, ${g.slot}. ${bonusText(g.bonus)}`).join('\n')}`,
@@ -176,7 +176,7 @@ class Life implements RoadLife {
     if (this.recits.take(loot) || this.signes.take(loot) || this.restes.take(loot)) return;
     if (loot === 'sac') { this.open(); return; } if (loot === 'arme') { this.pull(); return; }
     if (loot === 'cache') { if (!this.awake && this.piste && progress.takeMatter('cache', this.piste.got)) this.took(id, true); return; }
-    const { curio } = curioOf(progress.village.road.turn);
+    const { curio } = curioOf(progress.roadFate);
     if (loot === curio.id) { if (progress.takeCurio(curio.id)) this.took(id, false); else if (!progress.looted('curio')) this.host.ctx.bus.emit('village:note', { title: '', line: 'Vos poches sont pleines de choses inutiles. Vendez-en au village.' }); return; }
     const lode = this.lodes.find((l) => l.id === loot) ?? this.spoils.get(loot);
     if (lode) { if (progress.takeMatter(loot, { [lode.what]: lode.n })) { this.spoils.delete(loot); this.took(id, false); } return; }

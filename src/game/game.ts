@@ -31,7 +31,7 @@ import type { ReplayActions } from '../core/duel';
 import { PhotoCam, savePicture } from './photo';
 import { Pad } from './pad';
 import { PointerLock } from './pointer';
-import { defaultSettings } from './profile';
+import { defaultSettings, fateOf, LOTS } from './profile';
 import { createGameProgress, type GameProgress } from './progress';
 import { Timers } from './timers';
 import { stepsFor, TimeWarp } from './timewarp';
@@ -90,7 +90,7 @@ export class Game implements GameHost {
       level: () => this.places.current(), player: () => this.player, foes: () => this.mode?.foes ?? NOBODY,
       stats: () => this.mode?.stats?.() ?? this.progress.stats(),
       rng: () => this.random(),
-      mods: () => this.progress.mods(), won: () => this.progress.profile.nightsWon, chosen: () => this.progress.village.chosen, guest: () => this.progress.guest, relay: () => this.progress.pair, renown: () => this.progress.renown, forgiven: () => this.progress.forgiven,
+      mods: () => this.progress.mods(), won: () => this.progress.profile.nightsWon, chosen: () => this.progress.village.chosen, guest: () => this.progress.guest, relay: () => this.progress.pair, lot: () => 1 + Math.floor(Math.random() * LOTS), renown: () => this.progress.renown, forgiven: () => this.progress.forgiven,
       hour: () => (this.ctx.settings.hours ? this.progress.village.hour : HOURS.still),
       weather: () => this.sky(),
     };
@@ -295,7 +295,7 @@ export class Game implements GameHost {
 
   /** La nuit de ce numéro, si elle est ouverte au joueur. */
   private specOf(n: number, force = false): NightSpec | null {
-    const vigil = n === VIGIL_SPEC.index, daily = n === DAILY.code, trip = n === TRIP.code, spec = vigil ? VIGIL_SPEC : daily ? dailySpec(NIGHTS, dailyPlan(today())) : trip ? tripOf(NIGHTS, this.progress.village.turn, this.progress.profile.nightsWon) : NIGHTS.find((k) => k.index === n);
+    const vigil = n === VIGIL_SPEC.index, daily = n === DAILY.code, trip = n === TRIP.code, spec = vigil ? VIGIL_SPEC : daily ? dailySpec(NIGHTS, dailyPlan(today())) : trip ? tripOf(NIGHTS, this.progress.fate, this.progress.profile.nightsWon) : NIGHTS.find((k) => k.index === n);
     const open = vigil ? this.progress.unlocked('veille') : daily ? this.progress.unlocked('defi') : trip ? this.progress.unlocked('expedition') : n <= this.progress.profile.nightsWon + 1;
     if (!spec || !(force || open)) return null;
     // Le chef du dernier feu se charge avec son lieu, pas avant.
@@ -473,7 +473,7 @@ export class Game implements GameHost {
   /** Le ciel du village annonce la nuit qui vient. La toute première garde l'air calme : elle s'apprend. */
   private sky(): WeatherId {
     const { progress } = this, { seed } = progress.mods();
-    return !this.ctx.settings.weather ? 'calme' : seed ? weatherOf(seed) : progress.profile.nightsWon ? weatherAt(progress.village.sky) : 'calme';
+    return !this.ctx.settings.weather ? 'calme' : seed ? weatherOf(seed) : progress.profile.nightsWon ? weatherAt(fateOf(progress.village, progress.village.sky)) : 'calme';
   }
 
   setControl(on: boolean): void { if (on !== this.control) { this.control = on; this.player.setControl(on); } }

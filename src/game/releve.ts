@@ -8,12 +8,12 @@ export const RELAY = { waves: 10, every: 3, at: 1 } as const;
 export interface Relay { turn: number; who: HeroId; lent?: PliId; to?: HeroId }
 const ORDER: readonly HeroId[] = ['brenna', 'oric', 'sifa', 'ilse'];
 type Book = Pick<Profile, 'held'>;
-/** Qui attend sur le chemin ce tour-ci ; jamais le héros que l'on mène. */
-export function relayOf(p: Book, r: Relay | undefined, turn: number, hero: HeroId): HeroId | null {
+/** Qui attend sur le chemin ce tour-ci ; jamais le héros que l'on mène. `fate` : rang du tirage. */
+export function relayOf(p: Book, r: Relay | undefined, turn: number, hero: HeroId, fate = turn): HeroId | null {
   if (r?.turn === turn) return r.who === hero ? null : r.who;
-  if (turn % RELAY.every !== RELAY.at) return null;
+  if (fate % RELAY.every !== RELAY.at) return null;
   const known = ORDER.filter((h) => h !== hero && (p.held[h] ?? 0) >= RELAY.waves);
-  return known.length ? known[Math.floor(turn / RELAY.every) % known.length]! : null;
+  return known.length ? known[Math.floor(fate / RELAY.every) % known.length]! : null;
 }
 /** Le pli prêté, s'il vaut encore pour ce héros. */
 export const lentPli = (r: Relay | undefined, turn: number, hero: HeroId): PliId | null => (r?.turn === turn && r.to === hero ? r.lent ?? null : null);

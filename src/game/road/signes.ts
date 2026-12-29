@@ -29,7 +29,7 @@ export class Signes {
   enter(won: number): void {
     const { own, hero, around } = this; this.hinted = false; const there = own?.step === 'dit' ? !OWN[hero].answers[own.did ?? 0].gone : own !== undefined || won >= OWN_FROM;
     for (const h of HEROES) around.show(`butin:signe:${h}`, h === hero && there ? SIGNS[h] : null);
-    around.show('butin:lettre', this.letter ? letterAt(this.host.progress.village.road.turn) : null);
+    around.show('butin:lettre', this.letter ? letterAt(this.host.progress.roadFate) : null);
   }
   /** Une fois par trajet, quand il reste quelque chose à y faire. */
   step(): void {

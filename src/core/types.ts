@@ -118,6 +118,7 @@ export interface Ctx {
   /** Temps qu'il fait ; absent : calme. */ weather?: () => WeatherId;
   /** Réponses données aux personnages (game/choices.ts) : le village en garde la trace. */
   chosen?: () => Readonly<Record<string, number | undefined>>;
+  /** Tirage donné à une partie qui n'en a pas. Absent : toutes se ressemblent, comme aux essais. */ lot?: () => number;
   /** Celui qui attend sur le chemin et celui que l'on mène : leurs corps doivent être là. Vide s'il n'y a personne. */ relay?: () => readonly { hero: HeroId; look: Look | null }[];
   /** Un homme sans masque peut entrer cette nuit : son modèle doit être là. */ guest?: () => boolean;
   /** Ce que les Sourds savent du héros, une fois son nom donné au village ; null avant, et au défi du jour. */ renown?: () => Renown | null;

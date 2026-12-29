@@ -182,7 +182,7 @@ export class VillageTalk {
         const b = this.progress.sharpen(hits);
         return b ? `${BOONS[b].name}. Prochaine nuit : ${BOONS[b].text}.` : 'Le fer a refroidi de travers. Ce sera pour le prochain retour.';
       },
-      spots: hotSpots(this.progress.village.turn),
+      spots: hotSpots(this.progress.fate),
       tempers: tempersFor(this.progress.village.chosen).map((t) => ({ name: BOONS[t].name, text: BOONS[t].text })),
       onTemper: (i: number) => { const t = tempersFor(this.progress.village.chosen)[i]!; this.progress.temper(t); return TREMPE_LINES[t]; },
     });

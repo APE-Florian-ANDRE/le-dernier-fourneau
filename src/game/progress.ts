@@ -32,7 +32,7 @@ import { QuestBook } from './quests';
 import { applyCard, drawCards, readyUniques, RECIPES, type CardKey } from './cards';
 import { bonusText, chestCost, DUPLICATE_GOLD, DUPLICATE_SHARDS, EVENT_COST, EVENT_DISCOUNT, EVENT_IDS, EVENTS, gearById, gearLevel, gearScale, gearViews, levelCost, REFORGE_COST, reforgeable, rollGear, setCount, setViews, shopItems, sumBonus, SURGE, type Gear } from './economy';
 import { BOONS, CONTRACTS, DOOR_GIFT, doorLine, edgeBoon, giftDoor, isArm, isTrempe, tempersFor, MARBLES, posted, type BoonId, type ContractId } from './errands';
-import { browserStore, defaultProfile, defaultVillage, loadSave, PURSE, writeSave, type Store, type VillageMemory, type Vow } from './profile';
+import { browserStore, defaultProfile, defaultVillage, fateOf, loadSave, PURSE, writeSave, type Store, type VillageMemory, type Vow } from './profile';
 import { claimReceipt, dropReceipt, keepReceipt } from './receipt';
 import { defeatHint, nightNotes, NightWatch } from './report';
 import { arsenalPower, computeStats, type StatsInput, type Surge } from './stats';
@@ -70,6 +70,7 @@ export interface GameProgress extends Progress {
   /** Change la mémoire des rencontres, donne un trait s'il y en a un, et sauvegarde. */ retell(change: (t: Tale) => void, trait?: TraitId): void;
   /** La veillée des noms est due à ce héros ; null sinon. */ readonly veillee: Veillee | null; /** Reçoit l'un des deux noms proposés, une fois pour toutes. */ christen(id: NameId): void;
   /** Ce que les Sourds savent du héros, pendant une nuit. */ readonly renown: Renown | null; /** Un mort ne condamne plus les suivants. */ readonly forgiven: boolean;
+  /** Rang des tirages de ce tour, et de ceux du chemin, qui change au retour au village. */ readonly fate: number; readonly roadFate: number;
   /** Héros déjà mené qui attend sur le chemin ce tour-ci. */ readonly relay: HeroId | null;
   /** Son corps et celui du héros mené, à charger avec le chemin. */ readonly pair: readonly { hero: HeroId; look: Look | null }[];
   /** Prend le pli prêté, si c'est bien celui qu'on lui montre. */ borrow(id: PliId): boolean;
@@ -167,7 +168,7 @@ export class ProgressImpl implements GameProgress {
     Object.assign(ctx.settings, s.profile.settings);
     s.profile.settings = ctx.settings;
     this.profile = s.profile;
-    this.village = s.village;
+    this.village = s.village; if (this.village.turn > 0) this.cast();
     this.hero = s.profile.hero;
     this.watch = new NightWatch(ctx.bus);
     this.feats = new FeatWatch(this.profile, (e) => ctx.bus.emit('feat:news', e));
@@ -296,7 +297,7 @@ export class ProgressImpl implements GameProgress {
       const passed = this.book.reached.find((id): id is VoieId => id === trialOf(p, this.hero)?.id); if (passed) { openVoie(p, this.hero, passed); report.voie = voieOf(passed).name; }
       const fold = trial ? null : crease(p, this.hero, l); if (fold) report.pli = fold;
       const own = v.tale.propre?.[this.hero]; if (own?.step === 'promis' && this.book.reached.includes(OWN_GOAL)) { own.step = 'tenu'; report.signe = OWN[this.hero].title; }
-      if (this.counted) { v.used = []; v.turn++; v.news = report.contract?.done ? 'avis' : kept ? 'tenue' : 'perdue'; } else v.used = v.used.filter((u) => u === 'cadeau');
+      if (this.counted) { v.used = []; v.turn++; this.cast(); v.news = report.contract?.done ? 'avis' : kept ? 'tenue' : 'perdue'; } else v.used = v.used.filter((u) => u === 'cadeau');
     }
     this.inRun = false; this.trial = null; this.trip = null; this.blessed = this.lent = false; this.boons = []; this.hand = [];
     this.rules = { ...NEUTRAL }; this.calm();
@@ -457,8 +458,11 @@ export class ProgressImpl implements GameProgress {
     const { matter } = this.profile, full = { fer: 0, cuir: 0, resine: 0, ...need }; if (this.inRun || !canPay(matter, full)) return false; this.pay(full); this.save(); return true;
   }
   reward(got: Partial<Matters>, gold: number): void { this.profile.gold += gold; if (Object.keys(got).length) this.add(got); this.save(); }
-  get relay(): HeroId | null { const { village: v } = this; return this.inRun || this.trip || this.profile.nightsWon < 1 || v.turn !== v.road.turn ? null : relayOf(this.profile, v.tale.releve, v.turn, this.hero); }
-  get pair(): readonly { hero: HeroId; look: Look | null }[] { const { village: v, profile: p } = this, who = this.trip ? null : relayOf(p, v.tale.releve, v.road.turn, this.hero); return who ? [who, this.hero].map((h) => ({ hero: h, look: wornLook(p, h) })) : []; }
+  /** Une partie reçoit son tirage une seule fois. */ private cast(): void { this.village.lot ||= this.ctx.lot?.() ?? 0; }
+  get fate(): number { return fateOf(this.village, this.village.turn); }
+  get roadFate(): number { return fateOf(this.village, this.village.road.turn); }
+  get relay(): HeroId | null { const { village: v } = this; return this.inRun || this.trip || this.profile.nightsWon < 1 || v.turn !== v.road.turn ? null : relayOf(this.profile, v.tale.releve, v.turn, this.hero, this.fate); }
+  get pair(): readonly { hero: HeroId; look: Look | null }[] { const { village: v, profile: p } = this, who = this.trip ? null : relayOf(p, v.tale.releve, v.road.turn, this.hero, this.roadFate); return who ? [who, this.hero].map((h) => ({ hero: h, look: wornLook(p, h) })) : []; }
   /** Prêté pour la nuit ; le défi du jour, le même pour tous, l'ignore. */ get borrowed(): PliId | null { return this.trial ? null : lentPli(this.village.tale.releve, this.village.turn, this.hero); }
   borrow(id: PliId): boolean { const { relay: who, village: v } = this; if (!who || lesson(this.profile, v.tale.releve, v.turn, who, this.hero) !== id) return false; this.retell((t) => { t.releve = { turn: v.turn, who, lent: id, to: this.hero }; }); this.recompute(); return true; }
   handOver(): HeroId | null { const { relay: who, village: v, hero } = this; if (!who) return null; this.setHero(who); this.retell((t) => { t.releve = { ...(t.releve?.turn === v.turn ? t.releve : null), turn: v.turn, who: hero }; }); return who; }
@@ -466,7 +470,7 @@ export class ProgressImpl implements GameProgress {
   /** Jamais dans la même vague qu'une quête surprise, ni en veille, ni au défi du jour, ni en expédition. */
   private welcome(index: number, waves: number): void {
     if (!this.inRun || this.trial || this.trip || waves < 2 || !this.guest) return;
-    if (index !== (surpriseOf(this.village.turn, waves, this.hero)?.wave === 1 && waves > 2 ? 2 : 1)) return;
+    if (index !== (surpriseOf(this.fate, waves, this.hero)?.wave === 1 && waves > 2 ? 2 : 1)) return;
     const known = this.village.tale.doux !== undefined; this.ctx.bus.emit('night:guest', { hardness: 1 });
     this.tell(known ? 'Mathurin est revenu' : 'Les mains vides', known ? 'Il vient se chauffer. Laissez-le approcher.' : 'L’un d’eux n’a ni masque ni pioche. Il marche vers le feu.');
   }
@@ -496,7 +500,7 @@ export class ProgressImpl implements GameProgress {
   private tempt(index: number, waves: number): void {
     // Ni la première nuit de toutes, ni la veille, ni le défi du jour.
     if (!this.inRun || this.trial || waves <= 0 || this.profile.nightsWon < 1) return;
-    const s = surpriseOf(this.village.turn, waves, this.hero); if (s?.wave !== index) return; const { title, goal, goalText } = s.what;
+    const s = surpriseOf(this.fate, waves, this.hero); if (s?.wave !== index) return; const { title, goal, goalText } = s.what;
     this.chance = s.what; this.book.side(SURPRISE, title, goal); this.ctx.bus.emit('quest:surprise', { state: 'offre', title, text: goalText, goal: goal.n, ...(goal.on === 'thief' && { prey: true }) });
   }
   private seize(): void { const c = this.chance; if (!c) return; this.chance = null; this.book.drop(SURPRISE); this.add(c.got); this.ctx.bus.emit('quest:surprise', { state: 'tenue', title: c.title, text: '', goal: c.goal.n }); }
@@ -647,7 +651,7 @@ export class ProgressImpl implements GameProgress {
     const v = this.village; if (!v.used.includes('enclume') || !tempersFor(v.chosen).includes(id)) return;
     v.boons = [...v.boons.filter((b) => !isTrempe(b)), id]; this.save();
   }
-  contracts(): ContractId[] { return posted(this.village.turn); }
+  contracts(): ContractId[] { return posted(this.fate); }
   accept(id: ContractId | null): void { this.village.contract = id; this.save(); }
   marble(i: number): number {
     const m = this.village.marbles;
@@ -673,7 +677,7 @@ export class ProgressImpl implements GameProgress {
     this.save(); return true;
   }
   knock(i: number): { name: string; line: string; gold: number } {
-    const gold = i === giftDoor(this.village.turn) && this.profile.nightsWon > 0 && this.once('cadeau') ? DOOR_GIFT : 0;
+    const gold = i === giftDoor(this.fate) && this.profile.nightsWon > 0 && this.once('cadeau') ? DOOR_GIFT : 0;
     if (gold) { this.profile.gold += gold; this.save(); }
     return { ...doorLine(i, this.profile.nightsWon), gold };
   }
@@ -703,7 +707,7 @@ export class ProgressImpl implements GameProgress {
   unlocked(what: Opening): boolean { return this.profile.nightsWon >= (what === 'serments' ? 1 : what === 'defi' ? DAILY.after : what === 'expedition' ? TRIP.after : NIGHT_COUNT); }
   outing(): { stops: number[]; time: number; gold: number; shards: number } | null {
     if (!this.unlocked('expedition')) return null; const sum = (l: readonly number[]): number => l.reduce((a, b) => a + b, 0);
-    return { stops: tripStops(this.village.turn, this.profile.nightsWon), time: this.profile.bestTrip, gold: sum(TRIP.gold), shards: sum(TRIP.shards) };
+    return { stops: tripStops(this.fate, this.profile.nightsWon), time: this.profile.bestTrip, gold: sum(TRIP.gold), shards: sum(TRIP.shards) };
   }
   daily(): DailyView | null { return this.unlocked('defi') ? dailyView(this.profile.daily) : null; }
 
