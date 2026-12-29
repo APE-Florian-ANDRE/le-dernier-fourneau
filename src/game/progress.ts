@@ -161,7 +161,7 @@ export class ProgressImpl implements GameProgress {
     this.book = new QuestBook(ctx.bus, this.profile, () => this.inRun);
     this.owed = this.redeem();
     this.off.push(
-      ctx.bus.on('wave:start', (e) => this.tempt(e.index, e.total)), ctx.bus.on('wave:end', () => this.miss()), ctx.bus.on('quest:progress', (e) => { if (e.id === SURPRISE && e.ready) this.seize(); }),
+      ctx.bus.on('wave:start', (e) => this.tempt(e.index, e.total)), ctx.bus.on('wave:end', () => this.miss()), ctx.bus.on('foe:escape', () => { if (this.chance?.goal.on === 'thief') this.miss(); }), ctx.bus.on('quest:progress', (e) => { if (e.id === SURPRISE && e.ready) this.seize(); }),
       ctx.bus.on('wave:start', (e) => { if (this.inRun && e.total <= 0) this.vigilId ||= Date.now(); }),
       ctx.bus.on('wave:end', () => { this.noteVigil(); this.train(); }),
       ctx.bus.on('foe:death', (e) => this.onKill(e.foe)),
@@ -441,10 +441,10 @@ export class ProgressImpl implements GameProgress {
     // Ni la première nuit de toutes, ni la veille, ni le défi du jour.
     if (!this.inRun || this.trial || waves <= 0 || this.profile.nightsWon < 1) return;
     const s = surpriseOf(this.village.turn, waves, this.hero); if (s?.wave !== index) return; const { title, goal, goalText } = s.what;
-    this.chance = s.what; this.book.side(SURPRISE, title, goal); this.ctx.bus.emit('quest:surprise', { state: 'offre', title, text: goalText, goal: goal.n });
+    this.chance = s.what; this.book.side(SURPRISE, title, goal); this.ctx.bus.emit('quest:surprise', { state: 'offre', title, text: goalText, goal: goal.n, ...(goal.on === 'thief' && { prey: true }) });
   }
   private seize(): void { const c = this.chance; if (!c) return; this.chance = null; this.book.drop(SURPRISE); this.add(c.got); this.ctx.bus.emit('quest:surprise', { state: 'tenue', title: c.title, text: '', goal: c.goal.n }); }
-  private miss(): void { const c = this.chance; if (!c) return; this.chance = null; this.book.drop(SURPRISE); this.ctx.bus.emit('quest:surprise', { state: 'passee', title: c.title, text: '', goal: c.goal.n }); }
+  private miss(): void { const c = this.chance; if (!c) return; this.chance = null; this.book.drop(SURPRISE); this.ctx.bus.emit('quest:surprise', { state: 'passee', title: c.title, text: '', goal: c.goal.n, ...(c.goal.on === 'thief' && { prey: true }) }); }
   setHero(h: HeroId): void { this.lost = null; this.hero = h; this.profile.hero = h; this.recompute(); this.save(); }
   wear(h: HeroId, look: Look | null): void {
     if (look && !ownsLook(this.profile, h, look)) return;

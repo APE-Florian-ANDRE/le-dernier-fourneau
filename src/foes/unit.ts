@@ -52,6 +52,7 @@ export class FoeUnit implements Foe {
   private arriving: boolean;
   /** Règles de la nuit et trait d'élite, figés à l'apparition : allure, durée des annonces, force. */
   readonly pace: number; readonly windupK: number; private readonly might: number;
+  /** Pillard : il ne se bat pas, il traverse les lieux de porte en porte, puis s'en va. */ bearer = false; /** Portes qu'il lui reste à gagner après celle-ci. */ readonly legs: THREE.Vector3[] = [];
   /** La plaque du cuirassé tient encore. */
   plated: boolean;
 
@@ -258,6 +259,12 @@ export class FoeUnit implements Foe {
   flee(): void {
     if (!this.alive || this.state === 'rout') return;
     this.drop(); this.enter('rout', 9); this.thinkIn = 0;
+  }
+
+  /** Le charge d'un sac et le lance vers la première de ces portes. */
+  bolt(way: readonly THREE.Vector3[], span: number): void {
+    this.bearer = true; this.body.carry(true); this.legs.push(...way.slice(1)); this.aim.copy(way[0]!);
+    this.enter('rout', span); this.thinkIn = 0; this.arriving = false;
   }
 
   private burnStep(dt: number): void {

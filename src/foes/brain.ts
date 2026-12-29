@@ -1,7 +1,7 @@
 /** Intention des Sourds : approcher, encercler, menacer, prendre un jeton, reculer, fuir. */
 import { FOG_SIGHT } from '../core/weather';
 import * as THREE from 'three';
-import { BOSS, PACK } from './specs';
+import { BOSS, PACK, PREY } from './specs';
 import { begin, choose, comboFor } from './attacks';
 import { distXZ, wrap, type Pack } from './shared';
 import type { FoeUnit } from './unit';
@@ -146,7 +146,9 @@ export function think(u: FoeUnit, dt: number, dist: number, time: number): void 
   separate(u);
   if (u.state === 'rout') {
     ctx.level().steer(p, u.aim, dir);
-    go(u, dir.x, dir.z, u.spec.run * 1.1, 0.4);
+    // Le pillard s'écarte de qui le serre, sans perdre sa porte de vue.
+    if (u.bearer && dist < PREY.shy && dist > 0.01) { const k = PREY.veer * (1 - dist / PREY.shy) / dist; dir.x += (p.x - hero.position.x) * k; dir.z += (p.z - hero.position.z) * k; }
+    go(u, dir.x, dir.z, u.spec.run * (u.bearer ? PREY.pace : 1.1), 0.4);
     return;
   }
   if (u.state === 'fear') {

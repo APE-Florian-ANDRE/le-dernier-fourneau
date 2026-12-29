@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import type { Assets, Dir, EliteId, FoeClip, FoeKind, ModelInstance } from '../core/types';
 import { dropSkeletons } from '../core/assets';
 import { clamp, damp } from '../core/math';
-import { coalsOf, LOOK, regalia } from './elites';
+import { coalsOf, LOOK, regalia, sack } from './elites';
 import { wrap } from './shared';
 import { SPECS, type FoeSpec } from './specs';
 
@@ -145,7 +145,7 @@ export class FoeBody {
     this.stride = 0; this.rate = 1; this.clip = '';
     this.fire.value.set(0, 0, 0, this.spec.height); this.setCoals(1); this.primed = false;
     this.model.mixer.stopAllAction();
-    this.dress(null);
+    this.dress(null); this.carry(false);
     this.root.visible = true;
   }
 
@@ -163,6 +163,12 @@ export class FoeBody {
     }
     this.glow = -1; this.setGlow(0, PALE);
   }
+  /** Le charge d'un sac, ou le lui ôte. */
+  carry(on: boolean): void {
+    if (on) this.sack ??= sack(this.kind, this.root, this.model.bone('chest'), this.spec.height, this.assets);
+    if (this.sack) this.sack.visible = on;
+  }
+  private sack: THREE.Object3D | null = null;
   /** L'accessoire tombe et la lueur s'éteint ; la taille reste. */
   bare(): void {
     if (this.worn) this.worn.visible = false;

@@ -12,6 +12,7 @@ export const SURPRISES: readonly Surprise[] = [
   { title: 'Ne pas laisser attendre', goalText: 'Porter 2 mises à mort avant la fin de la vague.', goal: { on: 'execute', n: 2 }, got: { resine: 3 } },
   { title: 'Au dernier instant', goalText: 'Réussir 2 esquives parfaites avant la fin de la vague.', goal: { on: 'perfect', n: 2 }, got: { cuir: 3 } },
   { title: 'D’une seule traite', goalText: 'Atteindre le deuxième palier d’élan avant la fin de la vague.', goal: { on: 'combo', tier: 2, n: 1 }, got: { resine: 3 } },
+  { title: 'Le sac qui court', goalText: 'Abattre le pillard avant qu’il ne ressorte avec son sac.', goal: { on: 'thief', n: 1 }, got: { fer: 2, cuir: 2, resine: 2 } },
 ];
 /** Deux nuits sur trois environ, jamais à la première vague. Même nuit, même retour : même occasion. */
 export function surpriseOf(turn: number, waves: number, hero: HeroId): { wave: number; what: Surprise } | null {

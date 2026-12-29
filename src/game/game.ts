@@ -328,15 +328,16 @@ export class Game implements GameHost {
     this.ctx.bus.emit('village:note', { title: spec.leg ? `L’expédition, ${spec.name}` : spec.name, line: this.phase === 'village' ? 'Le chemin part derrière le portail. Un feu de veille vous attend au bout.' : 'Suivez le chemin. Le feu de veille vous attend au bout.', time: 5 });
   }
   /** Nuit perdue ou abandonnée : sous un voile court les Sourds s'en vont, et l'on se relève au même endroit. */
-  private async riseLost(): Promise<void> {
+  private async riseLost(drill = false): Promise<void> {
     this.busy = true; this.lock.request(); this.setControl(false); this.overlay.fade(true);
     try { await Promise.all([this.need('route'), new Promise((r) => { setTimeout(r, VEIL); })]); }
     catch (e) { console.warn('[jeu] retour à pied indisponible', e); this.busy = false; this.overlay.fade(false); await this.toVillage(); return; }
     this.busy = false; this.timers.clear(); this.warp.reset(); this.trek.aim(null);
-    this.slip('route', { from: null, lost: true }); this.overlay.fade(false);
+    this.slip('route', { from: null, lost: true, ...(drill && { drill }) }); this.overlay.fade(false);
   }
   /** Bilan d'une nuit tenue à pied d'œuvre : on repart en marchant. Perdue, ou quittée depuis la pause : on se relève d'abord. */
   private walkOn(next: boolean): void {
+    if (!this.busy && this.phase === 'essai') { void this.riseLost(true); return; }
     if (!this.busy && this.mode?.id === 'night' && ((this.phase === 'report' && !this.modes.night!.tenue) || (this.phase === 'night' && !next && this.ui.screen === 'pause'))) { if (!this.mode.settle?.(false)) void this.riseLost(); return; }
     if (this.busy || this.phase !== 'report' || this.mode?.id !== 'night') return;
     const { last } = this.trek; this.trek.aim(next && last ? this.trek.after(last) : null);

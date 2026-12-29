@@ -308,6 +308,7 @@ export interface Foe {
   /** Pris par une chaîne : traîné jusqu'à ce point du sol en tant de secondes, moins loin s'il est lourd. Faux si rien ne le bouge. */
   haul?(x: number, z: number, seconds: number): boolean;
   readonly elite?: EliteId | null;
+  /** Pillard : il s'enfuit avec un sac. */ readonly bearer?: boolean;
   /** Chancelant et assez affaibli : une attaque du héros l'achève (mise à mort). Jamais vrai pour le chef. */
   readonly finishable?: boolean;
   /** Cuirassé : faux dès que la plaque a sauté. */

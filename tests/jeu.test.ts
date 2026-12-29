@@ -299,6 +299,10 @@ describe('exercice contre un Sourd', () => {
     for (let i = 0; i < 6; i++) { blow(60); run(0.7); expect(hero().alive).toBe(true); }
     blow(1e5); run(0.2); expect(hero().alive).toBe(true); expect([game.phase, h.screen]).toEqual(['essai', 'play']);
   });
+  it('on en repart à pied, de l’endroit même', async () => {
+    await game.toVillage(); await enter(); run(3); const at = hero().position.clone(); act().pause(); act().walkHome(); await vi.waitFor(() => expect(game.phase).toBe('route')); run(0.2);
+    expect(hero().position.distanceTo(at)).toBeLessThan(0.5); expect(foes()).toHaveLength(0); expect([h.screen, game.busy, game.ctx.level().id]).toEqual(['play', false, 'forge']);
+  });
   it('un Sourd jamais vu ne se répète pas, et l’exercice ne coupe pas une nuit', async () => {
     await game.toVillage(); await game.practice('arbaletrier'); expect(game.phase).toBe('village');
     await game.startNight(1); await game.practice('rodeur'); expect(game.phase).toBe('night');

@@ -33,7 +33,7 @@ export class RoadMode implements GameMode<RoadOrder> {
   /** On n'y vient qu'en marchant : le lieu est déjà là. */
   placeOf(): LevelId { return this.host.ctx.level().id; }
 
-  enter({ from, lost, halt }: RoadOrder): void {
+  enter({ from, lost, halt, drill }: RoadOrder): void {
     const { host } = this, p = host.ctx.player();
     // Au bout d'une nuit tenue, plus rien ne menace : l'arme se range, la vie revient.
     if (from === null) { host.trek.dawned = !lost; if (lost) { p.teleport(p.position.clone(), p.yaw); host.ctx.level().setWatch?.(0); } p.renew(!!halt); }
@@ -42,6 +42,7 @@ export class RoadMode implements GameMode<RoadOrder> {
     host.ui.road?.(true); this.out = host.ctx.level().id === 'chemin'; if (this.out && from) this.life.enter(host.trek.goal, from);
     if (host.ui.screen !== 'play') host.ui.show('play');
     if (halt) this.rest(halt);
+    if (drill) { host.ctx.bus.emit('village:note', { title: 'L’exercice est fini', line: 'La grille est levée. Redescendez au village quand vous voulez.', time: 6 }); return; }
     if (!lost) return; const { last } = host.trek, vigil = !!last?.next;
     host.ctx.bus.emit('village:note', { title: vigil ? 'La veille est finie' : 'La nuit est perdue', line: vigil || last?.daily ? 'La grille est levée. Redescendez au village quand vous voulez.' : 'Ravivez le feu pour la retenter, ou redescendez au village par la grille.', time: 6 });
   }

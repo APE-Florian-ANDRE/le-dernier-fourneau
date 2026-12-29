@@ -10,7 +10,7 @@ export interface QuestReward { gold?: number; shards?: number; gear?: string; ch
 /** `hp01` : part de PV la plus BASSE de la nuit, 0 à 1 (NightLog.low), et non celle de l'aube. */
 export interface QuestNight { won: boolean; /** Le héros est tombé au combat : ce n'est pas un départ. */ died: boolean; night: number; heat: number; kills: number; hp01: number }
 
-type Deed = 'kill' | 'head' | 'parry' | 'perfect' | 'shove' | 'execute' | 'elite' | 'bell' | 'combo' | 'vigil' | 'hold';
+type Deed = 'kill' | 'head' | 'parry' | 'perfect' | 'shove' | 'execute' | 'elite' | 'bell' | 'combo' | 'vigil' | 'hold' | 'thief';
 export interface Goal { on: Deed; n: number; /** Type à abattre. */ kind?: FoeKind; /** Palier d'élan à atteindre. */ tier?: number;
   /** « Tenir » : nuit précise, ferveur et part de PV minimales. */ night?: number; heat?: number; low?: number;
   /** À accomplir en une seule nuit. */ once?: boolean }
@@ -123,7 +123,7 @@ export class QuestBook {
 
   constructor(private readonly bus: EventBus, private readonly profile: Profile, private readonly inRun: () => boolean) {
     this.off.push(
-      bus.on('foe:death', (e) => { this.add('kill', 1, e.foe.kind); if (e.foe.elite) this.add('elite', 1); }),
+      bus.on('foe:death', (e) => { this.add('kill', 1, e.foe.kind); if (e.foe.elite) this.add('elite', 1); if (e.foe.bearer) this.add('thief', 1); }),
       bus.on('foe:hit', (e) => {
         if (!e.killed || e.source !== 'hero' || e.foe.height <= 1.2) return;
         // Une flèche au visage suit le même seuil que l'arc ; une lame, tenue à hauteur d'yeux, doit viser un peu plus haut.

@@ -30,7 +30,7 @@ export function pauseScreen(env: ScreenEnv): ScreenView {
   else if (inNight && held && !vigil) menu.append(gate('Voir le bilan', 'La nuit est tenue', () => env.actions.toVillage()));
   else if (inNight && vigil) menu.append(ask('Achever la veille', 'Les vagues tenues sont payées dès la troisième', () => env.actions.toVillage()));
   else if (inNight) menu.append(ask('Rentrer à Val-Tison', 'À pied, en abandonnant cette nuit', () => env.actions.walkHome()));
-  else if (drill) menu.append(...(drill.night ? [gate('Retenter la nuit', 'L’exercice s’arrête', () => env.actions.startNight(drill.night!))] : []), gate('Rentrer à Val-Tison', 'L’exercice s’arrête', () => env.actions.toVillage()));
+  else if (drill) menu.append(...(drill.night ? [gate('Retenter la nuit', 'L’exercice s’arrête', () => env.actions.startNight(drill.night!))] : []), gate('Rentrer à Val-Tison', 'À pied, l’exercice s’arrête', () => env.actions.walkHome()));
   else if (env.road()) menu.append(gate('Rentrer à Val-Tison', 'Sans refaire la route', () => env.actions.rescue()), ask('Revenir au titre', 'La partie est sauvegardée', () => env.actions.toTitle()));
   else menu.append(ask('Revenir au titre', 'La partie est sauvegardée', () => env.actions.toTitle()));
   const pledge = inNight ? env.progress.pledge?.() : null;

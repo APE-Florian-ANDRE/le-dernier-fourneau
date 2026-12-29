@@ -311,5 +311,12 @@
  "Le froid vous coupe le souffle. Revenez le ranimer.": "The cold takes your breath. Go back and revive it.",
  "Le feu est mort": "The fire is dead",
  "Le feu": "The fire",
- "Il ne reste que des braises : elles ne soigneront pas grand-chose. Vous avez le temps de faire une chose, une seule.": "Only embers are left: they will not heal much. You have time to do one thing, and only one."
+ "Il ne reste que des braises : elles ne soigneront pas grand-chose. Vous avez le temps de faire une chose, une seule.": "Only embers are left: they will not heal much. You have time to do one thing, and only one.",
+  "Le sac qui court": "The Running Sack",
+  "Abattre le pillard avant qu’il ne ressorte avec son sac.": "Bring down the looter before he gets out with his sack.",
+  "L’exercice est fini": "Practice is over",
+  "Le pillard est ressorti": "The looter got away",
+  "Son sac est parti avec lui.": "His sack went with him.",
+  "Pillard": "Looter",
+  "À pied, l’exercice s’arrête": "On foot, practice ends"
 }

@@ -27,7 +27,7 @@ export const MODELS: Readonly<Record<LevelId, readonly ModelId[]>> = {
   arene: ['d_brenna', 'd_oric', 'd_sifa', 'd_ilse', 'p_gradin', 'p_banniere', 'p_gong', 'p_brasero', 'n_maud', 'n_anselin', 'n_lise', 'n_tobin'],
 };
 /** Ce que toute nuit demande : attributs des élites, traits, prises, terriers. */
-const KIT: readonly ModelId[] = ['e_plaque', 'e_fers', 'e_hotte', 'e_fanion', 'w_javelot', 'p_brasero', SLAG_MODEL, LOAF_MODEL, 'p_terrier', 'p_bloc'];
+const KIT: readonly ModelId[] = ['e_plaque', 'e_fers', 'e_hotte', 'e_fanion', 'w_javelot', 'p_brasero', SLAG_MODEL, LOAF_MODEL, 'p_terrier', 'p_bloc', 'p_sac'];
 const ALL: readonly FoeKind[] = ['rodeur', 'piocheur', 'arbaletrier', 'fouisseur', 'enclume', 'sonneur', 'bouclier', 'lanterne'];
 /** Sourds de cette nuit. Sans nuit précise, ou en veille : tous. */
 export const kindsOf = (spec: NightSpec | null): readonly FoeKind[] => {

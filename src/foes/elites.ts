@@ -95,6 +95,12 @@ function fallback(id: EliteId): THREE.Object3D {
   return g;
 }
 
+/** Le sac d'un pillard, sanglé dans le dos ; mêmes règles qu'un attribut d'élite. */
+export function sack(kind: FoeKind, root: THREE.Object3D, chest: THREE.Object3D | null, height: number, assets: Assets): THREE.Object3D {
+  const g = new THREE.Group(); g.name = 'sac'; g.add(assets.spawn('p_sac').root);
+  return strap(g, kind, root, chest, height, { r: FIT[kind]?.r ?? 0, p: [0, -0.12, -0.3], s: [1.15, 1.15, 1.15] });
+}
+
 /** Attribut prêt à suivre l'os du buste ; géométries et matières partagées, rien à libérer. */
 export function regalia(id: EliteId, kind: FoeKind, root: THREE.Object3D, chest: THREE.Object3D | null, height: number, assets: Assets): THREE.Object3D {
   const g = new THREE.Group(), model = assets.spawn(MODEL[id]);
@@ -104,11 +110,13 @@ export function regalia(id: EliteId, kind: FoeKind, root: THREE.Object3D, chest:
     model.root.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh) m.material = Array.isArray(m.material) ? m.material.map(tune) : tune(m.material); });
     g.add(model.root);
   }
+  const all = FIT[kind]; return strap(g, kind, root, chest, height, { r: 0, ...all, ...all?.[id] });
+}
+function strap(g: THREE.Object3D, kind: FoeKind, root: THREE.Object3D, chest: THREE.Object3D | null, height: number, f: Fit): THREE.Object3D {
   // Placé dans le repère du corps, puis exprimé dans celui de l'os, quelle que soit son orientation.
   root.updateWorldMatrix(true, true);
   const inv = root.matrixWorld.clone().invert(), host = chest ?? root;
   if (chest) g.position.setFromMatrixPosition(chest.matrixWorld).applyMatrix4(inv); else g.position.y = height * 0.74;
-  const all = FIT[kind], f: Fit = { r: 0, ...all, ...all?.[id] };
   if (f.p) g.position.add(new THREE.Vector3(...f.p));
   // Un corps de remplacement se tient droit : seule la bête y garde sa bascule.
   g.rotation.set(chest || kind === 'fouisseur' ? f.r : 0, f.flip ? Math.PI : 0, 0);

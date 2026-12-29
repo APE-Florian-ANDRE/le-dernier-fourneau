@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import type { Ctx, EliteId, Foe, FoeKind, FoeSystem, GateId } from '../core/types';
 import { damp, stream } from '../core/math';
 import { modsOf } from '../core/mods';
-import { PACK, LANTERN } from './specs';
+import { PACK, LANTERN, PREY } from './specs';
 import { BodyPool } from './body';
 import { Bolts } from './bolts';
 import { ELITE, ELITE_IDS } from './elites';
@@ -64,6 +64,21 @@ export class Foes implements FoeSystem, Pack {
     u.body.update(0, 0, u.position, u.heading, 0, false, false, true);
     this.ctx.bus.emit('foe:spawn', { foe: u });
     if (trait) this.ctx.bus.emit('elite:spawn', { foe: u, elite: trait });
+    return u;
+  }
+
+  /** Un pillard entre par la porte la plus éloignée du héros, en gagne d'autres au plus long, puis sort par la dernière. Null sans porte. */
+  prey(hardness: number): Foe | null {
+    const gates = this.ctx.level().gates, all = GATES.flatMap((id) => gates[id] ?? []), from = this.farGate(); if (!from || all.length < 2) return null;
+    const way: THREE.Vector3[] = []; let at = from;
+    for (let i = 0; i < PREY.legs; i++) {
+      let best = at, score = -1; for (const g of all) { const s = distXZ(g, at) * (way.includes(g) ? 0.5 : 1); if (g !== at && s > score) { score = s; best = g; } }
+      way.push(best); at = best;
+    }
+    const u = new FoeUnit('rodeur', from, hardness * PREY.hp, this.pool.take('rodeur'), this);
+    u.bolt(way, PREY.span); this.units.push(u);
+    u.body.update(0, 0, u.position, u.heading, 0, false, false, true);
+    this.ctx.bus.emit('foe:spawn', { foe: u }); this.ctx.bus.emit('foe:voice', { foe: u, what: 'alert' });
     return u;
   }
 
@@ -174,7 +189,7 @@ export class Foes implements FoeSystem, Pack {
     this.hush();
     for (const u of this.units) {
       if (!u.alive) continue;
-      u.aim.copy(this.nearGate(u.position) ?? u.position);
+      u.aim.copy(this.nearGate(u.position) ?? u.position); u.legs.length = 0;
       // flee() n'écrit pas aim : la destination tient jusqu'à la sortie.
       u.flee();
     }
@@ -259,8 +274,10 @@ export class Foes implements FoeSystem, Pack {
 
   private routStep(u: FoeUnit, dist: number): void {
     const out = distXZ(u.position, u.aim) < 1.6;
-    if (!out && u.t < u.span && !(u.t > 3 && dist > 30)) return;
+    if (out && u.legs.length) { u.aim.copy(u.legs.shift()!); u.thinkIn = 0; return; }
+    if (!out && u.t < u.span && !(!u.bearer && u.t > 3 && dist > 30)) return;
     u.alive = false; u.gone = true;
+    if (u.bearer) this.ctx.bus.emit('foe:escape', { foe: u });
   }
 
   /** Immobile ou injoignable loin du héros : ressort par une porte. Jamais sous ses yeux. */

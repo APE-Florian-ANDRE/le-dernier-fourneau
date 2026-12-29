@@ -95,7 +95,9 @@ export interface GameEvents {
   'ui:hover': Record<string, never>;
   /** Une quête avance ; `ready` : l'objectif est atteint, reste à la rendre. */
   'quest:progress': { id: string; title: string; count: number; goal: number; ready: boolean };
-  /** Quête surprise : elle se présente, elle est tenue, ou la vague l'emporte. */ 'quest:surprise': { state: 'offre' | 'tenue' | 'passee'; title: string; text: string; goal: number };
+  /** Quête surprise : elle se présente, elle est tenue, ou la vague l'emporte. */ 'quest:surprise': { state: 'offre' | 'tenue' | 'passee'; title: string; text: string; goal: number; /** Un pillard entre avec elle. */ prey?: boolean };
+  /** Le pillard est ressorti avec son sac. */
+  'foe:escape': { foe: Foe };
   'quest:accepted': { id: string; title: string };
   'quest:claimed': { id: string; title: string; reward: string };
   /** Fait d'armes : `done` vrai, il vient d'être inscrit ; faux, celui que l'on visait est rompu. */

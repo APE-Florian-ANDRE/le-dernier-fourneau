@@ -108,6 +108,7 @@ export class Hud {
     b.on('quest:surprise', (e) => {
       if (e.state === 'offre') this.news.push(1, `Imprévu : ${e.title}`, e.text, 4.5, true);
       else if (e.state === 'tenue') this.news.push(1, 'Imprévu saisi', e.title, 3, true);
+      else if (e.prey) this.news.push(1, 'Le pillard est ressorti', 'Son sac est parti avec lui.', 3, true);
     });
     b.on('quest:progress', (e) => {
       // L'imprévu a son annonce à lui.

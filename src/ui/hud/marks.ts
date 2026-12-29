@@ -5,7 +5,7 @@ import { h, markup, TextCell } from '../dom';
 import type { Projector } from './project';
 import { ELITES } from './texts';
 
-const POOL = 8, FINISH_RANGE = 8, ELITE_RANGE = 14;
+const POOL = 8, FINISH_RANGE = 8, ELITE_RANGE = 14, PREY_RANGE = 45;
 const cap = (s: string): string => s.charAt(0).toUpperCase() + s.slice(1);
 const TRAITS = { cuirasse: cap(ELITES.cuirasse.trait), enrage: cap(ELITES.enrage.trait), ardent: cap(ELITES.ardent.trait), meneur: cap(ELITES.meneur.trait) };
 /** Encombrement d’une marque, en rem : demi-largeur et hauteur, mise à mort puis trait. Écart laissé au bord du guide. */
@@ -42,10 +42,10 @@ export class FoeMarks {
     return ok;
   }
   private pass(n: number, kill: boolean): number {
-    const p = this.ctx.player().position, r = kill ? FINISH_RANGE : ELITE_RANGE;
+    const p = this.ctx.player().position, near = kill ? FINISH_RANGE : ELITE_RANGE;
     for (const f of this.ctx.foes().list) {
       if (n >= POOL) break;
-      if (!f.alive || (kill ? !f.finishable : f.finishable || !f.elite || (f.elite === 'cuirasse' && f.plated === false)) || f.position.distanceToSquared(p) > r * r || !this.sighted(f)) continue;
+      if (!f.alive || (kill ? !f.finishable : f.finishable || !(f.elite || f.bearer) || (f.elite === 'cuirasse' && f.plated === false)) || f.position.distanceToSquared(p) > (f.bearer ? PREY_RANGE : near) ** 2 || !this.sighted(f)) continue;
       if (this.place(this.pool[n]!, f, kill)) n++;
     }
     return n;
@@ -63,7 +63,7 @@ export class FoeMarks {
       }
     }
     if (m.kill !== kill) { m.kill = kill; m.el.classList.toggle('kill', kill); }
-    m.label.set(kill ? 'Achever' : f.elite ? TRAITS[f.elite] : '');
+    m.label.set(kill ? 'Achever' : f.bearer ? 'Pillard' : f.elite ? TRAITS[f.elite] : '');
     m.el.style.transform = `translate(${x.toFixed(1)}px,${s.y.toFixed(1)}px) translate(-50%,-100%)`;
     if (!m.on) { m.on = true; m.el.style.opacity = '1'; }
     return true;

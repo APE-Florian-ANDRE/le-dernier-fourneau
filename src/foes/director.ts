@@ -47,6 +47,8 @@ export class Director implements NightDirector {
   constructor(private ctx: Ctx) {
     // À l'instant même de sa chute : dans la même image, un trait déjà parti pourrait encore toucher.
     ctx.bus.on('foe:death', (e) => { if (e.foe === this.boss) this.quell(); });
+    // Un imprévu qui court : il compte dans la vague, qui attend sa chute ou sa sortie.
+    ctx.bus.on('quest:surprise', (e) => { if (e.prey && e.state === 'offre' && this.state === 'wave' && this.night) (this.ctx.foes() as Foes).prey?.(this.night.hardness); });
   }
 
   start(n: NightSpec): void {
