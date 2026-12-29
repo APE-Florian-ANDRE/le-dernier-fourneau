@@ -33,13 +33,14 @@ export class VillageMode implements GameMode<VillageOrder> {
   placeOf(): LevelId { return 'village'; }
 
   /** À pied, on sort de la galerie : rien ne bouge, et l'accueil attend la place. */
-  enter({ back, onFoot }: VillageOrder): void {
+  enter({ back, onFoot, pit }: VillageOrder): void {
     const { host } = this;
     host.trek.fought = false;
     if (back) host.progress.rollVillageEvent();
     this.seat = this.walk = null;
     this.talk.tidy();
     if (onFoot) host.ctx.player().setCombat(false, true); else host.place(false);
+    const stairs = pit && host.ctx.level().interactables.find((i) => i.id === 'arene')?.seat; if (stairs) host.ctx.player().teleport(stairs.at, stairs.yaw);
     host.phase = 'village';
     this.due = GREET; this.walkingIn = onFoot;
     host.ui.show('play');

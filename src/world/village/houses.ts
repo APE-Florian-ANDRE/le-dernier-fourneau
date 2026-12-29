@@ -136,6 +136,10 @@ function porch(k: Kit): void {
   // Cage : joues, fond, plafond en pente, marches.
   for (const s of [-1, 1]) k.box('moellons', e - half, h + 1.9, depth - 0.6, s * (half + e) / 2, h / 2 - 0.95, -0.55 - (depth - 0.6) / 2, 0, 0.04); k.box('moellons', w, h + 1.9, 0.4, 0, h / 2 - 0.95, -depth + 0.2, 0, 0.05);
   for (let i = 0; i < 8; i++) k.box('dalles', half * 2, 0.2, 0.42, 0, -0.06 - i * 0.2, -0.36 - i * 0.38, 0, 0.012); k.box('braise', half * 2, 0.02, 0.5, 0, -1.66, -3.42); k.box('dalles', half * 2 + 0.3, 0.14, 0.75, 0, 0.03, 0.22, 0, 0.02);
+  // Porte du bas : planches jointives, pentures et anneau de fer ; la lueur de la coulée passe dessous et par le judas.
+  { const f = -depth + 0.4, y = -1.56, n = 5, dw = 1.5 / n; k.box('fer', 1.72, 2.16, 0.06, 0, y + 1.08, f + 0.03, 0, 0.01); for (let i = 0; i < n; i++) k.box('bois', dw - 0.014, 1.96, 0.07, (i - (n - 1) / 2) * dw, y + 1.06, f + 0.09, 0, 0.012);
+    for (const h of [0.42, 1.72]) k.box('fer', 1.44, 0.09, 0.03, 0, y + h, f + 0.135, 0, 0.008); k.box('braise', 1.46, 0.05, 0.03, 0, y + 0.05, f + 0.08); k.box('fer', 0.42, 0.24, 0.03, 0, y + 1.42, f + 0.13, 0, 0.008); k.box('braise', 0.32, 0.14, 0.02, 0, y + 1.42, f + 0.142);
+    for (const b of [-0.08, 0, 0.08]) k.box('fer', 0.022, 0.16, 0.02, b, y + 1.42, f + 0.156); k.add('laiton', new THREE.TorusGeometry(0.075, 0.014, 6, 18), place(0.52, y + 1, f + 0.15)); }
   // Toit bas à deux pans sous la neige, linteau peint d'étincelles de laiton.
   const L = depth + 0.7, run = e + 0.35, p = 0.5, l = run / Math.cos(p); for (const s of [-1, 1]) { const g = place((s * run) / 2, h + 0.36, -depth / 2 + 0.1, 0, 0, -s * p); k.add('tavaillons', boxGeo(l, 0.12, L), g); k.add('neige', roughen(new THREE.BoxGeometry(l * 0.96, 0.24, L * 0.97, 6, 2, 12), 0.07, 0.9, 40 + s), place((s * run) / 2, h + 0.52, -depth / 2 + 0.1, 0, 0, -s * p)); k.beam('rondins', [0, h + 0.82, 0.22], [s * run, h + 0.82 - Math.tan(p) * run, 0.22], 0.17); }
   { const s = new THREE.Shape(); s.moveTo(-e, 0); s.lineTo(e, 0); s.lineTo(0, e * Math.tan(p)); s.closePath(); k.add('bois', new THREE.ExtrudeGeometry(s, { depth: 0.12, bevelEnabled: false }), place(0, h - 0.12, -0.2)); }

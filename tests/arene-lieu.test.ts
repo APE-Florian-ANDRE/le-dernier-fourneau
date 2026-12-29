@@ -81,8 +81,12 @@ describe('accès au village', () => {
   const mouth = local(PORCH, 0, PORCH.mouth);
   it('le porche s’atteint à pied depuis l’arrivée, et l’invite est au bon endroit', async () => {
     const { ctx } = fakeWorld(); await realModels(ctx, [...FOLK]); const level = await createVillage(ctx), spot = level.interactables.find((i) => i.id === 'arene')!;
-    expect(spot.label).toContain('Fosse'); expect(Math.hypot(spot.position.x - mouth[0], spot.position.z - mouth[1])).toBeLessThan(1e-6);
-    const p = spawn.clone().setY(0), dir = new THREE.Vector3(); let n = 0; while (p.distanceTo(v(...mouth)) > 0.4 && n++ < 900) { level.steer(p, v(...mouth), dir); p.addScaledVector(dir, 0.07); level.resolve(p, 0.36); } expect(n).toBeLessThan(700);
+    expect(spot.label).toContain('Fosse'); const foot = [spot.position.x, spot.position.z] as const, dir = new THREE.Vector3(), out = v(...local(PORCH, 0, PORCH.mouth + 1));
+    // On descend soi-même, marche après marche, puis on remonte par le même escalier : aucun mur sur le passage, aucun saut du sol.
+    const walk = (p: THREE.Vector3, to: THREE.Vector3): number => { let n = 0, y = level.heightAt(p.x, p.z); while (Math.hypot(p.x - to.x, p.z - to.z) > 0.4 && n++ < 900) { level.steer(p, to, dir); p.addScaledVector(dir, 0.07); level.resolve(p, 0.36); const h = level.heightAt(p.x, p.z); expect(Math.abs(h - y)).toBeLessThan(0.1); y = h; } return n; };
+    const p = spawn.clone().setY(0); expect(walk(p, v(...foot))).toBeLessThan(700); expect(level.heightAt(p.x, p.z)).toBeLessThan(level.heightAt(...mouth) - 0.9);
+    p.copy(spot.seat!.at); expect(Math.hypot(p.x - foot[0], p.z - foot[1])).toBeLessThan(1e-6); const q = p.clone(); level.resolve(q, 0.36); expect(q.distanceTo(p)).toBeLessThan(0.02);
+    expect(-Math.sin(spot.seat!.yaw) * (out.x - p.x) - Math.cos(spot.seat!.yaw) * (out.z - p.z)).toBeGreaterThan(3); expect(walk(p, out)).toBeLessThan(120);
     // Personne d'autre ne prend l'invite devant le porche.
     for (const i of level.interactables) if (i !== spot) expect(Math.hypot(i.position.x - spot.position.x, i.position.z - spot.position.z) - i.radius, i.id).toBeGreaterThan(1);
     level.dispose();

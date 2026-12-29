@@ -284,7 +284,7 @@ export class Game implements GameHost {
   async toVillage(): Promise<void> {
     if (this.busy || this.mode?.settle?.(false)) return;
     this.lock.request();
-    await this.go('village', { back: this.mode?.id === 'night' || this.trek.fought, onFoot: false });
+    await this.go('village', { back: this.mode?.id === 'night' || this.trek.fought, onFoot: false, ...(this.mode?.id === 'duel' && { pit: true }) });
   }
 
   /** La nuit de ce numéro, si elle est ouverte au joueur. */

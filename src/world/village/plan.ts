@@ -24,8 +24,8 @@ export const SMITHY = { x: 14.2, z: -7.2, ry: toward(14.2, -7.2), w: 7, d: 5 };
 export const MANNEQUIN = { x: 11.9, z: -3.1, ry: Math.atan2(-11.9, 16.5 + 3.1), reach: 1.6 };
 /** Râtelier d'armes à droite du mannequin, tourné comme lui vers l'arrivée : il dit de loin qu'ici l'on s'équipe. */
 export const RACK = { x: 13.4, z: -1.5, ry: Math.atan2(-13.4, 16.5 + 1.5) };
-/** Porche de la Fosse, entre deux maisons de l'ouest : `mouth` est l'endroit où l'on s'arrête, `half` la demi-largeur de la cage d'escalier. */
-export const PORCH = { x: -20.6, z: -1.6, ry: toward(-20.6, -1.6), w: 3.5, h: 3, depth: 3.9, half: 0.95, mouth: 1.15, reach: 2.3 };
+/** Porche de la Fosse, entre deux maisons de l'ouest : `mouth` est le seuil, `reach` la portée de la porte du bas, `half` la demi-largeur de la cage d'escalier. */
+export const PORCH = { x: -20.6, z: -1.6, ry: toward(-20.6, -1.6), w: 3.5, h: 3, depth: 3.9, half: 0.95, mouth: 1.15, reach: 1.5 };
 export const WAGON = { x: -11.8, z: 2.4, ry: 1.15 }, CHEST = { x: -9.3, z: -1, ry: 1.3 }, BOARD = { x: -4.6, z: -14.6, ry: 0.5 }, WELL = { x: 7.6, z: 9.8 };
 /** Étal du marché, sur le côté du chemin du portail, tourné vers le foyer. */
 export const STALL = { x: 4.4, z: -12.3, ry: toward(4.4, -12.3), reach: 2.1 };
@@ -37,6 +37,12 @@ const inPorch = (x: number, z: number): [number, number] => { const dx = x - POR
 /** Mailles du sol retirées sous le porche, jusqu'au mur du fond : l'escalier y descend. */
 export function stairwell(x: number, z: number): boolean {
   const [lx, lz] = inPorch(x, z); return Math.abs(lx) < PORCH.half + 0.36 && lz < -0.35 && lz > -PORCH.depth + 0.15;
+}
+/** Sol où l'on marche : celui du village, et l'escalier du porche, huit marches de vingt centimètres. */
+export const FOOT = { x: 0, z: -2.75 };
+export function walkAt(x: number, z: number): number {
+  const [lx, lz] = inPorch(x, z); if (Math.abs(lx) > PORCH.half || lz > -0.2 || lz < -PORCH.depth) return heightAt(x, z);
+  return heightAt(PORCH.x, PORCH.z) + Math.max(-1.36, Math.min(0.04, 0.04 - (0.2 * (-lz - 0.36)) / 0.38));
 }
 /** Une maille retirée peut dépasser derrière le mur du fond, épais de 0,4 m : ce qui en sort est rebouché en mailles fines, dont le bord se perd dans le mur. */
 export const behindPorch = (x: number, z: number): boolean => inPorch(x, z)[1] < -PORCH.depth + 0.2;
@@ -84,7 +90,9 @@ export function solids(stall = true, works: readonly { x: number; z: number; r: 
   wall(0, -d / 2, w + 0.4, 0.5, 4); wall(-w / 2, -0.6, 0.5, d - 1.2, 4); wall(w / 2, -0.6, 0.5, d - 1.2, 4); wall(1.7, -1.3, 2.2, 1.7, 4); wall(-w / 2, d / 2, 0.45, 0.45, 3.2); wall(w / 2, d / 2, 0.45, 0.45, 3.2);
   const [ax, az] = local(SMITHY, 0.9, 1.7); s.circle(ax, az, 0.5, 0.95);
   s.circle(MANNEQUIN.x, MANNEQUIN.z, 0.34, 1.85); s.box(RACK.x, RACK.z, 1.5, 0.66, RACK.ry, 1.7);
-  { const [x, z] = local(PORCH, 0, -PORCH.depth / 2 + 0.05); s.box(x, z, PORCH.w, PORCH.depth, PORCH.ry, PORCH.h + 0.8); for (const [bx, bz] of PORCH_BANNERS) s.circle(bx, bz, 0.3, 3.4); }
+  // Porche : deux joues et un fond ; entre elles, l'escalier se descend.
+  { const { w, h, depth, half } = PORCH, side = (w / 2 - half), wall = (lx: number, lz: number, a: number, b: number): void => { const [x, z] = local(PORCH, lx, lz); s.box(x, z, a, b, PORCH.ry, h + 0.8); };
+    for (const k of [-1, 1]) wall(k * (half + side / 2), -depth / 2 + 0.05, side, depth); wall(0, -depth + 0.25, w, 0.5); for (const [bx, bz] of PORCH_BANNERS) s.circle(bx, bz, 0.3, 3.4); }
   for (const w of works) s.circle(w.x, w.z, w.r, 2);
   if (stall) s.box(STALL.x, STALL.z, 2.7, 1.25, STALL.ry, 2.3);
   s.circle(HEARTH.x, HEARTH.z, 2.35, 1.2); s.circle(WELL.x, WELL.z, 1.25, 2.4);

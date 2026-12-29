@@ -38,7 +38,7 @@ Au premier départ, avant toute nuit vécue, une ligne du village dit où est le
 - Voisin pas prêt : herse baissée dans la galerie, et une ligne le dit au bout de 3 s. Jamais d'écran.
 - **Le feu de veille lance la nuit** : la grille `seuil` tombe au même instant. À l'aube elle se relève.
 - La lumière change dans la galerie. L'arène quittée se remet en ordre hors de vue (`rule.stop()`).
-- Restent derrière un fondu, parce que ce sont des secours : retenter après une défaite, « Rentrer à Val-Tison » dans la pause, une chute en route, la veille et l'exercice.
+- Restent derrière un fondu, parce que ce sont des secours : retenter après une défaite, « Rentrer à Val-Tison » dans la pause, la veille et l'exercice ; et le passage de la porte de la Fosse, en bas de son escalier. Une chute en route se relève sur place, sous un voile court.
 
 ## Écrire une arène
 

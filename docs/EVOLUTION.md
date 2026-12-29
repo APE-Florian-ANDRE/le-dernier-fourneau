@@ -22,7 +22,7 @@ Le jeu a un combat validé, un village, cinq arènes de nuit reliées à pied, u
 | Village | 6 personnages, quêtes, coffres, équipement, établi | Un village qui change avec les victoires |
 | Arène | 8 champions, Coupe à quatre combats, entraînement, duel par code, serveur hébergé | Classement |
 | Accès | Couleurs contrastées, sang, secousses, balancement, manette, touches au choix, anglais | Relecture de l’anglais |
-| Technique | 1 157 essais, couverture tenue au-dessus de 80 % par GitHub, bancs de mesure, applications | Signature, mises à jour |
+| Technique | 1 158 essais, couverture tenue au-dessus de 80 % par GitHub, bancs de mesure, applications | Signature, mises à jour |
 
 ## Ce qui ne change pas
 
@@ -131,7 +131,7 @@ Chacune est de taille P et peut se glisser entre deux chantiers.
 - Succès liés au style : une nuit sans esquive, dix parades de suite. **Fait** : huit faits d'armes (touche F dans le journal), dont un que l'on vise avant la nuit.
 - Musique du village qui s'étoffe à mesure qu'on gagne. **Fait** : un air de huit mesures, dont le village ne sait d'abord que deux ; chaque nuit tenue lui rend une phrase ou une voix.
 - Butin en marchant : matière, équipement et trouvailles à vendre. **Fait** : le chemin se regarnit à chaque tour, Maud forge la pièce choisie, et chaque trouvaille a un seul vrai acheteur.
-- Plus de voyage forcé à pied. **Fait** pour le banc et la chute en route ; reste l'entrée de la Fosse, qui passe encore par un fondu.
+- Plus de voyage forcé à pied. **Fait** pour le banc et la chute en route ; on descend aussi soi-même l'escalier de la Fosse jusqu'à sa porte, et l'on en ressort au pied des marches. Derrière la porte, l'arène se charge encore sous un fondu.
 - Traduction anglaise, à faire avant une page publique. **Fait** : réglage Langue, et langue de l'ordinateur à la toute première partie. À faire relire par une personne anglophone.
 
 ## Technique

@@ -28,7 +28,7 @@ export type UiFactory = (root: HTMLElement, ctx: Ctx, progress: Progress, action
 /** `onFoot` : on y est déjà, sans fondu ni nouvelle place. */
 export interface NightOrder { spec: NightSpec; onFoot: boolean }
 /** `back` : on rentre d'une nuit. */
-export interface VillageOrder { back: boolean; onFoot: boolean }
+export interface VillageOrder { back: boolean; onFoot: boolean; /** On remonte de la Fosse : au pied de son escalier, tourné vers le jour. */ pit?: boolean }
 /** `from` : le lieu quitté ; null, on n'a pas bougé. */
 export interface RoadOrder { from: LevelId | null }
 

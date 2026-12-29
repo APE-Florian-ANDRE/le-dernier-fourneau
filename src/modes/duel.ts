@@ -48,7 +48,7 @@ export class DuelMode implements GameMode<DuelOrder> {
       start: (o) => { void this.depart(o); },
       // En ligne, l'autre peut refuser : la souris n'est reprise qu'à la nouvelle manche.
       rematch: () => { if (host.phase === 'report' && this.desk.report?.rematch) { if (!this.online) lock.request(); this.link?.send({ k: 'revanche' }); } },
-      leave: () => { if (!host.busy) { lock.request(); void host.go('village', { back: false, onFoot: false }); } },
+      leave: () => { if (!host.busy) { lock.request(); void host.go('village', { back: false, onFoot: false, pit: true }); } },
       lounge: () => this.lounge(), fault: (why) => this.fault(why),
     });
     this.actions = this.desk.actions;
@@ -68,7 +68,7 @@ export class DuelMode implements GameMode<DuelOrder> {
   /** Au village, salon ouvert. */
   private async lounge(data?: { ask: { code: string | null } }): Promise<void> {
     const { host } = this;
-    do await host.idle(); while (host.phase !== 'village' && !(await host.go('village', { back: false, onFoot: false })));
+    do await host.idle(); while (host.phase !== 'village' && !(await host.go('village', { back: false, onFoot: false, pit: true })));
     if (data || host.ui.screen !== 'arena') { host.lock.release(); host.ui.show('arena', data); }
   }
   /** Un refus reçu en voyage se dit à l'arrivée. */
