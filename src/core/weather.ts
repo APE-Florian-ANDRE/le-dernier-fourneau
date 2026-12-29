@@ -36,8 +36,8 @@ export function weatherAt(n: number): WeatherId {
   if (b > 0 && l[0] === bag(b - 1)[size - 1]) [l[0], l[1]] = [l[1]!, l[0]!];
   return l[n % size]!;
 }
-/** Hiver blanc : la neige et la brume se relaient. */
-export const whiteAt = (n: number): WeatherId => (n % 2 ? 'brume' : 'neige');
+/** Hiver blanc : la neige et la brume se relaient, jusqu'à ce que l'on choisisse (0 la neige, 1 la brume). */
+export const whiteAt = (n: number, did?: 0 | 1): WeatherId => ((did ?? n % 2) ? 'brume' : 'neige');
 /** Défi du jour : le même temps pour tous. */
 export const weatherOf = (seed: number): WeatherId => TURN[Math.floor(stream(seed, 67)() * TURN.length)]!;
 /** Heures du village où le temps tourne. */

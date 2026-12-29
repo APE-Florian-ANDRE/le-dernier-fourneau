@@ -26,7 +26,7 @@ describe('les règles', () => {
     const court = seasoned(NEUTRAL, 'court'); expect(court.count).toBeLessThan(1); expect(court.respite).toBeLessThan(1); expect(NEUTRAL.food).toBe(1);
     for (const id of SAISON_IDS) expect(seasoned(NEUTRAL, id).heat).toBe(0);
   });
-  it('l’hiver blanc n’a que la neige et la brume', () => { expect([0, 1, 2, 3].map(whiteAt)).toEqual(['neige', 'brume', 'neige', 'brume']); });
+  it('l’hiver blanc n’a que la neige et la brume', () => { expect([0, 1, 2, 3].map((n) => whiteAt(n))).toEqual(['neige', 'brume', 'neige', 'brume']); expect([0, 1].map((n) => whiteAt(n, 0))).toEqual(['neige', 'neige']); expect([0, 1].map((n) => whiteAt(n, 1))).toEqual(['brume', 'brume']); });
   it('la nuit suit l’hiver, le défi du jour non', () => {
     const t = next(); expect(t.p.setSeason('gel')).toBe(true); t.p.startRun('brenna'); expect(t.p.mods().food).toBe(0.5); t.p.endRun(false, 1);
     t.p.startRun('brenna', { day: 1, night: 1, oaths: {}, seed: 5 }); expect(t.p.mods().food).toBe(1);

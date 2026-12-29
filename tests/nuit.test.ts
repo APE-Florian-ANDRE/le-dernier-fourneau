@@ -41,7 +41,7 @@ class Mouse extends Event { button: number; movementX: number; movementY: number
  * PLI=parade, esquive, visage, bourrade ou coup : le pli du corps ; le bilan dit aussi quels gestes le robot a faits.
  * RENFORT=1 : Mathurin tient le feu avec le héros.
  * GLAS=0 : la grande cloche pendue au village ; 1 : rendue au fond.
- * SAISON=gel : quel hiver l'on vit (game/saisons.ts).
+ * SAISON=gel : quel hiver l'on vit (game/saisons.ts) ; gel:0 ou gel:1, sa quête une fois tranchée ; gel:q, promise.
  * TOUR=parade:ecart : le tour de main, moment puis effet.
  * CICATRICE=piocheur:0 : la cicatrice serrée (0) ou ouverte (1) laissée par cette sorte de Sourds.
  * LECON=belier : le geste appris d'un autre héros, à la place du premier palier.
@@ -89,7 +89,7 @@ function play(hero: HeroId, night: number, seed: number, god: boolean, bought: R
   if (trempe) progress.village.boons.push(trempe);
   if (arts.length) { progress.profile.held[hero] = 99; for (const a of arts) if (!progress.setArt(hero, a)) throw new Error(`geste refusé : ${a}`); }
   if (ENV['PLI']) progress.profile.plis[hero] = { n: { [ENV['PLI']]: 50 }, on: ENV['PLI'] as PliId };
-  if (ENV['SAISON']) (progress.village as VillageMemory).saison = ENV['SAISON'] as SaisonId;
+  if (ENV['SAISON']) { const [id, did] = ENV['SAISON'].split(':'), v = progress.village as VillageMemory; v.saison = id as SaisonId; if (did) v.tale.conte = did === 'q' ? { step: 'promis' } : { step: 'dit', did: Number(did) as 0 | 1 }; }
   if (ENV['TOUR']) { const [on, what] = ENV['TOUR'].split(':'); progress.profile.tours[hero] = { on: on as TourWhen, what: what as TourWhat, turn: 0 }; progress.setHero(hero); }
   if (ENV['CICATRICE']) { const [kind, way] = ENV['CICATRICE'].split(':'); progress.profile.scars[hero] = { kind: kind as FoeKind, way: Number(way) as 0 | 1 }; progress.setHero(hero); }
   if (ENV['LECON']) { progress.profile.held[hero] = 99; progress.profile.learned[hero] = ENV['LECON'] as ArtId; progress.setHero(hero); }

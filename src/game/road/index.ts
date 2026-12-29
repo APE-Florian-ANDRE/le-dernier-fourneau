@@ -14,6 +14,7 @@ import { Guet } from './guet';
 import { pisteOf, type Piste } from './piste';
 import { Mathurin } from './mathurin';
 import { Recits, type Around } from './recits';
+import { Hiver } from './hiver';
 import { Releve } from './releve';
 import { Lampes } from './lampes';
 import { Restes } from './restes';
@@ -69,11 +70,11 @@ class Life implements RoadLife {
   /** Ceux qui rentrent dès qu'on ne les voit plus. */ private readonly leaving = new Map<Who, At>();
   private planted = false; /** L'astuce du pas léger, déjà dite sur ce trajet. */ private hinted = false; private lodes: Lode[] = [];
   /** Ce que les Sourds tombés ont laissé, tant qu'on ne l'a pas pris. */ private readonly spoils = new Map<string, { at: At; what: Lode['what']; n: number }>();
-  private readonly recits: Recits; private readonly signes: Signes; private readonly mathurin: Mathurin; private readonly restes: Restes; private readonly releve: Releve; private readonly lampes: Lampes;
+  private readonly recits: Recits; private readonly signes: Signes; private readonly mathurin: Mathurin; private readonly restes: Restes; private readonly releve: Releve; private readonly hiver: Hiver; private readonly lampes: Lampes;
   constructor(private readonly host: RoadHost) {
     this.guet = new Guet(host.ctx, () => host.band(), (rank, kind, at) => this.spoil(rank, kind, at)); this.lone = new Guet(host.ctx, () => host.band());
     const around: Around = { show: (id, at, which) => this.show(id, at, which), say: (speaker, text) => host.open({ speaker, text }), took: (id, rare) => this.took(id, rare), foes: () => this.guet.some, asleep: () => this.guet.asleep, awake: () => this.awake };
-    this.recits = new Recits(host, around); this.signes = new Signes(host, around); this.mathurin = new Mathurin(host, around); this.restes = new Restes(host, around); this.releve = new Releve(host, around); this.lampes = new Lampes(host, around);
+    this.recits = new Recits(host, around); this.signes = new Signes(host, around); this.mathurin = new Mathurin(host, around); this.restes = new Restes(host, around); this.releve = new Releve(host, around); this.hiver = new Hiver(host, around); this.lampes = new Lampes(host, around);
   }
   get awake(): boolean { return this.guet.awake || this.lone.awake; }
   private show(id: RoadSpot, at: At | null, which?: ArmId | HeroId): void { this.host.ctx.level().road?.show(id, at, which); }
@@ -90,7 +91,7 @@ class Life implements RoadLife {
     // Repasser par ici dans le même tour ne relève pas ceux qui sont tombés.
     const tour = `${turn}:${this.side}:${kinds.join()}`;
     if (tour !== this.tour) { this.tour = tour; const [x, z] = SPOTS.foes[this.side]; this.spoils.clear(); this.guet.post(kinds, x, z); } else this.guet.back();
-    this.track(progress.village.road.turn, won); this.recits.enter(won, goal !== null); this.signes.enter(won); this.mathurin.enter(out && goal !== null && !goal.next && !goal.leg && !goal.daily); this.restes.enter(); this.releve.enter(); this.lampes.enter(out && goal !== null, won); this.guet.deep = this.lone.deep = deep(restes);
+    this.track(progress.village.road.turn, won); this.recits.enter(won, goal !== null); this.signes.enter(won); this.mathurin.enter(out && goal !== null && !goal.next && !goal.leg && !goal.daily); this.restes.enter(); this.releve.enter(); this.hiver.enter(); this.lampes.enter(out && goal !== null, won); this.guet.deep = this.lone.deep = deep(restes);
 
     this.show('passant:hughes', SPOTS.hughes);
     this.show('passant:thecle', progress.village.tale.logis?.who !== 'thecle' && (this.now.goal >= 2 || (!goal && won >= 1)) ? SPOTS.thecle : null);
@@ -166,7 +167,7 @@ class Life implements RoadLife {
   /** Derrière les Sourds s'il y en a, sinon à l'écart. */
   private get purse(): At { return !this.mathurin.cleared && troop(this.spec, this.now.won).length ? SPOTS.purse[this.side] : SPOTS.alone; }
   step(dt: number): void {
-    this.guet.step(dt); this.lone.step(dt); this.hush(); this.recits.step(dt); this.signes.step(); this.lampes.step(); if (!this.leaving.size) return;
+    this.guet.step(dt); this.lone.step(dt); this.hush(); this.recits.step(dt); this.signes.step(); this.hiver.step(); this.lampes.step(); if (!this.leaving.size) return;
     const p = this.host.ctx.player().position; for (const [who, [x, z]] of this.leaving) if (Math.hypot(p.x - ORIGIN.chemin[0] - x, p.z - ORIGIN.chemin[1] - z) > GONE) { this.leaving.delete(who); this.show(`passant:${who}`, null); }
   }
   /** Dit une fois par trajet, au premier dormeur en vue : on peut passer sans le réveiller. */
@@ -182,7 +183,7 @@ class Life implements RoadLife {
   }
   private take(id: RoadSpot): void {
     const { progress } = this.host, loot = id.slice(6); if (loot === 'lumignon' || progress.looted(loot)) return;
-    if (this.recits.take(loot) || this.signes.take(loot) || this.restes.take(loot) || this.lampes.take(loot)) return;
+    if (this.recits.take(loot) || this.signes.take(loot) || this.hiver.take(loot) || this.restes.take(loot) || this.lampes.take(loot)) return;
     if (loot === 'sac') { this.open(); return; } if (loot === 'arme') { this.pull(); return; }
     if (loot === 'cache') { if (!this.awake && this.piste && progress.takeMatter('cache', this.piste.got)) this.took(id, true); return; }
     const { curio } = curioOf(progress.roadFate);

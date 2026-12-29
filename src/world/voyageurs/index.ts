@@ -66,6 +66,8 @@ export function placeWayfarers(st: Stage, ctx: Ctx): Wayfarers {
   rough('butin:sac', 'p_sac', 'Fouiller le sac', 1.35); rough('butin:paquet', 'p_sac', 'Prendre le paquet d’Aubin', 1.1); rough('butin:masque', 'p_masque', 'Regarder le masque', 1.15);
   // Un signe par héros, et la lettre du tour, un peu grandie pour qu'on la voie sur la neige.
   rough('butin:signe:brenna', 'p_role', 'Regarder la planche', 1.55); rough('butin:signe:oric', 'p_fer', 'Regarder le fer', 1.6); rough('butin:signe:sifa', 'p_fleche', 'Regarder la flèche', 1.6); rough('butin:signe:ilse', 'p_croc', 'Regarder le croc', 1.7);
+  // Un objet par hiver, au même endroit : un seul se montre.
+  rough('butin:conte:gel', 'p_seau', 'Regarder le seau', 1.35); rough('butin:conte:masques', 'p_moule', 'Regarder le moule', 1.45); rough('butin:conte:court', 'p_tambour', 'Regarder le tambour', 1.15); rough('butin:conte:blanc', 'p_jalon', 'Regarder le jalon', 1.1);
   // Une pioche pour chacun de ceux qu'on a laissés partir, un masque pour chacun de ceux qu'on a abattus : une invite par rangée.
   for (let i = 0; i < 3; i++) for (const [row, model, label] of [['pioches', 'p_pioche', 'Regarder les pioches'], ['masques', 'p_visage', 'Regarder les masques']] as const) {
     const id: RoadSpot = `butin:${row}:${i}`, { root } = ctx.assets.spawn(model), set = new THREE.Group(); set.add(root); set.visible = false; st.props.group.add(set);
@@ -134,7 +136,7 @@ export function placeWayfarers(st: Stage, ctx: Ctx): Wayfarers {
       t.root.visible = !!at; if (t.spot) t.spot.hidden = !at; if (!at) return;
       const h = y(at[0], at[1]); t.root.position.set(at[0], h, at[1]);
       // Un jeton regarde le sentier ; une bourse tombe comme elle veut.
-      t.root.rotation.y = id.startsWith('butin:jeton') ? Math.sin(at[0]) * 0.4 : /^butin:(lampe|veilleuse|flamme)/.test(id) ? (at[0] < 0 ? 1.1 : -1.1) : id.startsWith('butin:masques') ? Math.sin(at[0] * 9) * 0.16 : at[0] * 1.7; if (rock) { rock.position.copy(t.root.position); rock.rotation.y = t.root.rotation.y; }
+      t.root.rotation.y = id.startsWith('butin:jeton') ? Math.sin(at[0]) * 0.4 : /^butin:(lampe|veilleuse|flamme)/.test(id) ? (at[0] < 0 ? 1.1 : -1.1) : id.startsWith('butin:masques') ? Math.sin(at[0] * 9) * 0.16 : id.startsWith('butin:conte') ? 0.25 : at[0] * 1.7; if (rock) { rock.position.copy(t.root.position); rock.rotation.y = t.root.rotation.y; }
       t.spot?.position.set(at[0] + ox, h, at[1] + oz);
     },
     update(dt) {

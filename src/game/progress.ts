@@ -16,6 +16,7 @@ import { HOLDS } from './renfort';
 import { GLAS_FROM, glasLine } from './glas';
 import { crease, smooth, wornPli } from './pli';
 import { letterDue, letterText, PACT_TRAIT, pactKept, pactLine } from './pacte';
+import { CONTE_GOAL, conteLine, CONTES, finOf } from './contes';
 import { SAISONS, seasoned, type SaisonId } from './saisons';
 import { cleared, WINTERS, type Keep } from './hivers';
 import { learnTour, tourFree, tourLine, tourOf, tourReady } from './tour';
@@ -256,11 +257,12 @@ export class ProgressImpl implements GameProgress {
     // Les préparatifs partent avec la nuit : recharger la page en plein combat ne doit pas bloquer le puits.
     this.village.used = this.village.used.filter((u) => u === 'cadeau');
     this.watch.reset(); this.feats.reset(); this.look = 0; this.calm();
-    this.rules = daily ? { ...computeMods(daily.oaths), seed: daily.seed } : seasoned(computeMods(this.unlocked('serments') ? this.profile.oaths : {}), this.village.saison); if (trip) this.rules = { ...this.rules, food: this.rules.food * TRIP.food };
+    this.rules = daily ? { ...computeMods(daily.oaths), seed: daily.seed } : seasoned(computeMods(this.unlocked('serments') ? this.profile.oaths : {}), this.village.saison, finOf(this.village.saison, this.village.tale.conte)); if (trip) this.rules = { ...this.rules, food: this.rules.food * TRIP.food };
     this.inRun = true;
     this.claim = null; this.holder = this.struck = -1;
     this.book.begin(); this.chance = null; const test = trialOf(this.profile, this.hero); if (test && !daily) this.book.side(test.id, test.name, test.goal);
     if (!daily && this.village.tale.propre?.[this.hero]?.step === 'promis') this.book.side(OWN_GOAL, OWN[this.hero].title, OWN[this.hero].goal);
+    { const { saison, tale } = this.village; if (!daily && saison && tale.conte?.step === 'promis') this.book.side(CONTE_GOAL, CONTES[saison].title, CONTES[saison].goal); }
     this.recompute();
     this.save();
   }
@@ -326,6 +328,7 @@ export class ProgressImpl implements GameProgress {
       const passed = this.book.reached.find((id): id is VoieId => id === trialOf(p, this.hero)?.id); if (passed) { openVoie(p, this.hero, passed); report.voie = voieOf(passed).name; }
       const fold = trial ? null : crease(p, this.hero, l); if (fold) report.pli = fold;
       const own = v.tale.propre?.[this.hero]; if (own?.step === 'promis' && this.book.reached.includes(OWN_GOAL)) { own.step = 'tenu'; report.signe = OWN[this.hero].title; }
+      const { conte } = v.tale; if (conte?.step === 'promis' && v.saison && this.book.reached.includes(CONTE_GOAL)) { conte.step = 'tenu'; report.conte = CONTES[v.saison].title; }
       if (this.counted) { v.used = []; v.turn++; this.cast(); v.news = report.contract?.done ? 'avis' : kept ? 'tenue' : 'perdue'; } else v.used = v.used.filter((u) => u === 'cadeau');
       if (died && this.counted && !trial && !trip) {
         const mine = this.claim && this.struck === this.holder ? this.claim : null, debt = fell(v.tale.dette?.[this.hero], l.killer, v.turn, mine);
@@ -506,10 +509,10 @@ export class ProgressImpl implements GameProgress {
   lodge(who: TenantId): boolean { if (!this.askers.includes(who)) return false; this.retell((t) => { t.logis = { who, turn: this.village.turn }; }); return true; }
   mark(at: MarkId): boolean { const { road } = this.village; if (this.tenant !== 'thecle' || this.looted('logis') || this.looted(at)) return false; road.taken.push('logis'); this.retell((t) => { t.logis!.mark = { at, turn: road.turn }; }); return true; }
   christen(id: NameId): void { if (this.veillee?.names.includes(id)) this.retell((t) => { (t.noms ??= {})[this.hero] = id; }); }
-  saison(): { name: string; text: string } | null { const id = this.village.saison; return id && SAISONS[id]; }
+  saison(): { name: string; text: string } | null { const id = this.village.saison; return id && { name: SAISONS[id].name, text: finOf(id, this.village.tale.conte)?.now ?? SAISONS[id].text }; }
   past(): ReturnType<Progress['past']> { return this.village.winters.map((w) => ({ name: NAMES[w.name].name, told: NAMES[w.name].told, hero: w.hero, saison: w.saison ? SAISONS[w.saison].name : null, voices: voicesOf(w) })); }
   legend(): { name: string; told: string; voices: Voice[] } | null { const id = this.village.tale.noms?.[this.hero]; return id ? { name: NAMES[id].name, told: NAMES[id].told, voices: voicesOf(this.memory) } : null; }
-  tale(): TaleLine[] { const w = woundLine(this.profile, this.hero), l = taleLines(this.village.tale, this.village.road.turn, this.hero, this.village.lot); const g = glasLine(this.village.chosen.glas), t = tourLine(this.profile, this.hero), n = pactLine(this.before, this.village.chosen, this.village.tale.pacte); return [...(n ? [n] : []), ...(w ? [w] : []), ...(t ? [t] : []), ...l, ...(g ? [g] : [])]; }
+  tale(): TaleLine[] { const w = woundLine(this.profile, this.hero), l = taleLines(this.village.tale, this.village.road.turn, this.hero, this.village.lot); const g = glasLine(this.village.chosen.glas), t = tourLine(this.profile, this.hero), n = pactLine(this.before, this.village.chosen, this.village.tale.pacte); const c = conteLine(this.village.saison, this.village.tale.conte); return [...(c ? [c] : []), ...(n ? [n] : []), ...(w ? [w] : []), ...(t ? [t] : []), ...l, ...(g ? [g] : [])]; }
   word(who: FolkId): string | null {
     const own = this.village.tale.propre?.[this.hero], d = OWN[this.hero]; if (own?.step !== 'dit' || own.said || d.who !== who) { const w = pileWord(this.village.tale.restes, who); if (w) this.save(); return w; }
     own.said = true; this.save(); return d.answers[own.did ?? 0].word;

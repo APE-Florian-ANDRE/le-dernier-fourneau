@@ -445,6 +445,7 @@ Trois paliers par héros, deux gestes par palier, un seul porté (`src/game/arts
   Les armes automatiques et l’arène n’en tiennent pas compte.
 
 - **La lettre sous les pierres** (`src/game/pacte.ts`) : après une nuit tenue d’un nouvel hiver, si l’hiver d’avant avait tranché au moins trois choix qui restent à faire. Une note l’annonce une fois. La promesse se fait une seule fois par hiver, se suit dans le journal, et se perd si l’on répond trop souvent dans l’autre sens. Seuls comptent les choix tranchés les deux hivers.
+- **La quête de l’hiver** (`src/game/contes.ts`, `src/game/road/hiver.ts`) : dès la première nuit tenue d’un hiver choisi, un objet attend entre deux portes, dans la neige. Promise, elle se fait en une nuit, sauf celle du défi du jour. La réponse se donne une seule fois et remplace la règle affichée sur l’écran des nuits. Grand gel : des vivres, ou des Sourds plus lents encore. Hiver des masques : moins d’élites, ou davantage avec plus d’or. Hiver pressé : du répit, ou moins de Sourds. Hiver blanc : la neige seule, ou la brume seule.
 
   | Promesse | Trait | Effet | Prix |
   |---|---|---|---|

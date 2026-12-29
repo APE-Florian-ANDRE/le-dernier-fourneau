@@ -15,4 +15,4 @@ export const SAISON_IDS = Object.keys(SAISONS) as SaisonId[];
 export const isSaison = (v: unknown): v is SaisonId => typeof v === 'string' && Object.hasOwn(SAISONS, v);
 export const ASK = { text: 'Et celui-ci, quel hiver est-ce ?', plain: 'Un hiver comme un autre', said: 'Un hiver comme un autre. C’est déjà beaucoup.' } as const;
 /** Règles d'une nuit, l'hiver compris. */
-export function seasoned(m: NightMods, id: SaisonId | null): NightMods { const out = { ...m }; if (id) SAISONS[id].apply?.(out); return out; }
+export function seasoned(m: NightMods, id: SaisonId | null, /** Ce que sa quête y a changé. */ end?: { apply?(m: NightMods): void } | null): NightMods { const out = { ...m }; if (id) SAISONS[id].apply?.(out); end?.apply?.(out); return out; }

@@ -51,7 +51,7 @@ export type ModelId =
   | 'e_plaque' | 'e_fers' | 'e_hotte' | 'e_fanion'
   | 'p_mannequin' | 'p_enclume' | 'p_coffre' | 'p_brasero' | 'p_soufflet' | 'p_tonneau' | 'p_charrette' | 'p_ratelier' | 'p_etal'
   /** Ouvrages laissés au village par les réponses du héros. */
-  | 'p_aieule' | 'p_poche' | 'p_memorial' | 'p_cairn' | 'p_lanterne' | 'p_ruban' | 'p_wagonnet' | 'p_glas' | 'p_traineau'
+  | 'p_aieule' | 'p_poche' | 'p_memorial' | 'p_cairn' | 'p_lanterne' | 'p_ruban' | 'p_wagonnet' | 'p_glas' | 'p_traineau' | 'p_seau' | 'p_moule' | 'p_tambour' | 'p_jalon'
   /** Terrier que le Fouisseur ouvre en sortant du sol. */
   | 'p_terrier'
   /** Prises au sol : éclat de scorie et miche. */
@@ -425,7 +425,7 @@ export interface Profile { version: 1; gold: number; hero: HeroId; nightsWon: nu
 export interface ShopItem { id: string; name: string; text: string; price: number; level: number; max: number }
 export interface ChestLoot { id: string; name: string; text: string; rarity: 'commun' | 'rare' | 'précieux'; slot?: GearSlot; /** Éclats rendus par un doublon. */ shards?: number }
 export interface VillageEvent { id: VillageEventId; speaker: string; text: string; choices: string[] }
-export interface NightReport { won: boolean; night: number; time: number; kills: number; level: number; gold: number; record: boolean; /** Voie que cette nuit vient d'ouvrir. */ voie?: string; /** Pli que cette nuit vient de marquer. */ pli?: PliId; /** Celui qui vient de faire tomber le héros a pris son arme, ou l'a gardée. */ dette?: 'prise' | 'gardee'; /** Quête propre au héros dont la nuit est faite : son titre. */ signe?: string; hint?: string;
+export interface NightReport { won: boolean; night: number; time: number; kills: number; level: number; gold: number; record: boolean; /** Voie que cette nuit vient d'ouvrir. */ voie?: string; /** Pli que cette nuit vient de marquer. */ pli?: PliId; /** Celui qui vient de faire tomber le héros a pris son arme, ou l'a gardée. */ dette?: 'prise' | 'gardee'; /** Quête propre au héros dont la nuit est faite : son titre. */ signe?: string; /** Quête de l'hiver faite cette nuit : son titre. */ conte?: string; hint?: string;
   /** Avis du tableau accepté avant la nuit. */ contract?: { text: string; done: boolean; gold: number };
   /** Ferveur de la nuit et première fois qu'elle est tenue. */ heat?: number; heatRecord?: boolean;
   /** Éclats gagnés. */ shards?: number; /** Veille sans fin : vagues tenues. */ vigil?: number; /** Expédition : feux tenus. */ trip?: { held: number; of: number }; daily?: NightOutcomeDaily;

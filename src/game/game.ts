@@ -473,7 +473,7 @@ export class Game implements GameHost {
   /** Le ciel du village annonce la nuit qui vient. La toute première garde l'air calme : elle s'apprend. */
   private sky(): WeatherId {
     const { progress } = this, { seed } = progress.mods(), { village } = progress;
-    return !this.ctx.settings.weather ? 'calme' : seed ? weatherOf(seed) : village.saison === 'blanc' ? whiteAt(village.sky + village.lot) : progress.profile.nightsWon || village.winters.length ? weatherAt(fateOf(progress.village, progress.village.sky)) : 'calme';
+    return !this.ctx.settings.weather ? 'calme' : seed ? weatherOf(seed) : village.saison === 'blanc' ? whiteAt(village.sky + village.lot, village.tale.conte?.did) : progress.profile.nightsWon || village.winters.length ? weatherAt(fateOf(progress.village, progress.village.sky)) : 'calme';
   }
 
   setControl(on: boolean): void { if (on !== this.control) { this.control = on; this.player.setControl(on); } }
