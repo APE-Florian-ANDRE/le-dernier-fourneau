@@ -107,6 +107,8 @@ export interface GameEvents {
   /** Un homme sans masque entre, les mains vides ; puis la vague passe, et il est encore debout. */
   'night:guest': { hardness: number };
   'foe:spared': { foe: Foe };
+  /** Le dernier de la vague ne se bat plus ; puis il s'en va, ou le héros l'abat. */
+  'foe:yield': { foe: Foe; state: 'pose' | 'parti' | 'abattu' };
   /** Le pillard est ressorti avec son sac. */
   'foe:escape': { foe: Foe };
   'quest:accepted': { id: string; title: string };

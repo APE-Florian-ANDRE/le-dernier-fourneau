@@ -2,7 +2,7 @@ import { turns } from '../core/weather';
 import { HOURS } from './hours';
 import { stream } from '../core/math';
 import { NEUTRAL } from '../core/mods';
-import type { TrempeId, ArmId, ArtId, FolkId, TaleLine, TraitId, VoieId, Card, ChestLoot, Ctx, DailyPlan, DailyView, Foe, GearSetId, GearState, HeroId, HeroStats, Look, CurioId, Matters, NightMods, NightReport, OathId, OathView, Profile, Progress, QuestView, RecipeView, RunState, ShopItem, VillageEvent } from '../core/types';
+import type { Renown, TrempeId, ArmId, ArtId, FolkId, TaleLine, TraitId, VoieId, Card, ChestLoot, Ctx, DailyPlan, DailyView, Foe, GearSetId, GearState, HeroId, HeroStats, Look, CurioId, Matters, NightMods, NightReport, OathId, OathView, Profile, Progress, QuestView, RecipeView, RunState, ShopItem, VillageEvent } from '../core/types';
 import type { Arsenal } from './arsenal';
 import { BANISHES, ELITE_GOLD, GOLD_BY_KIND, HERO_BASE, NIGHT_COUNT, REROLLS, nightBonus, xpToNext } from './balance';
 import { computeMods, isOath, nightShards, oathRank, oathViews, VIGIL, VIGIL_PAYS, vigilGold, vigilShards } from './challenge';
@@ -14,7 +14,7 @@ import { SURPRISE, surpriseOf, type Surprise } from './surprises';
 import { inPocket, letterFor, POSTAGE } from './lettres';
 import { OWN, OWN_GOAL } from './propre';
 import { guestDue, LEAVES, taleLines, type Tale } from './tale';
-import { NAMES, type NameId } from './noms';
+import { KNOWN, NAMES, RENOWN, type NameId } from './noms';
 import { namesFor, VEILLEE_FROM, voicesOf, type Memory, type Voice } from './veillee';
 import { pickTrait, TRAITS, wornTrait } from './traits';
 import { openVoie, pickVoie, trialOf, voieOf, wornVoie } from './voies';
@@ -66,6 +66,7 @@ export interface GameProgress extends Progress {
   /** Emporte une pièce trouvée en route ; portée d'office si sa place est libre. */ takePiece(id: string, gear: string): boolean;
   /** Change la mémoire des rencontres, donne un trait s'il y en a un, et sauvegarde. */ retell(change: (t: Tale) => void, trait?: TraitId): void;
   /** La veillée des noms est due à ce héros ; null sinon. */ readonly veillee: Veillee | null; /** Reçoit l'un des deux noms proposés, une fois pour toutes. */ christen(id: NameId): void;
+  /** Ce que les Sourds savent du héros, pendant une nuit. */ readonly renown: Renown | null;
   /** L'homme sans masque peut entrer à la prochaine nuit. */ readonly guest: boolean;
   /** Ce que quelqu'un a à dire du choix de ce héros ; une seule fois. */ word(who: FolkId): string | null;
   /** Remet la lettre que l'on porte pour lui, et l'or s'il la reçoit intacte ; null s'il n'y en a pas. */ post(who: FolkId): { text: string; gold: number } | null;
@@ -166,7 +167,7 @@ export class ProgressImpl implements GameProgress {
     this.book = new QuestBook(ctx.bus, this.profile, () => this.inRun);
     this.owed = this.redeem();
     this.off.push(
-      ctx.bus.on('wave:start', (e) => { this.tempt(e.index, e.total); this.welcome(e.index, e.total); }), ctx.bus.on('foe:spared', () => this.spare()), ctx.bus.on('wave:end', () => this.miss()), ctx.bus.on('foe:escape', () => { if (this.chance?.goal.on === 'thief') this.miss(); }), ctx.bus.on('quest:progress', (e) => { if (e.id === SURPRISE && e.ready) this.seize(); }),
+      ctx.bus.on('wave:start', (e) => { this.tempt(e.index, e.total); this.welcome(e.index, e.total); }), ctx.bus.on('foe:spared', () => this.spare()), ctx.bus.on('foe:yield', (e) => this.halted(e.state)), ctx.bus.on('wave:end', () => this.miss()), ctx.bus.on('foe:escape', () => { if (this.chance?.goal.on === 'thief') this.miss(); }), ctx.bus.on('quest:progress', (e) => { if (e.id === SURPRISE && e.ready) this.seize(); }),
       ctx.bus.on('wave:start', (e) => { if (this.inRun && e.total <= 0) this.vigilId ||= Date.now(); }),
       ctx.bus.on('wave:end', () => { this.noteVigil(); this.train(); }),
       ctx.bus.on('foe:death', (e) => this.onKill(e.foe)),
@@ -351,7 +352,7 @@ export class ProgressImpl implements GameProgress {
 
   private onKill(foe: Foe): void {
     if (!this.inRun) return;
-    if (foe.mild) this.slay();
+    if (foe.mild && !foe.yielded) this.slay();
     this.run.kills++; pen(this.profile, foe.kind).slain++;
     this.addGold(GOLD_BY_KIND[foe.kind] * (foe.elite ? ELITE_GOLD : 1));
   }
@@ -463,6 +464,15 @@ export class ProgressImpl implements GameProgress {
   private slay(): void {
     const t = TRAITS.main_lourde; this.retell((k) => { k.doux = { step: 'abattu', turn: this.village.road.turn }; }, 'main_lourde');
     this.tell(`Trait : ${t.name}`, ['Il n’avait rien dans les mains.', t.text, t.cost].join(' '));
+  }
+  get renown(): Renown | null { const id = this.village.tale.noms?.[this.hero]; return id && this.inRun && !this.trial ? RENOWN[id] : null; }
+  /** Le dernier de la vague s'est arrêté, ou l'on sait ce qu'il devient. */
+  private halted(state: 'pose' | 'parti' | 'abattu'): void {
+    const known = this.renown; if (!known) return;
+    if (state === 'pose') { this.tell('Il a reconnu votre nom', 'Il ne se bat plus. Frappez, ou laissez-le partir.'); return; }
+    if (state === 'abattu') { this.tell('Il ne se défendait plus', 'Cette nuit, plus aucun ne s’arrêtera.'); return; }
+    if (known === 'partage') { this.add(LEAVES[this.run.kills % LEAVES.length]!); this.save(); }
+    this.tell(KNOWN[known].title, KNOWN[known].line);
   }
   private tell(title: string, line: string): void { this.ctx.bus.emit('village:note', { title, line, time: 6 }); }
   /** Quête surprise en cours. */ private chance: Surprise | null = null;

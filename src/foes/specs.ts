@@ -158,6 +158,9 @@ export const PREY = { legs: 2, hp: 1.6, pace: 1.14, shy: 5, veer: 0.7, span: 50 
 /** L'homme sans masque : allure de son pas et vitesse du clip (tools/blender/models/n_mathurin.py), mètres entre lui et le feu, secondes au moins à s'y chauffer. */
 export const GUEST = { model: 'n_mathurin', walk: 1.5, clip: 1.15, near: 2.3, warm: 5, span: 240 } as const;
 
+/** Le dernier d'une vague, quand il reconnaît le nom du héros. `wait` : le temps de choisir. `grace` : un coup déjà parti ne l'atteint pas. `near`, `far` : ni sous la lame, ni hors de vue. `every` : vagues d'écart, de nuit et de veille. `held` : ceux qu'il retient, un pour `per`. */
+export const YIELD = { wait: 8, grace: 1.2, span: 70, near: 4, far: 9, every: 2, vigilEvery: 4, held: 2, per: 4, kinds: ['piocheur', 'rodeur'] as readonly FoeKind[], ember: 0.12 } as const;
+
 /** Règles communes au groupe. */
 export const PACK = {
   /** Jetons d'attaque, chef compris. */

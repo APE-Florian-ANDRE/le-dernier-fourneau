@@ -381,7 +381,20 @@ Une fois les cinq nuits tenues, et une fois par héros. Le foyer propose d'atten
 | Pas-de-Neige | Mathurin gardien du chemin, le fil de Sifa, les lanternes de Lise |
 | Premier-Rang, Main-de-Forge, Œil-du-Col, Tient-la-Corde | Le métier du héros : toujours possible |
 
-Le nom ne donne aucun avantage. Il s'affiche au titre et au journal, page « Aventure », où le récit peut se copier. « Encore un peu de feu » remet le choix à plus tard. Si l'heure est figée dans les réglages, on n'attend pas le soir.
+Le nom ne change aucun chiffre du héros. Il s'affiche au titre et au journal, page « Aventure », où le récit peut se copier. « Encore un peu de feu » remet le choix à plus tard. Si l'heure est figée dans les réglages, on n'attend pas le soir.
+
+### Le dernier debout
+
+Une fois nommé, le héros est connu des Sourds. Quand il n'en reste qu'un, piocheur ou rôdeur, à portée de regard, il peut poser son arme et attendre huit secondes. Une vague sur deux au plus, une sur quatre en veille ; jamais à la première, ni à la dernière avant le chef ou l'aube, ni au défi du jour. Un coup déjà parti ne l'atteint pas pendant la première seconde.
+
+| Ce que l'on fait | Suite |
+|---|---|
+| Le laisser partir, nom clément (Main-Ouverte, Veille-Tard, Porte-Noms) | Deux Sourds de moins à la vague suivante, au plus un sur quatre |
+| … nom craint (Cœur-de-Fonte, Cire-Rompue, Premier-Rang, Œil-du-Col) | La vague suivante ne prend qu'une seule porte |
+| … nom d'atelier ou de chemin (Fer-qui-Chante, Pas-de-Neige, Main-de-Forge, Tient-la-Corde) | Il laisse deux mesures de matière |
+| L'abattre, même de dos | Le butin habituel, et plus aucun ne s'arrête de la nuit |
+
+Règles dans `YIELD` (`src/foes/specs.ts`), effets dans `src/foes/director.ts`, renoms dans `src/game/noms.ts`. Mesuré avec un robot qui laisse toujours partir, nuits 3 à 5 : 218 tenues sur 288 sans nom, 237 avec un nom clément, 216 craint, 215 de partage ; en veille, 16,4 vagues sans nom, 15,3 à 15,9 avec. Mesure : `RENOM=clemence BILAN=1 npx vitest run tests/nuit.test.ts -t équilibre`.
 
 ## Maîtrise
 

@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import { AssetLibrary } from '../src/core/assets';
 import type { Ctx, ModelId } from '../src/core/types';
-import { SPECS } from '../src/foes/specs';
+import { SPECS, YIELD } from '../src/foes/specs';
 import { realModels } from './modeles';
 
 const BODIES: ModelId[] = ['f_rodeur', 'f_piocheur', 'f_arbaletrier', 'f_enclume', 'f_sonneur', 'f_fondeuse', 'f_bouclier', 'f_lanterne', 'n_maud', 'n_anselin', 'n_lise', 'n_tobin', 'n_hughes', 'n_mathurin', 'n_thecle', 'n_odile', 'n_bremond', 'n_aubin', 'd_brenna', 'd_oric', 'd_sifa', 'd_ilse'];
@@ -45,6 +45,9 @@ describe('squelette', () => {
     const l = await legs(id, 'Idle');
     expect(l.knee).toBeLessThan(0.045); expect(l.yaw).toBeLessThan(24); expect(l.width).toBeLessThan(l.hips * 1.75);
     expect(l.ankle[0]).toBeGreaterThan(55); expect(l.ankle[1]).toBeLessThan(102);
+  });
+  it.each(YIELD.kinds.map((k) => SPECS[k].model))('%s sait s’arrêter : debout, les pieds à leur place', async (id) => {
+    const l = await legs(id, 'Yield'); expect(l.knee).toBeLessThan(0.05); expect(l.yaw).toBeLessThan(24); expect(l.ankle[0]).toBeGreaterThan(50); expect(l.ankle[1]).toBeLessThan(104);
   });
   it.each(Object.values(SPECS).map((s) => s.model).filter((m) => m !== 'f_fouisseur'))('%s court sans se tordre', async (id) => {
     const l = await legs(id, 'Run');

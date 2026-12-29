@@ -4,7 +4,7 @@ import { isChief } from '../core/chief';
 import type { Ctx, EliteId, Foe, FoeKind, FoeSystem, GateId, Interactable } from '../core/types';
 import { damp, stream } from '../core/math';
 import { modsOf } from '../core/mods';
-import { GUEST, PACK, LANTERN, PREY } from './specs';
+import { GUEST, PACK, LANTERN, PREY, YIELD } from './specs';
 import { BodyPool } from './body';
 import { Bolts } from './bolts';
 import { Pools } from './pools';
@@ -47,7 +47,7 @@ export class Foes implements FoeSystem, Pack {
   get list(): readonly Foe[] { return this.units; }
   aliveCount(): number {
     let n = 0;
-    for (const u of this.units) if (u.alive && !u.mild) n++;
+    for (const u of this.units) if (u.alive && (!u.mild || u.quits > 0)) n++;
     return n + this.queue.length;
   }
 
@@ -95,6 +95,17 @@ export class Foes implements FoeSystem, Pack {
     const d = Math.hypot(from.x - fire.x, from.z - fire.z) || 1, at = new THREE.Vector3(fire.x + (from.x - fire.x) / d * GUEST.near, fire.y, fire.z + (from.z - fire.z) / d * GUEST.near); level.resolve(at, 0.4);
     const u = new FoeUnit('piocheur', from, hardness, this.pool.take('piocheur', GUEST.model), this); u.visit(at, fire); this.units.push(u);
     u.body.update(0, 0, u.position, u.heading, 0, false, false, true); this.ctx.bus.emit('foe:spawn', { foe: u }); return u;
+  }
+
+  /** Le dernier debout s'arrête, s'il est de ceux qui peuvent et que le héros le voit venir. */
+  yieldLast(): Foe | null {
+    const hero = this.ctx.player(); if (this.queue.length || !hero.alive) return null;
+    for (const u of this.units) {
+      if (!u.alive || u.mild) continue;
+      const d = distXZ(u.position, hero.position); if (u.elite || u.bearer || u.state !== 'move' || !u.seesHero || !YIELD.kinds.includes(u.kind) || d < YIELD.near || d > YIELD.far) return null;
+      u.yieldTo(); this.ctx.bus.emit('foe:yield', { foe: u, state: 'pose' }); return u;
+    }
+    return null;
   }
 
   near(p: THREE.Vector3, r: number): Foe[] {
@@ -290,6 +301,7 @@ export class Foes implements FoeSystem, Pack {
   }
 
   private routStep(u: FoeUnit, dist: number, dt: number): void {
+    if (u.quits > 0) { if ((u.quits -= dt) <= 0) { u.part(this.nearGate(u.position) ?? u.position); this.ctx.bus.emit('foe:yield', { foe: u, state: 'parti' }); } return; }
     if (u.mild && !u.leaving) {
       if (u.warmed < 0) { if (distXZ(u.position, u.aim) < 0.7 || u.t >= u.span) { u.warmed = 0; u.thinkIn = 0; } return; }
       if ((u.warmed += dt) >= GUEST.warm && u.dismissed) u.part(this.nearGate(u.position) ?? u.position); return;

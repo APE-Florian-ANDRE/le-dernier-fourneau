@@ -63,7 +63,7 @@ export type DuelistClip = 'Idle' | 'Walk' | 'Back' | 'Side_L' | 'Side_R' | 'Run'
 /** Clips des Sourds. Attack_A = coup normal, Attack_B = coup spécial (slam, bond, tir, circulaire). */
 export type FoeClip = 'Idle' | 'Walk' | 'Back' | 'Side_L' | 'Side_R' | 'Run' | 'Attack_A' | 'Attack_B' | 'Draw' | 'Hit' | 'Stagger' | 'Death'
   /** Facultatifs : le jeu se rabat sur les précédents. Entrance : arrivée du chef ou d'un élite. Executed : achevé. */
-  | 'Death_B' | 'Death_C' | 'Entrance' | 'Executed' | /** Mathurin, au feu. */ 'Warm';
+  | 'Death_B' | 'Death_C' | 'Entrance' | 'Executed' | /** Mathurin, au feu. */ 'Warm' | /** Il ne se bat plus : l'arme au sol, la tête basse. */ 'Yield';
 /** Gestes à mains nues, au village. `forge` : marteau prêt, jusqu'au geste suivant. */
 export type HeroGesture = 'reach' | 'warm' | 'drink' | 'forge' | 'strike' | 'rest';
 /** Gestes arme en main, sans effet sur les règles ; tout ordre du joueur les coupe aussitôt. */
@@ -119,6 +119,7 @@ export interface Ctx {
   /** Réponses données aux personnages (game/choices.ts) : le village en garde la trace. */
   chosen?: () => Readonly<Record<string, number | undefined>>;
   /** Un homme sans masque peut entrer cette nuit : son modèle doit être là. */ guest?: () => boolean;
+  /** Ce que les Sourds savent du héros, une fois son nom donné au village ; null avant, et au défi du jour. */ renown?: () => Renown | null;
 }
 
 /* ---------- défi ---------- */
@@ -239,6 +240,8 @@ export interface TrailStep { readonly x: number; readonly z: number; readonly dx
 export interface Interactable { id: FolkId | VillageSpot | RoadSpot; label: string; position: THREE.Vector3; radius: number; /** Absent pour l'instant : ni invite ni touche. */ hidden?: boolean; prop?: THREE.Object3D; /** Place assise, ou pied de l'escalier d'où l'on ressort : où se poser et vers où regarder. */ seat?: { at: THREE.Vector3; yaw: number } }
 
 /** Valeurs finales du héros, recalculées par la progression ; lues par le joueur. */
+/** `clemence` : on le sait patient. `crainte` : on le redoute. `partage` : on lui doit quelque chose. */
+export type Renown = 'clemence' | 'crainte' | 'partage';
 export interface HeroStats {
   hero: HeroId; maxHp: number; maxStamina: number; staminaRegen: number; armor: number; speed: number;
   damage: number; reach: number; swingTime: number; parryWindow: number; guardEfficiency: number;
@@ -312,6 +315,7 @@ export interface Foe {
   /** Pris par une chaîne : traîné jusqu'à ce point du sol en tant de secondes, moins loin s'il est lourd. Faux si rien ne le bouge. */
   haul?(x: number, z: number, seconds: number): boolean;
   readonly elite?: EliteId | null;
+  /** Il a reconnu le héros et ne se bat plus ; `mild` aussi. */ readonly yielded?: boolean;
   /** Pillard : il s'enfuit avec un sac. */ readonly bearer?: boolean; /** Il ne se bat pas : la vague ne l'attend pas, et seul un coup du héros le blesse. */ readonly mild?: boolean;
   /** Chancelant et assez affaibli : une attaque du héros l'achève (mise à mort). Jamais vrai pour le chef. */
   readonly finishable?: boolean;

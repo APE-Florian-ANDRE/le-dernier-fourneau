@@ -267,9 +267,9 @@ class Moves:
         M = s.p(s.base())['chest']
         return (M[:3, :3] @ A(w[0], float) + M[:3, 3], M[:3, :3] @ A(w[1], float), M[:3, :3] @ A(w[2], float))
 
-    def planted(s, dur, ks):
+    def planted(s, dur, ks, loop=False):
         """Comme keyed, mais les mains sont données en repère du monde : l'arme reste plantée quand le corps tombe."""
-        d, g, lp = s.keyed(dur, ks)
+        d, g, lp = s.keyed(dur, ks, loop)
 
         def f(t):
             old, s.p.space = s.p.space, 'world'

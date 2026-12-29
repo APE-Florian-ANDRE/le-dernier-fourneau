@@ -6,7 +6,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { AssetLibrary } from '../src/core/assets';
 import { EventBus } from '../src/core/events';
 import { mulberry32 } from '../src/core/math';
-import type { NightPlace, ArtId, Ctx, DailyPlan, FoeSystem, HeroId, NpcId, OathId, PlayerSystem, Progress, QuestView, NightSpec, TrempeId, VoieId } from '../src/core/types';
+import type { Renown, NightPlace, ArtId, Ctx, DailyPlan, FoeSystem, HeroId, NpcId, OathId, PlayerSystem, Progress, QuestView, NightSpec, TrempeId, VoieId } from '../src/core/types';
 import { createDirector, createFoes, NIGHTS, VIGIL_SPEC } from '../src/foes';
 import { Arsenal } from '../src/game/arsenal';
 import { Bot } from '../src/game/bot';
@@ -36,6 +36,7 @@ class Key extends Event { code: string; repeat = false; ctrlKey = false; metaKey
 class Mouse extends Event { button: number; movementX: number; movementY: number; constructor(t: string, o: { button?: number; movementX?: number; movementY?: number }) { super(t, { cancelable: true }); this.button = o.button ?? 0; this.movementX = o.movementX ?? 0; this.movementY = o.movementY ?? 0; } }
 /** `BILAN=1 npx vitest run tests/nuit.test.ts` joue 75 nuits pour juger l'équilibre ; BILAN=oric n'en joue que 25.
  * MAITRISE=oric mesure chaque geste seul, puis les deux branches (GESTE=sans,belier pour n'en garder que certains, NUITS=3,4).
+ * RENOM=clemence, crainte ou partage : le dernier d'une vague peut s'arrêter, et le robot le laisse partir.
  * FERVEUR=fonte:2,meute:1 y ajoute des serments ; VEILLE=1 joue la veille sans fin à la place des nuits, DEFI=1 (ou un héros) seize défis du jour, avec et sans leurs serments. */
 const ENV = (globalThis as { process?: { env: Record<string, string | undefined> } }).process?.env ?? {};
 const ONLY = ENV['BILAN'] ?? (ENV['VEILLE'] ? '1' : undefined), VEILLE = !!ENV['VEILLE'];
@@ -66,7 +67,7 @@ function play(hero: HeroId, night: number, seed: number, god: boolean, bought: R
   const rng = mulberry32(seed); let level = flatLevel(); let player: PlayerSystem; let foes: FoeSystem; let progress: ProgressImpl;
   const ctx: Ctx = {
     scene: new THREE.Scene(), camera: new THREE.PerspectiveCamera(), bus: new EventBus(), assets: new AssetLibrary(), settings: defaultSettings(),
-    level: () => level, player: () => player, foes: () => foes, stats: () => progress.stats(), rng, mods: () => progress.mods(),
+    level: () => level, player: () => player, foes: () => foes, stats: () => progress.stats(), rng, mods: () => progress.mods(), renown: () => (ENV['RENOM'] as Renown | undefined) ?? null,
   };
   // Les essais où le héros ne craint rien gardent leur salle vide : un bilan ne change pas ce qu'ils vérifient.
   const first = trip ? tripOf(NIGHTS, trip.turn, 5) : [...NIGHTS, VIGIL_SPEC].find((n) => n.index === night); if (!first) throw new Error('nuit inconnue'); let spec: NightSpec = first;

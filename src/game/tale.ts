@@ -1,5 +1,5 @@
 /** Ce que les rencontres du chemin ont laissé : quêtes uniques, ronde du jour. Une partie n'en garde qu'une version, celle que l'on a choisie. */
-import { isName, type NameId } from './noms';
+import { isName, KNOWN, RENOWN, type NameId } from './noms';
 import type { ArmId, FolkId, HeroId, Matters, TaleLine, TraitId } from '../core/types';
 import { LETTERS, type Mail, type Post } from './lettres';
 import { OWN, type Owns } from './propre';
@@ -41,6 +41,7 @@ const MASK_TOLD = ['Vous l’avez brisé.', 'Vous l’avez tourné vers la vall�
 /** Pour le journal, la ronde d'abord. Ce qu'on n'a pas encore rencontré n'est jamais annoncé. */
 export function taleLines(t: Tale, turn: number, hero: HeroId): TaleLine[] {
   const out: TaleLine[] = [], { round, aubin, masque } = t;
+  const nom = t.noms?.[hero]; if (nom) out.push({ title: 'Ils connaissent votre nom', text: KNOWN[RENOWN[nom]].told, state: 'unique' });
   if (round && round.turn === turn) { const d = ROUNDS[round.id]; out.push({ title: d.title, text: round.id === 'cairns' && !round.over ? [d.goalText, `${round.lit.length} sur ${CAIRN_COUNT}.`].join(' ') : d.goalText, state: round.over ?? 'encours' }); }
   const own = t.propre?.[hero], d = OWN[hero];
   if (own) out.push(own.step === 'dit' ? { title: d.title, text: d.answers[own.did ?? 0].told, state: 'unique' } : { title: d.title, text: own.step === 'promis' ? d.goalText : 'La nuit est faite. Retournez voir, sur le chemin.', state: 'encours' });

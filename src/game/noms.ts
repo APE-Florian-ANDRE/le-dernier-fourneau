@@ -1,5 +1,5 @@
 /** Noms que le village donne à la veillée. Chacun se gagne par ce que l'on a fait ; le dernier de chaque héros lui vient de son métier. Texte et données. */
-import type { HeroId } from '../core/types';
+import type { HeroId, Renown } from '../core/types';
 
 export interface Named { name: string; /** Tobin le propose : il tutoie. */ why: string; /** Pour le journal. */ told: string }
 export const NAMES = {
@@ -20,3 +20,10 @@ export const NAME_IDS = Object.keys(NAMES) as NameId[];
 /** Celui que l'on aurait de toute façon. */
 export const TRADE: Readonly<Record<HeroId, NameId>> = { brenna: 'rang', oric: 'forge', sifa: 'col', ilse: 'corde' };
 export const isName = (v: unknown): v is NameId => typeof v === 'string' && Object.hasOwn(NAMES, v);
+/** Ce que les Sourds en ont compris : comment se conduit le dernier d'une vague quand on le laisse partir. */
+export const RENOWN: Readonly<Record<NameId, Renown>> = { ouverte: 'clemence', veille: 'clemence', noms: 'clemence', fonte: 'crainte', cire: 'crainte', rang: 'crainte', col: 'crainte', chante: 'partage', neige: 'partage', forge: 'partage', corde: 'partage' };
+export const KNOWN: Readonly<Record<Renown, { title: string; line: string; told: string }>> = {
+  clemence: { title: 'Il redescend parler aux siens', line: 'La prochaine vague sera moins nombreuse.', told: 'Quand il n’en reste qu’un, il arrive qu’il s’arrête. Laissé en vie, il en retient d’autres.' },
+  crainte: { title: 'Il redescend dire qui vous êtes', line: 'La prochaine vague ne prendra qu’une seule porte.', told: 'Quand il n’en reste qu’un, il arrive qu’il s’arrête. Laissé en vie, il fait peur aux siens : ils ne prennent plus qu’une porte.' },
+  partage: { title: 'Il a laissé ce qu’il portait', line: 'De quoi forger, pour vous.', told: 'Quand il n’en reste qu’un, il arrive qu’il s’arrête. Laissé en vie, il vous laisse ce qu’il portait.' },
+};
