@@ -1,6 +1,6 @@
 /** Bus typé : les systèmes se parlent par événements, jamais par import croisé. Propriété de l'intégrateur. */
 import type * as THREE from 'three';
-import type { AttackKind, Dir, EliteId, Foe, FoeKind, GateId, HeroGesture, HitResult, Surface, WeaponId } from './types';
+import type { AttackKind, Dir, EliteId, Foe, FoeKind, GateId, HeroGesture, HitResult, ModelId, Surface, WeaponId } from './types';
 
 export interface GameEvents {
   /** Clavier ou manette : l'appareil en main a changé, ou le nom d'une touche vient d'être appris. */
@@ -106,6 +106,8 @@ export interface GameEvents {
   /** Quête surprise : elle se présente, elle est tenue, ou la vague l'emporte. */ 'quest:surprise': { state: 'offre' | 'tenue' | 'passee'; title: string; text: string; goal: number; /** Un pillard entre avec elle. */ prey?: boolean };
   /** Un homme sans masque entre, les mains vides ; puis la vague passe, et il est encore debout. */
   'night:guest': { hardness: number };
+  /** Celui qui a fait tomber le héros revient, son arme dans le dos. */
+  'night:claim': { kind: FoeKind; rank: 1 | 2 | 3; arm: ModelId };
   'foe:spared': { foe: Foe };
   /** Le dernier de la vague ne se bat plus ; puis il s'en va, ou le héros l'abat. */
   'foe:yield': { foe: Foe; state: 'pose' | 'parti' | 'abattu' };

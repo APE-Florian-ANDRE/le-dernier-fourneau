@@ -1,7 +1,7 @@
 /** Un Sourd : état, dégâts, réactions, mort. L'intention vient de brain.ts, les coups d'attacks.ts. */
 import * as THREE from 'three';
 import { isChief } from '../core/chief';
-import type { AttackKind, Dir, EliteId, Foe, FoeClip, FoeKind, OutgoingHit } from '../core/types';
+import type { AttackKind, Dir, EliteId, Foe, FoeClip, FoeKind, ModelId, OutgoingHit } from '../core/types';
 import { damp } from '../core/math';
 import { modsOf } from '../core/mods';
 import { EXECUTE } from '../player/tuning';
@@ -18,7 +18,7 @@ export class FoeUnit implements Foe {
   readonly id = nextId++;
   readonly position = new THREE.Vector3();
   readonly spec: FoeSpec;
-  readonly radius: number; readonly height: number; readonly maxHp: number;
+  readonly radius: number; readonly height: number; maxHp: number;
   hp: number; alive = true;
 
   state: State = 'move';
@@ -56,6 +56,7 @@ export class FoeUnit implements Foe {
   /** Règles de la nuit et trait d'élite, figés à l'apparition : allure, durée des annonces, force. */
   readonly pace: number; readonly windupK: number; private readonly might: number;
   /** Pillard : il ne se bat pas, il traverse les lieux de porte en porte, puis s'en va. */ bearer = false; /** Portes qu'il lui reste à gagner après celle-ci. */ readonly legs: THREE.Vector3[] = [];
+  /** Il porte l'arme du héros : il attend debout, et ne se bat que défié. */ claims = false;
   /** Il a reconnu le héros : il ne se bat plus. */ yielded = false; /** Secondes qu'il lui reste à attendre un geste. */ quits = 0;
   /** L'homme sans masque : il va au feu, s'y chauffe, et s'en va. */ mild = false; /** Secondes passées devant le feu ; -1 tant qu'il n'y est pas. */ warmed = -1; /** La vague est finie : il peut partir. */ dismissed = false; private readonly fire = new THREE.Vector3();
   /** La plaque du cuirassé tient encore. */
@@ -174,6 +175,7 @@ export class FoeUnit implements Foe {
 
   takeHit(h: OutgoingHit): number {
     if (!this.alive || (this.mild && h.source !== 'hero') || this.quits > YIELD.wait - YIELD.grace) return 0;
+    if (this.claims && this.mild) this.answer();
     if (this.wards(h)) {
       const k = DOOR.firm / this.spec.mass; this.knock.x += h.push.x * k; this.knock.z += h.push.z * k;
       this.jolt(h.push, 1.6, 0);
@@ -282,6 +284,10 @@ export class FoeUnit implements Foe {
 
   /** Entre les mains vides : `at`, sa place devant le feu. */
   visit(at: THREE.Vector3, fire: THREE.Vector3): void { this.mild = true; this.aim.copy(at); this.fire.copy(fire); this.enter('rout', GUEST.span); this.thinkIn = 0; this.arriving = false; }
+  /** Entre avec l'arme du héros dans le dos, et va l'attendre là. */
+  stake(at: THREE.Vector3, arm: ModelId, hp: number): void { this.claims = true; this.maxHp = this.hp = Math.round(this.maxHp * hp); this.body.bear(arm); this.visit(at, at); }
+  /** Le héros l'a frappé : il se bat comme les autres, et la vague l'attend. */
+  private answer(): void { this.mild = this.leaving = this.dismissed = false; this.warmed = -1; this.enter('move', 0); this.thinkIn = 0; }
   /** Il a fini de se chauffer, et reprend le chemin de cette porte. */
   part(gate: THREE.Vector3): void { this.warmed = -1; this.dismissed = false; this.aim.copy(gate); this.legs.length = 0; this.t = 0; this.thinkIn = 0; this.leaving = true; }
   leaving = false;
@@ -342,7 +348,7 @@ export class FoeUnit implements Foe {
   }
   private turn(dt: number): void {
     const hero = this.pack.ctx.player().position;
-    if (this.quits > 0) this.turnTo(Math.atan2(hero.x - this.position.x, hero.z - this.position.z), 2.4, dt);
+    if (this.quits > 0 || (this.claims && this.warmed >= 0)) this.turnTo(Math.atan2(hero.x - this.position.x, hero.z - this.position.z), 2.4, dt);
     else if (this.warmed >= 0) this.turnTo(Math.atan2(this.fire.x - this.position.x, this.fire.z - this.position.z), 2.4, dt);
     else if (this.faceHero && this.state === 'move') this.turnTo(Math.atan2(hero.x - this.position.x, hero.z - this.position.z), this.spec.turn, dt);
     else if (this.vel.x * this.vel.x + this.vel.z * this.vel.z > 0.09) this.turnTo(Math.atan2(this.vel.x, this.vel.z), this.spec.turn, dt);
@@ -356,8 +362,8 @@ export class FoeUnit implements Foe {
       if (this.arriving) this.arriving = this.state === 'move' && (sp >= run || this.t < 0.8) && b.enter(sp, dt);
       if (this.arriving) { /* l'entrée mène le corps */ }
       else if (this.quits > 0) b.loop('Yield', 1, 0.45);
-      else if (sp < 0.3) b.loop(this.warmed >= 0 ? 'Warm' : 'Idle', 1, this.warmed >= 0 ? 0.6 : 0.18);
-      else if (sp < run) b.walk(wrap(Math.atan2(this.vel.x, this.vel.z) - this.heading), sp, { Walk: this.mild && !this.yielded ? GUEST.clip : s.clipWalk, Back: s.clipBack, Side_L: s.clipSide, Side_R: s.clipSide });
+      else if (sp < 0.3) b.loop(this.warmed >= 0 && !this.claims ? 'Warm' : 'Idle', 1, this.warmed >= 0 ? 0.6 : 0.18);
+      else if (sp < run) b.walk(wrap(Math.atan2(this.vel.x, this.vel.z) - this.heading), sp, { Walk: this.mild && !this.yielded && !this.claims ? GUEST.clip : s.clipWalk, Back: s.clipBack, Side_L: s.clipSide, Side_R: s.clipSide });
       else b.loop('Run', Math.min(1.6, sp / b.size / s.clipRun));
       b.pose(0, 0, 'up');
     } else this.arriving = false;

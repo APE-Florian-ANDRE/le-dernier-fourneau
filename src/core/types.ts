@@ -325,6 +325,7 @@ export interface Foe {
   haul?(x: number, z: number, seconds: number): boolean;
   readonly elite?: EliteId | null;
   /** Il a reconnu le héros et ne se bat plus ; `mild` aussi. */ readonly yielded?: boolean;
+  /** Il porte l'arme du héros, et n'attaque que défié. */ readonly claims?: boolean;
   /** Pillard : il s'enfuit avec un sac. */ readonly bearer?: boolean; /** Il ne se bat pas : la vague ne l'attend pas, et seul un coup du héros le blesse. */ readonly mild?: boolean;
   /** Chancelant et assez affaibli : une attaque du héros l'achève (mise à mort). Jamais vrai pour le chef. */
   readonly finishable?: boolean;
@@ -408,7 +409,7 @@ export interface Profile { version: 1; gold: number; hero: HeroId; nightsWon: nu
 export interface ShopItem { id: string; name: string; text: string; price: number; level: number; max: number }
 export interface ChestLoot { id: string; name: string; text: string; rarity: 'commun' | 'rare' | 'précieux'; slot?: GearSlot; /** Éclats rendus par un doublon. */ shards?: number }
 export interface VillageEvent { id: VillageEventId; speaker: string; text: string; choices: string[] }
-export interface NightReport { won: boolean; night: number; time: number; kills: number; level: number; gold: number; record: boolean; /** Voie que cette nuit vient d'ouvrir. */ voie?: string; /** Pli que cette nuit vient de marquer. */ pli?: PliId; /** Quête propre au héros dont la nuit est faite : son titre. */ signe?: string; hint?: string;
+export interface NightReport { won: boolean; night: number; time: number; kills: number; level: number; gold: number; record: boolean; /** Voie que cette nuit vient d'ouvrir. */ voie?: string; /** Pli que cette nuit vient de marquer. */ pli?: PliId; /** Celui qui vient de faire tomber le héros a pris son arme, ou l'a gardée. */ dette?: 'prise' | 'gardee'; /** Quête propre au héros dont la nuit est faite : son titre. */ signe?: string; hint?: string;
   /** Avis du tableau accepté avant la nuit. */ contract?: { text: string; done: boolean; gold: number };
   /** Ferveur de la nuit et première fois qu'elle est tenue. */ heat?: number; heatRecord?: boolean;
   /** Éclats gagnés. */ shards?: number; /** Veille sans fin : vagues tenues. */ vigil?: number; /** Expédition : feux tenus. */ trip?: { held: number; of: number }; daily?: NightOutcomeDaily;

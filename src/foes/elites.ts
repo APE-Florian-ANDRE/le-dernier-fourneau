@@ -101,6 +101,15 @@ export function sack(kind: FoeKind, root: THREE.Object3D, chest: THREE.Object3D 
   return strap(g, kind, root, chest, height, { r: FIT[kind]?.r ?? 0, p: [0, -0.12, -0.3], s: [1.15, 1.15, 1.15] });
 }
 
+/** L'arme du héros, en travers du dos, poignée vers l'épaule. */
+export function trophy(arm: ModelId, kind: FoeKind, root: THREE.Object3D, chest: THREE.Object3D | null, height: number, assets: Assets): THREE.Object3D {
+  const g = new THREE.Group(), tilt = new THREE.Group(), { root: w } = assets.spawn(arm); g.name = 'arme_prise';
+  w.updateWorldMatrix(true, true); w.position.sub(new THREE.Box3().setFromObject(w).getCenter(new THREE.Vector3()));
+  tilt.add(w); tilt.rotation.z = arm === 'w_arc' ? 0.5 : Math.PI - 0.6; g.add(tilt);
+  // Assez haut pour que la poignée dépasse de l'épaule : il fait toujours face.
+  return strap(g, kind, root, chest, height, { r: FIT[kind]?.r ?? 0, p: [0.06, arm === 'w_epee' ? 0.24 : 0.14, -0.3] });
+}
+
 /** Attribut prêt à suivre l'os du buste ; géométries et matières partagées, rien à libérer. */
 export function regalia(id: EliteId, kind: FoeKind, root: THREE.Object3D, chest: THREE.Object3D | null, height: number, assets: Assets): THREE.Object3D {
   const g = new THREE.Group(), model = assets.spawn(MODEL[id]);

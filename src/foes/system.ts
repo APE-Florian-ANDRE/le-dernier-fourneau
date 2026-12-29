@@ -1,10 +1,10 @@
 /** Population des Sourds : apparition, mise à jour, contacts, cadavres, déroute. */
 import * as THREE from 'three';
 import { isChief } from '../core/chief';
-import type { Ctx, EliteId, Foe, FoeKind, FoeSystem, GateId, Interactable } from '../core/types';
+import type { Ctx, EliteId, Foe, FoeKind, FoeSystem, GateId, Interactable, ModelId } from '../core/types';
 import { damp, stream } from '../core/math';
 import { modsOf } from '../core/mods';
-import { GUEST, PACK, LANTERN, PREY, YIELD } from './specs';
+import { CLAIM, GUEST, PACK, LANTERN, PREY, SPECS, YIELD } from './specs';
 import { BodyPool } from './body';
 import { Bolts } from './bolts';
 import { Pools } from './pools';
@@ -39,11 +39,12 @@ export class Foes implements FoeSystem, Pack {
     this.pool = new BodyPool(ctx.assets, ctx.scene);
     this.bolts = new Bolts(ctx); this.pools = new Pools(ctx, this.units);
     ctx.bus.on('fire:heat', (e) => { this.embers = e.k; }); ctx.bus.on('hero:pour', (e) => { this.pools.spill(e.at.x, e.at.z); });
-    ctx.bus.on('night:guest', (e) => { this.guest(e.hardness); });
+    ctx.bus.on('night:guest', (e) => { this.guest(e.hardness); }); ctx.bus.on('night:claim', (e) => { this.claim(e.kind, e.rank, e.arm); });
     ctx.bus.on('wave:end', () => { for (const u of this.units) if (u.alive && u.mild && !u.leaving && !u.dismissed) { u.dismissed = true; ctx.bus.emit('foe:spared', { foe: u }); } });
   }
 
   /** Rang du prochain Sourd, pour les tirages du défi du jour. */ private born = 0;
+  /** Dureté du dernier entré : le porteur de l'arme prend celle de la nuit. */ private tier = 1;
   get list(): readonly Foe[] { return this.units; }
   aliveCount(): number {
     let n = 0;
@@ -59,7 +60,7 @@ export class Foes implements FoeSystem, Pack {
       if (typeof elite === 'string') trait = elite;
       else if (elite || (mods.eliteChance > 0 && rng() < mods.eliteChance)) trait = ELITE_IDS[Math.floor(rng() * ELITE_IDS.length)];
     }
-    const body = this.pool.take(kind);
+    this.tier = hardness; const body = this.pool.take(kind);
     if (trait) body.dress(trait);
     const u = new FoeUnit(kind, at, hardness, body, this, trait);
     this.tokens.limit = (hardness < PACK.easyBelow ? PACK.attackersEasy : PACK.attackers) + mods.attackers;
@@ -91,8 +92,7 @@ export class Foes implements FoeSystem, Pack {
   /** Un homme sans masque entre par la porte la plus éloignée, et marche jusqu'au feu. Null sans porte. */
   guest(hardness: number): Foe | null {
     const from = this.farGate(); if (!from) return null; const level = this.ctx.level(), fire = this.hearth()?.position ?? level.spawn.position;
-    // Du côté d'où il vient : il n'a pas à faire le tour des flammes.
-    const d = Math.hypot(from.x - fire.x, from.z - fire.z) || 1, at = new THREE.Vector3(fire.x + (from.x - fire.x) / d * GUEST.near, fire.y, fire.z + (from.z - fire.z) / d * GUEST.near); level.resolve(at, 0.4);
+    const at = this.beside(from, GUEST.near);
     const u = new FoeUnit('piocheur', from, hardness, this.pool.take('piocheur', GUEST.model), this); u.visit(at, fire); this.units.push(u);
     u.body.update(0, 0, u.position, u.heading, 0, false, false, true); this.ctx.bus.emit('foe:spawn', { foe: u }); return u;
   }
@@ -102,10 +102,22 @@ export class Foes implements FoeSystem, Pack {
     const hero = this.ctx.player(); if (this.queue.length || !hero.alive) return null;
     for (const u of this.units) {
       if (!u.alive || u.mild) continue;
-      const d = distXZ(u.position, hero.position); if (u.elite || u.bearer || u.state !== 'move' || !u.seesHero || !YIELD.kinds.includes(u.kind) || d < YIELD.near || d > YIELD.far) return null;
+      const d = distXZ(u.position, hero.position); if (u.elite || u.bearer || u.claims || u.state !== 'move' || !u.seesHero || !YIELD.kinds.includes(u.kind) || d < YIELD.near || d > YIELD.far) return null;
       u.yieldTo(); this.ctx.bus.emit('foe:yield', { foe: u, state: 'pose' }); return u;
     }
     return null;
+  }
+
+  /** Celui qui a fait tomber le héros entre par la porte la plus éloignée, et l'attend à découvert, à quelques pas du feu. Null sans porte. */
+  claim(kind: FoeKind, rank: 1 | 2 | 3, arm: ModelId): Foe | null {
+    const from = this.farGate(); if (!from) return null; const u = new FoeUnit(kind, from, this.tier, this.pool.take(kind), this);
+    u.stake(this.beside(from, CLAIM.near), arm, CLAIM.hp[rank] * Math.max(1, CLAIM.least / SPECS[kind].hp)); this.units.push(u);
+    u.body.update(0, 0, u.position, u.heading, 0, false, false, true); this.ctx.bus.emit('foe:spawn', { foe: u }); return u;
+  }
+  /** Point à tant de mètres du feu, du côté de cette porte : personne n'a à faire le tour des flammes. */
+  private beside(from: THREE.Vector3, near: number): THREE.Vector3 {
+    const level = this.ctx.level(), fire = this.hearth()?.position ?? level.spawn.position, d = Math.hypot(from.x - fire.x, from.z - fire.z) || 1;
+    const at = new THREE.Vector3(fire.x + (from.x - fire.x) / d * near, fire.y, fire.z + (from.z - fire.z) / d * near); level.resolve(at, 0.4); return at;
   }
 
   near(p: THREE.Vector3, r: number): Foe[] {
@@ -224,7 +236,7 @@ export class Foes implements FoeSystem, Pack {
   }
 
   clear(): void {
-    this.born = 0;
+    this.born = 0; this.tier = 1;
     this.calm = false; this.queue.length = 0;
     this.douse();
     for (const u of this.units) { if (u.alive && u.attack) this.ctx.bus.emit('telegraph:cancel', { ownerId: u.id }); u.alive = false; this.pool.give(u.body); }

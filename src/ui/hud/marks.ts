@@ -45,7 +45,7 @@ export class FoeMarks {
     const p = this.ctx.player().position, near = kill ? FINISH_RANGE : ELITE_RANGE;
     for (const f of this.ctx.foes().list) {
       if (n >= POOL) break;
-      if (!f.alive || (kill ? !f.finishable : f.finishable || !(f.elite || f.bearer) || (f.elite === 'cuirasse' && f.plated === false)) || f.position.distanceToSquared(p) > (f.bearer ? PREY_RANGE : near) ** 2 || !this.sighted(f)) continue;
+      if (!f.alive || (kill ? !f.finishable : f.finishable || !(f.elite || f.bearer || f.claims) || (f.elite === 'cuirasse' && f.plated === false)) || f.position.distanceToSquared(p) > (f.bearer || f.claims ? PREY_RANGE : near) ** 2 || !this.sighted(f)) continue;
       if (this.place(this.pool[n]!, f, kill)) n++;
     }
     return n;
@@ -63,7 +63,7 @@ export class FoeMarks {
       }
     }
     if (m.kill !== kill) { m.kill = kill; m.el.classList.toggle('kill', kill); }
-    m.label.set(kill ? 'Achever' : f.bearer ? 'Pillard' : f.elite ? TRAITS[f.elite] : '');
+    m.label.set(kill ? 'Achever' : f.bearer ? 'Pillard' : f.claims ? 'Votre arme' : f.elite ? TRAITS[f.elite] : '');
     m.el.style.transform = `translate(${x.toFixed(1)}px,${s.y.toFixed(1)}px) translate(-50%,-100%)`;
     if (!m.on) { m.on = true; m.el.style.opacity = '1'; }
     return true;
