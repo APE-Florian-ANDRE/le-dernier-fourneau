@@ -48,7 +48,7 @@ describe('horaires', () => {
     }
   });
   it('les œuvres laissées par les choix ne gênent personne', () => {
-    for (const a of [0, 1]) { const s = solids(true, obstacles(deedsOf({ maud_4: a, anselin_4: a, lise_2: a, tobin_2: a, odile_1: a }))); s.seal(); for (const id of IDS) for (const p of ROUTINE[id]) expect(s.distance(p.at[0], p.at[1]), `${id} ${p.from} h, réponse ${a}`).toBeGreaterThan(0.3); for (const p of [RUG, KENNEL]) expect(s.distance(p[0], p[1])).toBeGreaterThan(0.3); }
+    for (const a of [0, 1]) { const s = solids(true, obstacles(deedsOf({ maud_4: a, maud_6: a, anselin_4: a, lise_2: a, tobin_2: a, odile_1: a }))); s.seal(); for (const id of IDS) for (const p of ROUTINE[id]) expect(s.distance(p.at[0], p.at[1]), `${id} ${p.from} h, réponse ${a}`).toBeGreaterThan(0.3); for (const p of [RUG, KENNEL]) expect(s.distance(p[0], p[1])).toBeGreaterThan(0.3); }
   });
   it('les cheminées fument plus au réveil et au souper ; les bêtes se terrent par gros temps', () => {
     const [night, morning, noon, evening] = [3, 7.2, 12.5, 19].map(chimneysAt) as [number, number, number, number]; expect(morning).toBeGreaterThan(noon * 1.5); expect(evening).toBeGreaterThan(noon * 1.5); expect(evening).toBeGreaterThan(night); expect(chimneysAt(0)).toBeCloseTo(chimneysAt(24), 6);

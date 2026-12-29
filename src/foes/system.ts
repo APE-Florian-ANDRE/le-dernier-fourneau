@@ -38,7 +38,7 @@ export class Foes implements FoeSystem, Pack {
   constructor(readonly ctx: Ctx) {
     this.pool = new BodyPool(ctx.assets, ctx.scene);
     this.bolts = new Bolts(ctx); this.pools = new Pools(ctx, this.units);
-    ctx.bus.on('fire:heat', (e) => { this.embers = e.k; });
+    ctx.bus.on('fire:heat', (e) => { this.embers = e.k; }); ctx.bus.on('hero:pour', (e) => { this.pools.spill(e.at.x, e.at.z); });
   }
 
   /** Rang du prochain Sourd, pour les tirages du défi du jour. */ private born = 0;

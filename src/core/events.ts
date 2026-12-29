@@ -67,6 +67,8 @@ export interface GameEvents {
   /** Une flaque de fonte vient de se répandre ; `time` : secondes où elle brûle. */
   'melt:pool': { at: THREE.Vector3; radius: number; time: number; /** Bord de la poche d'où elle tombe. */ from: THREE.Vector3 | null };
   /** La Fondeuse a puisé dans le feu de veille ; `k` : part du feu emportée. */
+  /** Trempe à la fonte : la riposte laisse une flaque sous le Sourd touché. */
+  'hero:pour': { at: THREE.Vector3 };
   'fire:drawn': { at: THREE.Vector3; k: number };
   /** Le corps du chef touche le sol. */
   'boss:fall': { foe: Foe };

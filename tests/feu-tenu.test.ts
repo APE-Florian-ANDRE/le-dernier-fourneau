@@ -7,9 +7,9 @@ import { FIRESIDE, Fireside, payOf, restOf } from '../src/game/fireside';
 import { ProgressImpl } from '../src/game/progress';
 import { Fires } from '../src/world/fire/flames';
 
-const setup = (first = true) => {
+const setup = (first = true, carries = false) => {
   const { ctx, foes } = fakeWorld(), level = ctx.level(), warmth = vi.fn(), heat = vi.fn(), note = vi.fn(), hearth = vi.fn(); level.interactables = [{ id: 'feu', label: '', position: new THREE.Vector3(0, 0, 0), radius: 3 }]; level.hearth = hearth;
-  ctx.bus.on('fire:heat', heat); ctx.bus.on('village:note', note); const fire = new Fireside(ctx, warmth), at = ctx.player().position; at.set(20, 0, 0); fire.start(first);
+  ctx.bus.on('fire:heat', heat); ctx.bus.on('village:note', note); const fire = new Fireside(ctx, warmth, () => carries), at = ctx.player().position; at.set(20, 0, 0); fire.start(first);
   return { ctx, foes, fire, at, warmth, heat, note, hearth, wave: (on: boolean, index = 0) => { if (on) ctx.bus.emit('wave:start', { index } as never); else ctx.bus.emit('wave:end', { index } as never); }, run: (s: number) => { for (let i = Math.round(s * 10); i > 0; i--) fire.step(0.1); } };
 };
 
@@ -18,6 +18,11 @@ describe('le feu', () => {
     const a = setup(); a.run(30); expect(a.fire.heat).toBe(1); a.wave(true); expect(a.note).toHaveBeenCalledTimes(1); a.run(FIRESIDE.fade / 2); expect(a.fire.heat).toBeCloseTo(0.5, 1); a.run(FIRESIDE.fade); expect(a.fire.heat).toBe(0);
     expect(a.warmth).toHaveBeenLastCalledWith(-1); expect(a.hearth).toHaveBeenLastCalledWith(0); const turns = (): unknown[] => a.heat.mock.calls.map(([e]) => e.turn).filter(Boolean); expect(turns()).toEqual(['bas', 'mort']);
     a.wave(false); a.at.set(2, 0, 0); a.run(0.5); expect(a.warmth).toHaveBeenLastCalledWith(-1); a.run(FIRESIDE.feed); expect(turns()).toEqual(['bas', 'mort', 'repris']); expect(a.fire.heat).toBe(1); expect(a.warmth).toHaveBeenLastCalledWith(1); a.at.set(9, 0, 0); a.run(0.2); expect(a.warmth).toHaveBeenLastCalledWith(0);
+  });
+  it('la braise d’Ysaure rallume une fois par expédition, pas deux, et la halte n’en rend pas', () => {
+    const a = setup(true, true), turns = (): unknown[] => a.heat.mock.calls.map(([e]) => e.turn).filter(Boolean); a.wave(true); a.run(FIRESIDE.fade + 0.5); expect(a.fire.heat).toBeGreaterThan(FIRESIDE.spare - 0.05); expect(turns()).toEqual(['bas', 'repris']); expect(a.warmth).not.toHaveBeenCalledWith(-1);
+    expect(a.note.mock.calls.some(([e]) => /braise d’Ysaure/.test(e.title))).toBe(true); a.fire.stop(); a.fire.start(false); a.wave(true); a.run(FIRESIDE.fade * 2); expect(a.fire.heat).toBe(0); expect(a.warmth).toHaveBeenLastCalledWith(-1);
+    const b = setup(false, true); b.wave(true); b.run(FIRESIDE.fade * 2); expect(b.fire.heat).toBe(0);
   });
   it('les Sourds autour l’étouffent ; à quatre, le tenir reste possible', () => {
     const lost = (n: number, near: boolean): number => { const a = setup(false); for (let i = 0; i < n; i++) a.foes.push(new FakeFoe(a.ctx.bus, 2, i * 0.3)); a.fire.heat = 0.5; a.wave(true); expect(a.note).not.toHaveBeenCalled(); if (near) a.at.set(0, 0, 2); a.run(2); return a.fire.heat - 0.5; };

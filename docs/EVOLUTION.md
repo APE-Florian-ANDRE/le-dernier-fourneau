@@ -22,7 +22,7 @@ Le jeu a un combat validé, un village, cinq arènes de nuit reliées à pied, u
 | Village | 6 personnages, quêtes, coffres, équipement, établi | Un village qui change avec les victoires |
 | Arène | 8 champions, Coupe à quatre combats, entraînement, duel par code, serveur hébergé | Classement |
 | Accès | Couleurs contrastées, sang, secousses, balancement, manette, touches au choix, anglais | Relecture de l’anglais |
-| Technique | 1 325 essais, couverture tenue au-dessus de 80 % par GitHub, bancs de mesure, applications | Signature, mises à jour |
+| Technique | 1 329 essais, couverture tenue au-dessus de 80 % par GitHub, bancs de mesure, applications | Signature, mises à jour |
 
 ## Ce qui ne change pas
 
@@ -70,7 +70,7 @@ Après Vorgar, la cloche sonne encore, plus bas. On descend dans les galeries de
 | Chantier | Taille | Ce que ça change |
 |---|---|---|
 | Village qui se reconstruit : toits, étals, habitants de retour | M | **Fait** pour le décor : chaque nuit tenue rend quelque chose (feux et volets, toits, étal, fanions, lanternes). Deux voisins sortent aussi de chez eux : Brémond après la première nuit, Odile avec son étal. Brémond répond à une seule question par retour sur la nuit qui vient ; Odile fait choisir où poser sa fournée. À voir avec des joueurs : la réponse de Brémond change-t-elle leur nuit ? |
-| Choix de quête avec une conséquence visible | M | **Fait** : un choix par personnage, sans gain chiffré, dont le village garde la trace. À voir avec des joueurs : hésitent-ils, et remarquent-ils le résultat ? |
+| Choix de quête avec une conséquence visible | M | **Fait** : un choix par personnage, sans gain chiffré, dont le village garde la trace. Celui de la poche d'Ysaure change aussi une règle : une trempe de plus, ou un feu d'expédition qui repart une fois. À voir avec des joueurs : hésitent-ils, et remarquent-ils le résultat ? |
 | Arbre de maîtrise par héros, 6 à 8 nœuds qui changent un geste | M | **Fait** : trois paliers de deux gestes exclusifs par héros, chacun avec sa contrepartie. À voir avec des joueurs : quels gestes ne sont jamais choisis ? |
 | Quatrième héros : **Ilse Morvane**, lance et chaîne, qui attire et tient à distance | G | **Fait** : modèle, armes, parures, six gestes de maîtrise et deux championnes d'arène. À voir avec des joueurs : la distance se comprend-elle sans explication ? |
 
@@ -125,7 +125,7 @@ Des essais courts, jetables. Chacun répond à une question ; si la réponse est
 | Essai | Question | On continue si |
 |---|---|---|
 | Ouïe : les Sourds n'entendent pas, mais sentent les vibrations du sol. **Posée sur la route seulement** : à pas légers, on passe près d'un dormeur | Marcher doucement devient-il une tactique ? | Les joueurs s'en servent sans qu'on leur redise |
-| Forge active. **Posée** : trois coups à placer, au fer chaud ailleurs à chaque retour, puis une trempe à choisir (eau, huile, braise), un geste pour une nuit. Mesuré sur 128 nuits : 82 gagnées sans, 88, 96 et 83 avec | Le rituel plaît-il encore à la dixième fois ? | On ne cherche pas à le passer |
+| Forge active. **Posée** : trois coups à placer, au fer chaud ailleurs à chaque retour, puis une trempe à choisir (eau, huile, braise), un geste pour une nuit. Mesuré sur 128 nuits : 82 gagnées sans, 88, 96 et 83 avec. Une quatrième, à la fonte, se gagne auprès d'Ysaure : 87 nuits tenues sur 120, contre 89 sans trempe | Le rituel plaît-il encore à la dixième fois ? | On ne cherche pas à le passer |
 | Temps de la montagne. **Posé** (`src/game/mountain.ts`) : par la neige des blocs tombent, par grand vent la garde seule tient bon, par la brume les tireurs s'approchent. Tout touche aussi les Sourds, et Brémond l'annonce. Mesuré : 134 à 145 nuits gagnées sur 192 selon le temps, 137 par temps clair | Une même nuit devient-elle différente ? | Les joueurs attirent les Sourds sous les blocs, et changent de cartes |
 | Le poids du feu. **Posé** en expédition seulement (`src/game/fireside.ts`) : le feu baisse si l'on s'en éloigne, et ce qu'il en reste paie et soigne. Mesuré avec un robot : 106 expéditions sur 168 menées au bout en le tenant, 102 en l'ignorant ; il joue sur le gain, pas sur la survie | Défendre un objectif enrichit-il le combat ? | Plus de décisions, pas plus de stress |
 | Expédition : enchaîner trois lieux sans revenir au village. **Posée** (`src/game/expedition.ts`) : trois feux à pied, mêmes cartes et mêmes blessures, une seule chose à faire entre deux. Mesuré avec un robot : 208 menées au bout sur 336, sans qu'un choix de halte l'emporte nettement ; neuf minutes de combat, plus la marche. Depuis, **la Fondeuse** garde le dernier feu : 116 sur 168, les quatre héros à peu de chose près | Une partie de 25 minutes tient-elle ? | On relance aussitôt |

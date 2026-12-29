@@ -7,7 +7,7 @@ export interface Work { prop: PropId; x: number; z: number; ry: number; /** Haut
 export interface Deed { works: readonly Work[]; /** Où l'on s'arrête pour le regarder. */ look?: { x: number; z: number; label: string; radius: number }; /** Feu de guet, haut sur la roche. */ beacon?: true }
 /** Épaule rocheuse à gauche du portail. */
 export const RIDGE = { x: -9.5, y: 8.85, z: -34.4 } as const;
-const [ax, az] = local(SMITHY, -2.45, 2.1), face = (x: number, z: number): number => Math.atan2(HEARTH.x - x, HEARTH.z - z);
+const [ax, az] = local(SMITHY, -2.45, 2.1), [lx, lz] = local(SMITHY, 2.5, 2.3), face = (x: number, z: number): number => Math.atan2(HEARTH.x - x, HEARTH.z - z);
 /** Lanternes de part et d'autre du chemin ; la potence se penche au-dessus. */
 const POSTS: readonly (readonly [number, number])[] = [[-2.5, -8.4], [2.3, -15.6], [-2.5, -18.6], [2.5, -21.8]];
 /** Mât de droite, sur la place. */
@@ -18,6 +18,10 @@ export const DEEDS: Readonly<Record<string, readonly [Deed, Deed]>> = {
   maud_4: [
     one({ prop: 'p_aieule', x: ax, z: az, ry: SMITHY.ry + 0.25, solid: 0.42 }, 'Regarder l’enclume', 1.3),
     one({ prop: 'p_aieule', x: -4.3, z: 7.2, ry: face(-4.3, 7.2), solid: 0.45 }, 'Frapper l’enclume', 1.6),
+  ],
+  maud_6: [
+    one({ prop: 'p_poche', x: lx, z: lz, ry: SMITHY.ry - 0.6, solid: 0.4 }, 'Regarder la poche', 1.4),
+    one({ prop: 'p_poche', x: 4.6, z: 6.9, ry: face(4.6, 6.9) + 2.4, solid: 0.42 }, 'Regarder la poche', 1.6),
   ],
   anselin_4: [
     one({ prop: 'p_memorial', x: -4.3, z: -21.4, ry: 0.55, solid: 0.7 }, 'Regarder les masques', 1.9),

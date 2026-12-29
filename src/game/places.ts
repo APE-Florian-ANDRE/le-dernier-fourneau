@@ -19,7 +19,7 @@ export const ROAD_FOES: readonly FoeKind[] = ['rodeur', 'piocheur'];
 /** Décor de chaque lieu : chargé en y allant, libéré en le quittant. Un modèle oublié ici s'affiche en volume de remplacement. */
 export const MODELS: Readonly<Record<LevelId, readonly ModelId[]>> = {
   village: ['n_maud', 'n_anselin', 'n_lise', 'n_tobin', 'n_bremond', 'n_odile', 'a_chien', 'a_corbeau', 'a_corbeau_vol', 'p_enclume', 'p_coffre', 'p_soufflet', 'p_tonneau', 'p_charrette', 'p_mannequin', 'p_ratelier', 'p_banniere', 'p_etal', 'p_brasero',
-    'p_aieule', 'p_memorial', 'p_cairn', 'p_lanterne', 'p_ruban', 'p_wagonnet', 'p_fournee'],
+    'p_aieule', 'p_poche', 'p_memorial', 'p_cairn', 'p_lanterne', 'p_ruban', 'p_wagonnet', 'p_fournee'],
   // Lise et Tobin sont les modèles du village : en marchant, ils passent d'un lieu à l'autre sans se recharger.
   chemin: ['n_hughes', 'n_thecle', 'n_lise', 'n_tobin', 'n_aubin', 'p_masque', 'p_role', 'p_fer', 'p_fleche', 'p_croc', 'p_lettre', 'p_bourse', 'p_ferraille', 'p_cuir', 'p_resine', 'p_sac', 'p_boussole', 'p_cle', 'p_cheval', 'p_medaille', 'p_poincon', 'p_rouleau', 'p_lanterne', 'p_charrette', 'p_tonneau', 'p_wagonnet', 'p_cairn', 'p_brasero', ...ROAD_FOES.map((k): ModelId => `f_${k}`)],
   forge: ['p_enclume', 'p_brasero', 'p_soufflet', 'p_tonneau', 'p_charrette'],
@@ -86,6 +86,7 @@ export class Places {
   }
 
   /** Un chef qui n'est pas de ce lieu y attend : celui du dernier feu d'une expédition. */ guest: { id: LevelId; kind: FoeKind } | null = null;
+  /** Modèles que cette partie emporte partout : la fonte de la lame. */ private get own(): readonly ModelId[] { return this.ctx.chosen?.()['maud_6'] === 0 ? ['p_coulee'] : []; }
   private extra(id: LevelId): readonly ModelId[] { return this.guest?.id === id ? [`f_${this.guest.kind}` as ModelId, 'p_coulee'] : []; }
   /** Sourds à préparer dans ce lieu, invité compris. */
   kinds(id: LevelId): readonly FoeKind[] { return this.guest?.id === id ? [...kindsAt(id), this.guest.kind] : kindsAt(id); }
@@ -104,7 +105,7 @@ export class Places {
 
   /** Télécharge les modèles d'un lieu ; sans effet s'ils sont déjà là. */
   async fetch(id: LevelId, onProgress?: (k: number) => void): Promise<void> {
-    await this.library.preload([...HERO, ...neededAt(id, this.ctx.won?.() ?? 5), ...this.extra(id)], onProgress);
+    await this.library.preload([...HERO, ...this.own, ...neededAt(id, this.ctx.won?.() ?? 5), ...this.extra(id)], onProgress);
     const { hero, look } = this.worn(); if (look) await this.library.wear(armsOf(hero), look);
   }
 
@@ -145,6 +146,8 @@ export class Places {
   /** Prépare un lieu pendant que le joueur marche, par petites tranches. Rejoint une demande identique, remplace une autre. */
   approach(id: LevelId): Promise<void> {
     if (this.here?.id === id) return Promise.resolve();
+    // La réponse a pu tomber après le début des préparatifs.
+    if (this.own.length) void this.library.preload([...this.own]).catch(() => undefined);
     const old = this.next;
     if (old?.id === id && !old.level?.stale?.()) { old.gone = false; return old.job ?? Promise.resolve(); }
     const room: Room = { id, extra: this.extra(id), state: 'absent', level: null, crewed: false, gone: false, job: null };
@@ -160,7 +163,7 @@ export class Places {
     await pace();
     await this.crew.call(id); await pace();
     room.state = 'modeles';
-    for (const m of [...neededAt(id, this.ctx.won?.() ?? 5), ...room.extra]) { await this.library.preload([m]); await pace(); }
+    for (const m of [...this.own, ...neededAt(id, this.ctx.won?.() ?? 5), ...room.extra]) { await this.library.preload([m]); await pace(); }
     room.state = 'decor';
     const level = room.level = await createLevel(id, this.ctx, { pace: this.pacer, asleep: true });
     await pace();
@@ -217,7 +220,7 @@ export class Places {
     if (this.here === room) this.here = null;
     if (room.crewed) { room.crewed = false; this.crew.release(id); this.balance(); yield; }
     if (level) { level.sleep?.(); level.group.removeFromParent(); dropSkeletons(level.group); yield; level.dispose(); yield; }
-    const kept = [this.here, this.next].filter((r): r is Room => !!r && r !== room && !r.gone).map((r) => r.id), keep = new Set([...HERO, ...[...kept, ...(next ? [next] : [])].flatMap(modelsOf)]);
+    const kept = [this.here, this.next].filter((r): r is Room => !!r && r !== room && !r.gone).map((r) => r.id), keep = new Set([...HERO, ...this.own, ...[...kept, ...(next ? [next] : [])].flatMap(modelsOf)]);
     for (const m of [...modelsOf(id), ...room.extra]) if (!keep.has(m)) { this.library.release([m]); yield; }
     const { hero, look } = this.worn(); this.library.strip(armsOf(hero), look);
     this.renderer.renderLists.dispose();

@@ -205,6 +205,8 @@ export const SMELTER = {
   hearth: 0.86, patience: 12, spill: 85, stagger: 3.4, dregs: 1, takes: 0.35, scrape: 1, called: 3,
   /** `edge` : part du rayon qui brûle. `hot`, `cool`, `crust` : secondes brûlante, à figer, puis froide au sol. */
   pool: { r: 2.1, edge: 0.82, hot: 12, cool: 2.5, crust: 5, most: 14 },
+  /** Celles d'une lame trempée à la fonte, plus petites, et l'attente entre deux. */
+  mine: { r: 1.5, hot: 4, hero: 3, foes: 3, wait: 2.5 },
   /** Dégâts par morsure, et secondes entre deux. */
   bite: { hero: 5, foes: 6, every: 0.6 },
   /** Couloir : première flaque, écart entre deux, largeur, et secondes entre deux flaques. */

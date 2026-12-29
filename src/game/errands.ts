@@ -17,6 +17,7 @@ export const BOONS: Readonly<Record<BoonId, Boon>> = {
   trempe_eau: { name: 'Trempe à l’eau', text: 'le premier coup porté à un Sourd intact le fait chanceler, la garde encaisse 5 % de moins', apply: (s) => { s.trempe = 'trempe_eau'; s.guardEfficiency *= 0.95; } },
   trempe_huile: { name: 'Trempe à l’huile', text: 'une parade rend du souffle, dégâts réduits de 4 %', apply: (s) => { s.trempe = 'trempe_huile'; s.damage *= 0.96; } },
   trempe_braise: { name: 'Trempe à la braise', text: 'une mise à mort met le feu aux Sourds proches, endurance réduite de 3', apply: (s) => { s.trempe = 'trempe_braise'; s.maxStamina -= 3; } },
+  trempe_fonte: { name: 'Trempe à la fonte', text: 'une riposte laisse une flaque de fonte sous le Sourd, elle vous brûle aussi, le souffle revient 4 % moins vite', apply: (s) => { s.trempe = 'trempe_fonte'; s.staminaRegen *= 0.96; } },
   arme_lourde: { name: 'Arme trop lourde', text: 'dégâts +8 %, coups 7 % plus lents', apply: (s) => { s.arm = 'arme_lourde'; s.damage *= 1.08; s.swingTime *= 1.07; } },
   arme_limee: { name: 'Arme trop limée', text: 'coups 10 % plus vifs, dégâts réduits de 9 %', apply: (s) => { s.arm = 'arme_limee'; s.swingTime *= 0.9; s.damage *= 0.91; } },
   arme_longue: { name: 'Arme rallongée', text: 'allonge +10 %, la garde encaisse 20 % de moins', apply: (s) => { s.arm = 'arme_longue'; s.reach *= 1.1; s.guardEfficiency *= 0.8; } },
@@ -31,11 +32,14 @@ export const ARM_LINES: Readonly<Record<ArmId, string>> = {
   arme_longue: 'Quelqu’un voulait tenir les Sourds plus loin de lui.', arme_epaisse: 'Faite pour arrêter les coups, moins pour en donner.',
 };
 /** Trempes proposées à l'enclume, dans l'ordre des boutons, et ce qu'en dit Maud. */
-export const TREMPE_IDS: readonly TrempeId[] = ['trempe_eau', 'trempe_huile', 'trempe_braise'];
+export const TREMPE_IDS: readonly TrempeId[] = ['trempe_eau', 'trempe_huile', 'trempe_braise', 'trempe_fonte'];
+/** Celles que Maud sait donner : la dernière demande la poche d'Ysaure, laissée à la forge. */
+export const tempersFor = (chosen: { maud_6?: 0 | 1 }): readonly TrempeId[] => (chosen.maud_6 === 0 ? TREMPE_IDS : TREMPE_IDS.filter((t) => t !== 'trempe_fonte'));
 export const isTrempe = (b: BoonId): b is TrempeId => (TREMPE_IDS as readonly BoonId[]).includes(b);
 export const TREMPE_LINES: Readonly<Record<TrempeId, string>> = {
   trempe_eau: 'Froid d’un coup : elle sera dure, et cassante. Frappez les premiers.', trempe_huile: 'Doucement, dans l’huile. Elle pliera avec vous. Laissez-les venir.',
   trempe_braise: 'Alors on ne l’éteint pas. Achevez-les au milieu des autres.',
+  trempe_fonte: 'Pas un geste pendant que je verse. Voilà. Ripostez, puis écartez-vous.',
 };
 /** Où chauffe le fer, coup par coup : jamais deux retours pareils. */
 export const hotSpots = (turn: number): number[] => { const r = stream(turn, 131); return [0, 1, 2].map(() => 0.24 + r() * 0.52); };

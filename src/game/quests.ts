@@ -10,7 +10,7 @@ export interface QuestReward { gold?: number; shards?: number; gear?: string; ch
 /** `hp01` : part de PV la plus BASSE de la nuit, 0 à 1 (NightLog.low), et non celle de l'aube. */
 export interface QuestNight { won: boolean; /** Le héros est tombé au combat : ce n'est pas un départ. */ died: boolean; night: number; heat: number; kills: number; hp01: number }
 
-type Deed = 'kill' | 'head' | 'parry' | 'perfect' | 'shove' | 'execute' | 'elite' | 'bell' | 'combo' | 'vigil' | 'hold' | 'thief';
+type Deed = 'kill' | 'head' | 'parry' | 'perfect' | 'shove' | 'execute' | 'elite' | 'bell' | 'ladle' | 'combo' | 'vigil' | 'hold' | 'thief';
 export interface Goal { on: Deed; n: number; /** Type à abattre. */ kind?: FoeKind; /** Palier d'élan à atteindre. */ tier?: number;
   /** « Tenir » : nuit précise, ferveur et part de PV minimales. */ night?: number; heat?: number; low?: number;
   /** À accomplir en une seule nuit. */ once?: boolean }
@@ -40,6 +40,9 @@ export const QUESTS: Readonly<Record<NpcId, readonly Quest[]>> = {
       text: 'La cloche de la mine, c’est ma mère qui l’a coulée. Elle y a mis sa trempe, et on l’a fêlée à force de sonner. Quand Vorgar la lèvera, brisez-la. Il ne me faut qu’un morceau, gros comme le pouce.',
       late: { won: 5, text: 'La cloche de la mine, c’est ma mère qui l’a coulée, avec sa trempe dedans. Vous l’avez fait taire, et elle sonne encore. Il remonte, la nuit, avec sa cloche fêlée. Il m’en faut un morceau, gros comme le pouce. Brisez-la pendant qu’il sonne.' },
       thanks: 'Écoutez. Là, quand ça tombe dans le seau. C’était donc ça. Tenez, la première depuis vingt ans. Elle vous revient, et la prochaine, je saurai la faire.' },
+    { id: 'maud_6', need: 5, title: 'Celle qui versait', goal: { on: 'ladle', n: 1 }, goalText: 'Renverser la poche d’Ysaure pendant qu’elle puise, au dernier feu d’une expédition.', reward: { gold: 60, shards: 3 },
+      text: 'Une cloche, cela se fait à deux. Ma mère frappait, Ysaure versait. On dit qu’elle garde un feu, là-haut, au bout des expéditions, et qu’elle verse encore. Elle n’a jamais su s’arrêter au milieu d’une coulée. Arrêtez-la pendant qu’elle puise, et rapportez-moi sa poche.',
+      thanks: 'Elle est lourde. Regardez le manche : deux creux, là où elle posait les mains. J’étais petite, je me tenais juste derrière. Elle me disait de ne pas respirer tant que la fonte coulait.' },
   ],
   /* Ceux qui ont laissé leurs affaires : rendre des noms à ce que contiennent les coffres. */
   anselin: [
@@ -135,7 +138,7 @@ export class QuestBook {
       bus.on('player:shove', (e) => this.add('shove', e.hits)),
       bus.on('player:execute', () => this.add('execute', 1)),
       bus.on('player:combo', (e) => { if (!e.lost) this.add('combo', 1, undefined, e.tier); }),
-      bus.on('boss:open', (e) => { if (e.why === 'bell') this.add('bell', 1); }),
+      bus.on('boss:open', (e) => { if (e.why === 'bell' || e.why === 'ladle') this.add(e.why, 1); }),
       bus.on('night:start', (e) => { this.vigil = e.name === VIGIL_SPEC.name; }),
       bus.on('wave:start', (e) => { if (this.vigil) this.reach(e.index + 1); }),
     );

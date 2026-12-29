@@ -1,4 +1,4 @@
-/** Ce qu'un personnage laisse trancher une fois sa quête rendue, ou, pour Odile, dès qu'elle a rouvert son étal. Deux réponses, aucune récompense : le village en garde la trace (world/village/deeds.ts). */
+/** Ce qu'un personnage laisse trancher une fois sa quête rendue, ou, pour Odile, dès qu'elle a rouvert son étal. Deux réponses, aucun gain chiffré : le village en garde la trace (world/village/deeds.ts). La poche d'Ysaure, elle, change aussi une règle : une trempe de plus, ou un feu qui repart. */
 import type { FolkId } from '../core/types';
 
 export interface Answer { say: string; reply: string; /** Ce que l'on lit devant l'ouvrage ; vide s'il est hors de portée. */ name: string; seen: string }
@@ -9,6 +9,13 @@ export const CHOICES = {
     answers: [
       { say: 'À la forge, qu’elle serve', reply: 'Alors elle servira. Je lui fais une place près du bac. À votre prochain retour, elle aura repris.', name: 'L’enclume de sa mère', seen: 'Il lui manque un coin. Le reste est poli par trente ans de manches.' },
       { say: 'Sur la place, pour tous', reply: 'Bon. Je la fais porter près du foyer, avec un marteau dessus. Ils vont me rendre folle, à la frapper. Merci.', name: 'L’enclume de sa mère', seen: 'Vous frappez. La note monte, claire, et deux volets s’ouvrent pour l’écouter.' },
+    ],
+  },
+  maud_6: {
+    npc: 'maud', ask: 'Elle en trouvera une autre, la fonte ne manque pas là-haut. Mais celle-ci est à nous. Je peux la remettre au travail, et en verser un peu dans votre lame. Ou la poser sur la place, pleine de braise, pour qu’on en emporte quand on part loin. Que voulez-vous ?',
+    answers: [
+      { say: 'À la forge, qu’elle verse encore', reply: 'Alors je verserai. À l’enclume, vous aurez un choix de plus. Et ne respirez pas pendant que cela coule.', name: 'La poche d’Ysaure', seen: 'Le manche a deux creux. Maud y pose les mains sans y penser.' },
+      { say: 'Sur la place, pleine de braise', reply: 'Bon. Prenez-en une pelletée avant chaque expédition. Si un feu vous meurt dans les mains, elle le fera repartir. Une fois, pas davantage.', name: 'La poche d’Ysaure', seen: 'Elle tient la braise depuis hier. Quelqu’un y remet une bûche, et personne ne dit qui.' },
     ],
   },
   anselin_4: {

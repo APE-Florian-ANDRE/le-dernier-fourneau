@@ -83,7 +83,7 @@ Sauvegarde locale `fourneau.v1` ; avant un import, l'ancienne passe dans `fourne
 |---|---|---|
 | Puits | boire | endurance +8, la nuit suivante |
 | Foyer | se réchauffer | PV +6, la nuit suivante |
-| Enclume de Maud | trois frappes à placer, puis une trempe à choisir | dégâts +2, +3 ou +5 %, et un geste : eau (le premier coup fait chanceler), huile (la parade rend du souffle), braise (la mise à mort embrase autour), la nuit suivante |
+| Enclume de Maud | trois frappes à placer, puis une trempe à choisir | dégâts +2, +3 ou +5 %, et un geste : eau (le premier coup fait chanceler), huile (la parade rend du souffle), braise (la mise à mort embrase autour), fonte (la riposte laisse une flaque de 1,5 m pendant 4 s, qui brûle aussi le héros ; seulement si la poche d'Ysaure est à la forge), la nuit suivante |
 | Tableau | prendre un avis parmi trois | promesse payée 20 à 40 or si la nuit est tenue ; gardée après une défaite |
 | Mannequin d'armure, devant la forge, tourné vers l'arrivée | s'équiper | écran d'équipement : porter, retirer, améliorer |
 | Maud, Père Anselin, Lise, Tobin | prendre ou rendre une quête | voir « Quêtes » |
@@ -190,7 +190,7 @@ Tout se ramasse en marchant, une fois par tour : le chemin se regarnit au retour
 L'effet sur la durée des nuits n'est pas mesuré : ces pièces valent 2 à 10 % d'une seule valeur, et arrivent au plus une par tour. À regarder avec des joueurs.
 
 ### Quêtes (`src/game/quests.ts`)
-Une suite de 4 ou 5 quêtes par personnage : Maud, Père Anselin, Lise, Tobin. Une quête active au plus par personnage. L'avancement ne compte que pendant une nuit et se garde d'une nuit à l'autre, sauf mention « en une nuit ». Une nuit quittée avant 10 Sourds abattus ne compte pas ; mourir au combat garde toujours l'avancement. Tomber, même relevé, fait manquer « sans passer sous la moitié ». Champ `late` : texte de remplacement quand la nuit en cause est déjà tenue. On accepte et on rend la quête en parlant au personnage. Journal : écran `journal`, touche J au village et bouton dans la pause. Le HUD annonce les étapes et l'objectif atteint. Au village, il montre au plus deux lignes : quêtes à rendre, puis demandes ; l'invite E le précise aussi. Lise annonce une fois l'ouverture des serments, du défi du jour, puis de la veille.
+Une suite de 4 à 6 quêtes par personnage : Maud, Père Anselin, Lise, Tobin. Une quête active au plus par personnage. L'avancement ne compte que pendant une nuit et se garde d'une nuit à l'autre, sauf mention « en une nuit ». Une nuit quittée avant 10 Sourds abattus ne compte pas ; mourir au combat garde toujours l'avancement. Tomber, même relevé, fait manquer « sans passer sous la moitié ». Champ `late` : texte de remplacement quand la nuit en cause est déjà tenue. On accepte et on rend la quête en parlant au personnage. Journal : écran `journal`, touche J au village et bouton dans la pause. Le HUD annonce les étapes et l'objectif atteint. Au village, il montre au plus deux lignes : quêtes à rendre, puis demandes ; l'invite E le précise aussi. Lise annonce une fois l'ouverture des serments, du défi du jour, puis de la veille.
 
 ### Élan, mises à mort, esquive parfaite, bourrade (`src/player`)
 - **Élan** : chaque coup du héros qui touche ajoute 1 (2 pour une arme lourde, `COMBO.heavy`), une parade ou une esquive parfaite 2. Paliers à 6, 14 et 26 : dégâts +4, +8, +12 %, récupération d'endurance +5, +10, +15 %. Il tient 4 s sans coup ; être blessé fait perdre un palier. L'usure est suspendue de `wave:end` au premier gain qui suit, au plus 6 s après l'arrivée des Sourds (`COMBO.grace`). `player:combo` porte `lost` à chaque baisse, blessure ou expiration.
@@ -340,11 +340,12 @@ L'ordre des feux suit ce que disent les voix derrière les portes (`errands.ts`)
 
 ## Choix de quête
 
-Une fois la quête rendue, le personnage demande de trancher (`src/game/choices.ts`). Aucune réponse ne rapporte rien : le village en garde la trace au retour suivant (`src/world/village/deeds.ts`), et le journal la rappelle.
+Une fois la quête rendue, le personnage demande de trancher (`src/game/choices.ts`). Aucune réponse ne rapporte d'or ni de points : le village en garde la trace au retour suivant (`src/world/village/deeds.ts`), et le journal la rappelle.
 
 | Quête | Première réponse | Seconde réponse |
 |---|---|---|
 | Maud, « L’enclume de ma mère » | L’enclume reprend le travail dans la forge | Elle est sur la place, et chacun peut la frapper |
+| Maud, « Celle qui versait » (renverser la poche d'Ysaure) | La poche est à la forge ; l'enclume propose la trempe à la fonte | Elle tient la braise sur la place ; une fois par expédition, un feu mort repart à 55 % |
 | Anselin, « Les masques sans nom » | Les masques pendent près du portail | Un cairn et sa lampe, sous les sapins |
 | Lise, « Le poste de la corniche » | Un feu de guet brûle sur la roche, au-dessus du portail | Quatre lanternes bordent le chemin |
 | Tobin, « Le ruban bleu » | Le ruban flotte en haut du mât | Le wagonnet de son père attend près du feu |

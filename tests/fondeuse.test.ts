@@ -81,3 +81,12 @@ describe('la Fondeuse', () => {
     for (let i = 0; i < 3; i++) ctx.bus.emit('fire:drawn', { at: V(0, 0), k: 0.35 }); expect(fire.heat).toBe(0);
   });
 });
+
+describe('la lame trempée à la fonte', () => {
+  it('verse petit, brûle moins, mord aussi le héros, et pas deux fois de suite', () => {
+    const s = scene(), pour = (x: number): void => { s.ctx.bus.emit('hero:pour', { at: V(x, 0) }); }; s.hero.set(30, 0, 30); pour(3); pour(-3); s.run(0.1);
+    expect(s.seen['melt:pool']).toHaveLength(1); expect(s.seen['melt:pool']![0]).toMatchObject({ radius: SMELTER.mine.r, time: SMELTER.mine.hot, from: null }); expect(SMELTER.mine.r).toBeLessThan(SMELTER.pool.r); expect(SMELTER.mine.foes).toBeLessThan(SMELTER.bite.foes);
+    s.run(1, () => { s.hero.set(3, 0, 0); }); expect(s.hit.mock.calls.some(([h]) => h.kind === 'area')).toBe(true); s.hero.set(30, 0, 30);
+    s.run(SMELTER.mine.wait); pour(-3); s.run(0.1); expect(s.seen['melt:pool']).toHaveLength(2);
+  });
+});

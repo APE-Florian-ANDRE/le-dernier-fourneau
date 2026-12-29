@@ -24,7 +24,7 @@ export function anvilScreen(env: ScreenEnv, data: unknown): ScreenView {
     if (!choosing || performance.now() < wait) return;
     choosing = false; wait = performance.now() + 500;
     text.textContent = d.onTemper!(i); env.say(text.textContent);
-    env.ctx.bus.emit('anvil:quench', { hot: i === 2 });
+    env.ctx.bus.emit('anvil:quench', { hot: i >= 2 });
     list.replaceChildren(); row.replaceChildren(go); go.textContent = 'Reposer le marteau'; go.focus();
   };
   /** Le fer est battu : reste à le refroidir, et c'est là qu'on choisit. */

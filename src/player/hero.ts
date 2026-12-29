@@ -654,7 +654,7 @@ export class Hero implements PlayerSystem {
     const hit: OutgoingHit = { amount: blow(h.foe, h.damage, finish), dir: h.dir, kind: 'arrow', point: h.point, push: h.push, source: 'hero', crit: h.head || h.riposte, stagger: chill(this.ctx, h.foe, h.point), burn: this.ctx.stats().flaming ? 3 : undefined };
     h.foe.takeHit(hit);
     const killed = !h.foe.alive;
-    if (h.first) this.combo.gain(COMBO.hit);
+    if (h.first) { this.combo.gain(COMBO.hit); if (h.riposte) this.melt(h.foe); }
     if (h.head && this.walks('tireuse')) { this.keen = true; this.art('tireuse', 0.5, h.point); }
     if (h.head && !killed && h.foe.kind !== 'enclume' && !isChief(h.foe.kind) && this.has('cloue')) { h.foe.stagger(ART.cloue); this.art('cloue', 0.5, h.point); }
     if (h.bounce) this.bounce(h);
@@ -761,12 +761,15 @@ export class Hero implements PlayerSystem {
     }
     if (caught) this.art('trempe_braise', TREMPE.braise.radius, at);
   }
+  /** Trempe à la fonte : la riposte coule, et il ne faut pas rester là. */
+  private melt(foe: Foe): void { if (this.tempered('trempe_fonte')) this.ctx.bus.emit('hero:pour', { at: foe.position.clone() }); }
   private contact(first: boolean, killed: boolean, crit: boolean, foe: Foe, finished: boolean, point: THREE.Vector3): void {
     const w = WEAPONS[this.id ?? 'brenna'], hard = !killed && foe.height >= HARD_TARGET.height;
     // Un coup fatal traverse ; une carrure de fonte arrête la lame.
     this.swing.bite(w.bite * (first ? 1 : 0.45) * (hard ? HARD_TARGET.bite : killed ? 0.7 : 1), w.biteRate);
     // Repli : la pointe a mordu, elle reprend sa distance. Tenir « avancer » l'en empêche.
     if (first && this.swing.kind === 'thrust' && this.input.forward <= 0 && this.has('repli')) { this.move.shove(Math.sin(this.yaw) * ART.repli, Math.cos(this.yaw) * ART.repli); this.art('repli', 0.6); }
+    if (first && crit) this.melt(foe);
     if (first && this.charge) { this.charge = false; if (!killed && foe.kind !== 'enclume' && !isChief(foe.kind)) foe.stagger(VOIE.fer_de_lance.stagger); this.art('fer_de_lance', 1); }
     if (first) {
       this.combo.gain(w.heavy ? COMBO.heavy : COMBO.hit);

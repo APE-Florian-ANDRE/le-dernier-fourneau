@@ -26,7 +26,7 @@ import { OUT } from '../world/village/revival';
 import { QuestBook } from './quests';
 import { applyCard, drawCards, readyUniques, RECIPES, type CardKey } from './cards';
 import { bonusText, chestCost, DUPLICATE_GOLD, DUPLICATE_SHARDS, EVENT_COST, EVENT_DISCOUNT, EVENT_IDS, EVENTS, gearById, gearLevel, gearScale, gearViews, levelCost, REFORGE_COST, reforgeable, rollGear, setCount, setViews, shopItems, sumBonus, SURGE, type Gear } from './economy';
-import { BOONS, CONTRACTS, DOOR_GIFT, doorLine, edgeBoon, giftDoor, isArm, isTrempe, MARBLES, posted, type BoonId, type ContractId } from './errands';
+import { BOONS, CONTRACTS, DOOR_GIFT, doorLine, edgeBoon, giftDoor, isArm, isTrempe, tempersFor, MARBLES, posted, type BoonId, type ContractId } from './errands';
 import { browserStore, defaultProfile, defaultVillage, loadSave, PURSE, writeSave, type Store, type VillageMemory, type Vow } from './profile';
 import { claimReceipt, dropReceipt, keepReceipt } from './receipt';
 import { defeatHint, nightNotes, NightWatch } from './report';
@@ -588,7 +588,7 @@ export class ProgressImpl implements GameProgress {
     return b;
   }
   temper(id: TrempeId): void {
-    const v = this.village; if (!v.used.includes('enclume')) return;
+    const v = this.village; if (!v.used.includes('enclume') || !tempersFor(v.chosen).includes(id)) return;
     v.boons = [...v.boons.filter((b) => !isTrempe(b)), id]; this.save();
   }
   contracts(): ContractId[] { return posted(this.village.turn); }

@@ -22,11 +22,13 @@ function village(won = 5) {
 /** Ceux qu'une quête amène ; Odile, elle, demande dès que son étal est monté. */
 const LINKED = CHOICE_IDS.filter((id): id is Exclude<typeof id, 'odile_1'> => id !== 'odile_1'), npcOf = (id: (typeof LINKED)[number]): NpcId => CHOICES[id].npc as NpcId;
 const stepOf = (id: string, npc: NpcId): number => QUESTS[npc].findIndex((q) => q.id === id);
+/** Maud ne pose sa seconde question qu'après la première. */
+const before = (id: string): { maud_4?: 0 } => (id === 'maud_6' ? { maud_4: 0 } : {});
 const ready = (id: string, npc: NpcId) => { const step = stepOf(id, npc); return { step, count: QUESTS[npc][step]!.goal.n, accepted: true }; };
 
 describe('choix', () => {
-  it('un par personnage, sur une vraie quête, dans le ton du jeu, avec une trace pour chaque réponse', () => {
-    expect(LINKED.map(npcOf).sort()).toEqual([...QUEST_NPCS].sort()); expect(CHOICE_IDS.length).toBe(LINKED.length + 1); expect(Object.keys(DEEDS).sort()).toEqual([...CHOICE_IDS].sort());
+  it('un par personnage, deux pour Maud, sur une vraie quête, dans le ton du jeu, avec une trace pour chaque réponse', () => {
+    expect([...new Set(LINKED.map(npcOf))].sort()).toEqual([...QUEST_NPCS].sort()); expect(LINKED.filter((id) => npcOf(id) === 'maud')).toEqual(['maud_4', 'maud_6']); expect(CHOICE_IDS.length).toBe(LINKED.length + 1); expect(Object.keys(DEEDS).sort()).toEqual([...CHOICE_IDS].sort());
     for (const id of CHOICE_IDS) {
       const c = CHOICES[id]; if (c.npc !== 'odile') expect(stepOf(id, c.npc as NpcId), id).toBeGreaterThanOrEqual(0);
       const all = [c.ask, ...c.answers.flatMap((a) => [a.say, a.reply, a.name, a.seen])].join(' '); expect(all).not.toMatch(/[—–']/); expect(all).not.toMatch(/\d/);
@@ -36,12 +38,12 @@ describe('choix', () => {
   });
   it('posée après les remerciements, répondue une fois, sauvée, et rien n’est gagné', () => {
     for (const id of LINKED) for (const a of [0, 1] as const) {
-      const { answers, ask } = CHOICES[id], npc = npcOf(id), v = village(); v.p.profile.quests[npc] = ready(id, npc);
+      const { answers, ask } = CHOICES[id], npc = npcOf(id), v = village(); v.p.profile.quests[npc] = ready(id, npc); Object.assign(v.p.village.chosen, before(id));
       expect(v.p.asking(npc)).toBeNull(); expect(v.p.choose(id, a)).toBe(false);
       v.talk.use(npc); v.choose(/C’est fait/); const { gold, shards } = v.p.profile, chests = v.p.village.freeChests, gear = v.p.profile.gear.length;
       v.choose(/Merci/); expect(v.last().d.text).toBe(ask); v.choose(new RegExp(answers[a].say)); expect(v.last().d.text).toBe(answers[a].reply);
       expect([v.p.profile.gold, v.p.profile.shards, v.p.village.freeChests, v.p.profile.gear.length]).toEqual([gold, shards, chests, gear]);
-      expect(v.p.asking(npc)).toBeNull(); expect(v.p.choose(id, a === 0 ? 1 : 0)).toBe(false); expect(loadSave(v.store).village.chosen).toEqual({ [id]: a });
+      expect(v.p.asking(npc)).toBeNull(); expect(v.p.choose(id, a === 0 ? 1 : 0)).toBe(false); expect(loadSave(v.store).village.chosen).toEqual({ ...before(id), [id]: a });
       expect(v.p.quests().find((q) => q.id === id)!.chosen).toBe(answers[a].say);
       v.choose(/Merci/); expect(v.last().d.choices?.some((c) => /réfléchi/.test(c)) ?? false).toBe(false);
       v.p.resetProfile(); expect(v.p.village.chosen).toEqual({});
@@ -49,7 +51,7 @@ describe('choix', () => {
   });
   it('remise à plus tard, ou quête rendue avant cette version : la question reste à portée', () => {
     for (const id of LINKED) {
-      const { ask } = CHOICES[id], npc = npcOf(id), v = village(); v.p.profile.quests[npc] = { step: stepOf(id, npc) + 1, count: 0, accepted: false }; v.p.payMarbles();
+      const { ask } = CHOICES[id], npc = npcOf(id), v = village(); v.p.profile.quests[npc] = { step: stepOf(id, npc) + 1, count: 0, accepted: false }; Object.assign(v.p.village.chosen, before(id)); v.p.payMarbles();
       for (let k = 0; k < 3; k++) { v.talk.use(npc); v.choose(/J’ai réfléchi/); expect(v.last().d.text).toBe(ask); v.choose(/y réfléchir/); }
       expect(v.p.asking(npc)).toBe(id); v.talk.use(npc); v.choose(/J’ai réfléchi/); v.last().d.onChoice(1); expect(v.p.village.chosen[id]).toBe(1);
     }

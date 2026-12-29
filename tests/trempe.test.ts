@@ -5,7 +5,7 @@ import type { GameEvents } from '../src/core/events';
 import type { Dir, FoeKind, HeroId, HeroStats, TrempeId } from '../src/core/types';
 import { duelSheet } from '../src/game/arena';
 import { HERO_BASE } from '../src/game/balance';
-import { BOONS, hotSpots, TREMPE_IDS, TREMPE_LINES } from '../src/game/errands';
+import { BOONS, hotSpots, tempersFor, TREMPE_IDS, TREMPE_LINES } from '../src/game/errands';
 import { cleanSave } from '../src/game/profile';
 import { createGameProgress } from '../src/game/progress';
 import { createPlayer } from '../src/player';
@@ -26,7 +26,7 @@ function field(id: HeroId, trempe?: TrempeId) {
   const at = (x: number, z: number, hp = 1e5, kind: FoeKind = 'rodeur'): FakeFoe => { const f = new FakeFoe(ctx.bus, x, z, hp); Object.defineProperty(f, 'kind', { value: kind }); foes.push(f); return f; };
   const slash = (): void => { win.dispatchEvent(Object.assign(new Event('mousemove'), { movementX: 0, movementY: 40 })); button(0); run(id === 'sifa' ? 1.2 : 0.05); button(0, false); run(1.2); };
   close.push(() => { button(0, false); button(2, false); hero.dispose(); }); run(0.2);
-  return { hero, run, at, slash, arts, kills: () => kills };
+  return { hero, run, at, slash, arts, bus: ctx.bus, kills: () => kills };
 }
 
 describe('en main', () => {
@@ -42,6 +42,19 @@ describe('en main', () => {
   it('à la braise : la mise à mort embrase les proches, pas les lointains ni le chef', () => {
     const go = (trempe?: TrempeId) => { const a = field('brenna', trempe), dead = a.at(0, -1.6, 10); Object.defineProperty(dead, 'finishable', { get: () => dead.alive }); const l = [a.at(0, -5), a.at(0, -12), a.at(2, -4.5, 1e5, 'sonneur')]; a.slash(); expect(a.kills()).toBe(1); return { lit: l.map((f) => f.hits.some((h) => h.burn === TREMPE.braise.burn)), hp: l.map((f) => f.hp), arts: a.arts }; };
     expect(go('trempe_braise')).toEqual({ lit: [true, false, false], hp: [1e5, 1e5, 1e5], arts: ['trempe_braise'] }); expect(go()).toEqual({ lit: [false, false, false], hp: [1e5, 1e5, 1e5], arts: [] });
+  });
+});
+
+describe('à la fonte', () => {
+  it('seule la riposte verse, au pied du Sourd touché', () => {
+    const go = (id: HeroId, trempe?: TrempeId, ripo = true): THREE.Vector3[] => { const a = field(id, trempe), f = a.at(0, id === 'sifa' ? -5 : -1.5), got: THREE.Vector3[] = []; a.bus.on('hero:pour', (e) => { got.push(e.at); });
+      if (ripo) { button(2); a.run(0.08); expect(a.hero.receiveHit({ amount: 10, dir: a.hero.guard.dir, kind: 'light', from: f.position.clone(), sourceId: 77 })).toBe('parried'); button(2, false); } a.slash(); a.slash(); return got; };
+    for (const id of ['brenna', 'oric', 'ilse'] as const) { const l = go(id, 'trempe_fonte'); expect(l, id).toHaveLength(1); expect(l[0]!.z).toBeCloseTo(-1.5, 0); }
+    expect(go('brenna', 'trempe_fonte', false)).toEqual([]); expect(go('brenna', 'trempe_braise')).toEqual([]);
+  });
+  it('Maud ne la donne que si la poche est à la forge', () => {
+    const { ctx } = fakeWorld(), p = createGameProgress(ctx, new MemoryStore()); expect(tempersFor({})).not.toContain('trempe_fonte'); expect(tempersFor({ maud_6: 1 })).toHaveLength(3); expect(tempersFor({ maud_6: 0 })).toEqual(TREMPE_IDS);
+    p.sharpen(2); p.temper('trempe_fonte'); expect(p.village.boons).toEqual(['fil2']); p.village.chosen.maud_6 = 0; p.temper('trempe_fonte'); expect(p.village.boons).toEqual(['fil2', 'trempe_fonte']);
   });
 });
 

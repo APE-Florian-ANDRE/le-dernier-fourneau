@@ -28,12 +28,12 @@ describe('suites', () => {
   it('16 à 20 quêtes, ouvertes dans un ordre faisable, une pièce unique au bout de chacune', () => {
     const all = QUEST_NPCS.flatMap((n) => QUESTS[n]); expect(all.length).toBeGreaterThanOrEqual(16); expect(all.length).toBeLessThanOrEqual(20);
     expect(new Set(all.map((q) => q.id)).size).toBe(all.length);
-    expect(QUEST_NPCS.map((n) => QUESTS[n].at(-1)!.reward.gear)).toEqual(['trempe_perdue', 'manteau_absents', 'longue_vue_lise', 'bille_du_pere']);
+    expect(QUEST_NPCS.map((n) => QUESTS[n].filter((q) => q.reward.gear).map((q) => q.reward.gear).join())).toEqual(['trempe_perdue', 'manteau_absents', 'longue_vue_lise', 'bille_du_pere']);
     /** Nuits à avoir tenues pour croiser chaque type. */
     const from: Record<FoeKind, number> = { rodeur: 0, piocheur: 0, arbaletrier: 1, fouisseur: 2, enclume: 3, sonneur: 4, bouclier: 5, lanterne: 5, fondeuse: 9 };
     for (const n of QUEST_NPCS) QUESTS[n].forEach((q, i) => {
-      const g = q.goal, need = Math.max(g.kind ? from[g.kind] : 0, g.night ? g.night - 1 : 0, g.heat || g.on === 'elite' ? 1 : 0, g.on === 'bell' ? 4 : 0, g.on === 'vigil' ? 5 : 0);
-      expect(q.need, q.id).toBeGreaterThanOrEqual(need); if (i) { expect(q.need).toBeGreaterThanOrEqual(QUESTS[n][i - 1]!.need); expect(q.reward.gear && i < QUESTS[n].length - 1).toBeFalsy(); }
+      const g = q.goal, need = Math.max(g.kind ? from[g.kind] : 0, g.night ? g.night - 1 : 0, g.heat || g.on === 'elite' ? 1 : 0, g.on === 'bell' ? 4 : 0, g.on === 'ladle' ? 5 : 0, g.on === 'vigil' ? 5 : 0);
+      expect(q.need, q.id).toBeGreaterThanOrEqual(need); if (i) { expect(q.need).toBeGreaterThanOrEqual(QUESTS[n][i - 1]!.need); expect(q.reward.gear && i < (n === 'maud' ? 4 : QUESTS[n].length - 1)).toBeFalsy(); }
       expect(`${q.title}${q.text}${q.goalText}${q.thanks}${q.late?.text ?? ''}`).not.toMatch(/[—–']/); if (n === 'tobin') expect(q.text + q.thanks + (q.late?.text ?? '')).not.toMatch(/vous/i); else expect(`${q.text} ${q.thanks} ${q.late?.text ?? ''}`).not.toMatch(/(^|[^\p{L}])(tu|te|toi|ton|ta|tes)([^\p{L}]|$)/iu);
     });
     expect(rewardText({ gold: 5, shards: 1, chests: 1 })).toBe('5 or, 1 éclat, un coffre offert');
@@ -43,7 +43,7 @@ describe('suites', () => {
     expect(s.view('maud_1').state).toBe('offerte'); s.profile.nightsWon = 1; expect(s.view('maud_1').state).toBe('offerte'); expect(s.book.accept('maud_2')).toBe(false); expect(s.book.accept('maud_1')).toBe(true); expect(s.book.accept('maud_1')).toBe(false);
     expect(s.view('maud_1').state).toBe('active'); expect(s.book.claim('maud_1')).toBeNull();
     s.at('maud', 0, 6); expect(s.view('maud_1').state).toBe('prete'); expect(s.book.claim('maud_1')!.reward).toEqual({ gold: 25 }); expect(s.book.claim('maud_1')).toBeNull();
-    expect(s.view('maud_1').state).toBe('faite'); expect(s.view('maud_2').state).toBe('offerte'); s.at('maud', 5); expect(s.book.views().filter((q) => q.npc === 'maud').every((q) => q.state === 'faite')).toBe(true);
+    expect(s.view('maud_1').state).toBe('faite'); expect(s.view('maud_2').state).toBe('offerte'); s.at('maud', 6); expect(s.book.views().filter((q) => q.npc === 'maud').every((q) => q.state === 'faite')).toBe(true);
   });
   it('un joueur qui rend tout à temps reçoit maud_5 avant la nuit 5, avec sa première version', () => {
     const s = setup(0);
@@ -108,6 +108,7 @@ describe('avancement', () => {
     s.at('maud', 2); s.at('anselin', 3); s.start(); for (const [tier, lost] of [[1, false], [2, false], [3, false], [2, true]] as const) s.bus.emit('player:combo', { count: 0, tier, lost }); s.kill('rodeur', 1, 'ardent'); s.kill('rodeur');
     expect([s.view('maud_3').count, s.view('anselin_4').count]).toEqual([1, 1]); s.stop();
     s.at('maud', 4); s.start(); const foe = new FakeFoe(s.bus, 0, 0); s.bus.emit('boss:open', { foe, time: 1, why: 'miss' }); expect(s.view('maud_5').state).toBe('active'); s.bus.emit('boss:open', { foe, time: 1, why: 'bell' }); expect(s.view('maud_5').state).toBe('prete');
+    s.at('maud', 5); s.start(); s.bus.emit('boss:open', { foe, time: 1, why: 'bell' }); expect(s.view('maud_6').state).toBe('active'); s.bus.emit('boss:open', { foe, time: 1, why: 'ladle' }); expect(s.view('maud_6').state).toBe('prete');
   });
   it('tenir : la nuit dite, la ferveur, la moitié des PV', () => {
     const s = setup(), tries = (npc: NpcId, step: number, ...n: Partial<QuestNight>[]): boolean[] => n.map((o) => { s.at(npc, step); s.start(); return s.stop(o).length > 0; });
@@ -147,7 +148,7 @@ describe('au village', () => {
     for (const wear of [true, false]) {
       const v = village(5), claimed: string[] = []; v.ctx.bus.on('quest:claimed', (e) => claimed.push(e.reward)); Object.assign(v.p.profile, { gear: ['contrepoids_plomb'], equipped: { arme: 'contrepoids_plomb' } }); v.p.profile.quests.maud = { ...ready }; v.p.village.chosen.maud_4 = 0;
       v.talk.use('maud'); v.choose(/C’est fait/); expect(v.last().d.choices).toEqual(['La porter', 'La ranger']); for (const t of [g.name, 'Emplacement : arme', bonusText(g.bonus), 'Contrepoids de plomb']) expect(v.last().d.text).toContain(t);
-      expect(claimed).toEqual(['60 or, La Trempe perdue']); v.choose(wear ? /porter/ : /ranger/); expect(v.p.profile.equipped.arme).toBe(wear ? g.id : 'contrepoids_plomb'); expect(v.p.profile.gear).toContain(g.id); expect(v.last().s).toBe('shop');
+      expect(claimed).toEqual(['60 or, La Trempe perdue']); v.choose(wear ? /porter/ : /ranger/); expect(v.p.profile.equipped.arme).toBe(wear ? g.id : 'contrepoids_plomb'); expect(v.p.profile.gear).toContain(g.id); expect(v.last().s).toBe('dialog'); expect(v.p.quests().find((q) => q.id === 'maud_6')!.state).toBe('offerte');
     }
     // Emplacement libre : portée d'office, rien à choisir.
     const v = village(5); v.p.profile.quests.maud = { ...ready }; v.talk.use('maud'); v.choose(/C’est fait/); expect(v.last().d.choices).toEqual(['Merci']); expect(v.last().d.text).toContain(bonusText(g.bonus)); v.choose(/Merci/); expect(v.p.profile.equipped.arme).toBe(g.id);

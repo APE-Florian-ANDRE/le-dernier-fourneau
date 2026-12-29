@@ -39,7 +39,7 @@ export class NightMode implements GameMode<NightOrder> {
   constructor(private readonly host: GameHost) {
     this.listen();
     this.band = new Band(host.ctx, host.progress);
-    this.director = createDirector(host.ctx); this.mountain = new Mountain(host.ctx); this.fire = new Fireside(host.ctx, (k) => host.progress.warmth(k));
+    this.director = createDirector(host.ctx); this.mountain = new Mountain(host.ctx); this.fire = new Fireside(host.ctx, (k) => host.progress.warmth(k), () => host.progress.village.chosen.maud_6 === 1);
   }
   get foes(): Foes { return this.band.foes; }
   /** Le bilan affiché est celui d'une nuit gagnée. */ get tenue(): boolean { return this.won; }

@@ -5,7 +5,7 @@ import { NIGHTS, VIGIL_SPEC } from '../foes/nights';
 import { CURIO_SHRUG, curioById, priceFor } from './curios';
 import { bonusText, CHEST_GEAR, gearById } from './economy';
 import { CHOICES, isChoice } from './choices';
-import { BENCH_LINES, DOG_LINES, RISEN_LINES, STALL_LINES, BOONS, CONTRACTS, hotSpots, MARBLES, TREMPE_IDS, TREMPE_LINES } from './errands';
+import { BENCH_LINES, DOG_LINES, RISEN_LINES, STALL_LINES, BOONS, CONTRACTS, hotSpots, MARBLES, tempersFor, TREMPE_LINES } from './errands';
 import { BREMOND_DONE, bremondLine, MINE_ASK, SKY_ASK, skyLine, mineAnswer, NEIGHBOUR_NAME, odileLine, outLine } from './neighbours';
 import { inPocket } from './lettres';
 import type { GameProgress } from './progress';
@@ -148,8 +148,8 @@ export class VillageTalk {
         return b ? `${BOONS[b].name}. Prochaine nuit : ${BOONS[b].text}.` : 'Le fer a refroidi de travers. Ce sera pour le prochain retour.';
       },
       spots: hotSpots(this.progress.village.turn),
-      tempers: TREMPE_IDS.map((t) => ({ name: BOONS[t].name, text: BOONS[t].text })),
-      onTemper: (i: number) => { const t = TREMPE_IDS[i]!; this.progress.temper(t); return TREMPE_LINES[t]; },
+      tempers: tempersFor(this.progress.village.chosen).map((t) => ({ name: BOONS[t].name, text: BOONS[t].text })),
+      onTemper: (i: number) => { const t = tempersFor(this.progress.village.chosen)[i]!; this.progress.temper(t); return TREMPE_LINES[t]; },
     });
   }
   /* ---------- quêtes ---------- */

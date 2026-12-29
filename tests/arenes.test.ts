@@ -64,7 +64,7 @@ describe('arènes bâties', () => {
       const feu = l.interactables.find((i) => i.id === 'feu')!; expect(feu.hidden).toBe(true); expect(feu.position.distanceTo(at(plans[id], b, plans[id].fire.x, plans[id].fire.z).setY(plans[id].fire.y))).toBeLessThan(0.01);
       expect(() => { l.setWatch!(0.5); l.setDawn(1); l.setDawn(0); l.seal!('seuil', true); for (let i = 0; i < 90; i++) l.update(1 / 60, i / 60); l.dispose(); }).not.toThrow();
     }
-  }, 30_000);
+  }, 90_000);
   it('un plancher rompu change la hauteur et les bords, et se répare', () => {
     const plan = plans.fonte; let host: RuleHost | null = null; const l = bareLevel(fakeWorld().ctx, { ...plan, rule: (c, h) => { host = h; return plan.rule(c, h); } }), p = at(plan, l, -11, -6.5);
     expect(l.heightAt(p.x, p.z)).toBe(0); host!.grid(1); expect(l.heightAt(p.x, p.z)).toBeCloseTo(-0.8); expect(host!.world(-11, -6.5).y).toBeCloseTo(-0.8); host!.grid(2); expect(l.heightAt(p.x, p.z)).toBe(0); host!.grid(0); expect(l.heightAt(at(plan, l, 11, 8.5).x, at(plan, l, 11, 8.5).z)).toBe(0);

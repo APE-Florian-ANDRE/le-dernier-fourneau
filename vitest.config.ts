@@ -3,8 +3,8 @@ import base from './vite.config';
 
 export default mergeConfig(base, defineConfig({
   test: {
-    /** Vingt secondes : charger les vrais modèles dépasse les cinq d'origine quand la machine est occupée ailleurs. */
-    testTimeout: 20_000,
+    /** Une minute : charger les vrais modèles dépasse les cinq secondes d'origine, et une machine de GitHub peut être sept fois plus lente que la veille. */
+    testTimeout: 60_000, hookTimeout: 60_000,
     /** Istanbul, pas V8 : V8 comptait 96 fichiers sur 234 comme une seule ligne couverte. Rien n'est exclu, pas même ce qui demande un écran. */
     coverage: {
       provider: 'istanbul', all: true, include: ['src/**/*.ts', 'server/source/**/*.ts'],

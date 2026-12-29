@@ -49,7 +49,7 @@ export type ModelId =
   | 'e_plaque' | 'e_fers' | 'e_hotte' | 'e_fanion'
   | 'p_mannequin' | 'p_enclume' | 'p_coffre' | 'p_brasero' | 'p_soufflet' | 'p_tonneau' | 'p_charrette' | 'p_ratelier' | 'p_etal'
   /** Ouvrages laissés au village par les réponses du héros. */
-  | 'p_aieule' | 'p_memorial' | 'p_cairn' | 'p_lanterne' | 'p_ruban' | 'p_wagonnet'
+  | 'p_aieule' | 'p_poche' | 'p_memorial' | 'p_cairn' | 'p_lanterne' | 'p_ruban' | 'p_wagonnet'
   /** Terrier que le Fouisseur ouvre en sortant du sol. */
   | 'p_terrier'
   /** Prises au sol : éclat de scorie et miche. */
@@ -246,7 +246,7 @@ export interface HeroStats {
   /** Pièce d'équipement portée aux mains : elle se voit sur les bras. Absente en arène. */ hands?: string;
 }
 /** Trempes de l'enclume : un geste, un prix, une nuit. */
-export type TrempeId = 'trempe_eau' | 'trempe_huile' | 'trempe_braise';
+export type TrempeId = 'trempe_eau' | 'trempe_huile' | 'trempe_braise' | 'trempe_fonte';
 /** Armes trouvées en route : un avantage, un défaut, une nuit. */
 export type ArmId = 'arme_lourde' | 'arme_limee' | 'arme_longue' | 'arme_epaisse';
 /** Traits laissés par les rencontres du chemin ; un seul porté par héros. */

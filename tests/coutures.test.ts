@@ -97,7 +97,7 @@ describe('événements', () => {
   const src = import.meta.glob('../src/**/*.ts', { query: '?raw', import: 'default', eager: true }) as Record<string, string>;
   it('chaque événement du contrat est émis, et chacun a au moins un auditeur', () => {
     const contract = src['../src/core/events.ts']!, rest = Object.entries(src).filter(([f]) => !f.endsWith('core/events.ts')).map(([, t]) => t).join('\n');
-    const names = [...contract.matchAll(/^ {2}'?([a-z]+(?::[a-z]+)?)'?: /gm)].map((m) => m[1]!); expect(names.length).toBe(85);
+    const names = [...contract.matchAll(/^ {2}'?([a-z]+(?::[a-z]+)?)'?: /gm)].map((m) => m[1]!); expect(names.length).toBe(86);
     for (const k of names) { expect(new RegExp(`emit\\(\\s*'${k}'`).test(rest), `${k} : jamais émis`).toBe(true); expect(new RegExp(`\\.on\\(\\s*'${k}'`).test(rest), `${k} : jamais écouté`).toBe(true); }
   });
   it('les gains annoncés au registre sont ceux que verse la progression', async () => {
@@ -155,7 +155,7 @@ describe('quête, pièce, valeurs, sauvegarde', () => {
     const before = strike(); expect(w.progress.equip('trempe_perdue')).toBe(true); expect(w.sounds).toContain('sangle'); expect(strike() / before).toBeCloseTo(1.06, 2);
     expect(w.progress.improveGear('trempe_perdue')).toBe(true); const damage = w.progress.stats().damage; expect(damage).toBeCloseTo(19 * 1.075, 5);
     const again = await world(w.saved()); again.progress.setHero('brenna'); expect(again.progress.stats().damage).toBeCloseTo(damage, 5);
-    expect(again.progress.gear().items.find((i) => i.id === 'trempe_perdue')).toMatchObject({ equipped: true, level: 2 }); expect(again.progress.quests().filter((k) => k.npc === 'maud').every((k) => k.state === 'faite')).toBe(true);
+    expect(again.progress.gear().items.find((i) => i.id === 'trempe_perdue')).toMatchObject({ equipped: true, level: 2 }); expect(again.progress.quests().filter((k) => k.npc === 'maud' && k.id !== 'maud_6').every((k) => k.state === 'faite')).toBe(true);
   }, 30_000);
 });
 
