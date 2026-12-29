@@ -14,6 +14,7 @@ Mêlée 3D à la première personne, en application Mac et Windows ou dans le na
 | Action | Commande |
 |---|---|
 | Se déplacer, courir | ZQSD ou WASD, Maj |
+| Marcher à pas légers, hors combat | X maintenu (manette : stick à peine poussé) |
 | Frapper | clic gauche + mouvement de souris ; maintenir pour enchaîner |
 | Estoc | F ou clic molette |
 | Garde, parade | clic droit, du côté du coup ; juste avant l'impact pour parer |

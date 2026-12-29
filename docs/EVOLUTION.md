@@ -22,7 +22,7 @@ Le jeu a un combat validé, un village, cinq arènes de nuit reliées à pied, u
 | Village | 6 personnages, quêtes, coffres, équipement, établi | Un village qui change avec les victoires |
 | Arène | 8 champions, Coupe à quatre combats, entraînement, duel par code, serveur hébergé | Classement |
 | Accès | Couleurs contrastées, sang, secousses, balancement, manette, touches au choix, anglais | Relecture de l’anglais |
-| Technique | 1 177 essais, couverture tenue au-dessus de 80 % par GitHub, bancs de mesure, applications | Signature, mises à jour |
+| Technique | 1 192 essais, couverture tenue au-dessus de 80 % par GitHub, bancs de mesure, applications | Signature, mises à jour |
 
 ## Ce qui ne change pas
 
@@ -146,7 +146,7 @@ Chacune est de taille P et peut se glisser entre deux chantiers.
 | Équilibre | Garder les bancs, mais trancher avec des joueurs | Toujours |
 | Taille du code | Environ 21 600 lignes : pas de nouveau lieu sans partager le code des nuits | 1.2 |
 | Signature | Certificats Apple et Windows, payants, avant toute diffusion large | Avant la page publique |
-| Sauvegarde | Prévoir le passage d'une version à l'autre et le tester | Chaque version |
+| Sauvegarde | **Fait** : treize parties écrites par le code de leur époque (`tests/sauvegardes`), relues sans perte à chaque essai. En ajouter une quand la forme change | Chaque version |
 | Mesures de jeu | Seulement avec accord du joueur, sans identité | 1.1 |
 
 ## Équilibre : ce que l'on sait et ce que l'on ignore

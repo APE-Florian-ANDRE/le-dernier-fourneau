@@ -1,0 +1,136 @@
+{
+ "version": 1,
+ "gold": 1234,
+ "hero": "oric",
+ "nightsWon": 4,
+ "best": {
+  "1": 201.5,
+  "2": 233,
+  "3": 260,
+  "4": 281
+ },
+ "upgrades": {
+  "trempe": 1,
+  "plastron": 1,
+  "rivets": 1,
+  "soufflet": 1,
+  "semelles": 1,
+  "chronique": 1,
+  "jetons": 1
+ },
+ "gear": [
+  "eclat_mere_fonte",
+  "poignee_os",
+  "contrepoids_plomb",
+  "plaque_ancienne",
+  "tablier_coulee",
+  "gilet_guet"
+ ],
+ "seenGuide": true,
+ "settings": {
+  "volume": 0.4,
+  "music": 0.3,
+  "sensitivity": 1.6,
+  "fov": 92,
+  "sway": true,
+  "shake": 0,
+  "blood": "reduced",
+  "quality": "medium",
+  "damageNumbers": true,
+  "safeColors": true,
+  "swapMouse": true,
+  "keys": {
+   "action": "KeyX",
+   "estoc": "KeyV"
+  },
+  "padLook": 1.4,
+  "padInvert": true,
+  "rumble": false,
+  "server": "wss://exemple.test/jeu",
+  "name": "Aube",
+  "language": "en"
+ },
+ "equipped": {
+  "arme": "contrepoids_plomb",
+  "torse": "gilet_guet"
+ },
+ "gearLevels": {
+  "eclat_mere_fonte": 2
+ },
+ "shards": 57,
+ "oaths": {},
+ "heatBest": {
+  "1": 2,
+  "2": 1
+ },
+ "bestVigil": 11,
+ "daily": {
+  "day": 20444,
+  "tries": 2,
+  "time": 300,
+  "waves": 4,
+  "paid": 30,
+  "held": 3
+ },
+ "foes": {
+  "rodeur": {
+   "slain": 140,
+   "learned": true
+  },
+  "piocheur": {
+   "slain": 60,
+   "learned": false
+  }
+ },
+ "feats": {},
+ "aim": null,
+ "arena": {
+  "beaten": [
+   "gaspard",
+   "nielle"
+  ],
+  "won": 5,
+  "lost": 2,
+  "cups": 1
+ },
+ "looks": {},
+ "held": {
+  "brenna": 9,
+  "oric": 24
+ },
+ "arts": {},
+ "quests": {
+  "maud": {
+   "step": 2,
+   "count": 3,
+   "accepted": true
+  },
+  "lise": {
+   "step": 1,
+   "count": 0,
+   "accepted": false
+  }
+ },
+ "village": {
+  "event": null,
+  "last": null,
+  "discount": true,
+  "blessed": true,
+  "freeChests": 2,
+  "turn": 9,
+  "used": [
+   "puits",
+   "foyer"
+  ],
+  "boons": [],
+  "contract": null,
+  "marbles": [
+   0,
+   2
+  ],
+  "marblesPaid": false,
+  "news": null,
+  "risen": 3,
+  "chosen": {}
+ }
+}

@@ -1,0 +1,49 @@
+{
+ "version": 1,
+ "gold": 1234,
+ "hero": "oric",
+ "nightsWon": 4,
+ "best": {
+  "1": 201.5,
+  "2": 233,
+  "3": 260,
+  "4": 281
+ },
+ "upgrades": {
+  "trempe": 1,
+  "plastron": 1,
+  "rivets": 1,
+  "soufflet": 1,
+  "semelles": 1,
+  "chronique": 1,
+  "jetons": 1
+ },
+ "gear": [
+  "gants_suie",
+  "ceinture_mineur",
+  "gourde_etain",
+  "guetres_laine",
+  "bourse_percee",
+  "brassard_cuivre"
+ ],
+ "seenGuide": true,
+ "settings": {
+  "volume": 0.4,
+  "music": 0.3,
+  "sensitivity": 1.6,
+  "fov": 92,
+  "shake": 0,
+  "blood": "reduced",
+  "quality": "medium",
+  "damageNumbers": true,
+  "safeColors": true,
+  "swapMouse": true
+ },
+ "village": {
+  "event": null,
+  "last": null,
+  "discount": true,
+  "blessed": true,
+  "freeChests": 2
+ }
+}
