@@ -1,13 +1,13 @@
 /** Corps des passants et objets à ramasser, posés sur le chemin. La route décide qui est là ; ici, on les montre et on les fait vivre. */
 import * as THREE from 'three';
-import type { Ctx, Interactable, ModelId, ModelInstance, NpcClip, RoadSpot } from '../../core/types';
+import type { ArmId, Ctx, Interactable, ModelId, ModelInstance, NpcClip, RoadSpot } from '../../core/types';
 import type { Stage } from '../stage';
-import { ARMS } from '../../core/looks';
+import { ARMS, SHAPES } from '../../core/looks';
 import { bundle, hoard, lumignon, token, type Bundle } from './objets';
 
 export interface Wayfarers {
   /** Rendus au chemin avec `hidden` : `show` les fait paraître. */ interactables: Interactable[];
-  /** Coordonnées locales du chemin ; null cache. */ show(id: RoadSpot, at: readonly [x: number, z: number] | null): void;
+  /** Coordonnées locales du chemin ; null cache. */ show(id: RoadSpot, at: readonly [x: number, z: number] | null, arm?: ArmId): void;
   update(dt: number): void;
 }
 /** `pace` : vitesse du clip Walk (tools/blender/models). `beat` : aller et retour, en mètres depuis sa place ; sans lui, on attend sur place. `yaw` : où il regarde quand personne ne vient. */
@@ -49,10 +49,10 @@ export function placeWayfarers(st: Stage, ctx: Ctx): Wayfarers {
   rough('butin:sac', 'p_sac', 'Fouiller le sac', 1.35);
   { const root = hoard(st.mats); root.visible = false; st.ground.add(root); things.set('butin:cache', { root, spot: spotOf('butin:cache', 'Creuser dans la neige', 1.8) }); }
   // L'arme d'un garde : celle que manie le héros du moment, déjà chargée pour lui. Le socle tourne et se déplace, le corps reste penché.
-  const blade = new THREE.Group(); blade.visible = false; st.props.group.add(blade); things.set('butin:arme', { root: blade, spot: spotOf('butin:arme', 'Regarder l’arme', 1.9) }); let planted: ModelId | null = null;
-  const plant = (): void => {
-    const [right, left] = ARMS[ctx.stats().hero], id = left === 'w_arc' ? left : right; if (id === planted || id === 'w_dague') return; planted = id; blade.clear();
-    const { root } = ctx.assets.spawn(id), [h, flip, lean] = PLANTED[id]; root.position.set(0, h, 0); root.rotation.set(flip ? Math.PI + lean : lean, 0.3, 0, 'XYZ'); blade.add(root);
+  const blade = new THREE.Group(); blade.visible = false; st.props.group.add(blade); things.set('butin:arme', { root: blade, spot: spotOf('butin:arme', 'Regarder l’arme', 1.9) }); let planted = '';
+  const plant = (arm?: ArmId): void => {
+    const [right, left] = ARMS[ctx.stats().hero], id = left === 'w_arc' ? left : right, key = `${id}:${arm}`; if (key === planted || id === 'w_dague') return; planted = key; blade.clear();
+    const { root } = ctx.assets.spawn(id), [h, flip, lean] = PLANTED[id]; root.position.set(0, h, 0); root.rotation.set(flip ? Math.PI + lean : lean, 0.3, 0, 'XYZ'); if (arm) root.scale.multiply(eye.fromArray(SHAPES[arm])); blade.add(root);
   };
   const lamp = lumignon(st.mats); lamp.visible = false; st.ground.add(lamp); things.set('butin:lumignon', { root: lamp, spot: null });
 
@@ -81,7 +81,7 @@ export function placeWayfarers(st: Stage, ctx: Ctx): Wayfarers {
   };
   return {
     interactables,
-    show(id, at) {
+    show(id, at, arm) {
       const f = folk.find((k) => k.role.id === id);
       if (f) {
         const same = !!at && f.m.root.visible && f.home.x === at[0] && f.home.y === at[1]; if (same) return;
@@ -90,7 +90,7 @@ export function placeWayfarers(st: Stage, ctx: Ctx): Wayfarers {
         if (f.gear) f.gear.position.set(at[0], y(at[0], at[1]), at[1]);
         return;
       }
-      const t = things.get(id); if (!t) return; if (at && id === 'butin:arme') plant();
+      const t = things.get(id); if (!t) return; if (at && id === 'butin:arme') plant(arm);
       t.root.visible = !!at; if (t.spot) t.spot.hidden = !at; if (!at) return;
       const h = y(at[0], at[1]); t.root.position.set(at[0], h, at[1]);
       // Un jeton regarde le sentier ; une bourse tombe comme elle veut.

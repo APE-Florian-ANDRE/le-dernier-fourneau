@@ -1,8 +1,8 @@
 /** Bras et armes à la première personne : clips du GLB s'ils existent, animation procédurale par-dessus. */
 import * as THREE from 'three';
 import { dropSkeletons } from '../core/assets';
-import { ARMS } from '../core/looks';
-import type { ArmsClip, Ctx, Dir, HeroEmote, HeroGesture, HeroId, Look, ModelInstance } from '../core/types';
+import { ARMS, SHAPES } from '../core/looks';
+import type { ArmId, ArmsClip, Ctx, Dir, HeroEmote, HeroGesture, HeroId, Look, ModelInstance } from '../core/types';
 import { clamp, damp } from '../core/math';
 import { EMOTES, EmoteState, FINISHES, sampleTrack } from './emotes';
 import { BladeTrail } from './trail';
@@ -62,7 +62,8 @@ export class ViewModel {
   private readonly shift = new Spring3(170, 15);
   private readonly turn = new Spring3(150, 13);
   private readonly sway = new THREE.Vector2();
-  private length = 1;
+  private length = 1; /** Longueur de l'arme de la forge, avant la silhouette de la nuit. */ private forged = 1;
+  /** Ce que l'on frappe avec, moins ce qui s'y accroche : seul lui change de silhouette. */ private readonly gauge = new THREE.Group(); private arm: ArmId | undefined;
   private lower = 1;
   private retract = 0;
   private run = 0;
@@ -123,13 +124,15 @@ export class ViewModel {
     this.weapon = assets.spawn(main); if (look) assets.coat(this.weapon.root, main, look);
     this.weapon.root.name = 'hero_weapon';
     box.setFromObject(this.weapon.root);
-    this.length = clamp(box.max.y, 0.3, 1.5);
+    this.length = this.forged = clamp(box.max.y, 0.3, 1.5);
     this.boneR.add(this.weapon.root);
     if (second) {
       this.off = assets.spawn(second); if (look) assets.coat(this.off.root, second, look);
       this.off.root.name = 'hero_offhand';
       this.held.add(this.off.root);
     }
+    // L'arme qui compte : l'arc pour Sifa, la main droite pour les autres. La flèche et les mains n'en sont pas.
+    const body = id === 'sifa' ? this.off!.root : this.weapon.root; this.gauge.clear(); this.gauge.scale.set(1, 1, 1); this.arm = undefined; this.gauge.add(...body.children); body.add(this.gauge);
     if (id === 'sifa') { this.nocked = assets.spawn('w_fleche'); this.nocked.root.visible = false;
       // L'arc seul, avant d'y poser la flèche : sa géométrie est partagée avec celles qui volent.
       this.flex = bowFlex(this.off!.root); this.off!.root.add(this.nocked.root, this.nock); }
@@ -147,6 +150,12 @@ export class ViewModel {
     this.emotes.reset(); this.armed = false; this.freed = 0; this.ring = 9;
     // Rien à l'écran avant la première mise à jour : elle seule sait si l'arme est rangée.
     this.rig.visible = this.held.visible = false;
+  }
+  /** L'arme trouvée en route garde sa silhouette toute la nuit, puis celle de la forge revient. */
+  private shape(arm: ArmId | undefined): void {
+    if (arm === this.arm) return; this.arm = arm; const [x, y, z] = arm ? SHAPES[arm] : [1, 1, 1];
+    // L'arc ne s'épaissit que de côté : en profondeur, la corde quitterait la flèche et les doigts.
+    if (this.hero === 'sifa') this.gauge.scale.set(z, y, 1); else { this.gauge.scale.set(x, y, z); this.length = this.forged * y; }
   }
   private socket(x: number, root: THREE.Object3D): THREE.Object3D {
     const b = new THREE.Object3D(); b.position.set(x, -0.3, -0.6); root.add(b); return b;
@@ -289,6 +298,7 @@ export class ViewModel {
   update(dt: number, s: ViewState): void {
     const arms = this.arms, weapon = this.weapon;
     if (!arms || !weapon || !this.boneR || !this.boneL) return;
+    this.shape(this.ctx.stats().arm);
     const leaving = this.gesturing(dt, s), beaten = this.emotes.what === 'defeat';
     this.bare = s.bare && !this.armed;
     this.lower = damp(this.lower, s.lowered || leaving ? 1 : 0, leaving ? 16 : beaten ? 2.4 : 7, dt);

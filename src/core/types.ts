@@ -218,7 +218,7 @@ export interface Level {
   /** Prend la scène : brouillard, reflet, lampes déjà allumées. `from` : la lumière du lieu quitté. */ wake?(from?: AirState): void;
   /** Rend la scène, garde tout en mémoire. */ sleep?(): void;
   air?(): AirState;
-  /** Chemin seulement : montre ou cache un passant, un objet. Coordonnées locales. */ road?: { show(id: RoadSpot, at: readonly [x: number, z: number] | null): void };
+  /** Chemin seulement : montre ou cache un passant, un objet. Coordonnées locales. */ road?: { show(id: RoadSpot, at: readonly [x: number, z: number] | null, /** Pour l'arme plantée : sa sorte. */ arm?: ArmId): void };
   dispose(): void;
 }
 /** Choses de la route et des arènes avec lesquelles on interagit. */
@@ -236,7 +236,10 @@ export interface HeroStats {
   damage: number; reach: number; swingTime: number; parryWindow: number; guardEfficiency: number;
   runCost: number; flaming: boolean; skillCooldown: number;
   /** Gestes de maîtrise portés, de nuit et à l'exercice. Absent en arène : les duels restent à armes égales. */ arts?: readonly ArtId[];
+  /** Arme trouvée en route, maniée cette nuit : elle change la silhouette de l'arme en main. */ arm?: ArmId;
 }
+/** Armes trouvées en route : un avantage, un défaut, une nuit. */
+export type ArmId = 'arme_lourde' | 'arme_limee' | 'arme_longue' | 'arme_epaisse';
 /** Maîtrises : deux gestes par palier et par héros, un seul des deux à la fois. */
 export type ArtId = 'renvoi' | 'percee' | 'ronde' | 'fente' | 'defi' | 'serment'
   | 'contrecoup' | 'belier' | 'fracas' | 'crochet' | 'faille' | 'appel'

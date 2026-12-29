@@ -1,11 +1,9 @@
 /** Ce qu'on peut faire à Val-Tison entre deux nuits : petits préparatifs, avis du tableau, billes de Tobin, portes. Données et fonctions pures. */
-import type { HeroStats, RunState } from '../core/types';
+import type { ArmId, HeroStats, RunState } from '../core/types';
 import { outLine } from './neighbours';
 import type { NightLog } from './report';
 
 /* ---------- préparatifs : une fois par retour, valables la nuit suivante ---------- */
-/** Armes trouvées en route : un avantage, un défaut, une nuit. */
-export type ArmId = 'arme_lourde' | 'arme_limee' | 'arme_longue' | 'arme_epaisse';
 export type BoonId = 'eau' | 'chaleur' | 'fil1' | 'fil2' | 'fil3' | ArmId;
 interface Boon { name: string; text: string; apply(s: HeroStats): void }
 const edge = (k: number) => (s: HeroStats): void => { s.damage *= 1 + k; };
@@ -15,10 +13,10 @@ export const BOONS: Readonly<Record<BoonId, Boon>> = {
   fil1: { name: 'Fil redressé', text: 'dégâts +2 %', apply: edge(0.02) },
   fil2: { name: 'Fil repris', text: 'dégâts +3 %', apply: edge(0.03) },
   fil3: { name: 'Fil parfait', text: 'dégâts +5 %', apply: edge(0.05) },
-  arme_lourde: { name: 'Arme trop lourde', text: 'dégâts +8 %, coups 7 % plus lents', apply: (s) => { s.damage *= 1.08; s.swingTime *= 1.07; } },
-  arme_limee: { name: 'Arme trop limée', text: 'coups 10 % plus vifs, dégâts réduits de 9 %', apply: (s) => { s.swingTime *= 0.9; s.damage *= 0.91; } },
-  arme_longue: { name: 'Arme rallongée', text: 'allonge +10 %, la garde encaisse 20 % de moins', apply: (s) => { s.reach *= 1.1; s.guardEfficiency *= 0.8; } },
-  arme_epaisse: { name: 'Arme épaisse', text: 'fenêtre de parade allongée de 0,03 s, dégâts réduits de 5 %', apply: (s) => { s.parryWindow += 0.03; s.damage *= 0.95; } },
+  arme_lourde: { name: 'Arme trop lourde', text: 'dégâts +8 %, coups 7 % plus lents', apply: (s) => { s.arm = 'arme_lourde'; s.damage *= 1.08; s.swingTime *= 1.07; } },
+  arme_limee: { name: 'Arme trop limée', text: 'coups 10 % plus vifs, dégâts réduits de 9 %', apply: (s) => { s.arm = 'arme_limee'; s.swingTime *= 0.9; s.damage *= 0.91; } },
+  arme_longue: { name: 'Arme rallongée', text: 'allonge +10 %, la garde encaisse 20 % de moins', apply: (s) => { s.arm = 'arme_longue'; s.reach *= 1.1; s.guardEfficiency *= 0.8; } },
+  arme_epaisse: { name: 'Arme épaisse', text: 'fenêtre de parade allongée de 0,03 s, dégâts réduits de 5 %', apply: (s) => { s.arm = 'arme_epaisse'; s.parryWindow += 0.03; s.damage *= 0.95; } },
 };
 export const BOON_IDS = Object.keys(BOONS) as BoonId[];
 export const ARM_IDS: readonly ArmId[] = ['arme_lourde', 'arme_limee', 'arme_longue', 'arme_epaisse'];

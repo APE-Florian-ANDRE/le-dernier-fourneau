@@ -2,7 +2,7 @@
 import type { Vector3 } from 'three';
 import { controls, hint } from '../../core/controls';
 import { NIGHT_PLACES, ORIGIN } from '../../core/route';
-import type { Ctx, FoeKind, LevelId, NightSpec, RoadSpot } from '../../core/types';
+import type { ArmId, Ctx, FoeKind, LevelId, NightSpec, RoadSpot } from '../../core/types';
 import type { Band } from '../band';
 import { curioOf, CURIOS } from '../curios';
 import { bonusText } from '../economy';
@@ -59,7 +59,7 @@ class Life implements RoadLife {
   /** Ce que les Sourds tombés ont laissé, tant qu'on ne l'a pas pris. */ private readonly spoils = new Map<string, { at: At; what: Lode['what']; n: number }>();
   constructor(private readonly host: RoadHost) { this.guet = new Guet(host.ctx, () => host.band(), (rank, kind, at) => this.spoil(rank, kind, at)); this.lone = new Guet(host.ctx, () => host.band()); }
   get awake(): boolean { return this.guet.awake || this.lone.awake; }
-  private show(id: RoadSpot, at: At | null): void { this.host.ctx.level().road?.show(id, at); }
+  private show(id: RoadSpot, at: At | null, arm?: ArmId): void { this.host.ctx.level().road?.show(id, at, arm); }
 
   enter(goal: NightSpec | null, from: LevelId): void {
     const { ctx, progress } = this.host, won = ctx.won?.() ?? 0, { turn } = progress.village, out = from === 'village', kinds = troop(goal, won);
@@ -94,7 +94,7 @@ class Life implements RoadLife {
     for (const what of ['fer', 'cuir'] as const) for (let k = 2; k < 5; k++) { const s = this.spoils.get(`${what}:${k}`); this.show(`butin:${what}:${k}`, s ? s.at : null); }
     const found = curioOf(turn); for (const c of CURIOS) this.show(`butin:${c.id}`, c.id === found.curio.id && !progress.looted('curio') ? found.at : null);
     this.show('butin:sac', progress.looted('sac') ? null : packOf(turn, progress.profile.gear).at);
-    this.show('butin:arme', progress.looted('arme') ? null : bladeOf(turn, this.now.won)?.at ?? null);
+    const blade = progress.looted('arme') ? null : bladeOf(turn, this.now.won); this.show('butin:arme', blade && blade.at, blade?.arm);
   }
   /** L'arme plantée : on l'emporte pour une nuit, on la brise, ou on la laisse à son garde. */
   private pull(): void {

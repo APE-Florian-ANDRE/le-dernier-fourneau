@@ -1,6 +1,7 @@
 /** L'arme d'un garde, plantée dans la neige : du type que manie le héros, bonne pour une seule nuit. Chacune a son défaut ; aucune ne vaut mieux que celle de la forge. */
 import { stream } from '../../core/math';
-import { ARM_IDS, type ArmId } from '../errands';
+import type { ArmId } from '../../core/types';
+import { ARM_IDS } from '../errands';
 
 type At = readonly [x: number, z: number];
 /** En local du chemin. La première se voit du sentier. */

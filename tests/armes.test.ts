@@ -1,6 +1,7 @@
 /** L'arme d'un garde, trouvée sur la route : où, laquelle, et ce qu'elle fait à la nuit suivante. */
 import { describe, expect, it } from 'vitest';
-import type { HeroId, HeroStats, Interactable, LevelId, RoadSpot } from '../src/core/types';
+import * as THREE from 'three';
+import type { ArmId, HeroId, HeroStats, Interactable, LevelId, RoadSpot } from '../src/core/types';
 import { ARM_IDS, BOONS, isArm } from '../src/game/errands';
 import { PLACES } from '../src/game/curios';
 import { LODES, MATTERS, noMatter, PACKS } from '../src/game/matter';
@@ -11,6 +12,9 @@ import { BLADES, bladeOf, SHARDS } from '../src/game/road/armes';
 import { computeStats } from '../src/game/stats';
 import { Nav } from '../src/world/build/nav';
 import * as road from '../src/world/chemin/plan';
+import { ARMS, SHAPES } from '../src/core/looks';
+import { SwingMachine } from '../src/player/swing';
+import { ViewModel } from '../src/player/viewmodel';
 import { fakeWorld, flatLevel, MemoryStore } from './aide';
 
 type At = readonly [number, number];
@@ -68,5 +72,24 @@ describe('ce que l’on en fait', () => {
   it('une sauvegarde qui en porterait deux n’en garde qu’une', () => {
     const j = trip(); j.p.takeArm('arme', 'arme_lourde'); (j.p.village as { boons: string[] }).boons.push('arme_limee', 'eau'); j.p.prepare('foyer');
     expect(loadSave(j.store).village.boons.filter(isArm)).toEqual(['arme_lourde']);
+  });
+});
+
+describe('la silhouette', () => {
+  const HEROES: HeroId[] = ['brenna', 'oric', 'sifa', 'ilse'];
+  it('l’arme en main la prend pour la nuit et la rend ensuite ; ni la main gauche ni la flèche ne bougent', () => {
+    for (const hero of HEROES) {
+      const { ctx } = fakeWorld(), st = stats(hero, []), view = new ViewModel(ctx), box = new THREE.Box3(), size = new THREE.Vector3(); ctx.stats = () => st; view.setHero(hero);
+      const rig = ctx.camera, body = (): THREE.Object3D => rig.getObjectByName(hero === 'sifa' ? 'hero_offhand' : 'hero_weapon')!, other = (): THREE.Object3D | undefined => rig.getObjectByName(hero === 'sifa' ? 'hero_weapon' : 'hero_offhand');
+      const measure = (o: THREE.Object3D | undefined): number[] => { if (!o) return []; const up = o.parent!, k = o.clone(true); k.position.set(0, 0, 0); k.quaternion.identity(); k.scale.set(1, 1, 1); expect(up).toBeTruthy(); return box.setFromObject(k).getSize(size).toArray(); };
+      const go = (arm?: ArmId): number[] => { if (arm) st.arm = arm; else delete st.arm; view.update(1 / 60, { swing: new SwingMachine(), guardUp: false, guardDir: 'left', running: false, pace: 0, stride: 0, lookX: 0, lookY: 0, drawing: false, draw: 0, vy: 0, lowered: false, bare: false, nearWall: false, flaming: false, boosted: false }); return measure(body()); };
+      const forged = go(), left = measure(other());
+      for (const arm of ARM_IDS) { const now = go(arm); expect(now[1]! / forged[1]!, `${hero} ${arm}`).toBeCloseTo(SHAPES[arm][1], 1); expect(now).not.toEqual(forged); expect(measure(other())).toEqual(left); }
+      go().forEach((n, i) => expect(n).toBeCloseTo(forged[i]!, 6)); expect(ARMS[hero][0]).toBeTruthy();
+    }
+  });
+  it('la nuit finie, les chiffres ne portent plus d’arme', () => {
+    const { p } = trip(), out = {} as HeroStats, i = { hero: 'brenna' as const, run: p.run, upgrades: {}, equipped: {}, gearLevels: {}, blessed: false };
+    for (const a of ARM_IDS) expect(computeStats(out, { ...i, boons: [a] }).arm).toBe(a); expect('arm' in computeStats(out, { ...i, boons: ['eau'] })).toBe(false);
   });
 });
