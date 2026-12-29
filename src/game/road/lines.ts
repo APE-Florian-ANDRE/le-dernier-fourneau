@@ -33,7 +33,7 @@ export const THECLE = {
   first: ({ goal }: Moment): string[] => ['Lise compte les lanternes. Moi, je compte les pas entre deux.', at(THECLE_GOAL, goal - 1)],
   ask: 'Il me reste une mesure d’huile et un lumignon. Je le plante où ?', where: ['Devant les Sourds', 'Près de ce qui brille'],
   foes: ['Ils sont au couchant. La flamme est à vingt pas d’eux. Restez de ce côté-ci, ils ne sauront rien de vous.', 'Ils sont au levant. La flamme est à vingt pas d’eux. Restez de ce côté-ci, ils ne sauront rien de vous.'],
-  nobody: 'Devant qui ? Vous avez fait le ménage. Je garde mon huile.',
+  nobody: 'Devant qui ? Il n’en reste pas un. Je garde mon huile.',
   purse: ['Une bourse est tombée derrière les Sourds, au couchant. La flamme est à côté. Le reste vous regarde.', 'Une bourse est tombée derrière les Sourds, au levant. La flamme est à côté. Le reste vous regarde.'],
   tokens: [
     'Un jeton de descente pend au fond de la première baie, côté forge. La flamme est à côté.', 'Un jeton de descente pend au fond de la deuxième baie, côté neige. La flamme est à côté.', 'Un jeton de descente pend au fond de la baie du milieu. La flamme est à côté.',

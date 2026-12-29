@@ -121,9 +121,9 @@ describe('écrans', () => {
     const { journalScreen } = await import('../src/ui/screens/journal'), e = env(), v = mount(journalScreen(e.env)); v.onKey!('KeyT'); expect(text('#jr-detail')).toContain('Rien pour l’instant'); e.progress.profile.curios = ['cle', 'cle', 'cheval']; v.onKey!('KeyT'); expect(text('#jr-detail')).toContain('Clé sans serrure× 2'); expect(text('#jr-detail')).toContain('Cheval à trois pattes');
   });
   it('maîtrise : scellée au début, un geste par palier, et rien ne bouge pendant la nuit', async () => {
-    const { artsScreen } = await import('../src/ui/screens/arts'), e = env(), p = e.progress.profile; p.hero = 'ilse'; const v = mount(artsScreen(e.env)); expect(all('.ar-tier')).toHaveLength(3); expect(all('.ar-shut')).toHaveLength(3); v.onKey!('Digit1'); expect(all('[aria-pressed="true"]').filter((x) => x.classes.includes('ar-card'))).toHaveLength(0);
+    const { artsScreen } = await import('../src/ui/screens/arts'), e = env(), p = e.progress.profile; p.hero = 'ilse'; const v = mount(artsScreen(e.env)); expect(all('.ar-tier')).toHaveLength(4); expect(all('.ar-shut')).toHaveLength(4); v.onKey!('Digit1'); expect(all('[aria-pressed="true"]').filter((x) => x.classes.includes('ar-card'))).toHaveLength(0);
     p.held.ilse = 99; const w = mount(artsScreen(e.env)), on = (): string[] => all('.ar-card').filter((c) => c.getAttribute('aria-pressed') === 'true').map((c) => c.getAttribute('data-art')!); w.onKey!('Digit1'); expect(on()).toEqual(['moulinet']); w.onKey!('Digit2'); expect(on()).toEqual(['herisson']); w.onKey!('Digit6'); expect(on()).toEqual(['herisson', 'treuil']);
-    all('[data-hero="oric"]')[0]!.click(); expect(all('.ar-shut')).toHaveLength(3); expect(w.onKey!('KeyM')).toBe(true); expect(e.back).toHaveBeenCalled();
+    all('[data-hero="oric"]')[0]!.click(); expect(all('.ar-shut')).toHaveLength(4); expect(w.onKey!('KeyM')).toBe(true); expect(e.back).toHaveBeenCalled();
     e.env.night = () => ({ on: true, vigil: false, held: false }); const n = mount(artsScreen(e.env)); n.onKey!('Digit1'); expect(on()).toEqual(['herisson', 'treuil']);
   });
   it('sauvegarde : un import se confirme, se refuse, et un faux fichier ne change rien', async () => {

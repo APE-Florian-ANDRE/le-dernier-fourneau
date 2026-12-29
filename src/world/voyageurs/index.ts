@@ -17,6 +17,8 @@ export const ROLES: readonly Role[] = [
   // Elle compte les pas d'une lanterne à l'autre : elle les fait vraiment.
   { id: 'passant:thecle', model: 'n_thecle', label: 'Parler à Thècle', yaw: 0.5, pace: 1, r: 0.36, beat: [5.2, 0.4], gear: 'echelle' },
   { id: 'passant:lise', model: 'n_lise', label: 'Parler à Lise', yaw: -2.6, pace: 1.15, r: 0.36 },
+  // Il s'appuie sur sa hampe et guette la crête.
+  { id: 'passant:aubin', model: 'n_aubin', label: 'Parler au garde', yaw: 2.2, pace: 0.72, r: 0.38 },
   { id: 'passant:tobin', model: 'n_tobin', label: 'Écouter Tobin', yaw: -2.4, pace: 1.1, r: 0.3 },
 ];
 /** Plantée dans la neige : hauteur du milieu de poignée, demi-tour si la pointe est en haut du modèle, et penchant. */
@@ -46,7 +48,12 @@ export function placeWayfarers(st: Stage, ctx: Ctx): Wayfarers {
   // Trouvailles : petites, donc un peu grandies, avec un mot pour chacune.
   const odd = { boussole: ['Ramasser la boussole', 1.6], cle: ['Ramasser la clé', 1.5], cheval: ['Ramasser le jouet', 1.4], medaille: ['Ramasser la médaille', 1.7], poincon: ['Ramasser l’étui', 1.5], rouleau: ['Ramasser le rouleau', 1.3] } as const;
   for (const k of Object.keys(odd) as (keyof typeof odd)[]) rough(`butin:${k}`, `p_${k}`, odd[k][0], odd[k][1] * 1.3);
-  rough('butin:sac', 'p_sac', 'Fouiller le sac', 1.35);
+  rough('butin:sac', 'p_sac', 'Fouiller le sac', 1.35); rough('butin:paquet', 'p_sac', 'Prendre le paquet d’Aubin', 1.1); rough('butin:masque', 'p_masque', 'Regarder le masque', 1.15);
+  // La ronde des cairns : l'invite d'abord, puis le lumignon que l'on a planté.
+  for (let i = 0; i < 3; i++) {
+    const none = new THREE.Group(), glow = lumignon(st.mats); none.visible = glow.visible = false; st.ground.add(none, glow);
+    things.set(`butin:cairn:${i}`, { root: none, spot: spotOf(`butin:cairn:${i}`, 'Planter un lumignon', 2.2) }); things.set(`butin:lueur:${i}`, { root: glow, spot: null });
+  }
   { const root = hoard(st.mats); root.visible = false; st.ground.add(root); things.set('butin:cache', { root, spot: spotOf('butin:cache', 'Creuser dans la neige', 1.8) }); }
   // L'arme d'un garde : celle que manie le héros du moment, déjà chargée pour lui. Le socle tourne et se déplace, le corps reste penché.
   const blade = new THREE.Group(); blade.visible = false; st.props.group.add(blade); things.set('butin:arme', { root: blade, spot: spotOf('butin:arme', 'Regarder l’arme', 1.9) }); let planted = '';

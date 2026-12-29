@@ -1,4 +1,5 @@
 /** HUD en jeu. Ne reçoit jamais la souris (pointer-events: none dans hud.css). */
+import { SURPRISE } from '../../game/surprises';
 import { modsOf } from '../../core/mods';
 import { isNight } from '../../core/route';
 import type { Ctx, EliteId, LevelId, NpcId, Progress } from '../../core/types';
@@ -103,8 +104,13 @@ export class Hud {
       this.traits.add(e.elite); this.eliteQuiet = ELITE_GAP;
       this.news.push(1, eliteName(e.foe.kind, e.elite), first ? ELITES[e.elite].line : '', first ? 2.8 : 1.8);
     });
+    b.on('quest:surprise', (e) => {
+      if (e.state === 'offre') this.news.push(1, `Imprévu : ${e.title}`, e.text, 4.5, true);
+      else if (e.state === 'tenue') this.news.push(1, 'Imprévu saisi', e.title, 3, true);
+    });
     b.on('quest:progress', (e) => {
-      if (!e.ready) return;
+      // L'imprévu a son annonce à lui.
+      if (!e.ready || e.id === SURPRISE) return;
       const npc = this.progress.quests().find((q) => q.id === e.id)?.npc;
       this.news.push(1, 'Objectif atteint', npc ? `${e.title}. ${NPCS[npc]} vous attend au village.` : e.title, 3.2, true);
     });

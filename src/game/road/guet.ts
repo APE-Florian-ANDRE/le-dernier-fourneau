@@ -27,6 +27,7 @@ export class Guet {
   }
   get awake(): boolean { return this.phase === 'eveil' || this.phase === 'chasse'; }
   /** Quelqu'un dort assez près pour que l'on ait à choisir son pas. */ get dozing(): boolean { return this.phase === 'repos' && this.far < GUET.near; }
+  /** Mètres du dormeur le plus proche ; infini s'ils ne dorment pas. */ get asleep(): number { return this.phase === 'repos' ? this.far : Infinity; }
   /** Il en reste au moins un, paru ou non. */ get some(): boolean { for (const p of this.posts) if (!p.fell) return true; return false; }
   /** Prend position autour de `x, z`, en local du chemin. Rien n'apparaît encore. */
   post(kinds: readonly FoeKind[], x: number, z: number): void {

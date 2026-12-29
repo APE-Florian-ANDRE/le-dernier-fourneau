@@ -1,13 +1,15 @@
-import type { ArtId, HeroId, HeroStats, NightMods, Profile, RunState } from '../core/types';
+import type { ArtId, HeroId, HeroStats, NightMods, Profile, RunState, TraitId, VoieId } from '../core/types';
 import { ARMOR_CAP, GIFT, HERO_BASE, HERO_WEAPON } from './balance';
 import { giftLevel, weaponLevel } from './cards';
 import { applyBlessing, setCount, sumBonus, SURGE } from './economy';
 import { BOONS, type BoonId } from './errands';
+import { TRAITS } from './traits';
+import { voieOf } from './voies';
 
 /** Ce que les ensembles complets réveillent en plein combat : coups embrasés, vivacité, palier d'élan. */
 export interface Surge { flame: boolean; swift: boolean; tier: number }
 export interface StatsInput { hero: HeroId; run: RunState; upgrades: Record<string, number>; equipped: Profile['equipped']; gearLevels: Profile['gearLevels']; blessed: boolean; boons?: readonly BoonId[];
-  /** Règles de la nuit. */ mods?: Readonly<NightMods>; surge?: Readonly<Surge>; /** Gestes de maîtrise portés. */ arts?: readonly ArtId[] }
+  /** Règles de la nuit. */ mods?: Readonly<NightMods>; surge?: Readonly<Surge>; /** Gestes de maîtrise portés. */ arts?: readonly ArtId[]; /** Voie et trait portés. */ voie?: VoieId | null; trait?: TraitId | null }
 
 /** Recalcule tout dans `out`, objet stable que le joueur peut garder en référence. */
 export function computeStats(out: HeroStats, i: StatsInput): HeroStats {
@@ -32,6 +34,7 @@ export function computeStats(out: HeroStats, i: StatsInput): HeroStats {
   out.guardEfficiency *= 1 + b.guard;
   out.skillCooldown *= 1 - b.skill;
   out.flaming = i.run.weapons.some((k) => k.unique === 'lame_mere_fonte') || (s?.flame === true && on('fondeur'));
+  if (i.voie) voieOf(i.voie).apply(out); if (i.trait) TRAITS[i.trait].apply(out); out.armor = Math.min(ARMOR_CAP, out.armor);
   if (i.blessed) applyBlessing(out);
   for (const b of i.boons ?? []) BOONS[b].apply(out);
   // Les niveaux donnent des demi-points : les jauges restent entières.

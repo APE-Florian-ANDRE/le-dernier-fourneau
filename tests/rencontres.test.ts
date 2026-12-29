@@ -164,8 +164,8 @@ describe('qui l’on croise', () => {
   const there = (j: Trip): string => ROLES.filter((r) => j.shown.get(r.id)).map((r) => r.id.slice(8)).join();
   it('chacun selon le but, les nuits tenues et le sens', () => {
     const seen = (won: number, goal: number, from: LevelId): string => { const j = trip(won); j.life.enter(goal ? night(goal) : null, from); return there(j); };
-    expect(seen(0, 1, 'village')).toBe('hughes'); expect(seen(0, 0, 'forge')).toBe('hughes'); expect(seen(1, 2, 'village')).toBe('hughes,thecle,tobin'); expect(seen(1, 0, 'forge')).toBe('hughes,thecle,lise');
-    expect(seen(1, 2, 'forge')).toBe('hughes,thecle'); expect(seen(3, 1, 'village')).toBe('hughes,tobin');
+    expect(seen(0, 1, 'village')).toBe('hughes'); expect(seen(0, 0, 'forge')).toBe('hughes'); expect(seen(1, 2, 'village')).toBe('hughes,thecle,aubin,tobin'); expect(seen(1, 0, 'forge')).toBe('hughes,thecle,lise,aubin');
+    expect(seen(1, 2, 'forge')).toBe('hughes,thecle,aubin'); expect(seen(3, 1, 'village')).toBe('hughes,aubin,tobin');
   });
   it('au moins deux échanges par personne, et des phrases qui changent d’une nuit à l’autre', () => {
     const lists = [HUGHES.first, THECLE.first, TOBIN.first].map((f) => [1, 2, 3, 4, 5].map((n) => (f as (m: { goal: number; won: number }) => string[])({ goal: n, won: n - 1 }).join('|')));
@@ -223,7 +223,7 @@ describe('qui l’on croise', () => {
 });
 
 describe('les corps', () => {
-  const PEOPLE = ['n_hughes', 'n_thecle'] as const satisfies readonly ModelId[], STEPS = 24, DEG = 180 / Math.PI;
+  const PEOPLE = ['n_hughes', 'n_thecle', 'n_aubin'] as const satisfies readonly ModelId[], STEPS = 24, DEG = 180 / Math.PI;
   const model = async (id: ModelId) => { const assets = new AssetLibrary(); await realModels({ assets } as unknown as Ctx, [id]); const m = assets.spawn(id), at = (b: string): THREE.Vector3 => m.root.getObjectByName(b)!.getWorldPosition(new THREE.Vector3()); return { m, at }; };
   it('trois modèles, 3,1 Mo au plus', () => { for (const id of PEOPLE) expect(modelSize(id), id).toBeLessThan(1.5e6); expect(modelSize('n_hughes') + modelSize('n_thecle') + modelSize('p_bourse')).toBeLessThan(3.1e6); });
   it.each(PEOPLE)('%s : deux bras, deux mains, et les quatre gestes', async (id) => {
@@ -265,7 +265,7 @@ describe('sur le chemin', () => {
     const bodyOf = (k: number): THREE.Object3D => group.children[k]!; eye(0, 90); return { w, s, spot, eye, run, bodyOf, ground };
   };
   it('tout est caché tant que la route n’a rien dit, puis paraît, posé au sol', async () => {
-    const j = await stage(); for (const i of j.w.interactables) expect(i.hidden).toBe(true); expect(j.w.interactables).toHaveLength(31);
+    const j = await stage(); for (const i of j.w.interactables) expect(i.hidden).toBe(true); expect(j.w.interactables).toHaveLength(37);
     for (const [id, at] of [['passant:hughes', SPOTS.hughes], ['butin:bourse', SPOTS.purse[0]], ['butin:jeton:sape', TOKENS[2]!]] as const) { j.w.show(id, at); const i = j.spot(id); expect(i.hidden).toBe(false); expect(i.position.toArray()).toEqual([at[0] + OX, road.heightAt(at[0], at[1]), at[1] + OZ]); }
     j.w.show('butin:lumignon', SPOTS.mark[0]); j.w.show('butin:inconnu', [0, 0]); expect(j.ground.children.filter((c) => c.visible)).toHaveLength(3);
     for (const id of ['passant:hughes', 'butin:bourse'] as const) { j.w.show(id, null); expect(j.spot(id).hidden).toBe(true); } expect(j.bodyOf(0).visible).toBe(false);

@@ -22,7 +22,7 @@ Le jeu a un combat validé, un village, cinq arènes de nuit reliées à pied, u
 | Village | 6 personnages, quêtes, coffres, équipement, établi | Un village qui change avec les victoires |
 | Arène | 8 champions, Coupe à quatre combats, entraînement, duel par code, serveur hébergé | Classement |
 | Accès | Couleurs contrastées, sang, secousses, balancement, manette, touches au choix, anglais | Relecture de l’anglais |
-| Technique | 1 207 essais, couverture tenue au-dessus de 80 % par GitHub, bancs de mesure, applications | Signature, mises à jour |
+| Technique | 1 239 essais, couverture tenue au-dessus de 80 % par GitHub, bancs de mesure, applications | Signature, mises à jour |
 
 ## Ce qui ne change pas
 
@@ -92,6 +92,15 @@ Demandé le 24 décembre 2026, **à faire juste après Ilse et l'essai automatiq
 Limites : la caméra ne bouge pas d'elle-même, les annonces de coups restent lisibles et audibles à toute heure, les sons sont synthétisés, et chaque effet se coupe ou se baisse dans les réglages. Les images par seconde se mesurent avant et après.
 
 **Terminé quand** : une personne qui écoute sans regarder dit où elle est et si la nuit avance.
+
+### 1.3 ter « Chacun son aventure » : quêtes et évolution des classes
+Règle : un choix ferme une porte et en ouvre une autre. Aucun gain sans prix.
+
+- **Fait** : Aubin et le masque ôté, deux quêtes uniques à trois issues chacune (`road/recits.ts`). Chaque issue laisse un trait (`traits.ts`) ; on n'en porte qu'un.
+- **Fait** : la ronde du jour, valable un seul tour : rallumer les cairns, compter les dormeurs, dégager la route (`tale.ts`).
+- **Fait** : l'imprévu, un objectif qui surgit pendant une vague, deux nuits sur trois environ (`surprises.ts`).
+- **Fait** : deux voies par héros après 40 vagues tenues, ouvertes par une épreuve en une nuit, endormies si l'on change de gestes (`voies.ts`).
+- **À faire** : une quête unique propre à chaque héros ; une lettre cachetée, à livrer ou à ouvrir ; des voies qui changent un geste, pas seulement des valeurs.
 
 ### 1.4 « La Fosse ouverte » : l'arène en société
 

@@ -11,7 +11,7 @@ export interface QuestReward { gold?: number; shards?: number; gear?: string; ch
 export interface QuestNight { won: boolean; /** Le héros est tombé au combat : ce n'est pas un départ. */ died: boolean; night: number; heat: number; kills: number; hp01: number }
 
 type Deed = 'kill' | 'head' | 'parry' | 'perfect' | 'shove' | 'execute' | 'elite' | 'bell' | 'combo' | 'vigil' | 'hold';
-interface Goal { on: Deed; n: number; /** Type à abattre. */ kind?: FoeKind; /** Palier d'élan à atteindre. */ tier?: number;
+export interface Goal { on: Deed; n: number; /** Type à abattre. */ kind?: FoeKind; /** Palier d'élan à atteindre. */ tier?: number;
   /** « Tenir » : nuit précise, ferveur et part de PV minimales. */ night?: number; heat?: number; low?: number;
   /** À accomplir en une seule nuit. */ once?: boolean }
 interface Quest { id: string; /** Nuits tenues nécessaires. */ need: number; title: string; text: string; goalText: string; goal: Goal; reward: QuestReward; thanks: string;
@@ -114,7 +114,7 @@ type Mark = { step: number; count: number; accepted: boolean };
 const whole = (v: unknown, max: number): number => (typeof v === 'number' && Number.isFinite(v) ? Math.min(max, Math.max(0, Math.floor(v))) : 0);
 
 /** Quête suivie pendant la nuit ; rien n'est écrit au profil avant `end`. */
-interface Track { npc: NpcId; q: Quest; start: number; count: number }
+interface Track { /** null : épreuve de voie ou quête surprise, tenue à part. */ npc: NpcId | null; q: Pick<Quest, 'id' | 'title' | 'goal'>; start: number; count: number }
 
 export class QuestBook {
   private readonly live: Track[] = [];
@@ -197,15 +197,20 @@ export class QuestBook {
       this.live.push({ npc, q, start, count: start });
     }
   }
+  /** Un objectif de plus pour cette nuit, hors des suites. */
+  side(id: string, title: string, goal: Goal): void { this.live.push({ npc: null, q: { id, title, goal }, start: 0, count: 0 }); }
+  /** L'abandonne ; vrai s'il n'était pas atteint. */
+  drop(id: string): boolean { const i = this.live.findIndex((t) => t.q.id === id); if (i < 0) return false; const [t] = this.live.splice(i, 1); return t!.count < t!.q.goal.n; }
+  /** Objectifs hors des suites atteints à la dernière fin de nuit. */ readonly reached: string[] = [];
   /** Fin de nuit : objectifs « tenir », puis ce qui a avancé cette nuit. */
   end(n: QuestNight): { title: string; count: number; goal: number; ready: boolean }[] {
-    const out: { title: string; count: number; goal: number; ready: boolean }[] = [];
+    const out: { title: string; count: number; goal: number; ready: boolean }[] = []; this.reached.length = 0;
     // Entrer puis repartir aussitôt ne compte pas ; mourir n'est pas repartir.
     if (n.won || n.died || n.kills >= REAL_NIGHT_KILLS) for (const t of this.live) {
       const { goal } = t.q;
       if (goal.on === 'hold' && n.won && n.night <= NIGHT_COUNT && n.night === (goal.night ?? n.night) && n.heat >= (goal.heat ?? 0) && n.hp01 >= (goal.low ?? 0)) this.set(t, t.count + 1);
-      const ready = t.count >= goal.n;
-      this.write(t.npc, { step: QUESTS[t.npc].indexOf(t.q), count: goal.once && !ready ? 0 : t.count, accepted: true });
+      const ready = t.count >= goal.n; if (!t.npc) { if (ready) this.reached.push(t.q.id); continue; }
+      this.write(t.npc, { step: QUESTS[t.npc].findIndex((q) => q.id === t.q.id), count: goal.once && !ready ? 0 : t.count, accepted: true });
       if (t.count > t.start) out.push({ title: t.q.title, count: t.count, goal: goal.n, ready });
     }
     this.live.length = 0; this.vigil = false;
@@ -214,7 +219,8 @@ export class QuestBook {
 
   private add(on: Deed, by: number, kind?: FoeKind, tier?: number): void {
     if (by <= 0 || !this.live.length || !this.inRun()) return;
-    for (const t of this.live) {
+    // Copie : une quête surprise tenue quitte la liste pendant qu'on la parcourt.
+    for (const t of [...this.live]) {
       const g = t.q.goal;
       if (g.on === on && (!g.kind || g.kind === kind) && (!g.tier || g.tier === tier)) this.set(t, t.count + by);
     }

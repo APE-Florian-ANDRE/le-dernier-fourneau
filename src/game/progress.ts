@@ -2,12 +2,16 @@ import { turns } from '../core/weather';
 import { HOURS } from './hours';
 import { stream } from '../core/math';
 import { NEUTRAL } from '../core/mods';
-import type { ArmId, ArtId, FolkId, Card, ChestLoot, Ctx, DailyPlan, DailyView, Foe, GearSetId, GearState, HeroId, HeroStats, Look, CurioId, Matters, NightMods, NightReport, OathId, OathView, Profile, Progress, QuestView, RecipeView, RunState, ShopItem, VillageEvent } from '../core/types';
+import type { ArmId, ArtId, FolkId, TaleLine, TraitId, VoieId, Card, ChestLoot, Ctx, DailyPlan, DailyView, Foe, GearSetId, GearState, HeroId, HeroStats, Look, CurioId, Matters, NightMods, NightReport, OathId, OathView, Profile, Progress, QuestView, RecipeView, RunState, ShopItem, VillageEvent } from '../core/types';
 import type { Arsenal } from './arsenal';
 import { BANISHES, ELITE_GOLD, GOLD_BY_KIND, HERO_BASE, NIGHT_COUNT, REROLLS, nightBonus, xpToNext } from './balance';
 import { computeMods, isOath, nightShards, oathRank, oathViews, VIGIL, VIGIL_PAYS, vigilGold, vigilShards } from './challenge';
 import { DAILY, dailyEnd, dailyView } from './daily';
 import { openTiers, pickArt, wornArts } from './arts';
+import { SURPRISE, surpriseOf, type Surprise } from './surprises';
+import { taleLines, type Tale } from './tale';
+import { pickTrait, wornTrait } from './traits';
+import { openVoie, pickVoie, trialOf, voieOf, wornVoie } from './voies';
 import { CHOICES, isChoice, type ChoiceId } from './choices';
 import { FeatWatch, FEATS } from './feats';
 import { pen } from './foebook';
@@ -46,6 +50,8 @@ export interface GameProgress extends Progress {
   /** La vend à quelqu'un. L'or reçu, ou 0. */ sellCurio(id: CurioId, who: FolkId): number;
   /** Emporte l'arme d'un garde pour la prochaine nuit ; elle remplace celle que l'on portait déjà. */ takeArm(id: string, arm: ArmId): boolean;
   /** Emporte une pièce trouvée en route ; portée d'office si sa place est libre. */ takePiece(id: string, gear: string): boolean;
+  /** Change la mémoire des rencontres, donne un trait s'il y en a un, et sauvegarde. */ retell(change: (t: Tale) => void, trait?: TraitId): void;
+  /** Donne de la matière ; faux s'il en manque. */ spend(need: Partial<Matters>): boolean; /** Verse ce qu'une ronde rapporte. */ reward(got: Partial<Matters>, gold: number): void;
   /** Retient la promesse de Hughes, et sauvegarde ; null : elle est derrière nous. */ vow(v: Vow | null): void;
   readonly inRun: boolean;
   addXp(n: number): void;
@@ -140,6 +146,7 @@ export class ProgressImpl implements GameProgress {
     this.book = new QuestBook(ctx.bus, this.profile, () => this.inRun);
     this.owed = this.redeem();
     this.off.push(
+      ctx.bus.on('wave:start', (e) => this.tempt(e.index, e.total)), ctx.bus.on('wave:end', () => this.miss()), ctx.bus.on('quest:progress', (e) => { if (e.id === SURPRISE && e.ready) this.seize(); }),
       ctx.bus.on('wave:start', (e) => { if (this.inRun && e.total <= 0) this.vigilId ||= Date.now(); }),
       ctx.bus.on('wave:end', () => { this.noteVigil(); this.train(); }),
       ctx.bus.on('foe:death', (e) => this.onKill(e.foe)),
@@ -171,7 +178,7 @@ export class ProgressImpl implements GameProgress {
     this.watch.reset(); this.feats.reset(); this.look = 0; this.calm();
     this.rules = daily ? { ...computeMods(daily.oaths), seed: daily.seed } : computeMods(this.unlocked('serments') ? this.profile.oaths : {});
     this.inRun = true;
-    this.book.begin();
+    this.book.begin(); this.chance = null; const test = trialOf(this.profile, this.hero); if (test && !daily) this.book.side(test.id, test.name, test.goal);
     this.recompute();
     this.save();
   }
@@ -229,7 +236,8 @@ export class ProgressImpl implements GameProgress {
       }
       const feats = this.feats.end(won, night, l, r, this.hero); if (feats.length) report.feats = feats;
       const moved = this.book.end({ won, died, night, heat, kills: r.kills, hp01: Math.max(0, l.low) });
-      if (moved.length) report.quests = moved;
+      if (moved.length) report.quests = moved; this.chance = null;
+      const passed = this.book.reached.find((id): id is VoieId => id === trialOf(p, this.hero)?.id); if (passed) { openVoie(p, this.hero, passed); report.voie = voieOf(passed).name; }
       if (this.counted) { v.used = []; v.turn++; v.news = report.contract?.done ? 'avis' : kept ? 'tenue' : 'perdue'; } else v.used = v.used.filter((u) => u === 'cadeau');
     }
     this.inRun = false; this.trial = null; this.blessed = this.lent = false; this.boons = []; this.hand = [];
@@ -338,7 +346,7 @@ export class ProgressImpl implements GameProgress {
 
   private recompute(): void {
     const { upgrades, equipped, gearLevels } = this.profile;
-    const input: StatsInput = { hero: this.hero, run: this.run, upgrades, equipped, gearLevels, blessed: this.blessed, boons: this.boons, mods: this.rules, surge: this.surge, arts: wornArts(this.profile, this.hero) };
+    const input: StatsInput = { hero: this.hero, run: this.run, upgrades, equipped, gearLevels, blessed: this.blessed, boons: this.boons, mods: this.rules, surge: this.surge, arts: wornArts(this.profile, this.hero), voie: wornVoie(this.profile, this.hero), trait: wornTrait(this.profile, this.hero) };
     computeStats(this.cached, input);
     const p = arsenalPower(input);
     this.arsenal?.setPower(p.damage, p.area);
@@ -360,6 +368,28 @@ export class ProgressImpl implements GameProgress {
     this.recompute(); this.save();
     return true;
   }
+  setVoie(h: HeroId, id: VoieId): boolean { if (this.inRun || !pickVoie(this.profile, h, id)) return false; this.recompute(); this.save(); return true; }
+  setTrait(h: HeroId, id: TraitId): boolean { if (this.inRun || !pickTrait(this.profile, h, id)) return false; this.recompute(); this.save(); return true; }
+  tale(): TaleLine[] { return taleLines(this.village.tale, this.village.road.turn); }
+  retell(change: (t: Tale) => void, trait?: TraitId): void {
+    change(this.village.tale); const p = this.profile;
+    // Le premier trait se porte d'office par le héros qui l'a mérité ; ensuite, on choisit dans la maîtrise.
+    if (trait && !p.traits.includes(trait)) { p.traits.push(trait); p.bent[this.hero] ??= trait; this.recompute(); }
+    this.save();
+  }
+  spend(need: Partial<Matters>): boolean {
+    const { matter } = this.profile, full = { fer: 0, cuir: 0, resine: 0, ...need }; if (this.inRun || !canPay(matter, full)) return false; this.pay(full); this.save(); return true;
+  }
+  reward(got: Partial<Matters>, gold: number): void { this.profile.gold += gold; if (Object.keys(got).length) this.add(got); this.save(); }
+  /** Quête surprise en cours. */ private chance: Surprise | null = null;
+  private tempt(index: number, waves: number): void {
+    // Ni la première nuit de toutes, ni la veille, ni le défi du jour.
+    if (!this.inRun || this.trial || waves <= 0 || this.profile.nightsWon < 1) return;
+    const s = surpriseOf(this.village.turn, waves, this.hero); if (s?.wave !== index) return; const { title, goal, goalText } = s.what;
+    this.chance = s.what; this.book.side(SURPRISE, title, goal); this.ctx.bus.emit('quest:surprise', { state: 'offre', title, text: goalText, goal: goal.n });
+  }
+  private seize(): void { const c = this.chance; if (!c) return; this.chance = null; this.book.drop(SURPRISE); this.add(c.got); this.ctx.bus.emit('quest:surprise', { state: 'tenue', title: c.title, text: '', goal: c.goal.n }); }
+  private miss(): void { const c = this.chance; if (!c) return; this.chance = null; this.book.drop(SURPRISE); this.ctx.bus.emit('quest:surprise', { state: 'passee', title: c.title, text: '', goal: c.goal.n }); }
   setHero(h: HeroId): void { this.lost = null; this.hero = h; this.profile.hero = h; this.recompute(); this.save(); }
   wear(h: HeroId, look: Look | null): void {
     if (look && !ownsLook(this.profile, h, look)) return;

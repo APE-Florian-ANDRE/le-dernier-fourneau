@@ -1,6 +1,7 @@
 /** Suivi des quêtes : deux lignes au répit et un bref rappel quand l’une d’elles avance ; au village, qui aller voir. */
 import type { Ctx, Progress } from '../../core/types';
 import { FlagCell, h, live, TextCell } from '../dom';
+import { SURPRISE } from '../../game/surprises';
 import { errands, milestone, tracked } from './texts';
 
 const REMIND = 4;
@@ -11,6 +12,7 @@ export class QuestTrack {
     const t = h('span', null), n = h('strong', null), el = h('div', { class: 'quest' }, t, n);
     return { el, text: new TextCell(t), count: new TextCell(n), on: new FlagCell(el, 'on'), ready: new FlagCell(el, 'ready') };
   });
+  /** Quête surprise en cours : elle passe devant, et reste affichée jusqu'à la fin de la vague. */ private chance: { text: string; count: number; goal: number } | null = null;
   private on: FlagCell; private resting = false; private left = 0; private stale = true; private any = false; private last: string | null = null;
 
   constructor(ctx: Ctx, private progress: Progress) {
@@ -19,19 +21,26 @@ export class QuestTrack {
     const b = ctx.bus, rest = (on: boolean) => () => { this.resting = on; this.stale = true; };
     b.on('wave:end', rest(true)); b.on('night:dawn', rest(true));
     b.on('wave:start', rest(false)); b.on('boss:start', rest(false));
-    b.on('quest:progress', (e) => { this.last = e.id; this.stale = true; if (milestone(e.count, e.goal, e.ready)) this.left = REMIND; });
+    b.on('quest:surprise', (e) => { this.chance = e.state === 'offre' ? { text: e.text, count: 0, goal: e.goal } : null; this.stale = true; });
+    b.on('quest:progress', (e) => { if (e.id === SURPRISE) { if (this.chance) this.chance.count = e.count; this.stale = true; return; } this.last = e.id; this.stale = true; if (milestone(e.count, e.goal, e.ready)) this.left = REMIND; });
   }
   /** Mise en place d’une nuit : appelé par le HUD après sa remise à zéro. */
-  rest(): void { this.resting = true; this.stale = true; }
-  clear(): void { this.resting = false; this.left = 0; this.stale = true; this.on.set(false); }
+  rest(): void { this.chance = null; this.resting = true; this.stale = true; }
+  clear(): void { this.chance = null; this.resting = false; this.left = 0; this.stale = true; this.on.set(false); }
   update(dt: number): void {
     this.left = Math.max(0, this.left - dt);
-    const show = this.resting || this.left > 0;
+    const show = this.resting || this.left > 0 || !!this.chance;
     if (show && this.stale) this.fill();
     this.on.set(show && this.any);
   }
   private fill(): void {
     this.stale = false;
+    // Seule à l'écran : les quêtes du village attendent le répit.
+    const c = this.chance; if (c) {
+      this.any = true;
+      this.rows.forEach((r, i) => { r.on.set(i === 0); r.ready.set(false); if (i === 0) { r.text.set(c.text); r.count.set(`${Math.min(c.count, c.goal)} / ${c.goal}`); } });
+      return;
+    }
     const list = tracked(this.progress.quests(), this.last);
     this.any = list.length > 0;
     this.rows.forEach((r, i) => {

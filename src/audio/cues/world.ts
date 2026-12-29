@@ -127,6 +127,7 @@ export function worldCues(k: Kit): { update(dt: number): void; dispose(): void }
   off.push(bus.on('quest:accepted', () => { flat('plume'); }));
   // Les Sourds tombent par grappes : un seul rappel discret toutes les quatre secondes.
   off.push(bus.on('quest:progress', ({ ready }) => { if (ready) { flat('plume', 0.8, 0, 1.1); flat('butin_rare', 0.6, 0.35); } else voices.play('plume', { gain: 0.4, rate: 1.25, gap: 4, prio: 1 }); }));
+  off.push(bus.on('quest:surprise', ({ state }) => { if (state === 'offre') flat('plume', 0.7, 0, 0.9); else if (state === 'tenue') flat('butin_rare', 0.7, 0.1); }));
   off.push(bus.on('art:open', () => { flat('plume', 0.7); flat('butin_rare', 0.6, 0.3); }));
   off.push(bus.on('feat:news', ({ done }) => { flat('plume', done ? 0.8 : 0.4, 0, done ? 1.1 : 0.8); if (done) flat('butin_rare', 0.6, 0.35); }));
   off.push(bus.on('quest:claimed', () => { flat('butin_rare', 0.9); flat('or', 0.7, 0.5); }));

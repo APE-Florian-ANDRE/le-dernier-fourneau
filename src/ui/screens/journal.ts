@@ -1,7 +1,8 @@
 /** Journal : à gauche les quatre suites, à droite la quête visée en détail. */
-import type { NpcId, QuestView } from '../../core/types';
+import type { NpcId, QuestView, TaleLine } from '../../core/types';
 import { unpicked } from '../../game/arts';
 import { CURIOS } from '../../game/curios';
+import { VOIES, voieState } from '../../game/voies';
 import type { ScreenEnv, ScreenView } from '../data';
 import { digit, questOf } from '../data';
 import { h, key } from '../dom';
@@ -10,6 +11,7 @@ import { VILLAGERS } from '../names';
 
 type Who = (typeof VILLAGERS)[number];
 const STATE: Record<QuestView['state'], string> = { prete: 'À rendre', active: 'En cours', offerte: 'Proposée', scellee: 'Scellée', faite: 'Rendue' };
+const TOLD: Record<TaleLine['state'], string> = { encours: 'En cours', tenue: 'Faite', manquee: 'Manquée', unique: 'Une seule fois' };
 const counted = (q: QuestView): boolean => q.state === 'active' || q.state === 'prete';
 
 const where = (q: QuestView, who: Who): string => {
@@ -70,6 +72,14 @@ export function journalScreen(env: ScreenEnv): ScreenView {
       ...mine.flatMap((c) => { const n = curios.filter((k) => k === c.id).length; return [h('p', { class: 'jr-goal' }, h('b', null, c.name), n > 1 ? h('span', null, `× ${n}`) : ''), h('p', { class: 'jr-done' }, c.text)]; }),
       h('p', { class: 'jr-hint' }, mine.length ? 'Tout le monde vous en donnera quelques pièces. Une seule personne en donnera le vrai prix.' : 'Rien pour l’instant. Le chemin de la montagne est plein de choses perdues.'));
   };
+  /** Ce que le chemin a donné à vivre, et ce que l'on y a répondu. */
+  const story = (): void => {
+    for (const r of rows) r.setAttribute('aria-pressed', 'false');
+    const told = env.progress.tale();
+    detail.replaceChildren(h('p', { class: 'jr-who' }, 'Sur le chemin'), h('h2', null, 'Votre aventure'),
+      ...told.flatMap((t) => [h('p', { class: 'jr-goal' }, h('b', null, TOLD[t.state]), h('span', null, t.title)), h('p', { class: 'jr-done' }, t.text)]),
+      h('p', { class: 'jr-hint' }, told.length ? 'Ce que vous avez choisi ne se choisit pas deux fois.' : 'Rien pour l’instant. Le chemin de la montagne n’est pas toujours désert.'));
+  };
   const turnIn = lines.filter((l) => l.now?.state === 'prete').length;
   const best = lines.find((l) => l.now?.state === 'prete') ?? lines.find((l) => l.now?.state === 'active') ?? lines.find((l) => l.now?.state === 'offerte') ?? lines[0]!;
   show(best.who.id);
@@ -77,13 +87,14 @@ export function journalScreen(env: ScreenEnv): ScreenView {
   const foes = h('button', { class: 'ink', type: 'button', 'data-open': 'carnet', onclick: () => env.openFoes() }, 'Carnet des Sourds', key('C'));
   const feats = h('button', { class: 'ink', type: 'button', 'data-open': 'faits', onclick: () => env.openFeats() }, 'Faits d’armes', key('F'));
   const odd = h('button', { class: 'ink', type: 'button', 'data-open': 'trouvailles', onclick: pockets }, 'Trouvailles', key('T'));
-  const free = unpicked(env.progress.profile, env.progress.profile.hero);
-  const arts = h('button', { class: 'ink', type: 'button', 'data-open': 'maitrise', onclick: () => env.openArts() }, free > 0 ? 'Maîtrise, un geste à choisir' : 'Maîtrise', key('M'));
+  const tale = h('button', { class: 'ink', type: 'button', 'data-open': 'aventure', onclick: story }, 'Aventure', key('A'));
+  const me = env.progress.profile, free = unpicked(me, me.hero), trial = ([0, 1] as const).some((s) => voieState(me, me.hero, s) === 'libre') && VOIES[me.hero].every((v) => me.voies[me.hero]?.trial !== v.id);
+  const arts = h('button', { class: 'ink', type: 'button', 'data-open': 'maitrise', onclick: () => env.openArts() }, free > 0 ? 'Maîtrise, un geste à choisir' : trial ? 'Maîtrise, une épreuve vous attend' : 'Maîtrise', key('M'));
   const el = h('section', { class: 'scr ledger', 'aria-label': 'Journal des quêtes' },
     h('div', { class: 'page wide' },
       h('header', { class: 'page-h' }, h('h1', null, 'Journal'), h('p', null, turnIn > 1 ? `${turnIn} quêtes sont à rendre au village.` : turnIn ? 'Une quête est à rendre au village.' : 'Ce que Val-Tison attend de vous.')),
       h('div', { class: 'jr-body' }, h('div', { class: 'jr-list' }, ...rows), detail),
-      h('footer', { class: 'page-f' }, quit, foes, feats, arts, odd)));
+      h('footer', { class: 'page-f' }, quit, foes, feats, arts, odd, tale)));
   return {
     el, focus: rows[lines.indexOf(best)],
     onKey(code) {
@@ -92,6 +103,7 @@ export function journalScreen(env: ScreenEnv): ScreenView {
       if (code === 'KeyC') { env.openFoes(); return true; }
       if (code === 'KeyM') { env.openArts(); return true; }
       if (code === 'KeyT') { pockets(); return true; }
+      if (code === 'KeyA') { story(); return true; }
       if (code === 'KeyF') { env.openFeats(); return true; }
       if (code === 'Escape' || code === 'KeyJ') { env.back(); return true; }
       return false;
