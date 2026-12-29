@@ -4,6 +4,7 @@ import { ARMOR_CAP, GIFT, HERO_BASE, HERO_WEAPON } from './balance';
 import { giftLevel, weaponLevel } from './cards';
 import { applyBlessing, setCount, sumBonus, SURGE } from './economy';
 import { BOONS, type BoonId } from './errands';
+import { HOWS } from './gravure';
 import { NOIRES } from './noires';
 import { PLIS } from './pli';
 import { WHATS } from './tour';
@@ -13,12 +14,12 @@ import { voieOf } from './voies';
 /** Ce que les ensembles complets réveillent en plein combat : coups embrasés, vivacité, palier d'élan. */
 export interface Surge { flame: boolean; swift: boolean; tier: number; /** Feu d'expédition : -1 mort, 1 tout près d'un feu vif. */ fire?: -1 | 0 | 1 }
 export interface StatsInput { hero: HeroId; run: RunState; upgrades: Record<string, number>; equipped: Profile['equipped']; gearLevels: Profile['gearLevels']; blessed: boolean; boons?: readonly BoonId[];
-  /** Règles de la nuit. */ mods?: Readonly<NightMods>; surge?: Readonly<Surge>; /** Gestes de maîtrise portés. */ arts?: readonly ArtId[]; /** Voie et trait portés. */ voie?: VoieId | null; trait?: TraitId | null; /** Trait gardé pour toujours. */ kept?: TraitId | null; /** Pli du corps. */ pli?: PliId | null; /** Cicatrice fermée. */ scar?: HeroStats['scar']; /** Tour de main. */ tour?: HeroStats['tour'] | null; /** Braise noire, de la nuit ou gardée. */ noire?: NoireId | null; /** Compétence d'un autre. */ skill?: HeroId | null }
+  /** Règles de la nuit. */ mods?: Readonly<NightMods>; surge?: Readonly<Surge>; /** Gestes de maîtrise portés. */ arts?: readonly ArtId[]; /** Voie et trait portés. */ voie?: VoieId | null; trait?: TraitId | null; /** Trait gardé pour toujours. */ kept?: TraitId | null; /** Pli du corps. */ pli?: PliId | null; /** Cicatrice fermée. */ scar?: HeroStats['scar']; /** Tour de main. */ tour?: HeroStats['tour'] | null; /** Braise noire, de la nuit ou gardée. */ noire?: NoireId | null; /** Compétence d'un autre. */ skill?: HeroId | null; /** Arme gravée. */ grave?: HeroStats['grave'] | null }
 
 /** Recalcule tout dans `out`, objet stable que le joueur peut garder en référence. */
 export function computeStats(out: HeroStats, i: StatsInput): HeroStats {
   Object.assign(out, HERO_BASE[i.hero]);
-  if (i.arts?.length) out.arts = i.arts; else delete out.arts; if (i.voie) out.voie = i.voie; else delete out.voie; if (i.pli) out.pli = i.pli; else delete out.pli; if (i.scar) out.scar = i.scar; else delete out.scar; if (i.tour) out.tour = i.tour; else delete out.tour; if (i.skill) { out.skill = i.skill; out.skillCooldown = HERO_BASE[i.skill].skillCooldown; } else delete out.skill; delete out.arm; delete out.trempe;
+  if (i.arts?.length) out.arts = i.arts; else delete out.arts; if (i.voie) out.voie = i.voie; else delete out.voie; if (i.pli) out.pli = i.pli; else delete out.pli; if (i.scar) out.scar = i.scar; else delete out.scar; if (i.tour) out.tour = i.tour; else delete out.tour; if (i.skill) { out.skill = i.skill; out.skillCooldown = HERO_BASE[i.skill].skillCooldown; } else delete out.skill; if (i.grave) out.grave = i.grave; else delete out.grave; delete out.arm; delete out.trempe;
   if (i.equipped.mains) out.hands = i.equipped.mains; else delete out.hands;
   const b = sumBonus(i.upgrades, i.equipped, i.gearLevels);
   const g = (id: Parameters<typeof giftLevel>[1]) => giftLevel(i.run, id);
@@ -39,7 +40,7 @@ export function computeStats(out: HeroStats, i: StatsInput): HeroStats {
   out.guardEfficiency *= 1 + b.guard;
   out.skillCooldown *= 1 - b.skill;
   out.flaming = i.run.weapons.some((k) => k.unique === 'lame_mere_fonte') || (s?.flame === true && on('fondeur'));
-  if (i.voie) voieOf(i.voie).apply(out); if (i.kept) TRAITS[i.kept].apply(out); if (i.trait) TRAITS[i.trait].apply(out); if (i.pli) PLIS[i.pli].apply(out); if (i.tour) WHATS[i.tour.what].apply(out); if (i.noire) NOIRES[i.noire].apply(out); out.armor = Math.min(ARMOR_CAP, out.armor);
+  if (i.voie) voieOf(i.voie).apply(out); if (i.kept) TRAITS[i.kept].apply(out); if (i.trait) TRAITS[i.trait].apply(out); if (i.pli) PLIS[i.pli].apply(out); if (i.tour) WHATS[i.tour.what].apply(out); if (i.noire) NOIRES[i.noire].apply(out); if (i.grave) HOWS[i.grave.how].apply(out); out.armor = Math.min(ARMOR_CAP, out.armor);
   if (i.blessed) applyBlessing(out);
   for (const b of i.boons ?? []) BOONS[b].apply(out);
   // Les niveaux donnent des demi-points : les jauges restent entières.

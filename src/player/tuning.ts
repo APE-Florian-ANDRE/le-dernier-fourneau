@@ -153,6 +153,8 @@ export const TOUR = {
   /** Secondes où le prochain coup ne fait rien. */ ecorce: 3.5,
   /** Secondes gagnées sur la compétence. */ reprise: 4,
 } as const;
+/** Arme gravée au nom d'une espèce. Le prix est dans `game/gravure.ts`. */
+export const GRAVE = { effroi: 0.9, moisson: { breath: 12, heal: 2 }, deroute: { radius: 4, stagger: 0.8 } } as const;
 export const VOIE = {
   rempart: { radius: 3.2, stagger: 0.8 },
   /** Élan donné au coup porté en courant, sous celui de la Fente. */ fer_de_lance: { step: 8, stagger: 0.7 },

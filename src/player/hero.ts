@@ -3,7 +3,8 @@ import * as THREE from 'three';
 import { isChief } from '../core/chief';
 import type { DuelAnim } from '../core/duel';
 import { faceKill } from '../core/visage';
-import type { ArtId, Ctx, Dir, Foe, HeroEmote, HeroId, HeroStats, HitResult, IncomingHit, Look, OutgoingHit, PlayerSystem, PliId, TourWhat, TourWhen, TrempeId, VoieId } from '../core/types';
+import type { GameEvents } from '../core/events';
+import type { ArtId, Ctx, Dir, Foe, HeroEmote, HeroId, HeroStats, HitResult, IncomingHit, Look, OutgoingHit, PlayerSystem, PliId, TourWhen, TrempeId, VoieId } from '../core/types';
 import { HUSH } from '../core/hush';
 import { clamp } from '../core/math';
 import { modsOf } from '../core/mods';
@@ -24,7 +25,7 @@ import { Lungs } from './lungs';
 import { Stamina } from './stamina';
 import { chill, Striker } from './strike';
 import { SwingMachine, type SwingKind } from './swing';
-import { AIM, ART, PLI, TOUR, TREMPE, VOIE, BOW, BUFFER, CHASE, COMBO, EXECUTE, GUARD, HAUL, HARD_TARGET, HITSTOP_MAX, LUNGE, MOVE, PERFECT, SHOVE, SKILL, STAMINA, STEADY, WEAPONS, type WeaponTuning } from './tuning';
+import { AIM, ART, GRAVE, PLI, TOUR, TREMPE, VOIE, BOW, BUFFER, CHASE, COMBO, EXECUTE, GUARD, HAUL, HARD_TARGET, HITSTOP_MAX, LUNGE, MOVE, PERFECT, SHOVE, SKILL, STAMINA, STEADY, WEAPONS, type WeaponTuning } from './tuning';
 import { ViewModel, type ViewState } from './viewmodel';
 
 /** Distance au banc, en mètres, après laquelle le héros est tout à fait debout. */
@@ -108,7 +109,7 @@ export class Hero implements PlayerSystem {
   private dodgePaid = 0;
   private dodgeDrained = false;
   private mercy = 0;
-  /** Tour de main : attente avant le prochain, course vive, coup qui ne fera rien. */ private knackWait = 0; private fleet = 0; private bark = 0;
+  /** Tour de main : attente avant le prochain, course vive, coup qui ne fera rien. */ /** Sourds que l'arme gravée a déjà touchés. */ private readonly known = new Set<number>(); private knackWait = 0; private fleet = 0; private bark = 0;
   /** Secondes d'étourdissement restantes ; ne doit rien au souffle. */
   private dazed = 0;
   private nearWall = false;
@@ -150,7 +151,7 @@ export class Hero implements PlayerSystem {
     this.crash = new AnvilStrike(ctx, () => this.shake(0.3), (_first, foe, finished, at) => { if (finished) this.execute(foe, at); });
     this.shove = new Shove(ctx, (hits) => this.shoved(hits));
     this.off.push(ctx.bus.on('shake', (e) => this.rig.shake(e.power)), ctx.bus.on('hero:gesture', (e) => this.view.act(e.what)), ctx.bus.on('hero:sit', (e) => { this.sitting = true; this.sink = e.slow ? 0 : 1; this.seat = this.sink; this.seatAt.copy(this.position); this.placeEye(); }),
-      ctx.bus.on('foe:hit', (e) => { if (faceKill(e)) this.fold('visage'); }), ctx.bus.on('wave:end', () => this.combo.rest()), ctx.bus.on('wave:start', () => this.combo.arrive()), ctx.bus.on('boss:start', () => this.combo.arrive()),
+      ctx.bus.on('foe:hit', (e) => { if (faceKill(e)) this.fold('visage'); if (e.source === 'hero' && e.amount > 0) this.marked(e.foe, e.killed); }), ctx.bus.on('wave:end', () => this.combo.rest()), ctx.bus.on('wave:start', () => this.combo.arrive()), ctx.bus.on('boss:start', () => this.combo.arrive()),
       ctx.bus.on('night:dawn', () => { this.safe = true; if (this.alive) this.emote('victory'); }),
       ctx.bus.on('hero:emote', (e) => this.view.emote(e.what)), ctx.bus.on('night:start', () => this.emote('unsheathe')),
       ctx.bus.on('duel:round', (e) => { this.emote('unsheathe'); this.greet = e.round <= 1 ? 1.2 : 0; }),
@@ -230,7 +231,7 @@ export class Hero implements PlayerSystem {
   /** Le feu de veille rend tout, sans toucher à la marche ni au regard. */
   renew(wounded = false): void {
     const { hp } = this;
-    this.alive = true; this.safe = false; this.endRally(); this.skill.cooldown = 0; this.riposte = this.mercy = this.dazed = this.knackWait = this.fleet = this.bark = 0; this.combo.reset();
+    this.alive = true; this.safe = false; this.known.clear(); this.endRally(); this.skill.cooldown = 0; this.riposte = this.mercy = this.dazed = this.knackWait = this.fleet = this.bark = 0; this.combo.reset();
     this.refill(this.ctx.stats()); this.fill = !wounded; if (wounded) this.hp = Math.min(this.hp, Math.max(1, hp));
   }
   private refill(st: HeroStats): void { this.hp = st.maxHp; this.breath.reset(st.maxStamina); this.lungs.reset(); }
@@ -275,7 +276,7 @@ export class Hero implements PlayerSystem {
   /** Le geste dont le corps a pris le pli rend du souffle. */
   private fold(id: PliId): void { if (this.ctx.stats().pli === id) this.breath.refund(PLI[id]); if (id !== 'visage') this.knack(id); }
   private tempered(id: TrempeId): boolean { return this.ctx.stats().trempe === id; }
-  private art(id: ArtId | VoieId | TrempeId | `tour_${TourWhat}`, radius: number, at: THREE.Vector3 = this.position): void { this.ctx.bus.emit('player:art', { id, at: at.clone(), radius }); }
+  private art(id: GameEvents['player:art']['id'], radius: number, at: THREE.Vector3 = this.position): void { this.ctx.bus.emit('player:art', { id, at: at.clone(), radius }); }
   private endRally(): void { this.skill.active = 0; this.breath.free = false; }
   private shake(power: number): void { this.ctx.bus.emit('shake', { power }); }
 
@@ -461,7 +462,7 @@ export class Hero implements PlayerSystem {
     this.art('enclume', 0.6);
   }
   /** Tout ce qui se tient près de ce point, et en vue, chancelle, sauf le chef. */
-  private jolt(id: 'defi' | 'rempart' | 'seisme', at: THREE.Vector3, { radius, stagger }: { radius: number; stagger: number }): void {
+  private jolt(id: 'defi' | 'rempart' | 'seisme' | 'grave_deroute', at: THREE.Vector3, { radius, stagger }: { radius: number; stagger: number }): void {
     const list = this.ctx.foes().list;
     for (let n = 0; n < list.length; n++) {
       const f = list[n];
@@ -758,6 +759,13 @@ export class Hero implements PlayerSystem {
     if (this.tempered('trempe_braise')) this.kindle(foe);
     this.ctx.bus.emit('hitstop', { ms: HITSTOP_MAX });
     this.ctx.bus.emit('player:execute', { foe, point, heal: this.hp - hp });
+  }
+  /** L'arme gravée reconnaît les siens : au premier coup, ou quand ils tombent. */
+  private marked(foe: Foe, killed: boolean): void {
+    const g = this.ctx.stats().grave; if (!g || g.kind !== foe.kind || !this.alive) return;
+    if (g.how === 'effroi') { if (killed || this.known.has(foe.id)) return; this.known.add(foe.id); foe.stagger(GRAVE.effroi); this.art('grave_effroi', 0.6, foe.position); return; }
+    if (!killed) return;
+    if (g.how === 'moisson') { this.breath.refund(GRAVE.moisson.breath); this.heal(GRAVE.moisson.heal); this.art('grave_moisson', 0.8); } else this.jolt('grave_deroute', foe.position, GRAVE.deroute);
   }
   /** Le tour de main du joueur, si c'est son moment et qu'il est revenu. */
   private knack(on: TourWhen): void {

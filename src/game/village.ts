@@ -1,6 +1,6 @@
 /** Interactions de Val-Tison : qui parle, et quel écran s'ouvre. */
 import type * as THREE from 'three';
-import type { TourWhen, Ctx, FolkId, NpcId, QuestView, Ui } from '../core/types';
+import type { TourWhen, Ctx, FolkId, NpcId, QuestView, Ui, FoeKind } from '../core/types';
 import { NIGHTS, VIGIL_SPEC } from '../foes/nights';
 import { CURIO_SHRUG, curioById, priceFor } from './curios';
 import { MARKS_LEFT, MEND, MENDS, REBOUTEUSE, type Way } from './cicatrices';
@@ -14,6 +14,7 @@ import { LETTER, PACT_TRAIT } from './pacte';
 import { ASK, SAISON_IDS, SAISONS } from './saisons';
 import { PAGE, winterName } from './hivers';
 import { EMBER, NOIRES } from './noires';
+import { GRAVE, HOW_IDS, HOWS, marksOf } from './gravure';
 import { TOUR, tourOf, WHAT_IDS, WHATS, WHEN_IDS, WHENS } from './tour';
 import { inPocket } from './lettres';
 import { BACK, FLAMES, GIVEN, HAND, HOUSE, HOUSE_ASK, HOUSE_NAME, HOUSE_NEWS, HOUSE_ONCE, HOUSE_OPEN, HOUSE_WAIT, LEAVE, MARKS, NO_THANKS, PILES, RISEN_LAST, SHARE, TENANT, WALL } from './logis';
@@ -270,7 +271,15 @@ export class VillageTalk {
   }
   /** Boutique ou coffre : ouverts aussitôt, sauf s'il y a une quête à proposer ou à rendre. */
   /** On a de quoi montrer : une réplique de plus, chez tout le monde. `back` : retour au personnage. */
-  private oddments(npc: FolkId, back: () => void): Reply[] { return [...this.theft(npc, back), ...this.mail(npc, back), ...this.trinkets(npc, back)]; }
+  private oddments(npc: FolkId, back: () => void): Reply[] { return [...this.theft(npc, back), ...this.mail(npc, back), ...this.trinkets(npc, back), ...(npc === 'maud' ? this.graving(back) : [])]; }
+  /** La gravure : le nom, puis ce qu'il fait. Une seule fois par arme. */
+  private graving(back: () => void): Reply[] {
+    const { progress } = this, { profile } = progress, marks = marksOf(profile, profile.hero); if (!marks.length) return [];
+    const who = (): void => this.menu('maud', [...GRAVE.who, ...marks.map((m) => `${m.name} : ${m.n}`)].join('\n'), [...marks.map((m): Reply => [m.name, () => how(m.kind, m.name)]), [GRAVE.later, back]]);
+    const how = (kind: FoeKind, name: string): void => this.menu('maud', [name, GRAVE.how, ...HOW_IDS.map((id) => `${HOWS[id].name} : ${HOWS[id].text} ${HOWS[id].cost}`), GRAVE.once].join('\n'), [
+      ...HOW_IDS.map((id): Reply => [HOWS[id].say, () => { if (!progress.engrave(kind, id)) return; this.ctx.bus.emit('hero:gesture', { what: 'reach' }); this.ctx.bus.emit('village:act', { what: 'ring' }); this.menu('maud', GRAVE.done, [[GRAVE.thanks]]); }]), [GRAVE.back, who]]);
+    return [[GRAVE.ask, who]];
+  }
   /** Une personne que l'on a accusée ne dit plus que cela. */
   private mute(who: Suspect): string | null { const { village: v } = this.progress; return hushed(v.tale.enquete, v.turn, who) ? PEOPLE[who].mute : null; }
   /** La caisse des avis : Lise raconte, les trois autres répondent, et l'on accuse en face. */
