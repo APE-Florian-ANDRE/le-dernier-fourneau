@@ -7,7 +7,7 @@ import { AssetLibrary } from '../src/core/assets';
 import { EventBus } from '../src/core/events';
 import { mulberry32 } from '../src/core/math';
 import type { Renown, NightPlace, ArtId, Ctx, DailyPlan, FoeKind, FoeSystem, HeroId, NpcId, OathId, PlayerSystem, PliId, TraitId, Progress, QuestView, NightSpec, TrempeId, VoieId } from '../src/core/types';
-import { createDirector, createFoes, NIGHTS, VIGIL_SPEC } from '../src/foes';
+import { Companion, createDirector, createFoes, NIGHTS, VIGIL_SPEC } from '../src/foes';
 import { Arsenal } from '../src/game/arsenal';
 import { Bot } from '../src/game/bot';
 import type { Game } from '../src/game/game';
@@ -38,6 +38,7 @@ class Mouse extends Event { button: number; movementX: number; movementY: number
 /** `BILAN=1 npx vitest run tests/nuit.test.ts` joue 75 nuits pour juger l'équilibre ; BILAN=oric n'en joue que 25.
  * MAITRISE=oric mesure chaque geste seul, puis les deux branches (GESTE=sans,belier pour n'en garder que certains, NUITS=3,4).
  * PLI=parade, esquive, visage, bourrade ou coup : le pli du corps ; le bilan dit aussi quels gestes le robot a faits.
+ * RENFORT=1 : Mathurin tient le feu avec le héros.
  * GLAS=0 : la grande cloche pendue au village ; 1 : rendue au fond.
  * CICATRICE=piocheur:0 : la cicatrice serrée (0) ou ouverte (1) laissée par cette sorte de Sourds.
  * LECON=belier : le geste appris d'un autre héros, à la place du premier palier.
@@ -92,7 +93,8 @@ function play(hero: HeroId, night: number, seed: number, god: boolean, bought: R
   if (oaths.length) { progress.profile.nightsWon = 5; for (const [id, n] of oaths) progress.setOath(id, n); }
   player = createPlayer(ctx, new EventTarget() as unknown as HTMLElement); foes = createFoes(ctx);
   const glas = ENV['GLAS'] ? (Number(ENV['GLAS']) as 0 | 1) : undefined; if (glas !== undefined) ctx.chosen = () => ({ glas });
-  const director = createDirector(ctx), mountain = new Mountain(ctx), knell = new Knell(ctx, () => glas); const pickups = new Pickups(ctx, (n) => progress.addXp(n));
+  const director = createDirector(ctx), mountain = new Mountain(ctx), knell = new Knell(ctx, () => glas);
+  const news: Record<string, number> = {}, mate = new Companion(ctx, (w) => { news[w] = (news[w] ?? 0) + 1; }); const pickups = new Pickups(ctx, (n) => progress.addXp(n));
   ctx.bus.on('wave:end', () => pickups.callAll()); ctx.bus.on('night:dawn', () => pickups.callAll());
   const bot = new Bot({ phase: 'night', ctx } as unknown as Game); bot.enable(true);
   const seen = { won: false, dead: false, peak: 0, hurt: 0, results: {} as Record<string, number>, levels: 0, acts: {} as Record<string, number>, tier: 0, arts: 0 };
@@ -105,6 +107,7 @@ function play(hero: HeroId, night: number, seed: number, god: boolean, bought: R
   progress.startRun(hero, daily, !!trip); player.setHero(hero); player.setCombat(true); player.teleport(level.spawn.position, 0); player.setControl(true);
   // Duel seul : aucune vague, mais la renommée qu'elles auraient donnée.
   knell.start(true, !!spec.next);
+  if (ENV['RENFORT']) mate.start(false);
   director.start(duel ? { ...spec, waves: [] } : spec); let rule = spec.next ? level.vigil : level.rule; rule?.start(); if (spec.next) for (const id of (ENV['NOIR'] ?? '').split(',')) level.targets?.find((x) => x.id === `lampe:${id}`)?.struck(); if (ENV['CIEL']) { ctx.weather = () => ENV['CIEL'] as WeatherId; mountain.start(); }
   if (duel) progress.addXp(duel);
   const fight = { from: 0, windups: {} as Record<string, number>, open: 0, hp: 1 };
@@ -114,7 +117,7 @@ function play(hero: HeroId, night: number, seed: number, god: boolean, bought: R
   while (!seen.won && !seen.dead && t < (night === VIGIL_SPEC.index ? 3600 : trip ? 3000 : 1500)) {
     t += dt; clock += dt;
     if (STRUCK && rule && foes.aliveCount() > 3) level.targets?.find((x) => x.enabled)?.struck();
-    level.update(dt, t); player.update(dt, t); director.update(dt, t); rule?.step(dt, t); mountain.step(dt); if (trip) { if (trip.heat !== undefined) { fire.heat = trip.heat; } fire.step(dt); if (ENV['SOIN']) { const at = level.interactables[0]!.position; if (fire.heat < 0.5) bot.post = at; else if (fire.heat > 0.95) bot.post = null; } } foes.update(dt, t); progress.update(dt, t); pickups.update(dt, t); bot.step(dt);
+    level.update(dt, t); player.update(dt, t); director.update(dt, t); rule?.step(dt, t); mountain.step(dt); if (trip) { if (trip.heat !== undefined) { fire.heat = trip.heat; } fire.step(dt); if (ENV['SOIN']) { const at = level.interactables[0]!.position; if (fire.heat < 0.5) bot.post = at; else if (fire.heat > 0.95) bot.post = null; } } foes.update(dt, t); if (ENV['RENFORT']) mate.step(dt, t); progress.update(dt, t); pickups.update(dt, t); bot.step(dt);
     const chief = foes.list.find((f) => f.kind === 'sonneur'); if (chief) { fight.hp = chief.hp / chief.maxHp; if ((chief as unknown as { state: string }).state === 'stagger') fight.open += dt; }
     seen.peak = Math.max(seen.peak, foes.aliveCount());
     while (cards < seen.levels) { const c = bot.choose(progress.draw()); if (c) progress.pick(c); cards++; }
@@ -130,7 +133,7 @@ function play(hero: HeroId, night: number, seed: number, god: boolean, bought: R
   }
   fire.stop(); const wave = director.wave; bot.enable(false); player.setControl(false);
   const report = progress.endRun(seen.won, trip ? TRIP.code : night);
-  knell.stop(); mountain.stop(); director.stop(); foes.clear(); pickups.dispose(); progress.dispose(); player.dispose();
+  if (ENV['RENFORT'] && BILAN) console.log('PRISES', news['tient'] ?? 0, mate.left, news['part'] ? 'part' : 'debout'); mate.stop(); knell.stop(); mountain.stop(); director.stop(); foes.clear(); pickups.dispose(); progress.dispose(); player.dispose();
   return { ...seen, legs, fight: { ...fight, time: t - fight.from }, t, wave, report, armes: progress.run.weapons.map((w) => `${w.unique ?? w.id}${w.level}`), dons: progress.run.gifts.map((g) => `${g.id}${g.level}`) };
 }
 

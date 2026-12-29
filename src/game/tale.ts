@@ -16,13 +16,17 @@ export type RoundId = 'cairns' | 'compter' | 'menage';
 /** Ronde acceptée. `lit` : cairns rallumés. `over` : finie, ou manquée. */
 export interface Round { id: RoundId; turn: number; lit: number[]; over?: 'tenue' | 'manquee' }
 /** L'homme sans masque. `did` : 0 le portail, 1 le chemin, 2 la mine. `lead` : tour pour lequel il écarte les dormeurs. */
-export interface Doux { step: 'epargne' | 'dit' | 'abattu'; did?: 0 | 1 | 2; turn: number; lead?: number }
+export interface Doux { step: 'epargne' | 'dit' | 'abattu'; did?: 0 | 1 | 2; turn: number; lead?: number; /** Dernier tour où il est monté près du héros. */ avec?: number; /** Nuits tenues à ses côtés. */ tenues?: number; /** Fois où il est tombé ; à la seconde, il ne se relève pas. */ chutes?: 1 | 2 }
 /** Ce qu'il prend pour une mesure rendue. */
 export const SWAP = 2;
 /** Nuits tenues avant qu'il se montre. */
 export const DOUX_FROM = 2;
 /** Peut-il entrer cette nuit ? La première fois, tant que rien n'est joué ; redescendu, un tour sur deux. */
-export const guestDue = (d: Doux | undefined, won: number, turn: number): boolean => (!d ? won >= DOUX_FROM : d.step === 'dit' && d.did === 2 && turn > d.turn && (turn - d.turn) % 2 === 1);
+export const guestDue = (d: Doux | undefined, won: number, turn: number): boolean => (!d ? won >= DOUX_FROM : d.avec !== turn && d.chutes !== 2 && d.step === 'dit' && d.did === 2 && turn > d.turn && (turn - d.turn) % 2 === 1);
+/** `won` : nuits tenues avant qu'il propose de monter ; puis combien de tours il attend, et combien s'il est blessé. */
+export const SIDE = { won: 3, rest: 2, hurt: 4 } as const;
+/** Propose-t-il de tenir une nuit près du héros ? */
+export const sideDue = (d: Doux | undefined, won: number, turn: number): boolean => d?.step === 'dit' && d.chutes !== 2 && won >= SIDE.won && turn - d.turn >= SIDE.rest && turn - (d.avec ?? -SIDE.hurt) >= (d.chutes ? SIDE.hurt : SIDE.rest);
 /** Ce qu'il laisse près du feu, à chaque passage. */
 export const LEAVES: readonly Partial<Matters>[] = [{ fer: 2 }, { resine: 2 }, { cuir: 2 }];
 export interface Tale { /** La caisse des avis. */ enquete?: Inquiry; /** Le soir des deux lampes. */ lampes?: Lamps; /** Celui qui garde l'arme de chaque héros. */ dette?: Partial<Record<HeroId, Debt>>; /** La maison de l'entrée. */ logis?: Logis; /** Dernier héros croisé sur le chemin. */ releve?: Relay; /** Pioches et masques laissés au bord du chemin. */ restes?: Restes; doux?: Doux; /** Nom reçu à la veillée, par héros. */ noms?: Partial<Record<HeroId, NameId>>; aubin?: AubinTale; /** 0 brisé, 1 tourné vers la vallée, 2 gardé. */ masque?: 0 | 1 | 2; round?: Round; /** Quête propre à chaque héros. */ propre?: Owns; /** Lettres prises, par destinataire. */ lettres?: Mail }
@@ -53,7 +57,7 @@ export function taleLines(t: Tale, turn: number, hero: HeroId, lot = 0): TaleLin
   if (own) out.push(own.step === 'dit' ? { title: d.title, text: d.answers[own.did ?? 0].told, state: 'unique' } : { title: d.title, text: own.step === 'promis' ? d.goalText : 'La nuit est faite. Retournez voir, sur le chemin.', state: 'encours' });
   for (const l of LETTERS) { const s = t.lettres?.[l.who]; if (s === 'fermee' || s === 'ouverte') out.push({ title: s === 'fermee' ? 'Une lettre cachetée, à remettre' : 'Une lettre ouverte, à remettre', text: l.to, state: 'encours' }); }
   if (aubin) out.push({ title: 'Aubin, garde de la descente', text: AUBIN_TOLD[aubin.did], state: 'unique' });
-  const { doux } = t; if (doux) out.push({ title: 'Les mains vides', text: t.logis?.who === 'mathurin' ? 'Il a fini par passer les portes.' : doux.step === 'abattu' ? 'Il n’avait pas levé la main. Vous, si.' : doux.step === 'epargne' ? 'Vous l’avez laissé se chauffer. Il attend sur le chemin.' : DOUX_TOLD[doux.did ?? 0], state: doux.step === 'epargne' ? 'encours' : 'unique' });
+  const { doux } = t; if (doux) out.push({ title: 'Les mains vides', text: t.logis?.who === 'mathurin' ? 'Il a fini par passer les portes.' : doux.step === 'abattu' ? 'Il n’avait pas levé la main. Vous, si.' : doux.step === 'epargne' ? 'Vous l’avez laissé se chauffer. Il attend sur le chemin.' : doux.chutes === 2 ? 'Il est monté avec vous une fois de trop.' : doux.chutes ? 'Il est tombé une fois près de vous. Il ne se relèverait pas d’une autre.' : doux.tenues ? 'Il monte parfois au feu, avec vous. Il ne frappe pas, il retient.' : DOUX_TOLD[doux.did ?? 0], state: doux.step === 'epargne' ? 'encours' : 'unique' });
   const owed = debtLine(t.dette?.[hero]); if (owed) out.push(owed);
   if (t.logis) out.push({ title: HOUSE_NAME, text: TENANT[t.logis.who].told, state: 'unique' });
   out.push(...pileLines(t.restes));
@@ -77,8 +81,8 @@ export function cleanTale(v: unknown): Tale {
   const logis = cleanLogis(v.logis); if (logis) out.logis = logis;
   const restes = cleanRestes(v.restes); if (restes) out.restes = restes;
   if (isObj(v.doux)) {
-    const { step, did, lead } = v.doux, turn = turnOf(v.doux.turn);
-    if (step === 'epargne' || step === 'abattu') out.doux = { step, turn }; else if (step === 'dit' && third(did)) out.doux = { step, did, turn, ...(lead !== undefined ? { lead: turnOf(lead) } : {}) };
+    const { step, did, lead, avec, tenues, chutes } = v.doux, turn = turnOf(v.doux.turn);
+    if (step === 'epargne' || step === 'abattu') out.doux = { step, turn }; else if (step === 'dit' && third(did)) out.doux = { step, did, turn, ...(lead !== undefined ? { lead: turnOf(lead) } : {}), ...(avec !== undefined ? { avec: turnOf(avec) } : {}), ...(turnOf(tenues) ? { tenues: turnOf(tenues) } : {}), ...(chutes === 1 || chutes === 2 ? { chutes } : {}) };
   }
   if (isObj(v.dette)) for (const h of Object.keys(OWN) as HeroId[]) { const d = cleanDebt(v.dette[h]); if (d) (out.dette ??= {})[h] = d; }
   if (isObj(v.noms)) for (const h of Object.keys(OWN) as HeroId[]) { const n = v.noms[h]; if (isName(n)) (out.noms ??= {})[h] = n; }

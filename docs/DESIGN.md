@@ -444,6 +444,19 @@ Trois paliers par héros, deux gestes par palier, un seul porté (`src/game/arts
 
   Les armes automatiques et l’arène n’en tiennent pas compte.
 
+- **Mathurin au feu** (`src/foes/companion.ts`, `HOLD` dans `src/foes/specs.ts`, `SIDE` et `sideDue` dans `src/game/tale.ts`, `src/game/renfort.ts`) : il propose sur le chemin, deux tours après qu’on lui a montré où aller, dès trois nuits tenues, puis un tour sur deux.
+
+  | Moment | Règle |
+  |---|---|
+  | Il retient | toutes les 7 s environ, un Sourd léger et debout, à moins de 8 m du héros, pendant 2,8 s |
+  | Le héros frappe celui-là, ou le Sourd tombe | Mathurin lâche, sans mal |
+  | Personne ne vient | le coup est pour lui ; à la troisième fois, il quitte le feu |
+  | Première chute | il ne propose plus avant quatre tours, et prévient |
+  | Seconde chute | il reste au sol ; plus de route, plus de feu, plus de maison pour lui |
+  | L’aube, debout | deux mesures de matière, et un mot d’Odile à la veillée |
+
+  Ni les armes du héros ni celles des Sourds ne le visent. Ni veille, ni expédition, ni défi du jour. S’il habite la maison de l’entrée, il ne monte plus.
+
 - **La grande cloche** (`src/game/glas.ts`, `src/game/knell.ts`, `GLAS` dans `src/foes/specs.ts`, `village.chosen.glas`) : une question de Lise après la cinquième nuit, une seule réponse par partie, pour tous les héros.
 
   | Réponse | Au village | La nuit |

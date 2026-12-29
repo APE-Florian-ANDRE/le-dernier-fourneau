@@ -12,6 +12,7 @@ import { TRIP, tripStops } from './expedition';
 import { payOf } from './fireside';
 import { openTiers, pickArt, pickTwin, wornArts } from './arts';
 import { mend, scarStat, wound, woundLine, woundOf } from './cicatrices';
+import { HOLDS } from './renfort';
 import { GLAS_FROM, glasLine } from './glas';
 import { crease, smooth, wornPli } from './pli';
 import { culprit, openCase, payFor, readClue, REFILL, type Suspect } from './enquete';
@@ -24,7 +25,7 @@ import { closed, forgiven, lay, pileWord } from './restes';
 import { chanceOf, SURPRISE, surpriseOf, type Surprise } from './surprises';
 import { inPocket, letterFor, POSTAGE } from './lettres';
 import { OWN, OWN_GOAL } from './propre';
-import { guestDue, LEAVES, taleLines, type Tale } from './tale';
+import { guestDue, sideDue, LEAVES, taleLines, type Tale } from './tale';
 import { KNOWN, NAMES, RENOWN, type NameId } from './noms';
 import { namesFor, VEILLEE_FROM, voicesOf, type Memory, type Voice } from './veillee';
 import { keepTrait, pickTrait, rootOf, TRAITS, wear, wornTrait } from './traits';
@@ -90,6 +91,8 @@ export interface GameProgress extends Progress {
   /** Prend le pli prêté, si c'est bien celui qu'on lui montre. */ borrow(id: PliId): boolean;
   /** Celui qui attend devient le héros mené, et l'autre attend à sa place. */ handOver(): HeroId | null;
   /** L'homme sans masque peut entrer à la prochaine nuit. */ readonly guest: boolean;
+  /** Mathurin tient cette nuit-ci près du héros ; son corps doit être là ; il peut encore dire oui. */ readonly beside: boolean; readonly maybeBeside: boolean; readonly offersHold: boolean;
+  /** Il monte ce soir. */ bring(): boolean; /** Ce que sa nuit devient. */ holds(what: keyof typeof HOLDS): void;
   /** Ce que quelqu'un a à dire du choix de ce héros ; une seule fois. */ word(who: FolkId): string | null;
   /** Remet la lettre que l'on porte pour lui, et l'or s'il la reçoit intacte ; null s'il n'y en a pas. */ post(who: FolkId): { text: string; gold: number } | null;
   /** Donne de la matière ; faux s'il en manque. */ spend(need: Partial<Matters>): boolean; /** Verse ce qu'une ronde rapporte. */ reward(got: Partial<Matters>, gold: number): void;
@@ -510,6 +513,17 @@ export class ProgressImpl implements GameProgress {
   /** Prêté pour la nuit ; le défi du jour, le même pour tous, l'ignore. */ get borrowed(): PliId | null { return this.trial ? null : lentPli(this.village.tale.releve, this.village.turn, this.hero); }
   borrow(id: PliId): boolean { const { relay: who, village: v } = this; if (!who || lesson(this.profile, v.tale.releve, v.turn, who, this.hero) !== id) return false; this.retell((t) => { t.releve = { turn: v.turn, who, lent: id, to: this.hero }; }); this.recompute(); return true; }
   handOver(): HeroId | null { const { relay: who, village: v, hero } = this; if (!who) return null; this.setHero(who); this.retell((t) => { t.releve = { ...(t.releve?.turn === v.turn ? t.releve : null), turn: v.turn, who: hero }; }); return who; }
+  /** Mathurin tient cette nuit-ci près du héros. */ get beside(): boolean { const { doux } = this.village.tale; return !this.trial && !this.trip && doux?.avec === this.village.road.turn; }
+  /** Son corps doit être là : il vient, ou il peut encore dire oui en chemin. */ get maybeBeside(): boolean { return this.beside || this.offersHold; }
+  get offersHold(): boolean { const { tale, road } = this.village; return tale.logis?.who !== 'mathurin' && sideDue(tale.doux, this.profile.nightsWon, road.turn); }
+  /** Il monte ce soir. */ bring(): boolean { if (!this.offersHold) return false; this.retell((t) => { t.doux!.avec = this.village.road.turn; }); return true; }
+  /** Ce que sa nuit devient, au fil des prises et à l'aube. */
+  holds(what: keyof typeof HOLDS): void {
+    const { doux } = this.village.tale; if (!doux || !this.beside) return;
+    if (what === 'part' || what === 'tombe') this.retell((t) => { t.doux!.chutes = what === 'tombe' ? 2 : 1; });
+    else if (what === 'aube') { this.add(LEAVES[this.village.road.turn % LEAVES.length]!); this.retell((t) => { t.doux!.tenues = (t.doux!.tenues ?? 0) + 1; }); }
+    const [title, line] = HOLDS[what]; this.tell(title, line);
+  }
   get guest(): boolean { return guestDue(this.village.tale.doux, this.profile.nightsWon, this.village.road.turn); }
   /** Jamais dans la même vague qu'une quête surprise, ni en veille, ni au défi du jour, ni en expédition. */
   private welcome(index: number, waves: number): void {

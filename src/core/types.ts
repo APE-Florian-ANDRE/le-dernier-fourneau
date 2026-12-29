@@ -65,7 +65,7 @@ export type DuelistClip = 'Idle' | 'Walk' | 'Back' | 'Side_L' | 'Side_R' | 'Run'
 /** Clips des Sourds. Attack_A = coup normal, Attack_B = coup spécial (slam, bond, tir, circulaire). */
 export type FoeClip = 'Idle' | 'Walk' | 'Back' | 'Side_L' | 'Side_R' | 'Run' | 'Attack_A' | 'Attack_B' | 'Draw' | 'Hit' | 'Stagger' | 'Death'
   /** Facultatifs : le jeu se rabat sur les précédents. Entrance : arrivée du chef ou d'un élite. Executed : achevé. */
-  | 'Death_B' | 'Death_C' | 'Entrance' | 'Executed' | /** Mathurin, au feu. */ 'Warm' | /** Il ne se bat plus : l'arme au sol, la tête basse. */ 'Yield';
+  | 'Death_B' | 'Death_C' | 'Entrance' | 'Executed' | /** Mathurin, au feu ; et quand il salue. */ 'Warm' | 'Greet' | /** Il en retient un. */ 'Hold' | /** Il ne se bat plus : l'arme au sol, la tête basse. */ 'Yield';
 /** Gestes à mains nues, au village. `forge` : marteau prêt, jusqu'au geste suivant. */
 export type HeroGesture = 'reach' | 'warm' | 'drink' | 'forge' | 'strike' | 'rest';
 /** Gestes arme en main, sans effet sur les règles ; tout ordre du joueur les coupe aussitôt. */

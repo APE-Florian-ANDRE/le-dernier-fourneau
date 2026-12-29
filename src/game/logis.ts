@@ -9,11 +9,11 @@ export type MarkId = 'curio' | 'arme' | 'cache';
 export const MARKS: readonly MarkId[] = ['curio', 'arme', 'cache'];
 export const TENANTS: readonly TenantId[] = ['aubin', 'mathurin', 'thecle'];
 /** Ce que l'on regarde du passé : Aubin aidé et remercié, Mathurin resté en haut. */
-interface Past { logis?: Logis; aubin?: { did: number; thanked?: true }; doux?: { step: string; did?: number } }
+interface Past { logis?: Logis; aubin?: { did: number; thanked?: true }; doux?: { step: string; did?: number; chutes?: number } }
 
 export function askers(t: Past, won: number): TenantId[] {
   if (t.logis || won < LOGIS_FROM) return [];
-  return TENANTS.filter((w) => (w === 'aubin' ? !!t.aubin?.thanked && t.aubin.did < 2 : w === 'mathurin' ? t.doux?.step === 'dit' && (t.doux.did ?? 0) < 2 : true));
+  return TENANTS.filter((w) => (w === 'aubin' ? !!t.aubin?.thanked && t.aubin.did < 2 : w === 'mathurin' ? t.doux?.step === 'dit' && (t.doux.did ?? 0) < 2 && t.doux.chutes !== 2 : true));
 }
 export const livingIn = (l: Logis | undefined, turn: number): TenantId | null => (l && turn > l.turn ? l.who : null);
 export const markFor = (l: Logis | undefined, turn: number): MarkId | null => (l?.mark && l.mark.turn === turn ? l.mark.at : null);

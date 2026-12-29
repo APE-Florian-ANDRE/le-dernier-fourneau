@@ -86,7 +86,7 @@ def build():
     for ob, s2, n in zip(bt, so, 'lr'):
         k.add(ob, cuir2, ['shin_' + n, 'foot_' + n, 'toe_' + n], soft=.5)
         k.add(s2, cuir2, ['foot_' + n, 'toe_' + n], it=2)
-    finish(k, lambda arm: write_all(arm, S, clips(S)), quality=48)
+    finish(k, lambda arm: write_all(arm, S, clips(S)), quality=43)
 
 
 def clips(S):
@@ -98,6 +98,11 @@ def clips(S):
     fl = (A([.150, -.400, .590 * H]), (-.97, -.10, .10), (-.10, -.84, .53))
     out['Warm'] = act(m, 6.0, {'w': [(0, fw), (2.0, at(fw, (.02, -.02, .02)), True), (4.0, at(fw, (-.01, .01, -.01)), True), (5.6, fw)], 's': [(0, fl), (2.4, at(fl, (-.02, .01, -.01)), True), (4.2, at(fl, (.01, -.02, .02)), True), (5.6, fl)],
                                'chest': [(0, (6, 0, 0)), (3, (8, 0, 0)), (5.8, (6, 0, 0))], 'head': [(0, (12, 0, 0)), (2.6, (16, 0, 3), True), (4.4, (14, 0, -4), True), (5.8, (12, 0, 0))]}, blinks=(1.6, 4.1), sway=.4, look=.6)
+    # Il en retient un : les deux mains serrées à hauteur d'épaule, le poids en arrière, et l'autre qui tire.
+    gw = (A([-.135, -.410, .770 * H]), (.20, .10, .97), (.42, -.88, .02))
+    gl = (A([.135, -.410, .770 * H]), (-.20, .10, .97), (-.42, -.88, .02))
+    out['Hold'] = act(m, 1.6, {'w': [(0, gw), (.35, at(gw, (-.02, .05, -.02))), (.75, at(gw, (.02, -.01, .015))), (1.15, at(gw, (.01, .04, -.01))), (1.5, gw)], 's': [(0, gl), (.35, at(gl, (-.02, .05, .01))), (.75, at(gl, (.02, -.01, -.015))), (1.15, at(gl, (-.01, .04, .01))), (1.5, gl)],
+                               'hipr': [(0, (0, 0, 0)), (.4, (0, 2, 4)), (1.1, (0, -2, -4)), (1.5, (0, 0, 0))], 'chest': [(0, (9, 0, 0)), (.35, (4, 0, 4)), (.75, (10, 0, -3)), (1.15, (5, 0, -4)), (1.5, (9, 0, 0))], 'head': [(0, (-2, 0, 0)), (.4, (6, 0, 8)), (1.1, (4, 0, -7)), (1.5, (-2, 0, 0))]}, blinks=(.9,), sway=.3, look=.2)
     # Il n'entend pas, il ne parle pas : l'oreille, le sol, la main ouverte.
     ore = (A([-.150, -.105, .870 * H]), (.15, .95, -.20), (.20, .15, .96))
     sol = (A([-.215, -.350, .500 * H]), (.95, -.10, .05), (.05, -.62, -.78))

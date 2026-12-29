@@ -22,7 +22,7 @@ Le jeu a un combat validé, un village, cinq arènes de nuit reliées à pied, u
 | Village | 6 personnages, quêtes, coffres, équipement, établi | Un village qui change avec les victoires |
 | Arène | 8 champions, Coupe à quatre combats, entraînement, duel par code, serveur hébergé | Classement |
 | Accès | Couleurs contrastées, sang, secousses, balancement, manette, touches au choix, anglais | Relecture de l’anglais |
-| Technique | 1 534 essais, couverture tenue au-dessus de 80 % par GitHub, bancs de mesure, applications | Signature, mises à jour |
+| Technique | 1 549 essais, couverture tenue au-dessus de 80 % par GitHub, bancs de mesure, applications | Signature, mises à jour |
 
 ## Ce qui ne change pas
 
@@ -120,6 +120,7 @@ Règle : un choix ferme une porte et en ouvre une autre. Aucun gain sans prix.
 - **Fait** : la caisse des avis (`enquete.ts`). Après quatre nuits tenues, l’or du tableau disparaît. Trois suspects, trois traces à regarder, une seule accusation. Le coupable vient du tirage de la partie : deux joueurs n’ont pas forcément la même réponse. Puis il reste à choisir qui le saura. À voir avec des joueurs : comprennent-ils que l’indice qui ne dit rien de sûr parle aussi ?
 - **Fait** : la cicatrice (`cicatrices.ts`). Une chute laisse la blessure de celui qui a frappé en dernier. La rebouteuse la ferme, serrée ou à l’air, une fois pour toutes : perdre fait aussi évoluer le héros. Mesuré sur 144 nuits : 111 tenues sans, de 106 à 117 avec.
 - **Fait** : la grande cloche (`glas.ts`, `knell.ts`). Les cinq nuits tenues, Lise demande quoi faire d’une cloche fendue : la pendre au village, où elle arrête les Sourds une fois par nuit, ou la rendre au fond, où elle retient un quart de la dernière vague. Mesuré sur 192 nuits : 149 et 151 tenues, contre 152 sans. À voir avec des joueurs : le répit leur sert-il mieux qu’au robot ?
+- **Fait** : Mathurin au feu (`renfort.ts`, `foes/companion.ts`). L’homme aux mains vides, une fois épargné et écouté, propose de monter une nuit. Il ne frappe pas, il retient un Sourd : au héros de venir à temps. Seul trois fois, il quitte le feu ; à la seconde chute, il ne se relève pas. Mesuré sur 432 nuits, avec un robot qui ne l’aide pas exprès : 350 tenues avec lui, 333 sans, et il est blessé une fois sur trois. À voir avec des joueurs : quittent-ils leur place pour lui ?
 - **Fait** : chaque voie ajoute un geste, et ne chiffre plus que son prix. Mesuré par `VOIE=1 npx vitest run tests/nuit.test.ts -t voies`. Séisme et Fauche semblent un peu moins payantes que les autres sous la main du robot, à confirmer avec des joueurs.
 
 ### 1.4 « La Fosse ouverte » : l'arène en société

@@ -27,7 +27,12 @@ const DEAL = 'Il pèse, il trie, il vous tend votre part. Le compte y est.', POO
 const LEAD = 'Il montre les sapins, puis le fond du vallon. Il peut les emmener marcher, et le chemin sera vide à votre prochain départ. Vide de ce qu’ils portent, aussi.';
 const LEADS = ['Lui faire signe d’y aller', 'Lui faire signe de les laisser'] as const, GONE = 'Il lève la main. Demain, donc.', LEFT_BE = 'Il hausse les épaules, et reprend sa garde.', SOON = 'Il montre les sapins, puis le fond du vallon. C’est entendu.', EMPTY = 'Il montre la neige, sans une trace neuve. Ils sont loin. Il a l’air content de lui.';
 
+const OFFER = 'Il montre le feu, là-haut, puis vous, puis lui. Il ouvre ses deux mains, vides, et les referme d’un coup sur son propre poignet. Il ne frappera pas. Il retiendra.';
+const OFFER_AGAIN = 'Il montre le feu, puis vous. Il se tient le côté en se redressant, et vous fait signe que ce n’est rien. S’il tombe encore, il ne se relèvera pas. Il le sait. Il attend.';
+const SIDES = ['Lui faire signe de venir', 'Lui faire signe de rester'] as const, COMES = 'Il passera par les sapins, plus vite que vous. Il sera au feu avant vous.', STAYS = 'Il baisse les mains. Il n’a pas l’air fâché.', AHEAD = 'Il montre les sapins, puis le feu. C’est entendu.';
+
 export class Mathurin {
+  /** On monte vers une nuit ordinaire. */ private up = false; private asked = false;
   /** Phrases passées depuis l'arrivée. */ private said = 0;
   constructor(private readonly host: RoadHost, private readonly around: Around) {}
   private get turn(): number { return this.host.progress.village.road.turn; }
@@ -35,10 +40,10 @@ export class Mathurin {
   /** Ce tour-ci, il a emmené les Sourds ailleurs. */
   get cleared(): boolean { return this.doux?.lead === this.turn; }
 
-  enter(): void {
-    const { doux: d } = this; this.said = 0; if (!d || d.step === 'abattu' || this.host.progress.village.tale.logis?.who === 'mathurin') { this.around.show(ID, null); return; }
+  enter(up: boolean): void {
+    const { doux: d } = this; this.said = 0; this.up = up; this.asked = false; if (!d || d.step === 'abattu' || d.chutes === 2 || d.avec === this.turn || this.host.progress.village.tale.logis?.who === 'mathurin') { this.around.show(ID, null); return; }
     // Il tient sa place le jour même ; ensuite, chacun va où on lui a montré.
-    const at = d.step === 'epargne' || d.turn === this.turn || d.did === 1 ? PLACES_OF.wait : d.did === 0 ? PLACES_OF.gate : null; this.around.show(ID, at);
+    const at = d.step === 'epargne' || d.turn === this.turn || d.did === 1 ? PLACES_OF.wait   : d.did === 0 ? PLACES_OF.gate : up && this.host.progress.offersHold ? PLACES_OF.wait : null; this.around.show(ID, at);
   }
   talk(): void {
     const { doux: d, host, around } = this, { progress } = host; if (!d || d.step === 'abattu') return;
@@ -48,6 +53,10 @@ export class Mathurin {
       host.open({ speaker: NAME, text: ASK, choices: [...WAYS], onChoice: (i) => {
         if (i > 2 || this.doux?.step !== 'epargne') return; const did = i as 0 | 1 | 2; progress.retell((t) => { t.doux = { step: 'dit', did, turn: this.turn }; }); around.say(NAME, REPLY[did]);
       } }); return;
+    }
+    if (d.avec === this.turn) { around.say(NAME, AHEAD); return; }
+    if (this.up && !this.asked && progress.offersHold) {
+      host.open({ speaker: NAME, text: d.chutes ? OFFER_AGAIN : OFFER, choices: [...SIDES], onChoice: (i) => { if (i === 0) { if (progress.bring()) around.say(NAME, COMES); } else if (i === 1) { this.asked = true; around.say(NAME, STAYS); } } }); return;
     }
     const did = d.did ?? 0; if (d.turn === this.turn || did === 2) { around.say(NAME, AFTER[did]); return; }
     if (did === 0) { this.trade(); return; }

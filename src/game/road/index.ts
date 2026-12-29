@@ -90,7 +90,7 @@ class Life implements RoadLife {
     // Repasser par ici dans le même tour ne relève pas ceux qui sont tombés.
     const tour = `${turn}:${this.side}:${kinds.join()}`;
     if (tour !== this.tour) { this.tour = tour; const [x, z] = SPOTS.foes[this.side]; this.spoils.clear(); this.guet.post(kinds, x, z); } else this.guet.back();
-    this.track(progress.village.road.turn, won); this.recits.enter(won, goal !== null); this.signes.enter(won); this.mathurin.enter(); this.restes.enter(); this.releve.enter(); this.lampes.enter(out && goal !== null, won); this.guet.deep = this.lone.deep = deep(restes);
+    this.track(progress.village.road.turn, won); this.recits.enter(won, goal !== null); this.signes.enter(won); this.mathurin.enter(out && goal !== null && !goal.next && !goal.leg && !goal.daily); this.restes.enter(); this.releve.enter(); this.lampes.enter(out && goal !== null, won); this.guet.deep = this.lone.deep = deep(restes);
 
     this.show('passant:hughes', SPOTS.hughes);
     this.show('passant:thecle', progress.village.tale.logis?.who !== 'thecle' && (this.now.goal >= 2 || (!goal && won >= 1)) ? SPOTS.thecle : null);
