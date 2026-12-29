@@ -1,4 +1,4 @@
-/** Effets visuels : tout est piloté par le bus. Quatre appels de dessin (sang, matière, taches, annonces). */
+/** Effets visuels : tout est piloté par le bus. Cinq appels de dessin (sang, matière, taches, traces, annonces). */
 import { Vector3 } from 'three';
 import type { GameEvents } from '../core/events';
 import type { Ctx, Foe, Fx } from '../core/types';
@@ -11,17 +11,18 @@ import { Impacts } from './impacts';
 import { FxKit } from './kit';
 import { ScreenEdges } from './screen';
 import { Telegraphs } from './telegraph';
+import { Tracks } from './tracks';
 import { WeaponFx } from './weapon';
 
 /** Variante d'une pièce unique, posée par l'arsenal à côté du contrat. */
 
 export function createFx(ctx: Ctx): Fx & { dispose(): void } {
   const kit = new FxKit(ctx), blood = new Blood(kit), impacts = new Impacts(kit), fires = new Fires(kit), burrows = new Burrows(kit), body = new BodyFx(kit);
-  const weapon = new WeaponFx(kit, blood), edges = new ScreenEdges(kit);
+  const weapon = new WeaponFx(kit, blood), edges = new ScreenEdges(kit), tracks = new Tracks(kit);
   const tele = new Telegraphs(kit, (e) => impacts.landed(e));
   const { bus } = ctx;
   /** Chef échauffé : il sème des braises jusqu'à sa mort. */
-  let glintIn = 0;
+  let glintIn = 0, pitIn = 0;
   let chief: Foe | null = null, chiefPhase = 0, emberIn = 0;
   const over = new Vector3();
   /** Dernier ardent tombé, et cercles d'ardents en cours : leur éclatement remplace l'éclair blanc commun aux annonces. */
@@ -87,7 +88,7 @@ export function createFx(ctx: Ctx): Fx & { dispose(): void } {
     bus.on('elite:burst', (e) => { spent(e.at); fires.burst(e.at, e.radius); body.scorch(e.at, e.radius); }),
     bus.on('player:breath', (e) => body.breath(e)), bus.on('player:exhausted', () => body.breath({ out: true, force: 1 })),
     bus.on('player:swing', () => { weapon.swung(); body.shake(0.05); }),
-    bus.on('player:step', (e) => impacts.step(e)),
+    bus.on('player:step', (e) => { impacts.step(e); tracks.step(); }), bus.on('pit:door', (e) => impacts.draught(e.at, 26)),
     bus.on('player:dodge', () => { impacts.dodge(); body.shake(0.2); }),
     bus.on('player:skill', (e) => impacts.skill(e)),
     bus.on('world:clang', (e) => impacts.clang(e)),
@@ -132,14 +133,16 @@ export function createFx(ctx: Ctx): Fx & { dispose(): void } {
         fires.burn(over, chief.radius * 0.8, 0.7);
       }
       if ((glintIn -= dt) <= 0) { glintIn = 0.32; const p = ctx.player().position; for (const i of ctx.level().interactables) if (!i.hidden && i.id.startsWith('butin:') && i.position.distanceToSquared(p) < 900) impacts.glint(i.position); }
-      tele.update(); impacts.update(dt); fires.update(dt); burrows.update(dt); body.update(dt); blood.update(dt); weapon.update(dt); edges.update(dt);
+      // L'escalier de la Fosse respire : quelques braises montent de sa porte.
+      if ((pitIn -= dt) <= 0) { pitIn = 0.22; const l = ctx.level(), door = l.id === 'village' && l.interactables.find((i) => i.id === 'arene'); if (door && door.position.distanceToSquared(ctx.player().position) < 400) impacts.draught(door.position, 1); }
+      tracks.update(kit.clock); tele.update(); impacts.update(dt); fires.update(dt); burrows.update(dt); body.update(dt); blood.update(dt); weapon.update(dt); edges.update(dt);
       kit.end();
     },
     dress() { weapon.dress(); body.dress(); burrows.dress(); },
-    clear() { chief = fallen = null; armed.length = 0; kit.clear(); tele.clear(); impacts.clear(); fires.clear(); burrows.clear(); body.clear(); blood.clear(); weapon.clear(); edges.clear(); },
+    clear() { chief = fallen = null; armed.length = 0; kit.clear(); tracks.clear(); tele.clear(); impacts.clear(); fires.clear(); burrows.clear(); body.clear(); blood.clear(); weapon.clear(); edges.clear(); },
     dispose() {
       for (const f of off) f();
-      burrows.clear(); body.dispose(); kit.dispose(); tele.dispose(); weapon.dispose(); edges.dispose();
+      burrows.clear(); body.dispose(); tracks.dispose(); kit.dispose(); tele.dispose(); weapon.dispose(); edges.dispose();
     },
   };
 }

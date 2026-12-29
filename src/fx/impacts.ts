@@ -150,6 +150,10 @@ export class Impacts {
   }
   /** Reflets qui montent d'un objet à ramasser : on le voit de loin sans qu'une flèche le montre. */
   glint(at: THREE.Vector3): void { const k = this.kit; k.matter.emit(M.mote, at.x + k.r(-0.2, 0.2), at.y + k.r(0.1, 0.4), at.z + k.r(-0.2, 0.2), k.r(-0.06, 0.06), k.r(0.25, 0.6), k.r(-0.06, 0.06), k.r(0.9, 1.8), k.r(0.9, 1.6)); }
+  /** Souffle chaud d'une porte ouverte sur la coulée : des braises montent le long des marches. */
+  draught(at: THREE.Vector3, count: number): void {
+    const k = this.kit; for (let i = k.n(count); i > 0; i--) k.matter.emit(M.ember, at.x + k.r(-0.5, 0.5), at.y + k.r(0.05, 0.5), at.z + k.r(-0.5, 0.5), k.r(-0.15, 0.15), k.r(0.5, 1.5), k.r(-0.15, 0.15), k.r(0.6, 1.1), k.r(1.2, 2.2));
+  }
   /** Trois coups sur l'enclume de Maud : gerbes d'étincelles et braises. */
   forge(at: THREE.Vector3, rare: boolean): void {
     for (let i = 0; i < 3; i++) this.sparks(at, (i - 1) * 0.5, 0.8, 0.3, rare ? 40 : 22, 4.5 + i);

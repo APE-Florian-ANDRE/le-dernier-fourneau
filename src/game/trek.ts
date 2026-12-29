@@ -17,13 +17,13 @@ export interface TrekHost {
 /** Secondes : avant de préparer le chemin depuis le village, devant une porte pour qu'elle se prépare, devant une herse avant d'en dire la raison, entre deux essais manqués. */
 const WAIT = { settle: 4, linger: 1, frozen: 3, retry: 5 } as const;
 /** Mètres. `near`, `far` : du portail, où l'on garde le village, où l'on y renonce. `door` : portée d'une porte qui se prépare. `clear` : jamais de lieu rendu si le héros est plus près de sa galerie. */
-const DIST = { near: 22, far: 28, door: 12, clear: 9 } as const;
+const DIST = { near: 22, far: 28, door: 12, clear: 9, pit: 8, pitFar: 13 } as const;
 
 export class Trek {
   /** On s'est battu depuis le dernier passage au village. */ fought = false; /** La dernière nuit commencée. */ last: NightSpec | null = null;
   private chosen: NightSpec | null = null;
   /** On rentre : plus de but, même s'il reste des nuits à tenir. */ private homing = false;
-  private here: LevelId | null = null; private since = 0; private away = false;
+  private here: LevelId | null = null; private since = 0; private away = false; /** Près de l'escalier de la Fosse. */ private below = false;
   private lingering: NightPlace | null = null; private stay = 0;
   private frozen = 0; private told: DoorId | null = null; private toldFailed = false;
   /** Lieu qui n'a pas pu être préparé, et temps avant de réessayer. */ private failed: LevelId | null = null; private retry = 0;
@@ -59,7 +59,13 @@ export class Trek {
 
   /** Le lieu à garder prêt en plus de celui-ci. */
   private wanted(id: LevelId, x: number, z: number, dt: number): LevelId | null {
-    if (id === 'village') return this.since >= WAIT.settle ? 'chemin' : null;
+    if (id === 'village') {
+      if (this.since < WAIT.settle) return null;
+      // Vers l'escalier de la Fosse, c'est elle qui se prépare : sa porte s'ouvrira sans attente.
+      const pit = this.host.places.current().interactables.find((i) => i.id === 'arene')?.position;
+      this.below = !!pit && Math.hypot(x - pit.x, z - pit.z) < (this.below ? DIST.pitFar : DIST.pit);
+      return this.below ? 'arene' : 'chemin';
+    }
     if (id !== 'chemin') return 'chemin';
     const { portail } = PASSAGES, d = Math.hypot(x - portail.at[0], z - portail.at[1]);
     this.away = d > (this.away ? DIST.near : DIST.far);

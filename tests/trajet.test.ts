@@ -48,6 +48,11 @@ describe('trajet à pied', () => {
     await j.walk(portail.at[0] + GALLERY.slack + 0.1, portail.at[1]); expect(j.places.id).toBe('chemin');
     for (let i = 0; i < 5; i++) { await j.walk(portail.at[0] - GALLERY.slack + 0.1, portail.at[1]); await j.walk(portail.at[0] + GALLERY.slack - 0.1, portail.at[1]); } expect(j.log.filter((l) => l.startsWith('échange'))).toHaveLength(1);
   });
+  it('près de l’escalier de la Fosse, c’est elle qui se prépare ; en s’éloignant, le chemin reprend sa place', async () => {
+    j.places.current().interactables.push({ id: 'arene', label: '', position: new THREE.Vector3(-20, 0, -2), radius: 1.5 });
+    await j.wait(5); expect(j.places.spareId).toBe('chemin'); await j.walk(-14, -2); expect(j.places.spareId).toBe('arene'); await j.walk(-10, -2); expect(j.places.spareId).toBe('arene');
+    await j.walk(0, -15); expect(j.places.spareId).toBe('chemin'); await j.wait(1); expect(j.seals.get('village:portail')).toBe(false);
+  });
   it('un lieu pas prêt garde sa herse baissée, puis on dit pourquoi', async () => {
     const said: unknown[] = []; j.ctx.bus.on('place:wait', (e) => said.push([e.door, e.on, e.failed])); j.slow.add('chemin');
     await j.wait(5); await j.walk(0, -27.5); expect(j.seals.get('village:portail')).toBe(true); expect(j.places.id).toBe('village');

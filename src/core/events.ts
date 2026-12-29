@@ -117,6 +117,8 @@ export interface GameEvents {
   'place:wait': { door: import('./types').DoorId; on: boolean; failed: boolean };
   /** Une herse ou une grille tombe ou se lève. */
   'place:gate': { at: THREE.Vector3; shut: boolean };
+  /** La porte de la Fosse, en bas de son escalier : on la passe, dans un sens ou dans l'autre. */
+  'pit:door': { at: THREE.Vector3 };
   /** Une pièce de l'arène agit. `k` : 0 prévient, 1 fait. */
   'place:act': { what: 'herse' | 'mur' | 'trappe' | 'plancher' | 'cloche'; at: THREE.Vector3; k: 0 | 1 };
   /** Bourse ou jeton ramassé en chemin ; les gains sont ceux vraiment versés. */

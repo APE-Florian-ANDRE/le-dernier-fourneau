@@ -62,7 +62,8 @@ export class DuelMode implements GameMode<DuelOrder> {
   /* ---------- aller et venir ---------- */
   /** Part dès que le jeu est libre, sauf si l'on a raccroché entre-temps. */
   private async depart(o: DuelOrder): Promise<void> {
-    const { host } = this, { link } = this.desk; host.lock.request();
+    const { host } = this, { link } = this.desk, door = host.phase === 'village' && host.ctx.level().interactables.find((i) => i.id === 'arene'); host.lock.request();
+    if (door) host.ctx.bus.emit('pit:door', { at: door.position });
     while (!(await host.go('duel', o))) { await host.idle(); if (this.desk.link !== link) return; }
   }
   /** Au village, salon ouvert. */

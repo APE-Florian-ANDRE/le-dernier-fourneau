@@ -110,7 +110,14 @@ export class Places {
     try {
       // Une préparation en route finit sa tranche et rend ce qu'elle a pris.
       // Seul le voisin se rejoint d'un pas ; le lieu où l'on est, périmé, se reconstruit.
-      if (this.next?.id === id && this.readiness(id) === 'pret') { const from = this.here!.id; this.cross(id); this.drop(from); onProgress(1); return; }
+      // Déjà en chantier : on le laisse finir, sans pause, plutôt que de tout reprendre.
+      if (this.next?.id === id && !this.next.gone && this.next.job) { onProgress(0.4); await this.next.job.catch(() => undefined); }
+      if (this.next?.id === id && this.readiness(id) === 'pret') {
+        const from = this.here!.id; this.cross(id);
+        // Entre le village et la Fosse, on repasse la porte dans l'autre sens : celui que l'on quitte reste en réserve.
+        if (!PIT.has(id) || !PIT.has(from)) this.drop(from);
+        onProgress(1); return;
+      }
       if (this.next) { const r = this.next; r.gone = true; await r.job?.catch(() => undefined); if (this.next === r) { this.discard(r); this.next = null; } }
       await this.crew.call(id);
       await this.fetch(id, (k) => onProgress(0.05 + k * 0.45));
@@ -214,5 +221,7 @@ export class Places {
   /** En marchant : une étape par image, la carte graphique rend la mémoire elle aussi. */
   private async leave(room: Room, next: LevelId): Promise<void> { for (const _ of this.undo(room, next)) { this.pacer.spend(); await this.pacer.rest(); } }
 }
+/** Deux lieux séparés par une porte. */
+const PIT: ReadonlySet<LevelId> = new Set<LevelId>(['village', 'arene']);
 /** Préparation abandonnée : ce n'est pas une panne. */
 const GONE = Symbol('parti');

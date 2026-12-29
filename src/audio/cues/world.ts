@@ -43,6 +43,10 @@ export function worldCues(k: Kit): { update(dt: number): void; dispose(): void }
     voices.play('chaine', { at, rate: shut ? 0.7 : 0.85, gain: 1.4, prio: 3, send: 0.6 });
     voices.play('fonte', { at, rate: shut ? 0.55 : 0.8, gain: shut ? 1.5 : 0.8, delay: shut ? 0.35 : 0.7, prio: 3, send: 0.7 });
   }));
+  // La porte de la Fosse : le loquet, puis le bois lourd sur ses pentures.
+  off.push(bus.on('pit:door', ({ at }) => {
+    voices.play('fonte', { at, rate: 1.5, gain: 0.5, prio: 3, send: 0.5 }); voices.play('bois', { at, rate: 0.55, gain: 1.2, delay: 0.12, prio: 3, send: 0.6 });
+  }));
   // Les pièces d'une arène : un son qui prévient, un son qui conclut, tous déjà connus.
   off.push(bus.on('place:act', ({ what, at, k }) => {
     if (what === 'mur') voices.play('mou', { at, rate: k ? 0.7 : 1, gain: k ? 1.5 : 1, prio: 3 });

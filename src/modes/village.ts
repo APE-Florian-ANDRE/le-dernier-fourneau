@@ -40,7 +40,7 @@ export class VillageMode implements GameMode<VillageOrder> {
     this.seat = this.walk = null;
     this.talk.tidy();
     if (onFoot) host.ctx.player().setCombat(false, true); else host.place(false);
-    const stairs = pit && host.ctx.level().interactables.find((i) => i.id === 'arene')?.seat; if (stairs) host.ctx.player().teleport(stairs.at, stairs.yaw);
+    const stairs = pit && host.ctx.level().interactables.find((i) => i.id === 'arene')?.seat; if (stairs) { host.ctx.player().teleport(stairs.at, stairs.yaw); host.ctx.bus.emit('pit:door', { at: stairs.at }); }
     host.phase = 'village';
     this.due = GREET; this.walkingIn = onFoot;
     host.ui.show('play');

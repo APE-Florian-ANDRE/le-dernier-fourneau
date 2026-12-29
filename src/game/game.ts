@@ -37,6 +37,8 @@ import { Timers } from './timers';
 import { stepsFor, TimeWarp } from './timewarp';
 import { Trek } from './trek';
 
+/** Millisecondes pour qu'un voile se ferme sur un lieu déjà prêt. */
+const VEIL = 260;
 interface Modes { village: VillageMode; route?: RoadMode; night?: NightMode; duel?: DuelMode; essai?: PracticeMode }
 
 export class Game implements GameHost {
@@ -234,10 +236,11 @@ export class Game implements GameHost {
       mode = await this.need(id);
       const place = (mode as GameMode<unknown>).placeOf(order);
       if (!this.places.holds(place)) {
-        this.ui.setLoading(0.05);
-        // Une image de plus pour que l'écran de chargement s'affiche avant le travail lourd.
-        await new Promise((r) => { setTimeout(r, 60); });
-        await this.places.load(place, (k) => this.ui.setLoading(k));
+        // Un lieu déjà prêt se rejoint d'un pas : le temps d'un voile, sans écran de chargement.
+        const ready = this.places.readiness(place) === 'pret'; if (!ready) this.ui.setLoading(0.05);
+        // Une image de plus pour que l'écran de chargement s'affiche avant le travail lourd ; ou le temps que le voile se ferme.
+        await new Promise((r) => { setTimeout(r, ready ? VEIL : 60); });
+        await this.places.load(place, (k) => { if (!ready) this.ui.setLoading(k); });
         if (place === 'village') this.foresee();
         if (id !== 'village') await this.ui.rehearse?.();
       }
