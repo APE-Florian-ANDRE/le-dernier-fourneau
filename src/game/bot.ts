@@ -33,14 +33,26 @@ export class Bot {
   constructor(private readonly game: Game) {
     const bus = game.ctx.bus;
     bus.on('foe:windup', (e) => { if (this.on) this.threats.push({ foe: e.foe, kind: e.kind, dir: e.dir, left: e.time, hop: SIDED.has(e.kind) ? this.hop() : 0 }); });
+    bus.on('telegraph', (e) => { if (this.on && e.ownerId < 0 && e.shape === 'circle') this.stones.push({ x: e.at.x, z: e.at.z, r: (e.radius ?? 2) + 0.7, left: e.time }); });
     bus.on('telegraph:cancel', (e) => { this.threats = this.threats.filter((t) => t.foe.id !== e.ownerId); });
+  }
+  /** Cercles où un bloc va tomber. */ private readonly stones: { x: number; z: number; r: number; left: number }[] = [];
+  /** Sort du cercle par le plus court ; vrai tant qu'il y est. */
+  private clearStones(dt: number): boolean {
+    const p = this.game.ctx.player(); let out = false;
+    for (let i = this.stones.length - 1; i >= 0; i--) {
+      const s = this.stones[i]!; if ((s.left -= dt) <= 0) { this.stones.splice(i, 1); continue; }
+      const x = p.position.x - s.x, z = p.position.z - s.z, d = Math.hypot(x, z); if (d > s.r || out) continue;
+      const a = d < 0.1 ? p.yaw + 1.2 : Math.atan2(-x, -z), r = a - p.yaw, f = Math.cos(r), l = -Math.sin(r); this.walk(Math.abs(f) > 0.38 ? f : 0, Math.abs(l) > 0.38 ? l : 0, true); out = true;
+    }
+    return out;
   }
   enable(on: boolean): void { this.on = on; if (!on) this.releaseAll(); }
 
   releaseAll(): void {
     for (const k of [...this.down]) this.key(k, false);
     for (const b of [...this.mouse]) this.button(b, false);
-    this.threats.length = 0; this.draw = 0; this.shoving = -1;
+    this.threats.length = this.stones.length = 0; this.draw = 0; this.shoving = -1;
   }
   private hop(): number { const n = ++this.seen; return n % HOP_EVERY ? 0 : HOPS[(n / HOP_EVERY) % HOPS.length] ?? 0; }
   /** Prend une unique si elle est là, sinon renforce ce qu'il possède. */
@@ -63,7 +75,7 @@ export class Bot {
       const t = this.threats[i] as Threat;
       if ((t.left -= dt) < -0.1 || !t.foe.alive) this.threats.splice(i, 1);
     }
-    const foe = this.wounded(dt) ?? this.nearest();
+    const escape = this.clearStones(dt), foe = this.wounded(dt) ?? this.nearest();
     const hero = this.game.ctx.stats().hero, lance = hero === 'ilse';
     this.tap('KeyE', !!foe && (lance ? this.dist(foe) > 2.6 && this.dist(foe) < 8 : this.dist(foe) < 3.5) && p.skill.cooldown <= 0);
     if (!foe) { this.walk(0, 0); this.button(0, false); this.button(2, false); return; }
@@ -85,6 +97,7 @@ export class Bot {
       this.button(2, true); this.walk(0, 0); this.tap('Space', false);
       return;
     }
+    if (escape && !danger) { this.button(0, false); this.button(2, false); this.tap('Space', false); return; }
     if (!danger && this.shove(dt)) return;
     this.shoving = -1;
     this.button(2, false);

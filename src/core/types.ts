@@ -53,7 +53,9 @@ export type ModelId =
   /** Terrier que le Fouisseur ouvre en sortant du sol. */
   | 'p_terrier'
   /** Prises au sol : éclat de scorie et miche. */
-  | 'p_scorie' | 'p_miche';
+  | 'p_scorie' | 'p_miche'
+  /** Bloc de corniche, par les nuits de neige. */
+  | 'p_bloc';
 /** Clips fps_arms (os d'attache : 'weapon_r', 'shield_l'). */
 export type ArmsClip = 'Idle' | 'Run' | 'Swing_Left' | 'Swing_Right' | 'Swing_Up' | 'Swing_Down' | 'Thrust' | 'Block' | 'Parry' | 'Stagger' | 'Bow_Draw' | 'Bow_Release' | 'Skill';
 /** Clips des duellistes d_*. Mêmes noms que les Sourds pour la marche. Shove, Dodge : gestes courts. */

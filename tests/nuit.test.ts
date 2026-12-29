@@ -18,6 +18,8 @@ import { dailyPlan } from '../src/game/daily';
 import { createPlayer } from '../src/player';
 import { PACE } from '../src/foes/director';
 import { ARTS } from '../src/game/arts';
+import { Mountain } from '../src/game/mountain';
+import type { WeatherId } from '../src/core/weather';
 import { VOIES } from '../src/game/voies';
 import { ORIGIN } from '../src/core/route';
 import { errands } from '../src/ui/hud/texts';
@@ -69,7 +71,7 @@ function play(hero: HeroId, night: number, seed: number, god: boolean, bought: R
   if (arts.length) { progress.profile.held[hero] = 99; for (const a of arts) if (!progress.setArt(hero, a)) throw new Error(`geste refusé : ${a}`); }
   if (oaths.length) { progress.profile.nightsWon = 5; for (const [id, n] of oaths) progress.setOath(id, n); }
   player = createPlayer(ctx, new EventTarget() as unknown as HTMLElement); foes = createFoes(ctx);
-  const director = createDirector(ctx); const pickups = new Pickups(ctx, (n) => progress.addXp(n));
+  const director = createDirector(ctx), mountain = new Mountain(ctx); const pickups = new Pickups(ctx, (n) => progress.addXp(n));
   ctx.bus.on('wave:end', () => pickups.callAll()); ctx.bus.on('night:dawn', () => pickups.callAll());
   const bot = new Bot({ phase: 'night', ctx } as unknown as Game); bot.enable(true);
   const seen = { won: false, dead: false, peak: 0, hurt: 0, results: {} as Record<string, number>, levels: 0, acts: {} as Record<string, number>, tier: 0, arts: 0 };
@@ -81,7 +83,7 @@ function play(hero: HeroId, night: number, seed: number, god: boolean, bought: R
   if (god) player.receiveHit = () => 'ignored';
   progress.startRun(hero, daily); player.setHero(hero); player.setCombat(true); player.teleport(level.spawn.position, 0); player.setControl(true);
   // Duel seul : aucune vague, mais la renommée qu'elles auraient donnée.
-  director.start(duel ? { ...spec, waves: [] } : spec); const rule = spec.next ? undefined : level.rule; rule?.start();
+  director.start(duel ? { ...spec, waves: [] } : spec); const rule = spec.next ? undefined : level.rule; rule?.start(); if (ENV['CIEL']) { ctx.weather = () => ENV['CIEL'] as WeatherId; mountain.start(); }
   if (duel) progress.addXp(duel);
   const fight = { from: 0, windups: {} as Record<string, number>, open: 0, hp: 1 };
   ctx.bus.on('boss:start', () => { fight.from = t; });
@@ -90,7 +92,7 @@ function play(hero: HeroId, night: number, seed: number, god: boolean, bought: R
   while (!seen.won && !seen.dead && t < (night === VIGIL_SPEC.index ? 3600 : 1500)) {
     t += dt; clock += dt;
     if (STRUCK && rule && foes.aliveCount() > 3) level.targets?.find((x) => x.enabled)?.struck();
-    level.update(dt, t); player.update(dt, t); director.update(dt, t); rule?.step(dt, t); foes.update(dt, t); progress.update(dt, t); pickups.update(dt, t); bot.step(dt);
+    level.update(dt, t); player.update(dt, t); director.update(dt, t); rule?.step(dt, t); mountain.step(dt); foes.update(dt, t); progress.update(dt, t); pickups.update(dt, t); bot.step(dt);
     const chief = foes.list.find((f) => f.kind === 'sonneur'); if (chief) { fight.hp = chief.hp / chief.maxHp; if ((chief as unknown as { state: string }).state === 'stagger') fight.open += dt; }
     seen.peak = Math.max(seen.peak, foes.aliveCount());
     while (cards < seen.levels) { const c = bot.choose(progress.draw()); if (c) progress.pick(c); cards++; }
@@ -98,7 +100,7 @@ function play(hero: HeroId, night: number, seed: number, god: boolean, bought: R
   }
   const wave = director.wave; bot.enable(false); player.setControl(false);
   const report = progress.endRun(seen.won, night);
-  director.stop(); foes.clear(); pickups.dispose(); progress.dispose(); player.dispose();
+  mountain.stop(); director.stop(); foes.clear(); pickups.dispose(); progress.dispose(); player.dispose();
   return { ...seen, fight: { ...fight, time: t - fight.from }, t, wave, report, armes: progress.run.weapons.map((w) => `${w.unique ?? w.id}${w.level}`), dons: progress.run.gifts.map((g) => `${g.id}${g.level}`) };
 }
 

@@ -6,7 +6,7 @@ import { CURIO_SHRUG, curioById, priceFor } from './curios';
 import { bonusText, CHEST_GEAR, gearById } from './economy';
 import { CHOICES, isChoice } from './choices';
 import { BENCH_LINES, DOG_LINES, RISEN_LINES, STALL_LINES, BOONS, CONTRACTS, MARBLES } from './errands';
-import { BREMOND_DONE, bremondLine, MINE_ASK, mineAnswer, NEIGHBOUR_NAME, odileLine, outLine } from './neighbours';
+import { BREMOND_DONE, bremondLine, MINE_ASK, SKY_ASK, skyLine, mineAnswer, NEIGHBOUR_NAME, odileLine, outLine } from './neighbours';
 import { inPocket } from './lettres';
 import type { GameProgress } from './progress';
 import { questGear, questTitle } from './quests';
@@ -240,7 +240,9 @@ export class VillageTalk {
   /** Une seule question par retour ; la réponse se relit autant qu'on veut. */
   private bremond(): void {
     const { nightsWon: won } = this.progress.profile, text = this.news('bremond'), say = (i: number): void => this.menu('bremond', mineAnswer(won, i) ?? bremondLine(won), [['Merci']]);
-    const more = this.oddments('bremond', () => undefined);
+    // Le temps ne compte pas pour sa question.
+    const sky = skyLine(this.ctx.weather?.() ?? 'calme');
+    const more = [...(sky ? [[SKY_ASK, () => this.menu('bremond', sky, [['Merci', () => this.bremond()]])] as Reply] : []), ...this.oddments('bremond', () => undefined)];
     if (mineAnswer(won, 0) === null) { this.menu('bremond', text ?? bremondLine(won), [...more, ['Reposez-vous']]); return; }
     const told = this.progress.mine;
     if (told !== null) { this.menu('bremond', text ?? BREMOND_DONE, [['Redites-le-moi', () => say(told)], ...more, ['À plus tard']]); return; }

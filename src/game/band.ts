@@ -8,7 +8,7 @@ import type { GameProgress } from './progress';
 
 /** Corps des Sourds : leur matière brûle et a donc son propre programme. */
 export const BODIES: readonly FoeKind[] = ['rodeur', 'piocheur', 'arbaletrier', 'fouisseur', 'enclume', 'sonneur', 'bouclier', 'lanterne'];
-const WARM: readonly ModelId[] = ['e_plaque', 'e_fers', 'e_hotte', 'e_fanion', 'w_javelot', 'w_fleche', 'p_brasero', 'p_terrier'];
+const WARM: readonly ModelId[] = ['e_plaque', 'e_fers', 'e_hotte', 'e_fanion', 'w_javelot', 'w_fleche', 'p_brasero', 'p_terrier', 'p_bloc'];
 
 export class Band {
   readonly foes: Foes;

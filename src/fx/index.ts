@@ -97,8 +97,9 @@ export function createFx(ctx: Ctx): Fx & { dispose(): void } {
     bus.on('place:act', (e) => {
       if (e.what === 'plancher' && e.k) { tele.settle(); fires.settle(); kit.decals.settle((x, z) => kit.ground(x, z)); }
       const iron = e.what === 'herse' || e.what === 'trappe' || e.what === 'cloche';
-      if (iron) impacts.sparks(e.at, 0, 0.6, 0, e.k ? 22 : 8, 4); else impacts.puff(e.at, e.what === 'mur' ? 'snow' : 'dirt', e.k ? 22 : 8, e.k ? 2.2 : 1.1);
+      if (iron) impacts.sparks(e.at, 0, 0.6, 0, e.k ? 22 : 8, 4); else impacts.puff(e.at, e.what === 'mur' || e.what === 'bloc' ? 'snow' : 'dirt', e.k ? 22 : 8, e.k ? 2.2 : 1.1);
     }),
+    bus.on('air:gust', (e) => { if (e.strong) gusts.force(e.time); }),
     bus.on('foe:spawn', (e) => e.foe.kind === 'fouisseur' ? burrows.open(e.foe) : impacts.puff(e.foe.position, kit.surface(e.foe.position.x, e.foe.position.z), 5, 1)),
     bus.on('telegraph', (e) => {
       tele.open(e);

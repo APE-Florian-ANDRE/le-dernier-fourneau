@@ -1,4 +1,4 @@
-/** Le temps qu'il fait sur la montagne. Pur : le décor et le son le lisent, aucune règle de combat n'en dépend. */
+/** Le temps qu'il fait sur la montagne. Pur : le décor et le son le lisent ; de nuit, `game/mountain.ts` en tire ses règles. */
 import { stream } from './math';
 
 export type WeatherId = 'calme' | 'clair' | 'neige' | 'brume' | 'vent';
@@ -19,6 +19,10 @@ export const WEATHER: Readonly<Record<WeatherId, Readonly<Air>>> = {
   brume: { snow: 0.3, flake: 1, fall: 0.6, mist: 3.4, fog: 1.8, drift: 0.15, clouds: 0.3, stars: 0.05, aurora: 0, grey: 0.9, veil: 0.5, wind: 0.35, tone: 0.6, whistle: 0, muffle: 0.6 },
   vent: { snow: 2, flake: 1.15, fall: 1.1, mist: 1.8, fog: 1.2, drift: 5.5, clouds: 0.1, stars: 0.7, aurora: 0, grey: 0.2, veil: 0.1, wind: 1.6, tone: 1.35, whistle: 2.4, muffle: 1 },
 };
+/** Sens du vent, le même pour les flocons, les rafales et la bourrasque. */
+export const WIND = { x: 0.941, z: 0.339 } as const;
+/** Mètres auxquels un tireur voit par la brume. */
+export const FOG_SIGHT = 12;
 const TURN: readonly WeatherId[] = ['clair', 'neige', 'brume', 'vent'];
 const bag = (block: number): WeatherId[] => {
   const l = [...TURN], rng = stream(block, 61);

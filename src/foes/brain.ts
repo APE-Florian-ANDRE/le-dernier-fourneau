@@ -1,4 +1,5 @@
 /** Intention des Sourds : approcher, encercler, menacer, prendre un jeton, reculer, fuir. */
+import { FOG_SIGHT } from '../core/weather';
 import * as THREE from 'three';
 import { BOSS, PACK } from './specs';
 import { begin, choose, comboFor } from './attacks';
@@ -161,7 +162,7 @@ export function think(u: FoeUnit, dt: number, dist: number, time: number): void 
 
   eye.copy(p); eye.y += u.height * 0.8;
   const saw = u.seesHero;
-  u.seesHero = dist < 32 && ctx.level().lineOfSight(eye, hero.eye);
+  u.seesHero = dist < (u.kind === 'arbaletrier' && ctx.weather?.() === 'brume' ? FOG_SIGHT : 32) && ctx.level().lineOfSight(eye, hero.eye);
   if (!saw && u.seesHero && !u.alerted) { u.alerted = true; if (ctx.rng() < 0.5) ctx.bus.emit('foe:voice', { foe: u, what: 'alert' }); }
 
   if (token || (wantsToken(u, dist, inView(u, dist)) && u.pack.tokens.request(u.id))) { if (engage(u, dist) || u.pack.tokens.has(u.id)) return; }

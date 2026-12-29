@@ -51,6 +51,7 @@ export function worldCues(k: Kit): { update(dt: number): void; dispose(): void }
   off.push(bus.on('place:act', ({ what, at, k }) => {
     if (what === 'mur') voices.play('mou', { at, rate: k ? 0.7 : 1, gain: k ? 1.5 : 1, prio: 3 });
     else if (what === 'plancher') voices.play(k ? 'chute_gravats' : 'bois', { at, rate: k ? 0.85 : 0.6, gain: 1.5, prio: 4, send: 0.6 });
+    else if (what === 'bloc') { voices.play('chute_gravats', { at, rate: k ? 0.7 : 1.15, gain: k ? 1.7 : 1.1, prio: 4, gap: 0.05, send: 0.7 }); if (k) voices.play('mou', { at, rate: 0.6, gain: 1.3, prio: 3 }); }
     else if (what === 'cloche') voices.play('cloche_choc', { at, reach: 12, rate: 1.35, gain: k ? 1.5 : 0.6, prio: 4, gap: 0, send: 1 });
     else { voices.play('chaine', { at, rate: what === 'trappe' ? 1.1 : 0.7, gain: 1.2, prio: 3, send: 0.5 }); if (k) voices.play('fonte', { at, rate: what === 'trappe' ? 0.75 : 0.55, gain: 1.4, delay: 0.12, prio: 4, send: 0.7 }); }
   }));
