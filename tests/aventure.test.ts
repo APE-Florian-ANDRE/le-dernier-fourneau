@@ -180,7 +180,7 @@ describe('à contre-main', () => {
     const { ctx } = fakeWorld(), p = createGameProgress(ctx, new MemoryStore()), seen: string[] = []; p.setHero('brenna'); p.profile.nightsWon = 2; p.profile.plis.brenna = { n: { [pli]: 50 }, on: pli }; ctx.bus.on('quest:surprise', (e) => { seen.push(`${e.state}${e.hold ? '+' : ''}`); });
     const v = p.village as Village; while (chanceOf(p.fate, 5, 'brenna', pli)?.what !== AGAINST[pli]) v.turn++; const { wave } = chanceOf(p.fate, 5, 'brenna', pli)!; p.startRun('brenna'); for (let i = 0; i <= wave; i++) ctx.bus.emit('wave:start', { index: i, total: 5, title: '', line: '' });
     const foe = new FakeFoe(ctx.bus, 0, 0), hit = (y: number): void => ctx.bus.emit('foe:hit', { foe, killed: true, source: 'hero', kind: 'heavy', amount: 9, point: foe.position.clone().setY(foe.position.y + foe.height * y) } as never);
-    const did: Record<PliId, () => void> = { parade: () => ctx.bus.emit('player:hurt', { result: 'parried', amount: 0 } as never), esquive: () => ctx.bus.emit('player:dodge', {}), visage: () => hit(0.95), bourrade: () => ctx.bus.emit('player:shove', { hits: 1 }), coup: () => ctx.bus.emit('player:execute', { foe } as never) };
+    const did: Record<PliId, () => void> = { parade: () => ctx.bus.emit('player:hurt', { result: 'parried', amount: 0 } as never), esquive: () => ctx.bus.emit('player:dodge', { way: 'cote' }), visage: () => hit(0.95), bourrade: () => ctx.bus.emit('player:shove', { hits: 1 }), coup: () => ctx.bus.emit('player:execute', { foe } as never) };
     return { ctx, p, seen, did, hit, end: () => ctx.bus.emit('wave:end', { index: wave } as never) };
   };
   it.each(PLI)('%s : les autres gestes sont permis ; s’en passer jusqu’au bout paie une fois, y céder perd tout', (pli) => {

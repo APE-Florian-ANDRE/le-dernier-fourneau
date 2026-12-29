@@ -122,6 +122,7 @@ export class Impacts {
     else if (e.id === 'defi' || e.id === 'rempart' || e.id === 'seisme') this.slam(e.at, e.radius);
     else if (e.id === 'ronde' || e.id === 'couronne' || e.id === 'moulinet' || e.id === 'faucheuse') this.ring(e.at, e.radius);
     else if (e.id === 'tour_ecart') { this.slam(e.at, e.radius, false); this.puff(e.at, s, 10, 1.4); }
+    else if (e.id === 'appui_avant' || e.id === 'appui_cote' || e.id === 'appui_arriere') this.puff(e.at, s, 8, 1.2);
     else if (e.id === 'tour_ecorce') this.motes(e.at, 16, 0.9, M.ember);
     else if (e.id === 'tour_reprise') this.motes(e.at, 12, 0.7);
     else if (e.id === 'tour_elan') this.puff(e.at, s, 10, 1.4);

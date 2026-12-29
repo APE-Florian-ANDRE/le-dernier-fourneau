@@ -26,15 +26,15 @@ describe('faits d’armes', () => {
     expect(createGameProgress(fakeWorld().ctx, w.store).profile.feats).toEqual({ dix_parades: 'oric' }); expect(w.p.endRun(false, 1).feats).toEqual(['Mur de fonte']);
   });
   it('une nuit entière compte tenue, à partir de la troisième ; l’arc de Sifa ne vaut pas « sans rempart »', () => {
-    const w = setup(); w.p.startRun('sifa'); w.ctx.bus.emit('player:dodge', {}); w.hurt('hit', 3); expect(w.p.endRun(false, 3).feats).toBeUndefined();
+    const w = setup(); w.p.startRun('sifa'); w.ctx.bus.emit('player:dodge', { way: 'cote' }); w.hurt('hit', 3); expect(w.p.endRun(false, 3).feats).toBeUndefined();
     w.p.startRun('sifa'); expect(w.p.endRun(true, 2).feats).toBeUndefined();
-    w.p.startRun('sifa'); w.ctx.bus.emit('player:dodge', {}); expect(w.p.endRun(true, 3).feats).toEqual(['À voix basse', 'Long souffle', 'Un seul outil']);
+    w.p.startRun('sifa'); w.ctx.bus.emit('player:dodge', { way: 'cote' }); expect(w.p.endRun(true, 3).feats).toEqual(['À voix basse', 'Long souffle', 'Un seul outil']);
     w.p.startRun('brenna'); expect(w.p.endRun(true, 3).feats).toEqual(['Pied ferme', 'Sans rempart']); expect(w.p.profile.feats['voix_basse']).toBe('sifa');
   });
   it('le fait visé se dit rompu une seule fois, se vise hors nuit, et s’efface une fois inscrit', () => {
     const w = setup(); w.p.aim('inconnu'); expect(w.p.profile.aim).toBeNull(); w.p.aim('pied_ferme');
     w.p.startRun('brenna'); w.p.aim(null); expect(w.p.profile.aim).toBe('pied_ferme'); w.tick(); expect(w.said).toEqual([]);
-    w.ctx.bus.emit('player:dodge', {}); w.tick(); w.ctx.bus.emit('player:dodge', {}); w.tick(); expect(w.said).toEqual(['Pied ferme rompu']); w.p.endRun(true, 3); expect(w.p.profile.aim).toBe('pied_ferme');
+    w.ctx.bus.emit('player:dodge', { way: 'cote' }); w.tick(); w.ctx.bus.emit('player:dodge', { way: 'cote' }); w.tick(); expect(w.said).toEqual(['Pied ferme rompu']); w.p.endRun(true, 3); expect(w.p.profile.aim).toBe('pied_ferme');
     w.p.startRun('brenna'); w.tick(); w.p.endRun(true, 3); expect(w.p.profile.aim).toBeNull(); w.p.aim('pied_ferme'); expect(w.p.profile.aim).toBeNull();
   });
   it('sauvegarde : vieux format vide, valeurs folles écartées', () => {

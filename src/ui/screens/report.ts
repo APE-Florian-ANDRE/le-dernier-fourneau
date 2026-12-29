@@ -7,6 +7,7 @@ import { canDrill, pageOf } from '../../game/foebook';
 import { LOST } from '../../game/dette';
 import { MARKS_LEFT, MEND } from '../../game/cicatrices';
 import { EMBER, NOIRES } from '../../game/noires';
+import { APPUI, APPUIS } from '../../game/appui';
 import { PLIS } from '../../game/pli';
 import { rememberNight } from '../feedback';
 import { icon } from '../icons';
@@ -59,6 +60,7 @@ export function reportScreen(env: ScreenEnv, data: unknown): ScreenView {
   if (r.conte) news.unshift([`« ${r.conte} » : la nuit est faite.`, ' Retournez voir, sur le chemin.']);
   if (r.signe) news.unshift([`« ${r.signe} » : la nuit est faite.`, ' Retournez voir, sur le chemin.']);
   if (r.pli) { const f = PLIS[r.pli]; news.unshift([`Pli : ${f.name}.`, ` ${f.from}`, ` ${f.text}`, ` ${f.cost}`, ' On s’en défait dans la maîtrise.']); }
+  if (r.appui) { const f = APPUIS[r.appui]; news.unshift([`${APPUI.title} : ${f.name}.`, ` ${f.from}`, ` ${f.text}`, ` ${f.cost}`, ` ${APPUI.where}`]); }
   if (r.voie) news.unshift([`Voie ouverte : ${r.voie}.`, ' Vous la suivez déjà. Tout se change dans la maîtrise.']);
   const last = r.won && r.night === 5;
   const lines = [

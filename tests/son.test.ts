@@ -176,7 +176,7 @@ describe('le combat s’entend', () => {
     expect(g.during(() => bus.emit('player:shove', { hits: 1 }))).toEqual(['bourrade', 'acier', 'effort']); expect(g.during(() => bus.emit('player:perfect', { at }))).toEqual(['instant']);
     expect(g.during(() => bus.emit('player:execute', { foe, point: at, heal: 5 }))).toEqual(['acheve', 'inspire']); expect(g.during(() => { bus.emit('player:combo', { count: 9, tier: 2, lost: false }); bus.emit('player:combo', { count: 0, tier: 0, lost: false }); })).toEqual(['elan']);
     expect(g.during(() => { bus.emit('player:draw', { time: 1 }); bus.emit('player:swing', { dir: 'up', kind: 'arrow', chain: 0 }); })).toEqual(['arc_bande', 'arc_lache']); expect(g.heard[0]!.v!.done).toBe(true);
-    expect(g.during(() => { bus.emit('player:step', { surface: 'snow', run: true }); bus.emit('player:refused', {}); bus.emit('player:exhausted', {}); bus.emit('player:dodge', {}); bus.emit('hero:emote', { what: 'unsheathe' }); bus.emit('hero:emote', { what: 'inspect' }); })).toEqual(expect.arrayContaining(['pas_snow', 'refus', 'expire', 'esquive', 'garde', 'sangle']));
+    expect(g.during(() => { bus.emit('player:step', { surface: 'snow', run: true }); bus.emit('player:refused', {}); bus.emit('player:exhausted', {}); bus.emit('player:dodge', { way: 'cote' }); bus.emit('hero:emote', { what: 'unsheathe' }); bus.emit('hero:emote', { what: 'inspect' }); })).toEqual(expect.arrayContaining(['pas_snow', 'refus', 'expire', 'esquive', 'garde', 'sangle']));
     expect(g.during(() => bus.emit('player:death', { by: null }))).toEqual(['agonie', 'corps_tombe', 'cloche']);
   });
 });

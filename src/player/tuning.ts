@@ -145,6 +145,12 @@ export const TREMPE = {
 };
 /** Souffle rendu par le geste dont le corps a pris le pli ; `heal` : ce qu'il reste des PV d'une mise à mort. Le prix des autres est dans `game/pli.ts`. */
 export const PLI = { /** Le prix exact d'une parade. */ parade: STAMINA.parry, esquive: 10, visage: 8, bourrade: 9, coup: 12, heal: 0.5 };
+/** Appuis, `game/appui.ts` en dit le prix. */
+export const APPUI = {
+  /** Part de souffle en plus à chaque esquive, portée, écart entre les corps où l'on bouscule. */ avant: { cost: 1.25, reach: 1.2, touch: 0.45, push: 5, stagger: 0.7 },
+  /** Secondes après le départ de la première où la seconde est offerte ; elle part dès la fin du geste. */ cote: { within: 0.85, wait: 0.31 },
+  arriere: { reach: 1.5 },
+} as const;
 /** Tour de main : ce que fait chaque effet, et le temps qu'il lui faut pour revenir selon le moment choisi. Plus le moment est rare ou voulu, plus il revient vite. */
 export const TOUR = {
   rest: { parade: 7, esquive: 7, bourrade: 9, coup: 6, blessure: 11 },

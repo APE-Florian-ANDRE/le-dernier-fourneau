@@ -65,6 +65,8 @@ export function heroCues(k: Kit): { update(dt: number): void; dispose(): void } 
     else if (id === 'grave_moisson') voices.play('instant', { prio: 2, gap: 0.1, rate: 0.9, gain: 0.35 });
     else if (id === 'grave_deroute') voices.play('bourrade', { at, prio: 3, rate: 0.65, gain: 1, send: 0.3 });
     else if (id === 'tour_ecart') voices.play('bourrade', { at, prio: 3, rate: 0.75, gain: 0.9, send: 0.25 });
+    else if (id === 'appui_avant') voices.play('bourrade', { at, prio: 3, rate: 1.1, gain: 0.8 });
+    else if (id === 'appui_cote' || id === 'appui_arriere') voices.play('esquive', { prio: 2, rate: 1.2, gain: 0.5 });
     else if (id === 'tour_ecorce') voices.play('garde', { prio: 3, rate: 0.75, gain: 0.8, send: 0.2 });
     else if (id === 'tour_reprise') voices.play('instant', { prio: 2, rate: 0.8, gain: 0.4 });
     else if (id === 'tour_elan') voices.play('esquive', { prio: 2, gain: 0.6 });

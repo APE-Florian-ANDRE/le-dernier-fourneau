@@ -259,7 +259,7 @@ export interface HeroStats {
   /** Gestes de maîtrise portés, de nuit et à l'exercice. Absent en arène : les duels restent à armes égales. */ arts?: readonly ArtId[];
   /** Voie portée, avec le geste qu'elle ajoute. Absente en arène. */ voie?: VoieId;
   /** Arme trouvée en route, maniée cette nuit : elle change la silhouette de l'arme en main. */ arm?: ArmId;
-  /** Pli pris à force de se battre d'une même façon. Absent en arène. */ pli?: PliId;
+  /** Pli pris à force de se battre d'une même façon. Absent en arène. */ pli?: PliId; /** Appui : l'esquive apprise dans un sens. Absent en arène. */ appui?: StepWay;
   /** Cicatrice : ce que cette sorte de Sourds inflige et encaisse, en multiplicateurs. Absente en arène. */ scar?: { readonly kind: FoeKind; readonly hurts: number; readonly deals: number };
   /** Tour de main composé par le joueur. Absent en arène. */ tour?: Tour;
   /** Compétence apprise d'un autre héros, à la place de la sienne. Absente en arène. */ skill?: HeroId;
@@ -279,6 +279,8 @@ export type TraitId = 'pas_de_guet' | 'sang_froid' | 'dos_tourne' | 'fer_brise' 
 /** Voies : l'évolution d'une classe, deux par héros. */
 export type VoieId = 'rempart' | 'fer_de_lance' | 'seisme' | 'enclume' | 'tireuse' | 'volante' | 'faucheuse' | 'haleuse';
 /** Plis : ce que le corps prend du geste que l'on fait le plus. */
+/** Sens d'une esquive : en avant, de côté, en arrière. */
+export type StepWay = 'avant' | 'cote' | 'arriere';
 export type PliId = 'parade' | 'esquive' | 'visage' | 'bourrade' | 'coup';
 /** Tour de main : le moment, et ce qu'il déclenche. `turn` : le retour au village où il a été montré. */
 export type TourWhen = 'parade' | 'esquive' | 'bourrade' | 'coup' | 'blessure';
@@ -398,6 +400,7 @@ export interface Progress {
   /** Porte un geste de maîtrise, ou le retire s'il l'est déjà ; faux si son palier est fermé ou pendant une nuit. */ setArt(h: HeroId, id: ArtId): boolean;
   /** Porte les deux gestes d'un palier, contre le dernier ; ou y renonce. */ setTwin(h: HeroId, tier: 0 | 1): boolean;
   /** Pli prêté au héros mené, jusqu'au retour au village. */ readonly borrowed: PliId | null;
+  /** Prend l'appui offert à ce héros, ou rend l'esquive ordinaire ; faux si rien ne change, ou pendant une nuit. */ setAppui(h: HeroId, way: StepWay | null): boolean;
   /** Se défait du pli de ce héros ; faux s'il n'en a pas, ou pendant une nuit. */ unfold(h: HeroId): boolean;
   /** Accepte l'épreuve d'une voie, la porte ou la quitte ; jamais pendant une nuit. */ setVoie(h: HeroId, id: VoieId): boolean;
   /** Porte un trait, ou le retire ; jamais pendant une nuit. */ setTrait(h: HeroId, id: TraitId): boolean;
@@ -425,6 +428,7 @@ export interface Profile { version: 1; gold: number; hero: HeroId; nightsWon: nu
   /** Parure choisie pour chaque héros. À lire par `wornLook`. */ looks: Partial<Record<HeroId, Look>>;
   /** Maîtrise : vagues tenues avec chaque héros, et gestes choisis. À lire par `wornArts`. */ held: Partial<Record<HeroId, number>>; arts: Partial<Record<HeroId, ArtId[]>>;
   /** Gestes retenus par le corps de chaque héros, et le pli qu'ils ont marqué. À lire par `wornPli`. */ plis: Partial<Record<HeroId, { n: Partial<Record<PliId, number>>; on?: PliId }>>;
+  /** Esquives de chaque héros, par sens, et l'appui qu'il a pris. À lire par `wornAppui` et `offeredAppui`. */ appuis: Partial<Record<HeroId, { n: Partial<Record<StepWay, number>>; on?: StepWay }>>;
   /** Tour de main de chaque héros. */ tours: Partial<Record<HeroId, Tour>>;
   /** Braises noires prises, et la dernière. `kept` : gardée pour toujours, ou rendue au feu. À lire par `game/noires.ts`. */ noires: Partial<Record<HeroId, { n: number; last: NoireId; kept?: boolean }>>;
   /** Blessure laissée par une chute, puis la façon dont elle s'est fermée. À lire par `woundOf` et `scarOf`. */ scars: Partial<Record<HeroId, { kind: FoeKind; way?: 0 | 1 }>>;
@@ -441,7 +445,7 @@ export interface Profile { version: 1; gold: number; hero: HeroId; nightsWon: nu
 export interface ShopItem { id: string; name: string; text: string; price: number; level: number; max: number }
 export interface ChestLoot { id: string; name: string; text: string; rarity: 'commun' | 'rare' | 'précieux'; slot?: GearSlot; /** Éclats rendus par un doublon. */ shards?: number }
 export interface VillageEvent { id: VillageEventId; speaker: string; text: string; choices: string[] }
-export interface NightReport { won: boolean; night: number; time: number; kills: number; level: number; gold: number; record: boolean; /** Voie que cette nuit vient d'ouvrir. */ voie?: string; /** Pli que cette nuit vient de marquer. */ pli?: PliId; /** Celui qui vient de faire tomber le héros a pris son arme, ou l'a gardée. */ dette?: 'prise' | 'gardee'; /** Quête propre au héros dont la nuit est faite : son titre. */ signe?: string; /** Quête de l'hiver faite cette nuit : son titre. */ conte?: string; /** Braise noire portée cette nuit ; `lit` : elle ne s'est pas éteinte. */ noire?: { id: NoireId; lit: boolean }; hint?: string;
+export interface NightReport { won: boolean; night: number; time: number; kills: number; level: number; gold: number; record: boolean; /** Voie que cette nuit vient d'ouvrir. */ voie?: string; /** Pli que cette nuit vient de marquer. */ pli?: PliId; /** Appui que cette nuit vient d'offrir. */ appui?: StepWay; /** Celui qui vient de faire tomber le héros a pris son arme, ou l'a gardée. */ dette?: 'prise' | 'gardee'; /** Quête propre au héros dont la nuit est faite : son titre. */ signe?: string; /** Quête de l'hiver faite cette nuit : son titre. */ conte?: string; /** Braise noire portée cette nuit ; `lit` : elle ne s'est pas éteinte. */ noire?: { id: NoireId; lit: boolean }; hint?: string;
   /** Avis du tableau accepté avant la nuit. */ contract?: { text: string; done: boolean; gold: number };
   /** Ferveur de la nuit et première fois qu'elle est tenue. */ heat?: number; heatRecord?: boolean;
   /** Éclats gagnés. */ shards?: number; /** Veille sans fin : vagues tenues. */ vigil?: number; /** Expédition : feux tenus. */ trip?: { held: number; of: number }; daily?: NightOutcomeDaily;

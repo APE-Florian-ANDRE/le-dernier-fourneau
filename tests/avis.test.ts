@@ -72,8 +72,8 @@ describe('retenter la nuit perdue', () => {
 describe('avancement de l’avis', () => {
   it('une esquive compte une fois, même si elle évite deux coups', () => {
     const { ctx, p, hurt } = setup(); p.accept('esquives'); p.startRun('brenna');
-    ctx.bus.emit('player:dodge', {}); hurt('dodged'); hurt('dodged'); expect(p.pledge?.()).toBe('Avis : esquiver 8 fois, 1 sur 8');
-    for (let i = 0; i < 6; i++) ctx.bus.emit('player:dodge', {}); expect(p.endRun(true, 1).contract).toMatchObject({ done: false });
+    ctx.bus.emit('player:dodge', { way: 'cote' }); hurt('dodged'); hurt('dodged'); expect(p.pledge?.()).toBe('Avis : esquiver 8 fois, 1 sur 8');
+    for (let i = 0; i < 6; i++) ctx.bus.emit('player:dodge', { way: 'cote' }); expect(p.endRun(true, 1).contract).toMatchObject({ done: false });
   });
   it('se lit pendant la nuit seulement', () => {
     const { ctx, p, hurt } = setup(); p.startRun('brenna'); expect(p.pledge?.()).toBeNull(); p.endRun(false, 1);

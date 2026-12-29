@@ -11,7 +11,8 @@ export interface GameEvents {
   'player:hurt': { amount: number; from: THREE.Vector3; dir: Dir; result: HitResult; /** Id de l'assaillant. */ source?: number };
   'player:exhausted': Record<string, never>;
   'player:refused': Record<string, never>;
-  'player:dodge': Record<string, never>;
+  /** `way` : le sens voulu, même si l'esquive ordinaire finit de côté. */
+  'player:dodge': { way: import('./types').StepWay };
   /** Une respiration commence ; `force` : 0,2 au repos, 1 à bout de souffle. */
   'player:breath': { out: boolean; force: number };
   'player:step': { surface: Surface; run: boolean; /** À pas légers : rien ne passe dans le sol. */ soft?: boolean };
@@ -23,7 +24,7 @@ export interface GameEvents {
   'player:shove': { hits: number };
   /** Un geste de maîtrise agit : `at` au sol, `radius` son étendue. */
   /** Halage : la chaîne se tend sur sa première prise. */ 'player:chain': { what: 'prise'; at: THREE.Vector3 };
-  'player:art': { id: import('./types').ArtId | import('./types').VoieId | import('./types').TrempeId | `tour_${import('./types').TourWhat}` | `grave_${import('./types').GraveHow}`; at: THREE.Vector3; radius: number };
+  'player:art': { id: import('./types').ArtId | import('./types').VoieId | import('./types').TrempeId | `tour_${import('./types').TourWhat}` | `grave_${import('./types').GraveHow}` | `appui_${import('./types').StepWay}`; at: THREE.Vector3; radius: number };
   /** Un palier de maîtrise s'ouvre. */
   'art:open': { hero: import('./types').HeroId; tier: number };
   /** Mise à mort d'un ennemi chancelant ; `heal` : PV rendus. */

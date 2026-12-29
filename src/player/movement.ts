@@ -18,6 +18,7 @@ export class Movement {
   stride = 0;
   dodge = 0;
   dodgeSide = 0;
+  /** L'esquive en cours passe entre les corps. */ slips = false; /** Part de la vitesse ordinaire. */ private reach = 1;
   invulnerable = 0;
   /** Enfoncement de la caméra à la réception d'un saut. */
   dip = 0;
@@ -37,16 +38,18 @@ export class Movement {
     this.grounded = true; this.running = false; this.smoothY = this.position.y;
   }
   canJump(): boolean { return this.jumpWait <= 0 && this.dodge <= 0 && (this.grounded || this.air < MOVE.coyote); }
+  /** L'esquive suivante peut partir plus tôt. */ hurry(wait: number): void { this.dodgeWait = Math.min(this.dodgeWait, wait); }
   jump(): void { this.vy = MOVE.jumpSpeed; this.grounded = false; this.air = MOVE.coyote; this.jumpWait = MOVE.jumpCooldown; }
   canDodge(): boolean { return this.dodgeWait <= 0 && this.grounded; }
-  /** Direction prise au clavier ; sans appui, pas de côté opposé au précédent. */
-  startDodge(strafe: number, forward: number, yaw: number): void {
+  /** Direction prise au clavier ; sans touche, pas de côté opposé au précédent. `through` : droit devant, entre les corps. `reach` : portée, 1 d'ordinaire. */
+  startDodge(strafe: number, forward: number, yaw: number, reach = 1, through = false): void {
+    this.reach = reach; this.slips = through && forward > 0;
     if (!strafe && !forward) strafe = this.dodgeSide > 0 ? -1 : 1;
     // L'esquive est latérale : avancer ne fait que l'infléchir.
-    if (forward > 0) { if (!strafe) strafe = this.dodgeSide > 0 ? -1 : 1; forward = 0.45; }
+    if (this.slips) strafe *= 0.4; else if (forward > 0) { if (!strafe) strafe = this.dodgeSide > 0 ? -1 : 1; forward = 0.45; }
     const s = Math.sin(yaw), c = Math.cos(yaw);
     this.dodgeDir.set(-s * forward + c * strafe, 0, -c * forward - s * strafe).normalize();
-    this.dodgeSide = strafe;
+    if (strafe) this.dodgeSide = strafe;
     this.dodge = MOVE.dodgeTime; this.dodgeWait = MOVE.dodgeCooldown; this.invulnerable = MOVE.dodgeInvulnerable;
   }
   shove(x: number, z: number): void { this.velocity.x += x; this.velocity.z += z; }
@@ -64,7 +67,7 @@ export class Movement {
       tx = (-s * f + c * r) * top; tz = (-c * f - s * r) * top;
     }
     if (this.dodge > 0) {
-      const k = this.dodge / MOVE.dodgeTime, sp = MOVE.dodgeSpeed * (0.35 + 0.65 * k);
+      const k = this.dodge / MOVE.dodgeTime, sp = MOVE.dodgeSpeed * this.reach * (0.35 + 0.65 * k);
       v.x = this.dodgeDir.x * sp; v.z = this.dodgeDir.z * sp;
       this.dodge = Math.max(0, this.dodge - dt);
     } else {
@@ -116,6 +119,7 @@ export class Movement {
   }
   /** Les corps se repoussent : on ne marche pas au travers d'un Sourd. */
   private separate(): void {
+    if (this.slips && this.dodge > 0) return;
     const p = this.position, list = this.ctx.foes().list;
     for (let n = 0; n < list.length; n++) {
       const f = list[n];

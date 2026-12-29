@@ -4,7 +4,7 @@ import { isChief } from '../core/chief';
 import type { DuelAnim } from '../core/duel';
 import { faceKill } from '../core/visage';
 import type { GameEvents } from '../core/events';
-import type { ArtId, Ctx, Dir, Foe, HeroEmote, HeroId, HeroStats, HitResult, IncomingHit, Look, OutgoingHit, PlayerSystem, PliId, TourWhen, TrempeId, VoieId } from '../core/types';
+import type { ArtId, Ctx, Dir, Foe, HeroEmote, HeroId, HeroStats, HitResult, IncomingHit, Look, OutgoingHit, PlayerSystem, PliId, StepWay, TourWhen, TrempeId, VoieId } from '../core/types';
 import { HUSH } from '../core/hush';
 import { clamp } from '../core/math';
 import { modsOf } from '../core/mods';
@@ -25,7 +25,7 @@ import { Lungs } from './lungs';
 import { Stamina } from './stamina';
 import { chill, Striker } from './strike';
 import { SwingMachine, type SwingKind } from './swing';
-import { AIM, ART, GRAVE, PLI, TOUR, TREMPE, VOIE, BOW, BUFFER, CHASE, COMBO, EXECUTE, GUARD, HAUL, HARD_TARGET, HITSTOP_MAX, LUNGE, MOVE, PERFECT, SHOVE, SKILL, STAMINA, STEADY, WEAPONS, type WeaponTuning } from './tuning';
+import { APPUI, AIM, ART, GRAVE, PLI, TOUR, TREMPE, VOIE, BOW, BUFFER, CHASE, COMBO, EXECUTE, GUARD, HAUL, HARD_TARGET, HITSTOP_MAX, LUNGE, MOVE, PERFECT, SHOVE, SKILL, STAMINA, STEADY, WEAPONS, type WeaponTuning } from './tuning';
 import { ViewModel, type ViewState } from './viewmodel';
 
 /** Distance au banc, en mètres, après laquelle le héros est tout à fait debout. */
@@ -102,6 +102,7 @@ export class Hero implements PlayerSystem {
   private lowered = 9;
   /* esquive */
   private dodgePress = 0;
+  /** Appui : secondes depuis la dernière esquive, première d'une paire, Sourd déjà bousculé. */ private stepAge = Infinity; private chained = 0; private bumped = true;
   private dodgedFrom = -1;
   private dodgeAge = Infinity;
   private readonly dodgeAt = new THREE.Vector3();
@@ -221,7 +222,7 @@ export class Hero implements PlayerSystem {
     this.alive = true; this.fill = true; this.safe = false;
     this.release(); this.swing.cancel(); this.anvil.clear(); this.haul.clear(); this.crash.clear(); this.arrows.clear(); this.carry = this.nimble = this.reap = 0; this.keen = this.charge = false;
     this.endRally(); this.skill.cooldown = 0;
-    this.riposte = this.mercy = this.briefFor = this.dazed = this.knackWait = this.fleet = this.bark = 0; this.lowered = 9; this.dodgedFrom = -1; this.dodgeAge = Infinity;
+    this.riposte = this.mercy = this.briefFor = this.dazed = this.knackWait = this.fleet = this.bark = 0; this.lowered = 9; this.dodgedFrom = -1; this.dodgeAge = Infinity; this.stepAge = Infinity; this.chained = 0; this.bumped = true;
     this.shove.reset(); this.combo.reset();
     this.move.reset(); this.rig.reset();
     this.refill(this.ctx.stats());
@@ -333,7 +334,7 @@ export class Hero implements PlayerSystem {
     this.queuedFor -= dt; if (this.queuedFor <= 0) this.queued = null;
     // Tant que la lame vole, l'esquive et la compétence demandées attendent sans vieillir.
     if (this.swing.phase !== 'active' && !this.casting) { this.dodgePress -= dt; this.skillPress -= dt; }
-    this.dodgeAge += dt; this.shovePress -= dt; this.briefFor -= dt; this.combo.update(dt);
+    this.dodgeAge += dt; this.stepAge += dt; this.shovePress -= dt; this.briefFor -= dt; this.combo.update(dt);
     this.guardPress -= dt; this.mercy -= dt; this.riposte -= dt; this.dazed -= dt;
     this.nimble -= dt; this.reap -= dt; this.knackWait -= dt; this.fleet -= dt; this.bark -= dt; this.lowered += dt; if (this.guard.up) this.guardAge += dt;
     if (this.skill.active > 0) { this.skill.active -= dt; if (this.skill.active <= 0) this.endRally(); }
@@ -514,13 +515,26 @@ export class Hero implements PlayerSystem {
     if (this.input.take('space')) this.dodgePress = BUFFER.dodge;
     if (this.dodgePress <= 0 || !this.move.canDodge() || this.swing.phase === 'active' || this.casting) return;
     this.dodgePress = 0;
-    const had = this.breath.value;
-    if (!this.pay(STAMINA.dodge)) return;
+    const had = this.breath.value, side = Math.sign(this.input.strafe), ahead = Math.sign(this.input.forward), way: StepWay = ahead > 0 ? 'avant' : ahead < 0 ? 'arriere' : 'cote', { appui } = this.ctx.stats();
+    // Deux temps : la seconde, de côté et tout de suite, est offerte ; la troisième se paie.
+    const second = appui === 'cote' && way === 'cote' && this.chained === 1 && this.stepAge < APPUI.cote.within;
+    if (!second && !this.pay(STAMINA.dodge * (appui === 'avant' ? APPUI.avant.cost : 1))) return;
+    this.chained = appui === 'cote' && way === 'cote' && !second ? 1 : 0; this.stepAge = 0; this.bumped = false;
     this.dodgePaid = had - this.breath.value; this.dodgeDrained = this.breath.exhausted; this.dodgeAge = 0; this.nimble = ART.encoche.time; this.dodgeAt.copy(this.position);
     if (this.swing.busy) this.view.interrupt();
     this.swing.cancel(); this.shove.cancel(); this.lower(); this.dodgedFrom = -1;
-    this.move.startDodge(Math.sign(this.input.strafe), Math.sign(this.input.forward), this.yaw);
-    this.ctx.bus.emit('player:dodge', {});
+    this.move.startDodge(side, ahead, this.yaw, appui === way && way !== 'cote' ? APPUI[way].reach : 1, appui === 'avant'); if (this.chained) this.move.hurry(APPUI.cote.wait);
+    this.ctx.bus.emit('player:dodge', { way }); if (second) this.art('appui_cote', 0.8); else if (appui === way && way === 'arriere') this.art('appui_arriere', 1);
+  }
+  /** Le pas qui entre : le premier Sourd croisé est jeté sur le côté. Le chef ne bouge pas, on le contourne quand même. */
+  private bump(): void {
+    if (this.bumped || !this.move.slips || this.move.dodge <= 0) return; const list = this.ctx.foes().list, p = this.position, { x: vx, z: vz } = this.velocity, v = Math.hypot(vx, vz) || 1, { touch, push, stagger } = APPUI.avant;
+    for (let n = 0; n < list.length; n++) {
+      const f = list[n], x = f.position.x - p.x, z = f.position.z - p.z; if (!f.alive || isChief(f.kind) || Math.hypot(x, z) > f.radius + MOVE.radius + touch) continue;
+      const s = (vx * z - vz * x) < 0 ? -1 : 1, nx = (-vz / v) * s, nz = (vx / v) * s; this.bumped = true;
+      f.takeHit({ amount: 0, dir: 'up', kind: 'area', source: 'arsenal', point: new THREE.Vector3(f.position.x - nx * f.radius, f.position.y + f.height * 0.6, f.position.z - nz * f.radius), push: new THREE.Vector3(nx * push, 0, nz * push) });
+      if (f.kind !== 'enclume') f.stagger(stagger); this.art('appui_avant', 1); return;
+    }
   }
   /** Une seule par esquive, même au milieu de plusieurs coups. */
   private perfect(source: number): void {
@@ -841,7 +855,7 @@ export class Hero implements PlayerSystem {
       const x = w.x - this.position.x, z = w.z - this.position.z, l = Math.max(0.05, Math.hypot(x, z)), v = HAUL.winch.speed * (i.forward || i.strafe ? MOVE.accel : MOVE.brake) * dt;
       this.move.shove(x / l * v, z / l * v);
     }
-    this.move.update(dt, i, this.yaw);
+    this.move.update(dt, i, this.yaw); this.bump();
     if (this.combat && this.move.running) this.spend(st.runCost * dt);
   }
   private present(dt: number, st: HeroStats): void {
