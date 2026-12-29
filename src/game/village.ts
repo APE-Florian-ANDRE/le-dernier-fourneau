@@ -9,6 +9,8 @@ import { bonusText, CHEST_GEAR, gearById } from './economy';
 import { CHOICES, isChoice } from './choices';
 import { BENCH_LINES, DOG_LINES, RISEN_LINES, STALL_LINES, BOONS, CONTRACTS, hotSpots, isArm, MARBLES, tempersFor, TREMPE_LINES } from './errands';
 import { BREMOND_DONE, bremondLine, MINE_ASK, SKY_ASK, skyLine, mineAnswer, NEIGHBOUR_NAME, odileLine, outLine } from './neighbours';
+import { TRAITS } from './traits';
+import { LETTER, PACT_TRAIT } from './pacte';
 import { ASK, SAISON_IDS, SAISONS } from './saisons';
 import { PAGE, winterName } from './hivers';
 import { TOUR, tourOf, WHAT_IDS, WHATS, WHEN_IDS, WHENS } from './tour';
@@ -32,7 +34,7 @@ export class VillageTalk {
   /** Qui a déjà parlé de la dernière nuit, à ce retour. */
   private readonly told = new Set<Teller>();
   /** Le vol a été annoncé. */ private robbed = false;
-  /** La clé de la maison vide a été annoncée. */ private keyed = false;
+  /** La clé de la maison vide a été annoncée. */ private keyed = false; /** La lettre des pierres aussi. */ private lettered = false; /** Et la promesse tenue. */ private praised = false;
   private turn = -1; /** Retour où la veillée a été annoncée. */ private called = -1; /** Durée restante de la dernière annonce. */ private quiet = 0; /** On a laissé filer la journée : on prévient quand le rond est fait. */ private waiting = false;
   constructor(private readonly ctx: Ctx, private readonly progress: GameProgress, private readonly ui: Ui, private readonly freeMouse: () => void, private readonly seat: (at: THREE.Vector3, yaw: number) => void, private readonly arena: () => void = () => undefined, /** Laisse filer la journée jusqu'à cette heure. */ private readonly wait: (hour: number) => void = () => undefined) {}
 
@@ -61,7 +63,7 @@ export class VillageTalk {
 
   /** À l'arrivée : accueil de Lise la toute première fois, sinon Tobin accourt s'il a une nouvelle. */
   arrive(): void {
-    this.freshen();
+    this.freshen(); this.praised = !!this.progress.village.tale.pacte?.kept;
     if (!this.greeted && this.progress.profile.nightsWon === 0 && !this.progress.profile.seenGuide && !this.progress.village.winters.length) {
       this.greeted = true;
       this.open('dialog', { speaker: NPC_NAME.lise, text: WELCOME });
@@ -76,7 +78,7 @@ export class VillageTalk {
   /** Un hiver recommence : Lise demande lequel. Fermer sans répondre la fait redemander au retour suivant, tant qu'aucune nuit n'est tenue. */
   private winter(): void {
     const { winters } = this.progress.village, fresh = this.wintered !== winters.length, ids = SAISON_IDS.filter((id) => id !== 'blanc' || this.ctx.settings.weather);
-    if (fresh) { this.wintered = winters.length; this.robbed = this.keyed = false; this.called = -1; this.told.clear(); }
+    if (fresh) { this.wintered = winters.length; this.robbed = this.keyed = this.lettered = false; this.called = -1; this.told.clear(); }
     const say = (text: string): void => this.open('dialog', { speaker: NPC_NAME.lise, text });
     this.open('dialog', {
       speaker: NPC_NAME.lise, text: [...(fresh ? [PAGE.arrive[0], `${PAGE.arrive[1]} ${winterName(winters.at(-1)!)}.`] : []), ASK.text].join('\n'), choices: [...ids.map((id) => SAISONS[id].name), ASK.plain],
@@ -96,6 +98,9 @@ export class VillageTalk {
     if (this.quiet > 0) return;
     if (this.called !== this.progress.village.turn && this.progress.profile.nightsWon >= VEILLEE_FROM && this.progress.veillee) { this.called = this.progress.village.turn; this.note('Ce soir, au foyer', 'Tout Val-Tison veille pour vous. Allez au feu quand vous voudrez.', 6); return; }
     if (!this.robbed && this.progress.theft && !this.progress.village.tale.enquete) { this.robbed = true; this.note(CASE.title, CASE.news, 6); return; }
+    const { pacte } = this.progress.village.tale;
+    if (pacte?.kept && !this.praised) { this.praised = true; this.note(TRAITS[PACT_TRAIT[pacte.way]].name, LETTER.kept[pacte.way], 6); return; }
+    if (!this.lettered && this.progress.letter) { this.lettered = true; this.note(LETTER.who, LETTER.news, 6); return; }
     if (!this.keyed && this.progress.keyed) { this.keyed = true; this.note(HOUSE_NAME, HOUSE_NEWS, 6); }
   }
   /** Ce qui vient de s'ouvrir au registre ; null si Lise l'a déjà dit. */
@@ -147,7 +152,11 @@ export class VillageTalk {
     } else if (id.startsWith('indice:')) {
       if (!CLUES[i] || !this.progress.theft) return; bus.emit('hero:gesture', { what: 'reach' }); this.menuAs(CLUES[i]!.name, this.progress.inspect(i), [[CASE.back]]);
     } else if (id.startsWith('oeuvre:')) {
-      if (id === 'oeuvre:hivers') { this.note(PAGE.cairn, `${PAGE.stones} ${[...new Set(this.progress.village.winters.map(winterName))].slice(-3).join(', ')}.`, 6); return; }
+      if (id === 'oeuvre:hivers') {
+        const { letter } = this.progress;
+        if (letter) { this.open('dialog', { speaker: LETTER.who, text: letter, choices: [...LETTER.answers], onChoice: (i: number) => { if ((i === 0 || i === 1) && this.progress.promise(i)) this.open('dialog', { speaker: LETTER.who, text: LETTER.said[i] }); } }); return; }
+        this.note(PAGE.cairn, `${PAGE.stones} ${[...new Set(this.progress.village.winters.map(winterName))].slice(-3).join(', ')}.`, 6); return;
+      }
       const k = id.slice(7), a = this.progress.village.chosen[k as keyof typeof CHOICES], w = isChoice(k) && a !== undefined ? CHOICES[k].answers[a] : null;
       if (!w?.seen) return;
       // L'enclume de la place se frappe ; le reste se regarde.

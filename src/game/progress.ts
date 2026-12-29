@@ -15,6 +15,7 @@ import { mend, scarStat, wound, woundLine, woundOf } from './cicatrices';
 import { HOLDS } from './renfort';
 import { GLAS_FROM, glasLine } from './glas';
 import { crease, smooth, wornPli } from './pli';
+import { letterDue, letterText, PACT_TRAIT, pactKept, pactLine } from './pacte';
 import { SAISONS, seasoned, type SaisonId } from './saisons';
 import { cleared, WINTERS, type Keep } from './hivers';
 import { learnTour, tourFree, tourLine, tourOf, tourReady } from './tour';
@@ -33,7 +34,7 @@ import { KNOWN, NAMES, RENOWN, type NameId } from './noms';
 import { namesFor, VEILLEE_FROM, voicesOf, type Memory, type Voice } from './veillee';
 import { keepTrait, pickTrait, rootOf, TRAITS, wear, wornTrait } from './traits';
 import { openVoie, pickVoie, trialOf, voieOf, wornVoie } from './voies';
-import { CHOICES, isChoice, type ChoiceId } from './choices';
+import { CHOICES, isChoice, type ChoiceId, type Chosen } from './choices';
 import { FeatWatch, FEATS } from './feats';
 import { pen } from './foebook';
 import { ownsLook, wornLook } from './looks';
@@ -83,6 +84,7 @@ export interface GameProgress extends Progress {
   /** La veillée des noms est due à ce héros ; null sinon. */ readonly veillee: Veillee | null; /** Reçoit l'un des deux noms proposés, une fois pour toutes. */ christen(id: NameId): void;
   /** Ce que les Sourds savent du héros, pendant une nuit. */ readonly renown: Renown | null; /** Un mort ne condamne plus les suivants. */ readonly forgiven: boolean;
   /** Qui habite la maison de l'entrée ; qui en demande la clé, vide si elle est donnée ou s'il est trop tôt. */ readonly tenant: TenantId | null; /** La clé est sur la porte. */ readonly keyed: boolean; readonly askers: readonly TenantId[];
+  /** La lettre laissée sous les pierres par l'hiver d'avant ; null : rien, ou déjà lue. */ readonly letter: string | null; promise(way: 0 | 1): boolean;
   /** Un hiver recommence, et l'on n'a pas dit lequel. */ readonly seasonDue: boolean; setSeason(id: SaisonId): boolean;
   /** Tour de main : null, rien à montrer encore ; vrai s'il peut en changer à ce retour. */ readonly tourOpen: boolean | null; learnTour(on: TourWhen, what: TourWhat): boolean;
   /** Sorte de Sourd dont le héros mené garde la blessure ouverte ; null : rien à fermer. */ readonly wounded: FoeKind | null;
@@ -471,6 +473,9 @@ export class ProgressImpl implements GameProgress {
   /** L'aventure a reçu son nom : on peut la refermer. */ get pageDue(): boolean { return !this.inRun && !this.trip && this.profile.nightsWon >= VEILLEE_FROM && this.legend() !== null; }
   /** Au premier soir d'un nouvel hiver seulement. */ get seasonDue(): boolean { const { winters, turn, saison } = this.village; return !this.inRun && winters.length > 0 && turn === 0 && this.profile.nightsWon === 0 && saison === null; }
   setSeason(id: SaisonId): boolean { if (!this.seasonDue) return false; this.village.saison = id; this.save(); return true; }
+  /** Ce que l'on avait choisi l'hiver d'avant. */ private get before(): Chosen | undefined { return this.village.winters.at(-1)?.chosen; }
+  get letter(): string | null { const { chosen, tale } = this.village; return !this.inRun && this.profile.nightsWon > 0 && letterDue(this.before, chosen, tale.pacte) ? letterText(this.before!, chosen) : null; }
+  promise(way: 0 | 1): boolean { if (!this.letter) return false; this.retell((t) => { t.pacte = { way }; }); return true; }
   turnPage(keep: Keep): boolean {
     const { profile: p, village: v, hero } = this, name = v.tale.noms?.[hero]; if (!this.pageDue || !name) return false;
     const winters = [...v.winters, { hero, name, tale: v.tale, chosen: v.chosen, vigil: p.bestVigil, ...(v.saison && { saison: v.saison }) }].slice(-WINTERS);
@@ -504,7 +509,7 @@ export class ProgressImpl implements GameProgress {
   saison(): { name: string; text: string } | null { const id = this.village.saison; return id && SAISONS[id]; }
   past(): ReturnType<Progress['past']> { return this.village.winters.map((w) => ({ name: NAMES[w.name].name, told: NAMES[w.name].told, hero: w.hero, saison: w.saison ? SAISONS[w.saison].name : null, voices: voicesOf(w) })); }
   legend(): { name: string; told: string; voices: Voice[] } | null { const id = this.village.tale.noms?.[this.hero]; return id ? { name: NAMES[id].name, told: NAMES[id].told, voices: voicesOf(this.memory) } : null; }
-  tale(): TaleLine[] { const w = woundLine(this.profile, this.hero), l = taleLines(this.village.tale, this.village.road.turn, this.hero, this.village.lot); const g = glasLine(this.village.chosen.glas), t = tourLine(this.profile, this.hero); return [...(w ? [w] : []), ...(t ? [t] : []), ...l, ...(g ? [g] : [])]; }
+  tale(): TaleLine[] { const w = woundLine(this.profile, this.hero), l = taleLines(this.village.tale, this.village.road.turn, this.hero, this.village.lot); const g = glasLine(this.village.chosen.glas), t = tourLine(this.profile, this.hero), n = pactLine(this.before, this.village.chosen, this.village.tale.pacte); return [...(n ? [n] : []), ...(w ? [w] : []), ...(t ? [t] : []), ...l, ...(g ? [g] : [])]; }
   word(who: FolkId): string | null {
     const own = this.village.tale.propre?.[this.hero], d = OWN[this.hero]; if (own?.step !== 'dit' || own.said || d.who !== who) { const w = pileWord(this.village.tale.restes, who); if (w) this.save(); return w; }
     own.said = true; this.save(); return d.answers[own.did ?? 0].word;
@@ -920,7 +925,8 @@ export class ProgressImpl implements GameProgress {
   }
   choose(id: ChoiceId, answer: 0 | 1): boolean {
     if (this.inRun || this.asking(CHOICES[id].npc) !== id) return false;
-    this.village.chosen[id] = answer; this.save();
+    const { chosen, tale } = this.village; chosen[id] = answer;
+    if (pactKept(this.before, chosen, tale.pacte)) this.retell((t) => { t.pacte!.kept = true; }, PACT_TRAIT[tale.pacte!.way]); else this.save();
     return true;
   }
 

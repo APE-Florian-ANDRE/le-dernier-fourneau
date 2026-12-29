@@ -444,6 +444,13 @@ Trois paliers par héros, deux gestes par palier, un seul porté (`src/game/arts
 
   Les armes automatiques et l’arène n’en tiennent pas compte.
 
+- **La lettre sous les pierres** (`src/game/pacte.ts`) : après une nuit tenue d’un nouvel hiver, si l’hiver d’avant avait tranché au moins trois choix qui restent à faire. Une note l’annonce une fois. La promesse se fait une seule fois par hiver, se suit dans le journal, et se perd si l’on répond trop souvent dans l’autre sens. Seuls comptent les choix tranchés les deux hivers.
+
+  | Promesse | Trait | Effet | Prix |
+  |---|---|---|---|
+  | Refaire le même chemin | Mêmes pas | garde +9 % | coups 3 % plus lents |
+  | Faire autrement | Chemin neuf | allure +3 %, course 6 % moins chère | garde −9 % |
+
 - **Quel hiver revient** (`src/game/saisons.ts`) : demandé par Lise au premier soir d’un hiver nouveau, jamais à une première partie. Les règles s’ajoutent aux serments dans `startRun`, sans ferveur. Le registre des nuits rappelle l’hiver que l’on vit, et le journal garde celui des aventures refermées.
 
   | Hiver | Ce que l’on y perd | Ce que l’on y gagne | Nuits tenues sur 192 (152 sans) |

@@ -20,6 +20,8 @@ export const TRAITS: Readonly<Record<TraitId, Trait>> = {
   fleche_reprise: { hero: 'sifa', name: 'Flèche reprise', from: 'Vous avez repris la flèche : quelqu’un sait que vous venez.', text: 'La course coûte 14 % de souffle en moins.', cost: '5 PV de moins.', apply: (s) => { s.runCost *= 0.86; s.maxHp -= 5; } },
   croc_laisse: { hero: 'ilse', name: 'Croc laissé', from: 'Vous avez laissé le croc à la personne qui l’avait remonté.', text: 'Allonge +6 %.', cost: 'Le halage revient 8 % moins vite.', apply: (s) => { s.reach *= 1.06; s.skillCooldown *= 1.08; } },
   corde_renouee: { hero: 'ilse', name: 'Corde renouée', from: 'Vous avez renoué la corde que quelqu’un avait tranchée pour vous.', text: 'Le halage revient 13 % plus vite.', cost: 'Endurance réduite de 8.', apply: (s) => { s.skillCooldown *= 0.87; s.maxStamina -= 8; } },
+  memes_pas: { name: 'Mêmes pas', from: 'Vous avez refait le même chemin, et cette fois vous saviez.', text: 'La garde encaisse 9 % de mieux.', cost: 'Coups 3 % plus lents.', apply: (s) => { s.guardEfficiency *= 1.09; s.swingTime *= 1.03; } },
+  chemin_neuf: { name: 'Chemin neuf', from: 'Trois fois, vous avez répondu autrement que l’autre hiver.', text: 'Marche et course 3 % plus vives, et la course coûte 6 % de souffle en moins.', cost: 'La garde encaisse 9 % de moins.', apply: (s) => { s.speed *= 1.03; s.runCost *= 0.94; s.guardEfficiency *= 0.91; } },
 };
 export const TRAIT_IDS = Object.keys(TRAITS) as TraitId[];
 /** Un trait né de la quête d'un héros ne va qu'à lui. */
