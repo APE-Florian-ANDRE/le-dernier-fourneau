@@ -35,7 +35,7 @@ export class PracticeMode implements GameMode<PracticeOrder> {
   enter(order: PracticeOrder): void {
     const { host } = this;
     this.order = order; this.drill = new Drill(); this.foe = null; this.forget(); this.next = PACE.first; this.quiet = 0;
-    host.progress.bare(); host.place(true); host.phase = 'essai'; host.ctx.level().seal?.('seuil', true); host.ctx.level().rule?.stop();
+    host.progress.bare(); host.place(true); host.phase = 'essai'; host.ctx.level().seal?.('seuil', true); host.ctx.level().rule?.stop(); host.ctx.level().vigil?.stop();
     host.ui.show('play');
     host.ctx.bus.emit('practice:start', { kind: order.kind, night: order.night });
   }

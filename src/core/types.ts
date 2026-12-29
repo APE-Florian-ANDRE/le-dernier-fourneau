@@ -187,6 +187,8 @@ export interface PlaceRule {
   /** Rend le lieu à son état de départ, à n'importe quel moment et autant de fois qu'on veut. Nuit perdue ou quittée : tout de suite. Nuit tenue : quand le héros a passé la galerie, hors de vue. */ stop(): void;
   /** Début de la vague `index`, à partir de 0. */ wave?(index: number): void;
   /** Où ce Sourd sort, à la place de `at` ; null : `at`. */ entry?(kind: FoeKind, at: THREE.Vector3, hero: THREE.Vector3): THREE.Vector3 | null;
+  /** Faux : personne ne sort de cette porte ; ceux qui le devaient font le tour et se hâtent. */ open?(gate: GateId): boolean;
+  /** Lampes restées allumées depuis le début de la vague : chacune paie. */ kept?(): number;
   /** Point qui attire ce Sourd en ce moment ; null : le héros. */ lure?(kind: FoeKind, from: THREE.Vector3): THREE.Vector3 | null;
 }
 
@@ -216,6 +218,7 @@ export interface Level {
   /* à pied : absents d'un lieu que l'on ne rejoint pas en marchant */
   readonly doors?: readonly LevelDoor[];
   readonly rule?: PlaceRule;
+  /** Celle de la veille sans fin, qui se joue sans la première. */ readonly vigil?: PlaceRule;
   readonly targets?: readonly Strikeable[];
   /** Nom des portes des Sourds, quand le lieu a les siens. */ readonly gateNames?: Partial<Record<GateId, string>>;
   /** Baisse ou lève une herse. 'seuil' : grille d'entrée de l'arène. Sans effet si le lieu ne la connaît pas. */ seal?(id: DoorId | 'seuil', shut: boolean): void;

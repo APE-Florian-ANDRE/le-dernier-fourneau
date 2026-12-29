@@ -12,6 +12,7 @@ import { ANVILS, BARRELS, BRAZIERS, GATES, HALF, heightAt, PLAN, REACH, ROOF, SE
 import { gateGeometry, Portcullis } from '../build/gallery';
 import { Kit } from '../build/kit';
 import { buildGate } from './gate';
+import { LAMP } from './lampes';
 import { buildGrounds, buildTerrace, on } from './terrace';
 
 export { DAWN, LATE, NIGHT };
@@ -50,6 +51,7 @@ export async function createForge(ctx: Ctx, o: BuildOptions = {}): Promise<Level
   for (const b of bellows) st.ground.add(b.group);
   st.ticks.push((_dt, time) => { for (const b of bellows) b.update(time); });
   st.props.put('p_brasero', BRAZIERS.map(([x, z]) => on(x, z, x)));
+  st.shown.push((piece, k) => { if (piece.startsWith(LAMP)) st.flame(Number(piece.slice(LAMP.length)), k); });
   await st.pace.rest();
   st.props.put('p_tonneau', BARRELS.map(([x, z]) => on(x, z, x * 3 + z)));
   st.props.put('p_enclume', ANVILS.map(([x, z, r]) => on(x, z, r)));

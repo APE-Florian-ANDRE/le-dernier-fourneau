@@ -13,6 +13,11 @@ export interface ArenaPlan {
   readonly spawn: THREE.Vector3; readonly yaw: number; readonly fire: THREE.Vector3;
   /** Règle sans image : le décor s'y abonne par `on`. */
   rule(ctx: Ctx, h: RuleHost): { rule: PlaceRule; targets: Strikeable[] };
+  /** Règle de la veille sans fin, si le lieu en a une. */ vigil?(ctx: Ctx, h: RuleHost): { rule: PlaceRule; targets: Strikeable[] };
+}
+/** Les règles d'un plan, branchées sur un lieu. */
+export function rulesOf(plan: ArenaPlan, ctx: Ctx, h: RuleHost): { rule: PlaceRule; vigil?: PlaceRule; targets: Strikeable[] } {
+  const a = plan.rule(ctx, h), b = plan.vigil?.(ctx, h); return b ? { rule: a.rule, vigil: b.rule, targets: [...a.targets, ...b.targets] } : a;
 }
 export interface RuleHost {
   world(x: number, z: number, y?: number): THREE.Vector3; grid(i: number): void;

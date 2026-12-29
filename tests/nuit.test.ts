@@ -90,7 +90,7 @@ function play(hero: HeroId, night: number, seed: number, god: boolean, bought: R
   if (god) player.receiveHit = () => 'ignored';
   progress.startRun(hero, daily, !!trip); player.setHero(hero); player.setCombat(true); player.teleport(level.spawn.position, 0); player.setControl(true);
   // Duel seul : aucune vague, mais la renommée qu'elles auraient donnée.
-  director.start(duel ? { ...spec, waves: [] } : spec); let rule = spec.next ? undefined : level.rule; rule?.start(); if (ENV['CIEL']) { ctx.weather = () => ENV['CIEL'] as WeatherId; mountain.start(); }
+  director.start(duel ? { ...spec, waves: [] } : spec); let rule = spec.next ? level.vigil : level.rule; rule?.start(); if (spec.next) for (const id of (ENV['NOIR'] ?? '').split(',')) level.targets?.find((x) => x.id === `lampe:${id}`)?.struck(); if (ENV['CIEL']) { ctx.weather = () => ENV['CIEL'] as WeatherId; mountain.start(); }
   if (duel) progress.addXp(duel);
   const fight = { from: 0, windups: {} as Record<string, number>, open: 0, hp: 1 };
   ctx.bus.on('boss:start', () => { fight.from = t; });

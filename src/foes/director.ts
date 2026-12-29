@@ -6,6 +6,7 @@ import { stream } from '../core/math';
 import { modsOf } from '../core/mods';
 import { BOSS, SPECS } from './specs';
 import type { Foes } from './system';
+import type { FoeUnit } from './unit';
 
 export const PACE = {
   /** Mise en place avant la première vague, puis répit entre deux vagues. */
@@ -23,6 +24,7 @@ export const PACE = {
   dawn: 8, won: 6,
   /** Or versé pour une vague appelée avant l'heure. */
   callGold: 2,
+  /** Or d'une lampe de veille gardée toute la vague. */ lampGold: 2,
   /** Suite appelée en pleine vague : délai laissé avant elle, vivants tolérés, et gain à partir duquel l'interface le propose. */
   callLead: 1, callAlive: 2, callWorth: 2.5,
 };
@@ -43,6 +45,7 @@ export class Director implements NightDirector {
   private gateFree: Record<GateId, number> = { col: 0, galerie: 0, corniche: 0 };
   /** Vorgar de passage dans une vague de veille : tant qu'il est debout, rien ne s'appelle. */
   private guest: Foe | null = null;
+  /** Le dernier Sourd appelé n'est pas sorti par sa porte. */ private detour = false;
   private boss: Foe | null = null; private won = false; private silence = -1;
 
   constructor(private ctx: Ctx) {
@@ -123,7 +126,7 @@ export class Director implements NightDirector {
   }
   private announce(): void {
     this.warned = true;
-    const gates = this.usable(this.plan ? this.plan.gates : ['col']), from: THREE.Vector3[] = [];
+    const gates = [...this.bright(this.usable(this.plan ? this.plan.gates : ['col']))], from: THREE.Vector3[] = [];
     for (const g of gates) { const p = this.ctx.level().gates[g]?.[0]; if (p) from.push(p.clone()); }
     this.ctx.bus.emit('wave:warn', { gates, from, time: PACE.warn });
   }
@@ -152,6 +155,7 @@ export class Director implements NightDirector {
       if (!gate) break;
       const e = this.queue[this.head++], at = this.rule(n)?.entry?.(e.kind, gate, this.ctx.player().position) ?? gate, hard = n.hardness * (n.next ? vigilHardness(this.wave) : 1 + this.wave * PACE.waveRamp);
       const foe = e.elite ? (foes as Foes).spawn(e.kind, at, hard, true) : foes.spawn(e.kind, at, hard);
+      if (this.detour && !isChief(e.kind)) (foe as FoeUnit).hurried = true;
       // Veille : le chef passe au milieu d'une vague, et la nuit continue après lui.
       if (isChief(e.kind)) { this.guest = foe; this.ctx.bus.emit('boss:start', { foe, name: SPECS[e.kind].name }); }
     }
@@ -203,18 +207,25 @@ export class Director implements NightDirector {
     return ok.length ? ok : ALL.filter((k) => g[k]?.length);
   }
 
-  /** La règle du lieu. La veille se joue sans elle, où que ce soit. */
-  private rule(n: NightSpec): PlaceRule | undefined { return n.next ? undefined : this.ctx.level().rule; }
+  /** Celles qu'une lampe éclaire encore ; toutes les autres portes éclairées, si aucune de celles-là ne l'est. */
+  private bright(want: readonly GateId[]): readonly GateId[] {
+    const r = this.night && this.rule(this.night); if (!r?.open) return want;
+    const ok = want.filter((g) => r.open!(g)); return ok.length ? ok : this.usable(ALL.filter((g) => r.open!(g)));
+  }
+
+  /** La règle du lieu ; la veille a la sienne. */
+  private rule(n: NightSpec): PlaceRule | undefined { const l = this.ctx.level(); return n.next ? l.vigil : l.rule; }
 
   /** Porte libre suivante, à tour de rôle ; null si toutes viennent de servir. */
   private door(): THREE.Vector3 | null {
+    const ways = this.bright(this.gates);
     for (let i = 0; i < this.gates.length; i++) {
-      const g = this.gates[(this.turn + i) % this.gates.length];
+      const due = this.gates[(this.turn + i) % this.gates.length], g = ways.includes(due) ? due : ways[(this.turn + i) % ways.length];
       if (this.gateFree[g] > this.t) continue;
       const pts = this.ctx.level().gates[g];
       if (!pts?.length) continue;
       this.gateFree[g] = this.t + PACE.gateGap;
-      this.turn += i + 1;
+      this.turn += i + 1; this.detour = g !== due;
       const { seed } = modsOf(this.ctx), roll = seed ? stream(seed, 3, this.wave, this.head)() : this.ctx.rng();
       return pts[Math.floor(roll * pts.length)];
     }

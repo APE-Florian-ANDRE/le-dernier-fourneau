@@ -149,6 +149,8 @@ export const DOOR = { open: 1.7, firm: 0.45 };
 /** Porte-lanterne : portée de sa lampe (m), allure des Sourds qu'elle éclaire, et temps d'obscurité après une bourrade ou une parade (s).
  * La durée des annonces ne change pas : tout coup reste lisible. */
 export const LANTERN = { reach: 8, pace: 1.3, out: 7 };
+/** Veille : allure de celui dont la porte était noire. */
+export const DETOUR = 1.5;
 
 /** Pillard : portes traversées avant de sortir, vie, allure (part de la course), distance où il s'écarte et de combien, secondes au plus. */
 export const PREY = { legs: 2, hp: 1.6, pace: 1.14, shy: 5, veer: 0.7, span: 50 };

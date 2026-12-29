@@ -5,7 +5,7 @@ import type { AttackKind, Dir, EliteId, Foe, FoeClip, FoeKind, OutgoingHit } fro
 import { damp } from '../core/math';
 import { modsOf } from '../core/mods';
 import { EXECUTE } from '../player/tuning';
-import { PACK, SPECS, BOSS, SMELTER, DOOR, LANTERN, type AttackSpec, type FoeSpec } from './specs';
+import { PACK, SPECS, BOSS, SMELTER, DOOR, DETOUR, LANTERN, type AttackSpec, type FoeSpec } from './specs';
 import type { FoeBody } from './body';
 import { ELITE, LOOK } from './elites';
 import { wrap, type Pack } from './shared';
@@ -82,8 +82,9 @@ export class FoeUnit implements Foe {
   /** Porte-lanterne : temps avant que sa lampe se rallume. */ private dark = 0;
   /** Sa lampe éclaire les siens. */
   get burning(): boolean { return this.kind === 'lanterne' && this.alive && this.dark <= 0 && this.state !== 'rout'; }
+  /** Sa porte était noire : il a fait le tour, et il se hâte. */ hurried = false;
   /** Pressé par une lampe ; relevé une fois par image. */ private pressed = false;
-  get haste(): number { return this.pace * (this.pressed ? LANTERN.pace : 1); }
+  get haste(): number { return this.pace * (this.hurried ? DETOUR : this.pressed ? LANTERN.pace : 1); }
   get busy(): boolean { return this.state !== 'move'; }
 
   place(at: THREE.Vector3): void {
@@ -292,7 +293,7 @@ export class FoeUnit implements Foe {
 
   /** Avance l'état, le corps et la physique. Le cerveau et l'attaque ont déjà parlé. */
   step(dt: number, time: number, heroDist: number, mix: boolean): void {
-    this.t += dt; this.dark -= dt; this.pressed = this.alive && this.pack.lit(this);
+    this.t += dt; this.dark -= dt; this.pressed = this.alive && (this.hurried || this.pack.lit(this));
     this.body.kindle = this.kind === 'lanterne' ? (this.burning ? 2 : 0.08) : this.kind === 'fondeuse' ? (this.metal > 0 ? 1.4 : 0.15) : this.pressed ? 1.8 : 1;
     this.rest -= dt * this.haste; this.steady -= dt; this.staggerIn -= dt;
     // Ici et non dans le cerveau, qui se tait pendant les coups.

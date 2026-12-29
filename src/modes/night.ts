@@ -22,7 +22,7 @@ export class NightMode implements GameMode<NightOrder> {
 
   private night: NightSpec | null = null;
   /** Avancée du ciel vers l'aube : elle glisse, elle ne saute pas d'une vague à l'autre. */ private watch = 0;
-  /** Règle de l'arène, pendant une nuit ordinaire ou un défi du jour. */ private rule: PlaceRule | null = null;
+  /** Règle de l'arène, ou celle de la veille. */ private rule: PlaceRule | null = null;
   /** Le temps qu'il fait, quand il s'en mêle. */ private readonly mountain: Mountain; /** Le feu, pendant une expédition. */ private readonly fire: Fireside;
   private levelUps = 0;
   private cardDelay = 0;
@@ -60,8 +60,8 @@ export class NightMode implements GameMode<NightOrder> {
     host.ui.show('play');
     level.hearth?.(1); if (spec.leg) this.fire.start(spec.leg.n === 0);
     this.director.start(spec);
-    // La veille se joue sans la règle du lieu.
-    level.rule?.stop(); this.rule = spec.next ? null : level.rule ?? null; this.rule?.start(); if (!spec.next) this.mountain.start();
+    // La veille a sa propre règle.
+    level.rule?.stop(); level.vigil?.stop(); this.rule = (spec.next ? level.vigil : level.rule) ?? null; this.rule?.start(); if (!spec.next) this.mountain.start();
   }
   leave(): void {
     const { progress } = this.host;
@@ -121,7 +121,7 @@ export class NightMode implements GameMode<NightOrder> {
       warp.slow(FLOW.bossSlow, FLOW.bossHold, FLOW.bossEase);
     });
     b.on('player:death', () => this.onDeath());
-    b.on('wave:end', () => this.band.pickups?.callAll());
+    b.on('wave:end', () => { this.band.pickups?.callAll(); const n = this.rule?.kept?.() ?? 0; if (n) host.progress.addGold(n * PACE.lampGold); });
     b.on('night:dawn', () => {
       this.settled = true; this.held ||= host.phase === 'night' && (ctx.player().alive || this.rising);
       this.levelUps = 0; this.band.pickups?.callAll();

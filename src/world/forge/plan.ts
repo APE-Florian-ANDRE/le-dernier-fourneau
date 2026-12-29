@@ -12,6 +12,7 @@ import type { ArenaPlan } from '../build/arena-plan';
 import { Solids } from '../build/collide';
 import { gallerySolids } from '../build/gallery';
 import { fbm3, noise3, smooth } from '../tex/noise';
+import { lampRule, type LampPlan } from './lampes';
 import { GATE, gateRule, type GatePlan } from './rule';
 
 /** La grille va jusqu'au bout de la galerie ; lueur et brume gardent l'emprise de la terrasse. */
@@ -25,6 +26,8 @@ export const BRAZIERS: readonly (readonly [number, number])[] = [[-6.9, -3.4], [
 export const SEUIL = 34.6;
 /** La herse de la grande porte, dans l'embrasure, et son taquet : au pied de la tour ouest, sous le brasero. */
 export const PORTE: GatePlan = { at: [0, 23.7], width: 10.4, depth: 0.6, peg: [-5.6, 1.35, 21.35], radius: 0.6 };
+/** Les trois braseros de la veille, un par porte. */
+export const LAMPES: readonly LampPlan[] = ([['galerie', 2], ['corniche', 3], ['col', 4]] as const).map(([gate, fire]) => { const [x, z] = BRAZIERS[fire]!; return { gate, fire, at: [x, 1.2, z], radius: 0.75 }; });
 export const VASQUE = { x: 0, z: 3 }, CRANE = { x: 18.5, z: 8.5 }, STACK = { x: -24.5, z: 5 };
 export const BARRELS: readonly (readonly [number, number])[] = [[-16.2, 12.6], [-15.4, 13.4], [-16.4, 13.7], [25.7, -3.9], [26.5, -4.4], [31.9, 9.4], [-32.6, 1], [-32.7, 2.1], [10.9, -12], [-10.9, -9.4], [22.8, -12.6]];
 export const ANVILS: readonly (readonly [number, number, number])[] = [[-14.6, -21, 0.5], [14.6, -21, -0.5], [-13.8, -13, 1.2], [13.8, -13.4, -1], [-18.6, -26, 0.2]];
@@ -104,5 +107,5 @@ export const START = new THREE.Vector3(0, 0, 11.5);
 export const PLAN: ArenaPlan = {
   id: 'forge', half: HALF, reach: REACH, solids, grids: [[], [GATE]], heightAt, surfaceAt, gates: GATES, gateNames: { col: 'Le col', galerie: 'La galerie', corniche: 'La corniche' },
   spawn: START, yaw: 0, fire: new THREE.Vector3(VASQUE.x, 0, VASQUE.z),
-  rule: gateRule(PORTE),
+  rule: gateRule(PORTE), vigil: lampRule(LAMPES),
 };

@@ -101,6 +101,7 @@ export function createFx(ctx: Ctx): Fx & { dispose(): void } {
     bus.on('place:act', (e) => {
       if (e.what === 'plancher' && e.k) { tele.settle(); fires.settle(); kit.decals.settle((x, z) => kit.ground(x, z)); }
       const iron = e.what === 'herse' || e.what === 'trappe' || e.what === 'cloche';
+      if (e.what === 'lampe') { if (e.k) impacts.sparks(e.at, 0, 1, 0, 26, 3); else { impacts.puff(e.at, 'dirt', 16, 1.6); impacts.sparks(e.at, 0, 0.5, 0, 10, 2); } return; }
       if (iron) impacts.sparks(e.at, 0, 0.6, 0, e.k ? 22 : 8, 4); else impacts.puff(e.at, e.what === 'mur' || e.what === 'bloc' ? 'snow' : 'dirt', e.k ? 22 : 8, e.k ? 2.2 : 1.1);
     }),
     bus.on('air:gust', (e) => { if (e.strong) gusts.force(e.time); }),

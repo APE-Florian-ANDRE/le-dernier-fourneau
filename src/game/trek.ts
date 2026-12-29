@@ -128,7 +128,7 @@ export class Trek {
       host.leaving();
       const left = places.current(), level = places.cross(to);
       // Hors de vue, l'arène quittée se remet en ordre.
-      left.rule?.stop();
+      left.rule?.stop(); left.vigil?.stop();
       level.seal?.(p.id, false); this.down.set(`${to}:${p.id}`, false);
       // Le jour ne se lève et ne tombe que hors de vue.
       if (isNight(to)) { level.setWatch?.(0); level.setDawn(0); }

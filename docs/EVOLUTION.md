@@ -22,7 +22,7 @@ Le jeu a un combat validé, un village, cinq arènes de nuit reliées à pied, u
 | Village | 6 personnages, quêtes, coffres, équipement, établi | Un village qui change avec les victoires |
 | Arène | 8 champions, Coupe à quatre combats, entraînement, duel par code, serveur hébergé | Classement |
 | Accès | Couleurs contrastées, sang, secousses, balancement, manette, touches au choix, anglais | Relecture de l’anglais |
-| Technique | 1 329 essais, couverture tenue au-dessus de 80 % par GitHub, bancs de mesure, applications | Signature, mises à jour |
+| Technique | 1 336 essais, couverture tenue au-dessus de 80 % par GitHub, bancs de mesure, applications | Signature, mises à jour |
 
 ## Ce qui ne change pas
 
@@ -58,7 +58,7 @@ Après Vorgar, la cloche sonne encore, plus bas. On descend dans les galeries de
 | Chantier | Taille | Ce que ça change en jeu |
 |---|---|---|
 | Lieu « Les Galeries mortes » : couloirs, wagonnets, puits | G | Combat étroit, l'allonge et le recul comptent autrement |
-| La lumière comme ressource : braseros à rallumer | M | Avancer ou tenir la clarté |
+| **La lumière comme ressource (faite, veille sans fin)** : un brasero par porte, `src/world/forge/lampes.ts`. Éteint, plus personne n'en sort, mais ceux qui font le tour se hâtent ; gardé allumé, il paie. Mesuré sur 48 veilles par cas : 15,8 vagues tout allumé, 14,7 à 16,6 en éteignant | M | Choisir d'où ils viennent, ou être payé |
 | **Le Porte-lanterne** : les Sourds proches sont plus vifs tant que sa lampe brûle **(fait, veille sans fin)** | M | Une cible à choisir |
 | **Le Bouclier de fonte** : ne cède qu'à la bourrade ou de dos **(fait, veille sans fin)** | M | Fait servir tous les gestes |
 | Trois nuits, puis **la Fondeuse**, chef qui coule du métal au sol **(fait : elle garde le dernier feu des expéditions)** | G | Un combat sur le placement, là où Vorgar teste la parade |

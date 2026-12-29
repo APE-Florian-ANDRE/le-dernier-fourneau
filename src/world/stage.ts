@@ -5,7 +5,7 @@ import { GALLERY, across, mouthOf, type Passage } from '../core/route';
 import type { SkyState } from '../core/sky';
 import type { AirState, Ctx, Interactable, Level, LevelDoor, LevelId, PlaceRule, Strikeable, Surface } from '../core/types';
 import { WEATHER, type Air } from '../core/weather';
-import type { ArenaPlan, RuleHost } from './build/arena-plan';
+import { rulesOf, type ArenaPlan, type RuleHost } from './build/arena-plan';
 import { createBody, footprint, type Body } from './build/body';
 import { Solids } from './build/collide';
 import { buildGallery, galleryMaterials, LAMP, LAMP_Y, LAMPS, type Portcullis } from './build/gallery';
@@ -23,7 +23,7 @@ import { bakeSurfaces, holdTextures, noiseTexture, releaseTextures, type Surface
 
 /** `asleep` : construit sans toucher à la scène du jeu ; `wake` la prendra. */
 export interface BuildOptions { pace?: Pacer; asleep?: boolean }
-export interface FinishOptions { /** Matières sans ombre portée. */ noCast?: readonly string[]; rule?: PlaceRule; targets?: readonly Strikeable[]; gateNames?: Level['gateNames'] }
+export interface FinishOptions { /** Matières sans ombre portée. */ noCast?: readonly string[]; rule?: PlaceRule; vigil?: PlaceRule; targets?: readonly Strikeable[]; gateNames?: Level['gateNames'] }
 /** Tout s'écrit en coordonnées locales ; `origin` place le lieu dans le monde. */
 export interface StagePlan {
   id: LevelId; half: number; surfaces: SurfaceId[]; roof: THREE.Vector4; roofTop: number;
@@ -77,13 +77,13 @@ export class Stage {
   grid(i: number): void { this.layout = i; const on = this.plan.grids?.[i] ?? []; for (const n of this.named) this.plan.solids.toggle(n, on.includes(n)); }
   /** Le décor s'abonne ici aux changements annoncés par la règle : nom de la pièce, état. */ readonly shown: ((piece: string, state: number) => void)[] = [];
   /** La règle de ce plan, branchée sur ce lieu ; à passer telle quelle à `finish`. */
-  rule(plan: ArenaPlan): { rule: PlaceRule; targets: Strikeable[] } {
+  rule(plan: ArenaPlan): ReturnType<typeof rulesOf> {
     const { solids } = this.plan, host: RuleHost = {
       world: (x, z, y) => this.world(x, z, y), grid: (i) => this.grid(i), toggle: (n, on) => solids.toggle(n, on), lift: (n, top) => solids.lift(n, top),
       on: (piece, state) => { for (const f of this.shown) f(piece, state); }, act: (what, at, k = 1) => this.ctx.bus.emit('place:act', { what, at, k }),
       say: (title, line) => this.ctx.bus.emit('village:note', { title, line, time: 5 }),
     };
-    return plan.rule(this.ctx, host);
+    return rulesOf(plan, this.ctx, host);
   }
   /** Range une herse : `solid` nomme son obstacle. */
   gate(id: string, solid: string, bars: Portcullis): void { this.gates.set(id, { solid, bars }); this.ground.add(bars.group); this.ticks.push((dt) => bars.update(dt)); }
@@ -137,7 +137,7 @@ export class Stage {
       heightAt: (x, z) => now().heightAt(x, z), surfaceAt: (x, z) => now().surfaceAt(x, z), covered: (x, z) => now().covered(x, z),
       resolve: (pos, radius) => now().resolve(pos, radius), steer: (from, to, out) => now().steer(from, to, out), lineOfSight: (a, b) => now().lineOfSight(a, b),
       setDawn: (k) => { this.atmosphere.set(k); this.heat(1 - 0.55 * Math.min(1, Math.max(0, k))); },
-      ...(ways.length ? { doors } : {}), ...(o.rule ? { rule: o.rule } : {}), ...(o.targets ? { targets: o.targets } : {}), ...(o.gateNames ? { gateNames: o.gateNames } : {}),
+      ...(ways.length ? { doors } : {}), ...(o.rule ? { rule: o.rule } : {}), ...(o.vigil ? { vigil: o.vigil } : {}), ...(o.targets ? { targets: o.targets } : {}), ...(o.gateNames ? { gateNames: o.gateNames } : {}),
       hearth: (k) => this.stoke(interactables.find((i) => i.id === 'feu')?.position, k),
       seal: (id, shut) => { const g = this.gates.get(id); if (!g || g.bars.shut === shut) return; g.bars.shut = shut; solids.toggle(g.solid, shut); },
       wake: (from) => {
@@ -154,9 +154,11 @@ export class Stage {
         for (let i = 0; i < this.ticks.length; i++) this.ticks[i]!(dt, time);
       },
       // Une règle encore en marche resterait abonnée au bus, et jouerait dans la nuit suivante.
-      dispose: () => { o.rule?.stop(); this.dispose(); },
+      dispose: () => { o.rule?.stop(); o.vigil?.stop(); this.dispose(); },
     };
   }
+  /** Le foyer `i` du plan, flammes et lampe, de 0 à 1 : leurs rangs se suivent dans les deux listes. */
+  flame(i: number, k: number): void { const h = this.hearths[i], p = this.plan.hearths[i]; this.fires.strength(i, k); if (h && p) h.power = p.power * (0.06 + 0.94 * k); }
   /** Le foyer le plus proche du feu de veille : ses flammes, sa lampe, et un peu de la lueur au sol. */
   private stoke(at: THREE.Vector3 | undefined, k: number): void {
     if (!at) return;

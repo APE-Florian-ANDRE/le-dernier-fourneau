@@ -133,7 +133,7 @@ export interface GameEvents {
   /** La porte de la Fosse, en bas de son escalier : on la passe, dans un sens ou dans l'autre. */
   'pit:door': { at: THREE.Vector3 };
   /** Une pièce de l'arène agit. `k` : 0 prévient, 1 fait. */
-  'place:act': { what: 'herse' | 'mur' | 'trappe' | 'plancher' | 'cloche' | 'bloc'; at: THREE.Vector3; k: 0 | 1 };
+  'place:act': { what: 'herse' | 'mur' | 'trappe' | 'plancher' | 'cloche' | 'bloc' | 'lampe'; at: THREE.Vector3; k: 0 | 1 };
   /** Bourse ou jeton ramassé en chemin ; les gains sont ceux vraiment versés. */
   'road:loot': { id: string; gold: number; shards: number };
   /** Matière ramassée en route, et ce que l'on en a maintenant. */ 'road:matter': { got: Partial<import('./types').Matters>; have: import('./types').Matters };

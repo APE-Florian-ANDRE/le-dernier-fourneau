@@ -49,7 +49,7 @@ describe('la herse de la grande porte', () => {
     for (const b of before) { expect(b.length).toBeGreaterThan(20); expect(b.length).toBeLessThan(32); } for (const a of after) { expect(a.length).toBeGreaterThan(42); expect(a.length).toBeLessThan(66); expect(a.west).toBeLessThan(-20); }
     expect(l.lineOfSight(hero.clone().setY(1.7), new THREE.Vector3(hero.x, 1.7, hero.z + 26))).toBe(false); l.rule!.stop(); expect(walk(l, from[0]!, fire).length).toBeCloseTo(before[0]!.length, 1);
   });
-  it('la veille et l’exercice gardent la terrasse sans règle : le directeur n’annonce rien', () => {
+  it('la veille ignore la herse : le directeur ne l’annonce pas', () => {
     for (const spec of [VIGIL_SPEC, NIGHTS[0]!]) {
       const { ctx } = fakeWorld(), l = bareLevel(ctx, PLAN); ctx.level = () => l; const foes = createFoes(ctx), dir = createDirector(ctx); ctx.foes = () => foes; const wave = vi.fn(l.rule!.wave!.bind(l.rule)); l.rule!.wave = wave; l.rule!.stop();
       dir.start(spec); for (let i = 0; i < 900; i++) dir.update(1 / 30, i / 30); expect(wave.mock.calls.length > 0).toBe(spec !== VIGIL_SPEC); expect(l.targets![0]!.enabled).toBe(false); dir.stop(); foes.clear();

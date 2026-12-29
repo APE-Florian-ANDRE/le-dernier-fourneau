@@ -58,7 +58,7 @@ describe('empreintes', () => {
         "cb3d0b82",
       ]
     `);
-    expect(print(PACE)).toMatchInlineSnapshot(`"5496ff7d"`);
+    expect(print(PACE)).toMatchInlineSnapshot(`"7d278b4b"`);
   });
   it('terrasse de la veille et de l’exercice : départ, portes et ciel', async () => {
     const { ctx } = fakeWorld(), level = await createForge(ctx), [ox, oz] = ORIGIN.forge;
