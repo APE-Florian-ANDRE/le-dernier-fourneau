@@ -1,5 +1,6 @@
 /** Bourrade : élan bref derrière la garde, puis contact sur tout ce qui est de face et à portée. */
 import * as THREE from 'three';
+import { isChief } from '../core/chief';
 import type { Ctx } from '../core/types';
 import { bearing } from './guard';
 import { ART, SHOVE } from './tuning';
@@ -52,7 +53,7 @@ export class Shove {
       if (!level.lineOfSight(eye, mid)) continue;
       hits++; this.met.push(f.id);
       const nx = d > 0.05 ? dx / d : -Math.sin(yaw), nz = d > 0.05 ? dz / d : -Math.cos(yaw);
-      const massive = f.kind === 'enclume' || f.kind === 'sonneur';
+      const massive = f.kind === 'enclume' || isChief(f.kind);
       // Sans dégâts et sans « héros » : ni sang, ni marque de coup, ni mise à mort. Le poids du Sourd borne déjà le recul.
       f.takeHit({
         amount: 0, dir: 'up', kind: 'area', source: 'arsenal',

@@ -1,5 +1,6 @@
 /** Corps visible d'un Sourd : modèle, mixer, pose procédurale. Réutilisé d'un Sourd à l'autre. */
 import * as THREE from 'three';
+import { isChief } from '../core/chief';
 import type { Assets, Dir, EliteId, FoeClip, FoeKind, ModelInstance } from '../core/types';
 import { dropSkeletons } from '../core/assets';
 import { clamp, damp } from '../core/math';
@@ -131,7 +132,7 @@ export class FoeBody {
     if (std.isMeshStandardMaterial) {
       if (std.emissiveMap) std.emissive.setRGB(0, 0, 0);
       this.skins.push({ mat: std, color: std.emissive.clone(), intensity: std.emissiveIntensity });
-      std.onBeforeCompile = (s) => smoulder(s, this.fire, this.kind === 'sonneur' ? 1 : 0, this.lamp);
+      std.onBeforeCompile = (s) => smoulder(s, this.fire, isChief(this.kind) ? 1 : 0, this.lamp);
       std.customProgramCacheKey = programKey;
     }
     return c;

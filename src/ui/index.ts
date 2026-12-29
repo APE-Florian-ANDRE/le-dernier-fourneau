@@ -33,6 +33,7 @@
  * RunState.cooldown01 : 1 = vient de tirer, 0 = prêt. wave:start.index : l'affichage part du premier index reçu dans la nuit.
  */
 import { armsOf } from '../core/looks';
+import { isChief } from '../core/chief';
 import { wornLook } from '../game/looks';
 import { isNight } from '../core/route';
 import type { Card, Ctx, GameActions, LevelId, Progress, Screen } from '../core/types';
@@ -269,7 +270,7 @@ export function createUi(root: HTMLElement, ctx: Ctx, progress: Progress, asked:
   // Relu à l'ouverture de la pause : à l'aube, le héros peut être à terre et se relever (« Encore debout »).
   ctx.bus.on('night:dawn', () => { held = true; });
   // Vorgar à terre, la nuit est gagnée avant même l'aube.
-  ctx.bus.on('foe:death', (e) => { if (e.foe.kind === 'sonneur' && !vigil) held = true; });
+  ctx.bus.on('foe:death', (e) => { if (isChief(e.foe.kind) && !vigil) held = true; });
   paintSettings();
   return ui;
 }

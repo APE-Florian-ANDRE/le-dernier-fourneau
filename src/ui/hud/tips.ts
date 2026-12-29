@@ -1,5 +1,6 @@
 /** Conseils sur les gestes tardifs : chacun paraît une seule fois, quand l’occasion se présente. Sans DOM. */
 import { hint } from '../../core/controls';
+import { isChief } from '../../core/chief';
 import type { Ctx } from '../../core/types';
 
 export type TipId = 'achever' | 'bourrade' | 'instant' | 'elan';
@@ -64,7 +65,7 @@ export class Tips {
     if (id === 'bourrade' && (!p.guard.up || this.blocks < 2)) return false;
     const r = id === 'achever' ? FINISH_RANGE : SHOVE_RANGE;
     for (const f of this.ctx.foes().list) {
-      if (!f.alive || (id === 'achever' ? !f.finishable : f.kind === 'enclume' || f.kind === 'sonneur')) continue;
+      if (!f.alive || (id === 'achever' ? !f.finishable : f.kind === 'enclume' || isChief(f.kind))) continue;
       if (Math.hypot(f.position.x - p.position.x, f.position.z - p.position.z) < r) return true;
     }
     return false;

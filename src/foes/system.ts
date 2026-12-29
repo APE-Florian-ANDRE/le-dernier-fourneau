@@ -1,11 +1,13 @@
 /** Population des Sourds : apparition, mise à jour, contacts, cadavres, déroute. */
 import * as THREE from 'three';
-import type { Ctx, EliteId, Foe, FoeKind, FoeSystem, GateId } from '../core/types';
+import { isChief } from '../core/chief';
+import type { Ctx, EliteId, Foe, FoeKind, FoeSystem, GateId, Interactable } from '../core/types';
 import { damp, stream } from '../core/math';
 import { modsOf } from '../core/mods';
 import { PACK, LANTERN, PREY } from './specs';
 import { BodyPool } from './body';
 import { Bolts } from './bolts';
+import { Pools } from './pools';
 import { ELITE, ELITE_IDS } from './elites';
 import { Tokens, distXZ, type Pack } from './shared';
 import { FoeUnit } from './unit';
@@ -21,7 +23,8 @@ export class Foes implements FoeSystem, Pack {
   /** Vivants seulement ; les morts passent dans `corpses` à l'image suivante. */
   readonly units: FoeUnit[] = [];
   readonly tokens = new Tokens();
-  readonly bolts: Bolts;
+  readonly bolts: Bolts; readonly pools: Pools;
+  /** Ce qu'il reste du feu de veille, dit par `fire:heat`. */ embers = 1;
   private corpses: FoeUnit[] = [];
   private pool: BodyPool;
   private queue: { kind: FoeKind; in: number; hardness: number }[] = [];
@@ -34,7 +37,8 @@ export class Foes implements FoeSystem, Pack {
 
   constructor(readonly ctx: Ctx) {
     this.pool = new BodyPool(ctx.assets, ctx.scene);
-    this.bolts = new Bolts(ctx);
+    this.bolts = new Bolts(ctx); this.pools = new Pools(ctx, this.units);
+    ctx.bus.on('fire:heat', (e) => { this.embers = e.k; });
   }
 
   /** Rang du prochain Sourd, pour les tirages du défi du jour. */ private born = 0;
@@ -49,7 +53,7 @@ export class Foes implements FoeSystem, Pack {
   spawn(kind: FoeKind, at: THREE.Vector3, hardness = 1, elite?: EliteId | true): Foe {
     const mods = modsOf(this.ctx), rng = mods.seed ? stream(mods.seed, 2, this.born++) : this.ctx.rng;
     let trait: EliteId | null = null;
-    if (kind !== 'sonneur') {
+    if (!isChief(kind)) {
       if (typeof elite === 'string') trait = elite;
       else if (elite || (mods.eliteChance > 0 && rng() < mods.eliteChance)) trait = ELITE_IDS[Math.floor(rng() * ELITE_IDS.length)];
     }
@@ -57,7 +61,7 @@ export class Foes implements FoeSystem, Pack {
     if (trait) body.dress(trait);
     const u = new FoeUnit(kind, at, hardness, body, this, trait);
     this.tokens.limit = (hardness < PACK.easyBelow ? PACK.attackersEasy : PACK.attackers) + mods.attackers;
-    if (kind === 'sonneur') this.tokens.setBoss(u.id);
+    if (isChief(kind)) this.tokens.setBoss(u.id);
     // Les bêtes de sape sortent du sol.
     if (kind === 'fouisseur') u.body.sink = 1.1;
     this.units.push(u);
@@ -94,8 +98,10 @@ export class Foes implements FoeSystem, Pack {
     for (let i = 0; i < room; i++) this.queue.push({ kind: kinds[i % kinds.length], in: 0.8 + i * 0.5, hardness: boss.hardness });
   }
 
+  hearth(): Interactable | null { const l = this.ctx.level().interactables; for (let i = 0; i < l.length; i++) if (l[i]!.id === 'feu') return l[i]!; return null; }
+
   lit(u: FoeUnit): boolean {
-    if (u.kind === 'lanterne' || u.kind === 'sonneur') return false;
+    if (u.kind === 'lanterne' || isChief(u.kind)) return false;
     for (const o of this.units) if (o.burning && distXZ(o.position, u.position) <= LANTERN.reach) return true;
     return false;
   }
@@ -182,7 +188,7 @@ export class Foes implements FoeSystem, Pack {
   hush(): void {
     this.calm = true;
     this.queue.length = 0;
-    this.douse(); this.bolts.clear();
+    this.douse(); this.bolts.clear(); this.pools.quench();
   }
 
   rout(): void {
@@ -202,14 +208,14 @@ export class Foes implements FoeSystem, Pack {
     for (const u of this.units) { if (u.alive && u.attack) this.ctx.bus.emit('telegraph:cancel', { ownerId: u.id }); u.alive = false; this.pool.give(u.body); }
     for (const u of this.corpses) this.pool.give(u.body);
     this.units.length = this.corpses.length = 0;
-    this.tokens.clear(); this.bolts.clear();
+    this.tokens.clear(); this.bolts.clear(); this.pools.clear(); this.embers = 1;
     if (this.dazed > 0) { this.dazed = 1e-6; this.dazeStep(1); }
   }
 
   /** Rend aussi les corps en réserve, avant que leurs modèles soient libérés. */
   release(): void { this.clear(); this.drain(); }
   /** Seulement ceux en réserve : personne ne disparaît du terrain. */
-  drain(): void { this.pool.drain(); }
+  drain(): void { this.pool.drain(); this.pools.dispose(); }
 
   update(dt: number, time: number): void {
     if (dt <= 0) return;
@@ -232,7 +238,7 @@ export class Foes implements FoeSystem, Pack {
     }
     this.contacts();
     for (const u of this.corpses) { const d = distXZ(u.position, hero.position); u.step(dt, time, d, u.t < 2 && this.mixNow(u, d)); }
-    this.bolts.update(dt);
+    this.bolts.update(dt); this.pools.update(dt);
     if (this.fuses.length) this.fuseStep(dt);
     this.dazeStep(dt);
   }
@@ -261,7 +267,7 @@ export class Foes implements FoeSystem, Pack {
       this.units.splice(i, 1);
       this.tokens.release(u.id);
       // Les renforts encore en route n'ont plus de cloche à suivre.
-      if (u.kind === 'sonneur') { this.tokens.setBoss(-1); this.queue.length = 0; }
+      if (isChief(u.kind)) { this.tokens.setBoss(-1); this.queue.length = 0; }
       if (u.gone) this.pool.give(u.body); else this.corpses.push(u);
     }
     for (let i = this.corpses.length - 1; i >= 0; i--) {

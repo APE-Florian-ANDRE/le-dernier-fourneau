@@ -63,7 +63,11 @@ export interface GameEvents {
   /** Il sonne : `k` = part de la cloche déjà brisée (0 à 1), `left` = temps restant. */
   'boss:bell': { foe: Foe; k: number; left: number };
   /** Ouverture : il encaisse davantage pendant `time` secondes. */
-  'boss:open': { foe: Foe; time: number; why: 'parry' | 'bell' | 'miss' | 'slam' };
+  'boss:open': { foe: Foe; time: number; why: 'parry' | 'bell' | 'ladle' | 'miss' | 'slam' };
+  /** Une flaque de fonte vient de se répandre ; `time` : secondes où elle brûle. */
+  'melt:pool': { at: THREE.Vector3; radius: number; time: number; /** Bord de la poche d'où elle tombe. */ from: THREE.Vector3 | null };
+  /** La Fondeuse a puisé dans le feu de veille ; `k` : part du feu emportée. */
+  'fire:drawn': { at: THREE.Vector3; k: number };
   /** Le corps du chef touche le sol. */
   'boss:fall': { foe: Foe };
   /** La montagne se tait : l'annonce tombe dans `time` secondes. */ 'wave:hush': { time: number; boss: boolean };

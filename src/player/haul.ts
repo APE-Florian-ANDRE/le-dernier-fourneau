@@ -1,5 +1,6 @@
 /** Halage d'Ilse : la chaîne part droit devant, s'accroche à ceux qu'elle croise, et les ramène au bout du fer. */
 import * as THREE from 'three';
+import { isChief } from '../core/chief';
 import type { Ctx, Foe } from '../core/types';
 import { Chain } from './chain';
 import { blow } from './combo';
@@ -70,7 +71,7 @@ export class Haul {
       if (!next) break;
       this.take(next, damage);
       // Une carrure de fonte arrête la chaîne ; trois prises la chargent assez.
-      if (this.held.length >= most || next.kind === 'enclume' || next.kind === 'sonneur') { this.run = near; this.tense(); return; }
+      if (this.held.length >= most || next.kind === 'enclume' || isChief(next.kind)) { this.run = near; this.tense(); return; }
     }
     if (this.run >= this.stop) { if (this.held.length) this.tense(); else { this.stage = 'back'; this.t = 0; } }
   }

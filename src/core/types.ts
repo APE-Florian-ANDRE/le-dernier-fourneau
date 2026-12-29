@@ -11,7 +11,7 @@ export type Dir = 'up' | 'down' | 'left' | 'right';
 export type HeroId = 'brenna' | 'oric' | 'sifa' | 'ilse';
 /** Parure d'arène : les mêmes armes dans une autre matière. public/models/parures/<arme>_<parure>_{color,orm,emit}.webp */
 export type Look = 'bleui' | 'airain' | 'braise';
-export type FoeKind = 'rodeur' | 'piocheur' | 'arbaletrier' | 'fouisseur' | 'enclume' | 'sonneur' | 'bouclier' | 'lanterne';
+export type FoeKind = 'rodeur' | 'piocheur' | 'arbaletrier' | 'fouisseur' | 'enclume' | 'sonneur' | 'bouclier' | 'lanterne' | 'fondeuse';
 export type GateId = 'col' | 'galerie' | 'corniche';
 /** Arènes de nuit : une par nuit, toutes au bout du chemin de la montagne. */
 export type NightPlace = 'forge' | 'neige' | 'sape' | 'fonte' | 'cloche';
@@ -34,7 +34,7 @@ export type Surface = 'stone' | 'snow' | 'wood' | 'metal' | 'dirt';
  * Armes : poignée à l'origine, lame vers +Y, tranchant vers +X. Arc : corde vers +Z. Bouclier : face vers +Z, poignée à l'origine. */
 export type ModelId =
   | 'fps_arms' | 'w_epee' | 'w_bouclier' | 'w_marteau' | 'w_arc' | 'w_fleche' | 'w_dague' | 'w_javelot' | 'w_lance' | 'w_grappin' | 'w_maillon'
-  | 'f_rodeur' | 'f_piocheur' | 'f_arbaletrier' | 'f_fouisseur' | 'f_enclume' | 'f_sonneur' | 'f_bouclier' | 'f_lanterne'
+  | 'f_rodeur' | 'f_piocheur' | 'f_arbaletrier' | 'f_fouisseur' | 'f_enclume' | 'f_sonneur' | 'f_bouclier' | 'f_lanterne' | 'f_fondeuse' | 'p_coulee'
   /** Héros vus de l'extérieur, pour l'arène : mêmes armes w_*, tenues par les os 'weapon_r' et 'shield_l'. */
   | 'd_brenna' | 'd_oric' | 'd_sifa' | 'd_ilse'
   | 'p_gradin' | 'p_banniere' | 'p_gong'
@@ -61,7 +61,7 @@ export type ArmsClip = 'Idle' | 'Run' | 'Swing_Left' | 'Swing_Right' | 'Swing_Up
 /** Clips des duellistes d_*. Mêmes noms que les Sourds pour la marche. Shove, Dodge : gestes courts. */
 export type DuelistClip = 'Idle' | 'Walk' | 'Back' | 'Side_L' | 'Side_R' | 'Run' | 'Swing_Left' | 'Swing_Right' | 'Swing_Up' | 'Swing_Down' | 'Thrust' | 'Guard_Left' | 'Guard_Right' | 'Guard_Up' | 'Guard_Down' | 'Parry' | 'Shove' | 'Stagger' | 'Dodge' | 'Bow_Draw' | 'Bow_Release' | 'Skill' | 'Salute' | 'Victory' | 'Defeat' | 'Death';
 /** Clips des Sourds. Attack_A = coup normal, Attack_B = coup spécial (slam, bond, tir, circulaire). */
-export type FoeClip = 'Idle' | 'Walk' | 'Back' | 'Side_L' | 'Side_R' | 'Run' | 'Attack_A' | 'Attack_B' | 'Hit' | 'Stagger' | 'Death'
+export type FoeClip = 'Idle' | 'Walk' | 'Back' | 'Side_L' | 'Side_R' | 'Run' | 'Attack_A' | 'Attack_B' | 'Draw' | 'Hit' | 'Stagger' | 'Death'
   /** Facultatifs : le jeu se rabat sur les précédents. Entrance : arrivée du chef ou d'un élite. Executed : achevé. */
   | 'Death_B' | 'Death_C' | 'Entrance' | 'Executed';
 /** Gestes à mains nues, au village. `forge` : marteau prêt, jusqu'au geste suivant. */

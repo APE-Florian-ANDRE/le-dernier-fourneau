@@ -101,6 +101,7 @@ export function worldCues(k: Kit): { update(dt: number): void; dispose(): void }
   off.push(bus.on('wave:start', () => { flat('corne', 0.7, 0, 0.8); mix.duck(0.6, 0.5, 0.8); }));
   off.push(bus.on('wave:end', () => { flat('butin_commun', 0.7, 0.2, 0.75); }));
   off.push(bus.on('boss:start', ({ foe }) => {
+    if (foe.kind === 'fondeuse') { voices.play('embrasement', { at: foe.position, reach: 10, gain: 1.4, rate: 0.7, prio: 4, gap: 0, send: 0.8 }); flat('masse', 0.7, 0.05, 0.7); mix.duck(0.15, 1.6, 2); return; }
     voices.play('cloche', { at: foe.position, reach: 10, gain: 1.3, rate: 0.84, prio: 4, gap: 0, send: 1 }); flat('masse', 0.7, 0.05, 0.7);
     mix.duck(0.15, 1.6, 2);
   }));
@@ -111,9 +112,13 @@ export function worldCues(k: Kit): { update(dt: number): void; dispose(): void }
   }));
   off.push(bus.on('boss:open', ({ foe, why }) => {
     if (why === 'miss') { voices.play('chaine', { at: foe.position, rate: 0.7, gain: 1.4, prio: 3 }); return; }
+    if (foe.kind === 'fondeuse') { voices.play('fonte', { at: foe.position, rate: 0.7, gain: 1.6, prio: 4, gap: 0, send: 0.6 }); if (why === 'ladle') { voices.play('embrasement', { at: foe.position, rate: 1.2, gain: 1, prio: 4, delay: 0.1 }); mix.duck(0.3, 0.5, 0.9); } return; }
     voices.play('cloche_choc', { at: foe.position, rate: why === 'bell' ? 0.7 : 0.9, gain: 1.4, prio: 4, gap: 0, send: 0.8 });
     if (why === 'bell') { voices.play('fonte', { at: foe.position, rate: 0.6, gain: 1.6, prio: 4 }); mix.duck(0.3, 0.5, 0.9); }
   }));
+  // La fonte tombe en grésillant ; puisée, c'est le feu qui se plaint.
+  off.push(bus.on('melt:pool', ({ at }) => { voices.play('embrasement', { at, rate: 1.25, gain: 0.9, prio: 3, gap: 0.08, max: 3, send: 0.4 }); voices.play('expire', { at, rate: 1.4, gain: 0.7, prio: 2, delay: 0.12, gap: 0.08, max: 3 }); }));
+  off.push(bus.on('fire:drawn', ({ at }) => { voices.play('soufflet', { at, rate: 0.8, gain: 1.5, prio: 4, gap: 0, send: 0.5 }); }));
   off.push(bus.on('boss:fall', ({ foe }) => { voices.play('masse', { at: foe.position, rate: 0.85, gain: 1.1, prio: 4, gap: 0, send: 0.6 }); }));
   off.push(bus.on('night:dawn', () => { flat('niveau', 0.6, 0.6, 0.5); }));
   off.push(bus.on('fire:heat', ({ turn }) => { if (turn === 'mort') flat('expire', 1, 0, 0.7); else if (turn === 'repris') flat('braise', 1, 0, 0.8); }));

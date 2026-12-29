@@ -20,7 +20,8 @@ export class Fireside {
   start(first: boolean): void {
     this.stop(); const { ctx } = this, { bus } = ctx; this.at = ctx.level().interactables.find((i) => i.id === 'feu')?.position ?? null; if (!this.at) return;
     this.off.push(bus.on('wave:start', (e) => { this.wave = true; if (first && e.index === 0) this.say('Le feu a besoin de vous', 'Restez près de lui et il reprend. Plus il est vif à la fin, mieux il paie et soigne.'); }),
-      bus.on('wave:end', () => { this.wave = false; }), bus.on('night:dawn', () => { this.wave = false; this.at = null; }));
+      bus.on('wave:end', () => { this.wave = false; }), bus.on('boss:start', () => { this.wave = true; }),
+      bus.on('fire:drawn', (e) => { this.heat = Math.max(0, this.heat - e.k); this.turn(); }), bus.on('night:dawn', () => { this.wave = false; this.at = null; }));
     this.show();
   }
   /** Le feu reste comme il a fini, jusqu'à ce qu'on le rallume. */
@@ -38,7 +39,10 @@ export class Fireside {
     }
     this.close = near; this.feel(this.out ? -1 : near && this.heat >= FIRESIDE.low ? 1 : 0);
     if (k === 0) return;
-    this.heat = Math.min(1, Math.max(0, this.heat + k * dt));
+    this.heat = Math.min(1, Math.max(0, this.heat + k * dt)); this.turn();
+  }
+  /** Annonce ce qui a changé. */
+  private turn(): void {
     if (!this.out && this.heat === 0) { this.out = true; this.say('Le feu s’éteint', 'Le froid vous coupe le souffle. Revenez le ranimer.'); this.show('mort'); }
     else if (this.out && this.heat >= FIRESIDE.back) { this.out = false; this.show('repris'); }
     else if (!this.low && this.heat < FIRESIDE.low) { this.low = true; this.show('bas'); }

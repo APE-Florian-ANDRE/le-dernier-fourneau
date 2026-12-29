@@ -1,5 +1,6 @@
 /** Direction de nuit : vagues, répits, chef, aube. */
 import type * as THREE from 'three';
+import { isChief } from '../core/chief';
 import type { Ctx, Foe, FoeKind, GateId, NightDirector, NightSpec, PlaceRule, WaveSpec } from '../core/types';
 import { stream } from '../core/math';
 import { modsOf } from '../core/mods';
@@ -132,10 +133,10 @@ export class Director implements NightDirector {
     this.state = 'wave'; this.t = 0; this.turn = 0; this.head = 0; this.queue.length = 0; this.guest = null;
     this.gates = this.usable(w.gates);
     for (const g of ALL) this.gateFree[g] = 0;
-    for (const g of w.groups) for (let i = 0, c = g.kind === 'sonneur' ? g.count : Math.max(1, Math.round(g.count * many)); i < c; i++) this.queue.push({ kind: g.kind, at: g.delay + i * 0.35 });
+    for (const g of w.groups) for (let i = 0, c = isChief(g.kind) ? g.count : Math.max(1, Math.round(g.count * many)); i < c; i++) this.queue.push({ kind: g.kind, at: g.delay + i * 0.35 });
     this.queue.sort((a, b) => a.at - b.at);
     if (n.next && (this.wave + 1) % PACE.vigilElite === 0) {
-      const e = this.queue.find((q, i) => q.kind !== 'sonneur' && i >= this.queue.length / 3);
+      const e = this.queue.find((q, i) => !isChief(q.kind) && i >= this.queue.length / 3);
       if (e) e.elite = true;
     }
     this.rule(n)?.wave?.(this.wave);
@@ -152,7 +153,7 @@ export class Director implements NightDirector {
       const e = this.queue[this.head++], at = this.rule(n)?.entry?.(e.kind, gate, this.ctx.player().position) ?? gate, hard = n.hardness * (n.next ? vigilHardness(this.wave) : 1 + this.wave * PACE.waveRamp);
       const foe = e.elite ? (foes as Foes).spawn(e.kind, at, hard, true) : foes.spawn(e.kind, at, hard);
       // Veille : le chef passe au milieu d'une vague, et la nuit continue après lui.
-      if (e.kind === 'sonneur') { this.guest = foe; this.ctx.bus.emit('boss:start', { foe, name: SPECS[e.kind].name }); }
+      if (isChief(e.kind)) { this.guest = foe; this.ctx.bus.emit('boss:start', { foe, name: SPECS[e.kind].name }); }
     }
     if (this.head < this.queue.length || foes.aliveCount() > 0) return;
     this.ctx.bus.emit('wave:end', { index: this.wave });

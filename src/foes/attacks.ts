@@ -2,7 +2,8 @@
 import * as THREE from 'three';
 import type { Dir, HitResult } from '../core/types';
 import { clamp } from '../core/math';
-import { BOSS, PACK, type AttackSpec } from './specs';
+import { isChief } from '../core/chief';
+import { BOSS, PACK, SMELTER, type AttackSpec } from './specs';
 import type { FoeUnit, State } from './unit';
 import { distXZ, wrap } from './shared';
 
@@ -38,6 +39,11 @@ export function choose(u: FoeUnit, dist: number): AttackSpec {
       if (u.pendingBell || u.bellIn <= 0) return a.cloche;
       if (u.phase >= 1 && u.chargeIn <= 0 && dist > a.charge.min) return a.charge;
       return u.ringIn <= 0 ? a.cercle : a.battant;
+    case 'fondeuse':
+      // Qui lui barre la route du feu prend la louche.
+      if (u.thirsty) return dist < a.louche.range && u.chargeIn <= 0 && u.parched < SMELTER.patience ? a.louche : a.puisee;
+      if (u.phase >= 1 && u.chargeIn <= 0 && dist > a.coulee.min) return a.coulee;
+      return u.ringIn <= 0 ? a.versee : a.louche;
   }
 }
 
@@ -56,7 +62,7 @@ function clearLength(u: FoeUnit, dir: THREE.Vector3, max: number): number {
 export function begin(u: FoeUnit, a: AttackSpec, forced?: Dir): void {
   const { bus } = u.pack.ctx, hero = u.pack.ctx.player();
   const dir = forced ?? rollDir(u, a);
-  const boss = u.kind === 'sonneur';
+  const boss = isChief(u.kind);
   const time = a.windup * (boss && a.shape === 'melee' ? BOSS.tempo[u.phase] : 1) * u.windupK;
   u.attack = a; u.attackDir = dir; u.struck = false; u.engaged = 0; u.vel.multiplyScalar(0.3);
   u.enter('windup', time);
@@ -83,13 +89,23 @@ export function begin(u: FoeUnit, a: AttackSpec, forced?: Dir): void {
   } else if (a.shape === 'leap') {
     u.aim.copy(a0);
     bus.emit('telegraph', { shape: 'charge', at: u.position.clone(), dir: a0.clone(), length: a.reach, width: boss ? BOSS.chargeWidth : 1, time, ownerId: u.id });
+  } else if (a.shape === 'pour') {
+    u.aim.copy(a0); u.flow = clearLength(u, u.aim, a.reach);
+    bus.emit('telegraph', { shape: 'charge', at: u.position.clone(), dir: u.aim.clone(), length: u.flow, width: SMELTER.row.width, time, ownerId: u.id });
+  } else if (a.shape === 'draw') u.aim.copy(u.pack.hearth()?.position ?? hero.position);
+  if (a.melt) { u.metal--; u.ringIn = SMELTER.every[u.phase]!; if (a.shape === 'pour') u.chargeIn = SMELTER.line[u.phase]!; }
+  // En route vers le feu, un seul coup de louche à la fois.
+  if (u.thirsty && a.shape === 'melee') u.chargeIn = 4;
+  if (a.shape === 'draw') {
+    u.bellDamage = 0; bus.emit('boss:bell', { foe: u, k: 0, left: time });
+    if (u.pendingBell) { u.pendingBell = false; u.pack.call(u, SMELTER.called); }
   }
   if (a.shape === 'bell') {
     bus.emit('boss:bell', { foe: u, k: 0, left: time });
     u.bellDamage = 0; u.bellIn = BOSS.bellEvery[u.phase];
     if (u.pendingBell) { u.pendingBell = false; u.pack.call(u, BOSS.called); }
     bus.emit('foe:voice', { foe: u, what: 'bell' });
-  } else if (boss || u.pack.ctx.rng() < 0.6) bus.emit('foe:voice', { foe: u, what: 'attack' });
+  } else if ((boss && a.shape !== 'draw') || u.pack.ctx.rng() < 0.6) bus.emit('foe:voice', { foe: u, what: 'attack' });
   if (a === u.spec.attacks.charge) u.chargeIn = BOSS.chargeEvery[u.phase];
   if (a.shape === 'ring') u.ringIn = BOSS.ringEvery[u.phase];
   bus.emit('foe:windup', { foe: u, kind: a.kind, dir, time });
@@ -123,6 +139,7 @@ function impact(u: FoeUnit, a: AttackSpec): void {
       ctx.bus.emit('world:clang', { point: u.aim.clone(), surface: ctx.level().surfaceAt(u.aim.x, u.aim.z) });
       shake(u, 0.8, 15);
       if (level && d <= a.reach) result = strike(u, a, a.damage * (d < 1.6 ? 1 : 0.65));
+      if (a.melt) u.pack.pools.pour(u.aim.x, u.aim.z, u);
       break;
     }
     case 'ring':
@@ -137,6 +154,19 @@ function impact(u: FoeUnit, a: AttackSpec): void {
         if (result === 'hit' || result === 'blocked') u.pack.daze(BOSS.daze);
       }
       break;
+    case 'pour': {
+      const { row } = SMELTER, x = h.x - u.position.x, z = h.z - u.position.z, along = x * u.aim.x + z * u.aim.z, aside = Math.abs(x * u.aim.z - z * u.aim.x);
+      shake(u, 0.5, 14);
+      for (let i = 0; i < (a.melt ?? 0); i++) { const d = row.from + i * row.step; if (i && d > u.flow) break; u.pack.pools.pour(u.position.x + u.aim.x * d, u.position.z + u.aim.z * d, u, i * row.lag); }
+      if (level && along > 0 && along <= u.flow && aside <= row.width / 2) result = strike(u, a, a.damage);
+      break;
+    }
+    case 'draw': {
+      const lit = u.pack.embers > 0.02; u.fill(lit ? SMELTER.metal[u.phase]! : SMELTER.scrape); u.ringIn = 0.8;
+      if (lit) ctx.bus.emit('fire:drawn', { at: u.aim.clone(), k: SMELTER.takes });
+      result = 'ignored';
+      break;
+    }
     case 'bolt':
       a0.copy(u.position); a0.y += u.height * 0.75;
       a0.x += u.aim.x * 0.5; a0.z += u.aim.z * 0.5;
@@ -200,8 +230,8 @@ export function advance(u: FoeUnit, dt: number): void {
         const d = distXZ(u.position, h);
         if (d > u.radius + 0.9) { u.knock.x += Math.sin(u.heading) * a.lunge; u.knock.z += Math.cos(u.heading) * a.lunge; }
       }
-    } else if (a.shape === 'slam') u.turnTo(Math.atan2(u.aim.x - u.position.x, u.aim.z - u.position.z), 6, dt);
-    else if (a.shape === 'bolt' || a.shape === 'leap') u.turnTo(Math.atan2(u.aim.x, u.aim.z), 9, dt);
+    } else if (a.shape === 'slam' || a.shape === 'draw') u.turnTo(Math.atan2(u.aim.x - u.position.x, u.aim.z - u.position.z), 6, dt);
+    else if (a.shape === 'bolt' || a.shape === 'leap' || a.shape === 'pour') u.turnTo(Math.atan2(u.aim.x, u.aim.z), 9, dt);
     if (a.shape === 'ring' && u.body.model.placeholder) u.body.spin = Math.max(0, (k - 0.75) * 4) * Math.PI * 2;
     const rise = clamp(k / 0.55, 0, 1), swing = clamp(1 - left / 0.11, 0, 1);
     u.body.pose(rise * (2 - rise) * (1 - swing), swing, u.attackDir);

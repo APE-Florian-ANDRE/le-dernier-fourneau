@@ -1,7 +1,8 @@
 /** Intention des Sourds : approcher, encercler, menacer, prendre un jeton, reculer, fuir. */
 import { FOG_SIGHT } from '../core/weather';
+import { isChief } from '../core/chief';
 import * as THREE from 'three';
-import { BOSS, PACK, PREY } from './specs';
+import { BOSS, PACK, PREY, SMELTER } from './specs';
 import { begin, choose, comboFor } from './attacks';
 import { distXZ, wrap, type Pack } from './shared';
 import type { FoeUnit } from './unit';
@@ -69,7 +70,7 @@ function crossbowHeld(pack: Pack): number {
 
 function wantsToken(u: FoeUnit, dist: number, view: boolean): boolean {
   if (u.rest > 0) return false;
-  if (u.kind === 'sonneur') return u.pendingBell || dist < 9;
+  if (isChief(u.kind)) return u.pendingBell || u.thirsty || dist < 9;
   if (!u.seesHero || Math.abs(u.pack.ctx.player().position.y - u.position.y) > 2) return false;
   if (u.kind === 'arbaletrier') {
     const cornered = u.vel.x * u.vel.x + u.vel.z * u.vel.z < 0.3;
@@ -81,9 +82,18 @@ function wantsToken(u: FoeUnit, dist: number, view: boolean): boolean {
   return true;
 }
 
+/** Poche vide : elle marche droit au feu, sans regarder personne. Vrai quand elle commence à puiser. */
+function seek(u: FoeUnit): boolean {
+  const fire = u.pack.hearth(), at = fire?.position;
+  if (!at || distXZ(at, u.position) <= fire.radius * SMELTER.hearth || u.parched > SMELTER.patience) { if (!u.pack.tokens.open()) return false; begin(u, u.spec.attacks.puisee!); return true; }
+  u.pack.ctx.level().steer(u.position, at, dir); go(u, dir.x, dir.z, u.spec.run, 0.3); u.faceHero = false;
+  return false;
+}
+
 /** Avec un jeton : se placer puis armer. Vrai si l'armement a commencé. */
 function engage(u: FoeUnit, dist: number): boolean {
-  const a = u.kind === 'sonneur' || u.kind === 'fouisseur' || u.kind === 'arbaletrier' ? choose(u, dist) : (u.next ??= choose(u, dist));
+  const a = isChief(u.kind) || u.kind === 'fouisseur' || u.kind === 'arbaletrier' ? choose(u, dist) : (u.next ??= choose(u, dist));
+  if (a.shape === 'draw') return seek(u);
   const h = u.pack.ctx.player().position;
   const off = Math.abs(wrap(Math.atan2(h.x - u.position.x, h.z - u.position.z) - u.heading));
   const aligned = a.shape !== 'melee' || off < 0.75;
@@ -92,7 +102,7 @@ function engage(u: FoeUnit, dist: number): boolean {
     begin(u, a);
     return true;
   }
-  if (u.engaged > (u.kind === 'sonneur' ? Infinity : PACK.engageMax)) { u.drop(u.rand(0.6, 1.4)); return false; }
+  if (u.engaged > (isChief(u.kind) ? Infinity : PACK.engageMax)) { u.drop(u.rand(0.6, 1.4)); return false; }
   toHero(u, dist);
   const close = dist < a.range * 0.75;
   go(u, close ? 0 : dir.x, close ? 0 : dir.z, dist > a.range + 0.8 ? u.spec.run : u.spec.walk * 1.3, 0.5);
@@ -133,7 +143,7 @@ function shoot(u: FoeUnit, dist: number): void {
 }
 
 export function think(u: FoeUnit, dt: number, dist: number, time: number): void {
-  if (u.kind === 'sonneur') phases(u);
+  if (isChief(u.kind)) phases(u);
   u.orbitFor -= dt;
   const token = u.pack.tokens.has(u.id);
   if (token) u.engaged += dt;

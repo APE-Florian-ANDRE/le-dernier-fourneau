@@ -1,5 +1,6 @@
 /** Son du jeu : tout est synthétisé au démarrage, rien n'est téléchargé. */
 import * as THREE from 'three';
+import { isChief } from '../core/chief';
 import type { Audio, Ctx } from '../core/types';
 import { Ambience } from './ambience';
 import { Bank } from './bank';
@@ -75,7 +76,7 @@ export function createAudio(ctx: Ctx): Audio {
       for (let i = 0; i < list.length; i++) {
         const f = list[i]!; if (!f.alive) continue;
         const d = Math.hypot(f.position.x - p.position.x, f.position.z - p.position.z);
-        if (d < HEAT_RANGE) h += (1 - d / HEAT_RANGE) * (f.kind === 'sonneur' ? 5 : f.kind === 'enclume' ? 2 : 1);
+        if (d < HEAT_RANGE) h += (1 - d / HEAT_RANGE) * (isChief(f.kind) ? 5 : f.kind === 'enclume' ? 2 : 1);
       }
       if (h > 0 && p.hp < ctx.stats().maxHp * 0.3) h += 1;
     } catch { return 0; }

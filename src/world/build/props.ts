@@ -5,7 +5,7 @@ import { boxGeo, cylGeo, Kit, place } from './kit';
 import type { Materials } from './materials';
 
 /** Les prises au sol ont leur propre instanciation (game/pickups.ts). */
-export type PropId = Exclude<Extract<ModelId, `p_${string}`>, 'p_scorie' | 'p_miche' | 'p_terrier' | 'p_bloc'>;
+export type PropId = Exclude<Extract<ModelId, `p_${string}`>, 'p_scorie' | 'p_miche' | 'p_terrier' | 'p_bloc' | 'p_coulee'>;
 export interface PropAt { x: number; y: number; z: number; ry?: number; scale?: number }
 /** Taille visée : [axe mesuré, mètres]. Le modèle garde ses proportions. */
 const FIT: Record<PropId, ['x' | 'y' | 'z', number]> = { p_enclume: ['y', 0.95], p_coffre: ['x', 1.1], p_brasero: ['y', 1.15], p_soufflet: ['y', 1.25], p_tonneau: ['y', 1.0], p_charrette: ['y', 1.5], p_etal: ['y', 2.58], p_fournee: ['x', 1.31], p_ferraille: ['x', 0.43], p_cuir: ['x', 0.44], p_resine: ['x', 0.18], p_masque: ['x', 0.374], p_role: ['x', 0.37], p_fer: ['x', 0.451], p_fleche: ['x', 0.3], p_croc: ['x', 0.373], p_lettre: ['x', 0.342], p_sac: ['y', 0.6], p_boussole: ['x', 0.145], p_cle: ['x', 0.25], p_cheval: ['y', 0.215], p_medaille: ['x', 0.1], p_poincon: ['x', 0.22], p_rouleau: ['x', 0.32], p_aieule: ['y', 0.925], p_memorial: ['y', 2.082], p_cairn: ['y', 1.041], p_lanterne: ['y', 2.268], p_ruban: ['y', 1.412], p_wagonnet: ['y', 0.94], p_mannequin: ['y', 1.85], p_trappe: ['x', 1.7], p_cloche: ['y', 2.6], p_bourse: ['x', 0.26], p_gradin: ['y', 2.184], p_banniere: ['y', 3.416], p_gong: ['y', 2.531], p_ratelier: ['y', 1.673] };

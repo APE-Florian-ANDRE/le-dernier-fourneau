@@ -95,7 +95,7 @@ function play(hero: HeroId, night: number, seed: number, god: boolean, bought: R
   const fight = { from: 0, windups: {} as Record<string, number>, open: 0, hp: 1 };
   ctx.bus.on('boss:start', () => { fight.from = t; });
   ctx.bus.on('foe:windup', (e) => { if (e.foe.kind === 'sonneur') fight.windups[e.kind] = (fight.windups[e.kind] ?? 0) + 1; });
-  const dt = 1 / 60; let t = 0; let cards = 0; const kindle = (p: NightPlace): void => { const [x, z] = HEARTHS[p]; level.interactables = [{ id: 'feu', label: '', position: new THREE.Vector3(ORIGIN[p][0] + x, 0, ORIGIN[p][1] + z), radius: 3 }]; }; if (trip) kindle(spec.place); const legs: { t: number; hp: number; heat: number }[] = []; const fire = new Fireside(ctx, (k) => progress.warmth(k)); if (trip) fire.start(true);
+  const dt = 1 / 60; let t = 0; let cards = 0; const kindle = (p: NightPlace): void => { const [x, z] = HEARTHS[p]; level.interactables = [{ id: 'feu', label: '', position: new THREE.Vector3(ORIGIN[p][0] + x, 0, ORIGIN[p][1] + z), radius: p === 'forge' ? 4.2 : 3 }]; }; if (trip) kindle(spec.place); const legs: { t: number; hp: number; heat: number }[] = []; const fire = new Fireside(ctx, (k) => progress.warmth(k)); if (trip) fire.start(true);
   while (!seen.won && !seen.dead && t < (night === VIGIL_SPEC.index ? 3600 : trip ? 3000 : 1500)) {
     t += dt; clock += dt;
     if (STRUCK && rule && foes.aliveCount() > 3) level.targets?.find((x) => x.enabled)?.struck();

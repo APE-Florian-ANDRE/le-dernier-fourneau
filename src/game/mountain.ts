@@ -1,6 +1,7 @@
 /** La montagne pendant la nuit. Le temps du village y devient une règle : par la neige des blocs se détachent, par grand vent des bourrasques poussent, par la brume les tireurs s'approchent (`foes/brain.ts`).
  * Tout s'annonce avant d'agir, et agit sur les Sourds autant que sur le héros. Par temps clair, elle se tait. */
 import * as THREE from 'three';
+import { isChief } from '../core/chief';
 import { FOG_SIGHT, WIND, type WeatherId } from '../core/weather';
 import type { Ctx, Foe } from '../core/types';
 
@@ -15,7 +16,7 @@ export const STONE = -40;
 
 interface Block { root: THREE.Object3D; at: THREE.Vector3; left: number; spin: number; /** Secondes à terre ; 0 : rangé. */ rest: number }
 const point = new THREE.Vector3();
-const heavy = (f: Foe): boolean => f.kind === 'enclume' || f.kind === 'sonneur';
+const heavy = (f: Foe): boolean => f.kind === 'enclume' || isChief(f.kind);
 
 export class Mountain {
   private readonly blocks: Block[] = []; private readonly off: (() => void)[] = [];

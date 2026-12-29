@@ -70,8 +70,8 @@ export const NIGHTS: NightSpec[] = [
 type Mix = readonly (readonly [FoeKind, number, number])[];
 interface Theme { gates: GateId[]; /** Sourd, part de la force de la vague, délai. */ mix: Mix; said: readonly (readonly [string, string])[] }
 /** Poids d'un Sourd dans la force d'une vague, et nombre au plus par vague. */
-const COST: Record<FoeKind, number> = { rodeur: 1, piocheur: 1.4, arbaletrier: 2.2, fouisseur: 1.9, enclume: 5, sonneur: 0, bouclier: 2.4, lanterne: 3 };
-const MOST: Record<FoeKind, number> = { rodeur: 18, piocheur: 15, arbaletrier: 5, fouisseur: 9, enclume: 4, sonneur: 1, bouclier: 5, lanterne: 2 };
+const COST: Record<FoeKind, number> = { rodeur: 1, piocheur: 1.4, arbaletrier: 2.2, fouisseur: 1.9, enclume: 5, sonneur: 0, bouclier: 2.4, lanterne: 3, fondeuse: 0 };
+const MOST: Record<FoeKind, number> = { rodeur: 18, piocheur: 15, arbaletrier: 5, fouisseur: 9, enclume: 4, sonneur: 1, bouclier: 5, lanterne: 2, fondeuse: 0 };
 /** Du plus simple au plus rude : la première dizaine suit cet ordre, les suivantes le mêlent. */
 const THEMES: readonly Theme[] = [
   { gates: ['col'], mix: [['rodeur', 0.6, 0], ['piocheur', 0.4, 8]], said: [['Les retardataires', 'Ceux-là n’ont pas su que c’était fini.'], ['Encore le col', 'La neige n’a pas eu le temps de recouvrir les autres.'], ['Pas de repos', 'Vos mains connaissent le geste. Laissez-les faire.']] },

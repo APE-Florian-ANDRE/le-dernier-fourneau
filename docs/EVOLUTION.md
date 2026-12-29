@@ -22,7 +22,7 @@ Le jeu a un combat validé, un village, cinq arènes de nuit reliées à pied, u
 | Village | 6 personnages, quêtes, coffres, équipement, établi | Un village qui change avec les victoires |
 | Arène | 8 champions, Coupe à quatre combats, entraînement, duel par code, serveur hébergé | Classement |
 | Accès | Couleurs contrastées, sang, secousses, balancement, manette, touches au choix, anglais | Relecture de l’anglais |
-| Technique | 1 304 essais, couverture tenue au-dessus de 80 % par GitHub, bancs de mesure, applications | Signature, mises à jour |
+| Technique | 1 325 essais, couverture tenue au-dessus de 80 % par GitHub, bancs de mesure, applications | Signature, mises à jour |
 
 ## Ce qui ne change pas
 
@@ -61,7 +61,7 @@ Après Vorgar, la cloche sonne encore, plus bas. On descend dans les galeries de
 | La lumière comme ressource : braseros à rallumer | M | Avancer ou tenir la clarté |
 | **Le Porte-lanterne** : les Sourds proches sont plus vifs tant que sa lampe brûle **(fait, veille sans fin)** | M | Une cible à choisir |
 | **Le Bouclier de fonte** : ne cède qu'à la bourrade ou de dos **(fait, veille sans fin)** | M | Fait servir tous les gestes |
-| Trois nuits, puis **la Fondeuse**, chef qui coule du métal au sol | G | Un combat sur le placement, là où Vorgar teste la parade |
+| Trois nuits, puis **la Fondeuse**, chef qui coule du métal au sol **(fait : elle garde le dernier feu des expéditions)** | G | Un combat sur le placement, là où Vorgar teste la parade |
 
 **Terminé quand** : une nuit de galerie ne se gagne pas avec les mêmes réflexes que la terrasse, vérifié avec des joueurs.
 
@@ -128,7 +128,7 @@ Des essais courts, jetables. Chacun répond à une question ; si la réponse est
 | Forge active. **Posée** : trois coups à placer, au fer chaud ailleurs à chaque retour, puis une trempe à choisir (eau, huile, braise), un geste pour une nuit. Mesuré sur 128 nuits : 82 gagnées sans, 88, 96 et 83 avec | Le rituel plaît-il encore à la dixième fois ? | On ne cherche pas à le passer |
 | Temps de la montagne. **Posé** (`src/game/mountain.ts`) : par la neige des blocs tombent, par grand vent la garde seule tient bon, par la brume les tireurs s'approchent. Tout touche aussi les Sourds, et Brémond l'annonce. Mesuré : 134 à 145 nuits gagnées sur 192 selon le temps, 137 par temps clair | Une même nuit devient-elle différente ? | Les joueurs attirent les Sourds sous les blocs, et changent de cartes |
 | Le poids du feu. **Posé** en expédition seulement (`src/game/fireside.ts`) : le feu baisse si l'on s'en éloigne, et ce qu'il en reste paie et soigne. Mesuré avec un robot : 106 expéditions sur 168 menées au bout en le tenant, 102 en l'ignorant ; il joue sur le gain, pas sur la survie | Défendre un objectif enrichit-il le combat ? | Plus de décisions, pas plus de stress |
-| Expédition : enchaîner trois lieux sans revenir au village. **Posée** (`src/game/expedition.ts`) : trois feux à pied, mêmes cartes et mêmes blessures, une seule chose à faire entre deux. Mesuré avec un robot : 208 menées au bout sur 336, sans qu'un choix de halte l'emporte nettement ; neuf minutes de combat, plus la marche | Une partie de 25 minutes tient-elle ? | On relance aussitôt |
+| Expédition : enchaîner trois lieux sans revenir au village. **Posée** (`src/game/expedition.ts`) : trois feux à pied, mêmes cartes et mêmes blessures, une seule chose à faire entre deux. Mesuré avec un robot : 208 menées au bout sur 336, sans qu'un choix de halte l'emporte nettement ; neuf minutes de combat, plus la marche. Depuis, **la Fondeuse** garde le dernier feu : 116 sur 168, les quatre héros à peu de chose près | Une partie de 25 minutes tient-elle ? | On relance aussitôt |
 | Écran partagé en arène | Deux images tiennent-elles la fluidité ? | 60 images par seconde |
 
 ## Petites nouveautés à fort effet

@@ -27,6 +27,7 @@ export function defeatHint(l: NightLog, run: RunState, night = 0): string {
   if (l.killer === 'bouclier') return 'Devant sa porte de fonte, vos coups ne portent pas. Donnez une bourrade, garde levée, ou parez sa poussée : elle s’ouvre près de deux secondes.';
   if (l.killer === 'lanterne') return 'Le Porte-lanterne frappe peu mais presse les autres. Allez le chercher derrière eux : sa lampe éteinte, ils ralentissent.';
   if (l.killer === 'fouisseur') return 'Le Fouisseur bondit en ligne droite. Attendez le trait rouge, esquivez de côté, frappez-le à la réception.';
+  if (l.killer === 'fondeuse') return 'Ysaure ferme le terrain. Attirez ses versées loin du feu, ne reculez jamais sans regarder derrière vous, et frappez-la quand elle se penche pour puiser.';
   if (l.killer === 'sonneur') return 'Vorgar annonce tout. Anneau : reculez de cinq pas. Couloir : écartez-vous. Bras levé : gardez du même côté. Quand il sonne, frappez-le pour briser sa cloche.';
   if (l.exhausted >= 3) return 'Vous avez fini à bout de souffle plusieurs fois. Relâchez l’attaque après deux ou trois coups : l’endurance remonte dès que l’arme et la garde se reposent.';
   if (l.wrongSide >= 4) return fill('Votre garde était levée du mauvais côté. Suivez le bras de l’ennemi et poussez {la souris|le stick droit} dans cette direction sans baisser la garde.');

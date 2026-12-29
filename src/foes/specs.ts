@@ -1,7 +1,7 @@
 /** Réglages des Sourds : tout ce qui se règle à la main est ici. */
 import type { AttackKind, FoeClip, FoeKind, ModelId } from '../core/types';
 
-export type Shape = 'melee' | 'slam' | 'ring' | 'leap' | 'bolt' | 'bell';
+export type Shape = 'melee' | 'slam' | 'ring' | 'leap' | 'bolt' | 'bell' | 'pour' | 'draw';
 
 export interface AttackSpec {
   name: string; shape: Shape; clip: FoeClip; kind: AttackKind;
@@ -22,6 +22,8 @@ export interface AttackSpec {
   /** Instant de l'impact dans le clip (0-1). */
   impactAt: number;
   unblockable?: boolean;
+  /** Flaques de fonte laissées au sol. */
+  melt?: number;
 }
 
 /** Coup léger de face, dans le dos, vers sa gauche, vers sa droite, lourd de face ; `spin` : quart de tour de la chute à droite. */
@@ -126,6 +128,19 @@ export const SPECS: Record<FoeKind, FoeSpec> = {
       cloche: melee({ name: 'cloche', shape: 'bell', clip: 'Stagger', kind: 'area', windup: 2.6, recover: 1, range: 99, reach: 10, damage: 6, dirs: [1, 0, 0, 0], lunge: 0, impactAt: 0.9, unblockable: true }),
     },
   },
+  // Elle se bat avec le sol : chaque versée laisse une flaque, et sa poche vide la ramène au feu (`SMELTER`).
+  fondeuse: {
+    model: 'f_fondeuse', name: 'Ysaure, la Fondeuse', hp: 1225, radius: 0.8, height: 2.5, mass: 5,
+    walk: 1.6, run: 3.1, turn: 3.4, ring: 3, rest: [0.8, 1.5], poise: Infinity, staggerK: 1, fearK: 0, clipWalk: 1.4, clipRun: 3, clipBack: 1.15, clipSide: 1,
+    falls: { front: 'Death', back: 'Death', left: 'Death', right: 'Death', heavy: 'Death', spin: 0 },
+    attacks: {
+      louche: melee({ name: 'louche', windup: 0.95, recover: 0.9, range: 2.9, reach: 3.4, damage: 17, kind: 'heavy', dirs: [0, 0, 1, 0], lunge: 1.8 }),
+      versee: melee({ name: 'versee', shape: 'slam', clip: 'Attack_B', kind: 'slam', windup: 1.15, recover: 1.2, range: 5.5, reach: 2, damage: 20, dirs: [1, 0, 0, 0], lunge: 0, unblockable: true, melt: 1 }),
+      // Phase 2 : un couloir de fonte, trois flaques en ligne.
+      coulee: melee({ name: 'coulee', shape: 'pour', clip: 'Attack_B', kind: 'slam', windup: 1.3, recover: 1.5, min: 3.2, range: 9, reach: 8, damage: 22, dirs: [1, 0, 0, 0], lunge: 0, unblockable: true, melt: 3 }),
+      puisee: melee({ name: 'puisee', shape: 'draw', clip: 'Draw', kind: 'area', windup: 2.8, recover: 0.6, range: 99, reach: 0, damage: 0, dirs: [1, 0, 0, 0], lunge: 0, impactAt: 0.9 }),
+    },
+  },
 };
 
 /** Bouclier de fonte : durée minimale d'une ouverture (s), et part du recul qu'il subit derrière sa porte. */
@@ -182,3 +197,16 @@ export const BOSS = {
   /** Nombre de coups enchaînés et facteur d'armement par phase. */
   combo: [1, 2, 3] as const, tempo: [1, 0.9, 0.8] as const,
 };
+
+/** La Fondeuse. `metal` : versées par poche, selon la phase. `every`, `line` : secondes entre deux versées, entre deux couloirs. `hearth` : part du rayon du feu d'où elle puise ; `patience` : secondes avant de puiser là où elle est.
+ * `spill` : dégâts qui renversent sa poche (multipliés par la dureté), `stagger` : son ouverture, `dregs` : ce qui lui reste alors. `takes` : part du feu emportée ; `scrape` : versées tirées d'un feu mort. */
+export const SMELTER = {
+  metal: [3, 4, 5] as const, every: [5, 4.2, 3.4] as const, line: [Infinity, 10, 7.5] as const,
+  hearth: 0.86, patience: 12, spill: 85, stagger: 3.4, dregs: 1, takes: 0.35, scrape: 1, called: 3,
+  /** `edge` : part du rayon qui brûle. `hot`, `cool`, `crust` : secondes brûlante, à figer, puis froide au sol. */
+  pool: { r: 2.1, edge: 0.82, hot: 12, cool: 2.5, crust: 5, most: 14 },
+  /** Dégâts par morsure, et secondes entre deux. */
+  bite: { hero: 5, foes: 6, every: 0.6 },
+  /** Couloir : première flaque, écart entre deux, largeur, et secondes entre deux flaques. */
+  row: { from: 2.4, step: 2.6, width: 3, lag: 0.12 },
+} as const;

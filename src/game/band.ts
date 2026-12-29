@@ -35,6 +35,7 @@ export class Band {
     this.pickups = new Pickups(ctx, (xp) => progress.addXp(xp)); this.pickups.mute = this.silent;
     progress.arm(new Arsenal(ctx, progress.run));
     for (const m of WARM) { const { root } = assets.spawn(m); if (m === 'p_terrier') root.traverse((o) => { o.receiveShadow = true; o.castShadow = false; }); extras.add(root); }
+    if (kinds.includes('fondeuse')) extras.add(assets.spawn('p_coulee').root);
     this.samples = kinds.map((k) => new FoeBody(k, assets));
     for (const b of this.samples) extras.add(b.root);
     // Une matière instanciée a son propre programme : on la prépare sous la forme où les prises la dessinent.

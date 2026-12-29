@@ -41,8 +41,10 @@
 .lf .fame-l { font-size: 1.3rem; }
 .lf .xp { height: .6rem; margin-top: .3rem; }
 .lf .xp .fill { background: var(--melt-1); }
-.lf .fire { left: 50%; top: 1.5rem; width: 15rem; margin-left: -7.5rem; text-align: center; font-size: 1.2rem; font-weight: 600; opacity: 0; transition: opacity .25s; }
+.lf .fire { left: 50%; top: 1.5rem; width: 15rem; margin-left: -7.5rem; text-align: center; font-size: 1.2rem; font-weight: 600; opacity: 0; transition: opacity .25s, left 0s .3s, top 0s .3s, margin 0s .3s; }
 .lf .hud.is-night .fire.on { opacity: 1; }
+/* Le chef prend le haut de l'écran : le feu passe sous le niveau. */
+.lf .hud:has(.boss.on) .fire { left: 2rem; top: 4.9rem; margin-left: 0; text-align: left; }
 .lf .fire-b { height: .5rem; margin-top: .25rem; background: rgb(13 11 10 / .8); border: 1px solid rgb(222 209 188 / .5); }
 .lf .fire-b i { display: block; height: 100%; background: #e08a3c; transform-origin: left; }
 .lf .fire.low { color: #ffb27a; }

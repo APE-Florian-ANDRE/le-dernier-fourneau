@@ -1,5 +1,6 @@
 /** Effets visuels : tout est piloté par le bus. Cinq appels de dessin (sang, matière, taches, traces, annonces). */
 import { Vector3 } from 'three';
+import { isChief } from '../core/chief';
 import type { GameEvents } from '../core/events';
 import type { Ctx, Foe, Fx } from '../core/types';
 import { clamp } from '../core/math';
@@ -9,6 +10,7 @@ import { Burrows } from './burrows';
 import { Fires } from './fire';
 import { Gusts } from './gusts';
 import { Impacts } from './impacts';
+import { Melts } from './melts';
 import { FxKit } from './kit';
 import { ScreenEdges } from './screen';
 import { Telegraphs } from './telegraph';
@@ -19,7 +21,7 @@ import { WeaponFx } from './weapon';
 
 export function createFx(ctx: Ctx): Fx & { dispose(): void } {
   const kit = new FxKit(ctx), blood = new Blood(kit), impacts = new Impacts(kit), fires = new Fires(kit), burrows = new Burrows(kit), body = new BodyFx(kit);
-  const weapon = new WeaponFx(kit, blood), edges = new ScreenEdges(kit), tracks = new Tracks(kit), gusts = new Gusts(kit, tracks);
+  const weapon = new WeaponFx(kit, blood), edges = new ScreenEdges(kit), tracks = new Tracks(kit), gusts = new Gusts(kit, tracks), melts = new Melts(kit);
   const tele = new Telegraphs(kit, (e) => impacts.landed(e));
   const { bus } = ctx;
   /** Chef échauffé : il sème des braises jusqu'à sa mort. */
@@ -50,7 +52,7 @@ export function createFx(ctx: Ctx): Fx & { dispose(): void } {
       if (e.source !== 'hero') return;
       if (e.kind !== 'arrow' && e.kind !== 'slam') weapon.stain(e.amount);
       // Fonte et cloche : l'acier du héros arrache aussi quelques étincelles.
-      if (e.foe.kind === 'enclume' || e.foe.kind === 'sonneur') impacts.sparks(e.point, -kit.forward.x, 0.4, -kit.forward.z, 9, 3.6);
+      if (e.foe.kind === 'enclume' || isChief(e.foe.kind)) impacts.sparks(e.point, -kit.forward.x, 0.4, -kit.forward.z, 9, 3.6);
       if (ctx.stats().flaming) fires.burn(e.point, 0.25, 0.4);
     }),
     bus.on('replay:hit', (e) => { blood.hit(e); if (kit.gore === 0) impacts.puff(e.point, 'dirt', 4, 0.8); }),
@@ -62,8 +64,10 @@ export function createFx(ctx: Ctx): Fx & { dispose(): void } {
     }),
     bus.on('boss:open', (e) => {
       over.copy(e.foe.position); over.y += e.foe.height * 0.85;
-      if (e.why !== 'miss') { impacts.sparks(over, 0, 0.5, 0, e.why === 'bell' ? 70 : 26, 6); kit.flash(over, 0xffd9a0, e.why === 'bell' ? 24 : 10, 0.3); }
+      if (e.why !== 'miss') { impacts.sparks(over, 0, 0.5, 0, e.why === 'bell' || e.why === 'ladle' ? 70 : 26, 6); kit.flash(over, 0xffd9a0, e.why === 'bell' ? 24 : 10, 0.3); }
     }),
+    bus.on('melt:pool', (e) => melts.open(e.at, e.radius, e.time, e.from)), bus.on('night:dawn', () => melts.clear()),
+    bus.on('fire:drawn', (e) => { over.copy(e.at); over.y += 0.8; impacts.sparks(over, 0, 1, 0, 40, 5); fires.burn(over, 0.4, 0.8); kit.flash(over, 0xff8a3c, 14, 0.4); }),
     bus.on('boss:fall', (e) => {
       const s = kit.surface(e.foe.position.x, e.foe.position.z);
       impacts.puff(e.foe.position, s, 26, 2.4); over.copy(e.foe.position); over.y += 0.3;
@@ -137,7 +141,7 @@ export function createFx(ctx: Ctx): Fx & { dispose(): void } {
       if ((glintIn -= dt) <= 0) { glintIn = 0.32; const p = ctx.player().position; for (const i of ctx.level().interactables) if (!i.hidden && i.id.startsWith('butin:') && i.id !== 'butin:cache' && i.position.distanceToSquared(p) < 900) impacts.glint(i.position); }
       // L'escalier de la Fosse respire : quelques braises montent de sa porte.
       if ((pitIn -= dt) <= 0) { pitIn = 0.22; const l = ctx.level(), door = l.id === 'village' && l.interactables.find((i) => i.id === 'arene'); if (door && door.position.distanceToSquared(ctx.player().position) < 400) impacts.draught(door.position, 1); }
-      gusts.update(dt); tracks.update(kit.clock); tele.update(); impacts.update(dt); fires.update(dt); burrows.update(dt); body.update(dt); blood.update(dt); weapon.update(dt); edges.update(dt);
+      gusts.update(dt); tracks.update(kit.clock); tele.update(); impacts.update(dt); fires.update(dt); melts.update(dt); burrows.update(dt); body.update(dt); blood.update(dt); weapon.update(dt); edges.update(dt);
       kit.end();
     },
     dress() { weapon.dress(); body.dress(); burrows.dress(); },

@@ -1,5 +1,6 @@
 /** Le héros : relie intentions, déplacement, coups, garde, compétences et vue. */
 import * as THREE from 'three';
+import { isChief } from '../core/chief';
 import type { DuelAnim } from '../core/duel';
 import type { ArtId, Ctx, Dir, Foe, HeroEmote, HeroId, HeroStats, HitResult, IncomingHit, Look, OutgoingHit, PlayerSystem, TrempeId, VoieId } from '../core/types';
 import { HUSH } from '../core/hush';
@@ -448,7 +449,7 @@ export class Hero implements PlayerSystem {
   private foe(id: number): Foe | null { const list = this.ctx.foes().list; for (let n = 0; n < list.length; n++) if (list[n].id === id && list[n].alive) return list[n]; return null; }
   /** Voie de l'Enclume : le choc retourne à celui qui l'a porté. Le chef tient bon. */
   private stand(id: number): void {
-    const f = this.foe(id), p = this.position; if (!f || f.kind === 'sonneur') return;
+    const f = this.foe(id), p = this.position; if (!f || isChief(f.kind)) return;
     const x = f.position.x - p.x, z = f.position.z - p.z, l = Math.max(0.05, Math.hypot(x, z));
     const point = new THREE.Vector3(f.position.x - x / l * f.radius * 0.75, f.position.y + f.height * 0.6, f.position.z - z / l * f.radius * 0.75);
     f.takeHit({ amount: 0, dir: this.guard.dir, kind: 'light', source: 'hero', stagger: VOIE.enclume.stagger, point, push: new THREE.Vector3(x / l * VOIE.enclume.push, 0, z / l * VOIE.enclume.push) });
@@ -459,7 +460,7 @@ export class Hero implements PlayerSystem {
     const list = this.ctx.foes().list;
     for (let n = 0; n < list.length; n++) {
       const f = list[n];
-      if (!f.alive || f.kind === 'sonneur' || Math.hypot(f.position.x - at.x, f.position.z - at.z) - f.radius > radius) continue;
+      if (!f.alive || isChief(f.kind) || Math.hypot(f.position.x - at.x, f.position.z - at.z) - f.radius > radius) continue;
       if (this.ctx.level().lineOfSight(this.eye, probe.set(f.position.x, f.position.y + f.height * 0.65, f.position.z))) f.stagger(stagger);
     }
     this.art(id, radius, at);
@@ -655,7 +656,7 @@ export class Hero implements PlayerSystem {
     const killed = !h.foe.alive;
     if (h.first) this.combo.gain(COMBO.hit);
     if (h.head && this.walks('tireuse')) { this.keen = true; this.art('tireuse', 0.5, h.point); }
-    if (h.head && !killed && h.foe.kind !== 'enclume' && h.foe.kind !== 'sonneur' && this.has('cloue')) { h.foe.stagger(ART.cloue); this.art('cloue', 0.5, h.point); }
+    if (h.head && !killed && h.foe.kind !== 'enclume' && !isChief(h.foe.kind) && this.has('cloue')) { h.foe.stagger(ART.cloue); this.art('cloue', 0.5, h.point); }
     if (h.bounce) this.bounce(h);
     // Plein arc : le trait cloue ; de près, il arrête net.
     if (finish && killed) this.execute(h.foe, h.point, true); else this.ctx.bus.emit('hitstop', { ms: h.head || killed ? 52 : 24 });
@@ -755,7 +756,7 @@ export class Hero implements PlayerSystem {
     const list = this.ctx.foes().list, at = dead.position; let caught = false;
     for (let n = 0; n < list.length; n++) {
       const f = list[n];
-      if (!f.alive || f.id === dead.id || f.kind === 'sonneur' || Math.hypot(f.position.x - at.x, f.position.z - at.z) - f.radius > TREMPE.braise.radius) continue;
+      if (!f.alive || f.id === dead.id || isChief(f.kind) || Math.hypot(f.position.x - at.x, f.position.z - at.z) - f.radius > TREMPE.braise.radius) continue;
       f.takeHit({ amount: 0, dir: 'up', kind: 'area', source: 'hero', burn: TREMPE.braise.burn, point: new THREE.Vector3(f.position.x, f.position.y + f.height * 0.6, f.position.z), push: new THREE.Vector3() }); caught = true;
     }
     if (caught) this.art('trempe_braise', TREMPE.braise.radius, at);
@@ -766,7 +767,7 @@ export class Hero implements PlayerSystem {
     this.swing.bite(w.bite * (first ? 1 : 0.45) * (hard ? HARD_TARGET.bite : killed ? 0.7 : 1), w.biteRate);
     // Repli : la pointe a mordu, elle reprend sa distance. Tenir « avancer » l'en empêche.
     if (first && this.swing.kind === 'thrust' && this.input.forward <= 0 && this.has('repli')) { this.move.shove(Math.sin(this.yaw) * ART.repli, Math.cos(this.yaw) * ART.repli); this.art('repli', 0.6); }
-    if (first && this.charge) { this.charge = false; if (!killed && foe.kind !== 'enclume' && foe.kind !== 'sonneur') foe.stagger(VOIE.fer_de_lance.stagger); this.art('fer_de_lance', 1); }
+    if (first && this.charge) { this.charge = false; if (!killed && foe.kind !== 'enclume' && !isChief(foe.kind)) foe.stagger(VOIE.fer_de_lance.stagger); this.art('fer_de_lance', 1); }
     if (first) {
       this.combo.gain(w.heavy ? COMBO.heavy : COMBO.hit);
       const power = (w.heavy ? 1.5 : 1) * (crit ? 1.25 : 1) * (hard ? 1.2 : 1);

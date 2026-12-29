@@ -1,4 +1,5 @@
 /** Gestes d'occasion, sur les vrais modèles : morts, mise à mort, entrées, métiers et saluts ; et le repli quand un clip manque. */
+import { isChief } from '../src/core/chief';
 import * as THREE from 'three';
 import { describe, expect, it, vi } from 'vitest';
 import type { Ctx, FoeClip, FoeKind, NpcClip, OutgoingHit } from '../src/core/types';
@@ -12,7 +13,7 @@ import { THROW, frontArm } from '../src/player/spear';
 import { fakeWorld } from './aide';
 import { realModels } from './modeles';
 
-const KINDS = Object.keys(SPECS) as FoeKind[], FALLERS = KINDS.filter((k) => k !== 'sonneur');
+const KINDS = Object.keys(SPECS) as FoeKind[], FALLERS = KINDS.filter((k) => !isChief(k));
 const NPCS = ['maud', 'anselin', 'lise', 'tobin'] as const;
 const clipOf = (u: FoeUnit): string => (u.body as unknown as { clip: string }).clip;
 

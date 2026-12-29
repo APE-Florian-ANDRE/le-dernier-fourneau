@@ -10,6 +10,7 @@ import film from './en/film.json';
 import voisins from './en/voisins.json';
 import butin from './en/butin.json';
 import aventure from './en/aventure.json';
+import fondeuse from './en/fondeuse.json';
 
-export const PARTS: Readonly<Record<string, Record<string, string>>> = { en: base, chemin, rencontres, neige, sape, fonte, cloche, film, voisins, butin, aventure };
+export const PARTS: Readonly<Record<string, Record<string, string>>> = { en: base, chemin, rencontres, neige, sape, fonte, cloche, film, voisins, butin, aventure, fondeuse };
 export default Object.assign({}, ...Object.values(PARTS)) as Record<string, string>;

@@ -1,5 +1,6 @@
 /** Robot de développement : joue comme un humain moyen, par de vrais événements clavier et souris. */
 import * as THREE from 'three';
+import { isChief } from '../core/chief';
 import type { AttackKind, Card, Dir, Foe } from '../core/types';
 import type { Game } from './game';
 
@@ -34,6 +35,7 @@ export class Bot {
     const bus = game.ctx.bus;
     bus.on('foe:windup', (e) => { if (this.on) this.threats.push({ foe: e.foe, kind: e.kind, dir: e.dir, left: e.time, hop: SIDED.has(e.kind) ? this.hop() : 0 }); });
     bus.on('telegraph', (e) => { if (this.on && e.ownerId < 0 && e.shape === 'circle') this.stones.push({ x: e.at.x, z: e.at.z, r: (e.radius ?? 2) + 0.7, left: e.time }); });
+    bus.on('melt:pool', (e) => { if (this.on) this.stones.push({ x: e.at.x, z: e.at.z, r: e.radius * 0.82 + 0.5, left: e.time }); });
     bus.on('telegraph:cancel', (e) => { this.threats = this.threats.filter((t) => t.foe.id !== e.ownerId); });
   }
   /** Cercles où un bloc va tomber. */ private readonly stones: { x: number; z: number; r: number; left: number }[] = [];
@@ -151,7 +153,7 @@ export class Bot {
   private crowd(): number {
     const p = this.game.ctx.player(); let n = 0;
     for (const f of this.game.ctx.foes().list) {
-      if (!f.alive || f.kind === 'enclume' || f.kind === 'sonneur') continue;
+      if (!f.alive || f.kind === 'enclume' || isChief(f.kind)) continue;
       const x = f.position.x - p.position.x, z = f.position.z - p.position.z, d = Math.hypot(x, z);
       if (d < SHOVE.range && -(x * Math.sin(p.yaw) + z * Math.cos(p.yaw)) > d * 0.5) n += f.closed ? SHOVE.crowd : 1;
     }

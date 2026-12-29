@@ -26,7 +26,7 @@ import { VillageMode } from '../modes/village';
 import { createRenderer } from '../world';
 import { FLOW } from './balance';
 import { Overlay, showFailure } from './overlay';
-import { kindsAt, Places, ROAD_FOES } from './places';
+import { Places, ROAD_FOES } from './places';
 import type { ReplayActions } from '../core/duel';
 import { PhotoCam, savePicture } from './photo';
 import { Pad } from './pad';
@@ -101,7 +101,7 @@ export class Game implements GameHost {
     this.places = new Places(ctx, assets, this.gfx.renderer, { dress: () => { this.player.setHero(this.progress.profile.hero, wornLook(this.progress.profile)); this.fx.dress(); }, draw: () => this.gfx.render(ctx.scene, ctx.camera, 0), arrive: () => this.fx.dress() },
       {
         call: async (id) => { if (isNight(id)) await this.need('night'); else if (id === 'arene') await this.need('duel'); else if (id === 'chemin') { await this.need('route'); await this.need('night'); } },
-        prepare: (id) => (isNight(id) ? this.modes.night!.band.prepare(kindsAt(id)) : id === 'arene' ? this.modes.duel!.prepare() : id === 'chemin' ? this.modes.night!.band.scout(ROAD_FOES) : null),
+        prepare: (id) => (isNight(id) ? this.modes.night!.band.prepare(this.places.kinds(id)) : id === 'arene' ? this.modes.duel!.prepare() : id === 'chemin' ? this.modes.night!.band.scout(ROAD_FOES) : null),
         release: (id) => { if (isNight(id)) { this.fx.clear(); this.modes.night?.band.release(); } else if (id === 'arene') this.modes.duel?.release(); else if (id === 'chemin') this.modes.night?.band.recall(); },
       },
       () => ({ hero: this.progress.profile.hero, look: wornLook(this.progress.profile) }));
@@ -297,7 +297,10 @@ export class Game implements GameHost {
   private specOf(n: number, force = false): NightSpec | null {
     const vigil = n === VIGIL_SPEC.index, daily = n === DAILY.code, trip = n === TRIP.code, spec = vigil ? VIGIL_SPEC : daily ? dailySpec(NIGHTS, dailyPlan(today())) : trip ? tripOf(NIGHTS, this.progress.village.turn, this.progress.profile.nightsWon) : NIGHTS.find((k) => k.index === n);
     const open = vigil ? this.progress.unlocked('veille') : daily ? this.progress.unlocked('defi') : trip ? this.progress.unlocked('expedition') : n <= this.progress.profile.nightsWon + 1;
-    return spec && (force || open) ? spec : null;
+    if (!spec || !(force || open)) return null;
+    // Le chef du dernier feu se charge avec son lieu, pas avant.
+    if (trip) { let end = spec; while (end.leg?.next) end = end.leg.next; this.places.guest = end.boss ? { id: end.place, kind: end.boss } : null; }
+    return spec;
   }
   /** Droit au feu de l'arène, derrière un écran : nouvel essai, veille, robot. */
   async startNight(n: number, force = false): Promise<void> {

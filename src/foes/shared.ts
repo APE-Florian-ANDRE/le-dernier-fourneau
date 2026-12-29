@@ -1,12 +1,15 @@
 import type * as THREE from 'three';
-import type { Ctx } from '../core/types';
+import type { Ctx, Interactable } from '../core/types';
 import type { FoeUnit } from './unit';
 import type { Bolts } from './bolts';
+import type { Pools } from './pools';
 import { PACK } from './specs';
 
 /** Ce que les Sourds partagent. */
 export interface Pack {
-  readonly ctx: Ctx; readonly units: FoeUnit[]; readonly tokens: Tokens; readonly bolts: Bolts;
+  readonly ctx: Ctx; readonly units: FoeUnit[]; readonly tokens: Tokens; readonly bolts: Bolts; readonly pools: Pools;
+  /** Le feu de veille, et ce qu'il en reste (1 : plein). Null s'il n'y en a pas ici. */
+  hearth(): Interactable | null; readonly embers: number;
   /** Le chef appelle des renforts depuis les portes. */
   call(boss: FoeUnit, count: number): void;
   /** Étourdit brièvement le héros. */

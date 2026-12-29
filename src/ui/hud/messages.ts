@@ -55,7 +55,7 @@ export class BossBar {
     this.state = new TextCell(s); this.gauge = new ScaleCell(g); this.mode = new FlagCell(this.el, 'tell'); this.open = new FlagCell(this.el, 'open');
     this.name = new TextCell(n); this.hp = new ScaleCell(f); this.trail = new ScaleCell(t); this.on = new FlagCell(this.el, 'on');
     ctx.bus.on('boss:start', (e) => { this.foe = e.foe; this.shown = 1; this.gone = 0; this.name.set(e.name); this.left = 0; });
-    ctx.bus.on('boss:bell', (e) => { this.state.set('Brisez la cloche'); this.exposed = false; this.broken = e.k; this.left = e.left; });
+    ctx.bus.on('boss:bell', (e) => { this.state.set(e.foe.kind === 'fondeuse' ? 'Renversez sa poche' : 'Brisez la cloche'); this.exposed = false; this.broken = e.k; this.left = e.left; });
     ctx.bus.on('boss:open', (e) => { this.state.set('À découvert'); this.exposed = true; this.left = this.span = Math.max(0.1, e.time); });
   }
   clear(): void { this.foe = null; this.on.set(false); }

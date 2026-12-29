@@ -95,10 +95,12 @@ export class Hud {
     b.on('wave:end', () => this.news.push(1, 'Répit', 'Reprenez votre souffle.', 2));
     b.on('boss:start', (e) => { if (!this.vigil) this.wave.set('Le chef'); this.news.push(4, e.name, '', 3); });
     b.on('boss:phase', (e) => {
+      if (e.foe.kind === 'fondeuse') { if (e.phase === 1) this.news.push(4, 'La fonte coule', 'Elle verse en ligne : sortez du couloir.', 3.2); else this.news.push(4, 'Le sol se referme', 'Gardez un passage libre derrière vous.', 3.2); return; }
       if (e.phase === 1) this.news.push(4, 'La fonte chauffe', 'Il charge en ligne droite : sortez du couloir.', 3.2);
       else this.news.push(4, 'Le glas', 'Après le cercle, la masse retombe. Bougez encore.', 3.2);
     });
-    b.on('foe:death', (e) => { if (e.foe.kind === 'sonneur') { if (!this.vigil) this.wave.set(''); this.news.push(4, 'La cloche se tait', this.vigil ? 'La veille continue.' : '', 3.6); } });
+    b.on('foe:death', (e) => { if (e.foe.kind === 'fondeuse') { this.wave.set(''); this.news.push(4, 'La fonte fige', '', 3.6); } else if (e.foe.kind === 'sonneur') { if (!this.vigil) this.wave.set(''); this.news.push(4, 'La cloche se tait', this.vigil ? 'La veille continue.' : '', 3.6); } });
+    b.on('fire:drawn', () => this.news.push(2, 'Elle a puisé dans votre feu', 'Quand elle s’y penche, frappez pour renverser sa poche.', 3));
     b.on('elite:spawn', (e) => {
       const first = !this.traits.has(e.elite);
       if (!first && this.eliteQuiet > 0) return;

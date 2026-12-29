@@ -62,7 +62,7 @@ export function nightsScreen(env: ScreenEnv, data: unknown): ScreenView {
 
   /* ---------- l'expédition ---------- */
   const o = prog.outing(), outing = o && h('div', { class: 'oa-strip oa-daily' }, icon('heat'),
-    h('p', null, h('strong', null, 'L’expédition. '), 'Trois feux dans la même nuit, sans rentrer : ', o.stops.map(nightName).join(', '), '. ',
+    h('p', null, h('strong', null, 'L’expédition. '), 'Trois feux dans la même nuit, sans rentrer : ', o.stops.map(nightName).join(', '), '. Quelqu’un garde le dernier. ',
       o.time ? `Menée au bout en ${clock(o.time)}. ` : '', `Jusqu’à ${o.gold} or et ${o.shards} éclats si les trois tiennent.`),
     h('button', { class: 'ink', type: 'button', onclick: () => env.actions.startNight(TRIP) }, 'Partir', key('X')));
 

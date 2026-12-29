@@ -1,10 +1,11 @@
 /** Un Sourd : état, dégâts, réactions, mort. L'intention vient de brain.ts, les coups d'attacks.ts. */
 import * as THREE from 'three';
+import { isChief } from '../core/chief';
 import type { AttackKind, Dir, EliteId, Foe, FoeClip, FoeKind, OutgoingHit } from '../core/types';
 import { damp } from '../core/math';
 import { modsOf } from '../core/mods';
 import { EXECUTE } from '../player/tuning';
-import { PACK, SPECS, BOSS, DOOR, LANTERN, type AttackSpec, type FoeSpec } from './specs';
+import { PACK, SPECS, BOSS, SMELTER, DOOR, LANTERN, type AttackSpec, type FoeSpec } from './specs';
 import type { FoeBody } from './body';
 import { ELITE, LOOK } from './elites';
 import { wrap, type Pack } from './shared';
@@ -34,6 +35,7 @@ export class FoeUnit implements Foe {
 
   /* cerveau */
   thinkIn = 0; rest = 0; engaged = 0; orbit = 1; orbitFor = 0; seesHero = false; alerted = false; next: AttackSpec | null = null;
+  /** Longueur libre d'un couloir de fonte. */ flow = 0;
   /* attaque en cours */
   attack: AttackSpec | null = null; attackDir: Dir = 'left'; combo = 0; struck = false;
   /** Ce bond a déjà frôlé un héros en pleine esquive. Distinct de `struck` : il peut encore toucher. */
@@ -43,6 +45,7 @@ export class FoeUnit implements Foe {
   burn = 0; private burnTick = 0; private poiseLeft: number; private steady = 0;
   /* chef */
   phase = 0; ringIn = 6; bellIn = Infinity; calls = 0; pendingBell = false; bellDamage = 0; chargeIn = 3;
+  /** Fondeuse : versées qui lui restent, et secondes depuis que sa poche est vide. */ metal: number = SMELTER.metal[0]; parched = 0;
   /** Ouverture en cours : les coups portent davantage. */
   open = false; private staggerIn = 0; private fallen = false;
   /* blocage */
@@ -63,7 +66,7 @@ export class FoeUnit implements Foe {
     this.maxHp = this.hp = Math.round(this.spec.hp * hardness * m.foeHp * (elite ? ELITE.hp : 1));
     this.pace = m.foeSpeed * (mad ? ELITE.pace : 1); this.might = m.foeDamage;
     this.windupK = mad ? Math.max(Math.min(ELITE.floor, m.windup), m.windup * ELITE.windup) : m.windup;
-    this.plated = elite === 'cuirasse'; this.arriving = elite !== null || kind === 'sonneur';
+    this.plated = elite === 'cuirasse'; this.arriving = elite !== null || isChief(kind);
     this.poiseLeft = this.spec.poise * hardness;
     const rng = pack.ctx.rng;
     this.rest = 0.4 + rng() * 1.4;
@@ -75,7 +78,7 @@ export class FoeUnit implements Foe {
   }
 
   get damageK(): number { return (1 + (this.hardness - 1) * 0.6) * this.might * (this.pack.led(this) ? ELITE.might : 1); }
-  get finishable(): boolean { return this.state === 'stagger' && this.hp < this.maxHp * 0.35 && this.alive && this.kind !== 'sonneur'; }
+  get finishable(): boolean { return this.state === 'stagger' && this.hp < this.maxHp * 0.35 && this.alive && !isChief(this.kind); }
   /** Porte-lanterne : temps avant que sa lampe se rallume. */ private dark = 0;
   /** Sa lampe éclaire les siens. */
   get burning(): boolean { return this.kind === 'lanterne' && this.alive && this.dark <= 0 && this.state !== 'rout'; }
@@ -103,8 +106,8 @@ export class FoeUnit implements Foe {
   }
 
   /** Le chef est à découvert jusqu'à la fin de l'état en cours. */
-  expose(time: number, why: 'parry' | 'bell' | 'miss' | 'slam'): void {
-    if (this.kind !== 'sonneur') return;
+  expose(time: number, why: 'parry' | 'bell' | 'ladle' | 'miss' | 'slam'): void {
+    if (!isChief(this.kind)) return;
     this.open = true;
     this.pack.ctx.bus.emit('boss:open', { foe: this, time, why });
   }
@@ -116,13 +119,13 @@ export class FoeUnit implements Foe {
   }
   /** La chaîne l'emporte : les lourds ne font que la moitié du chemin, le chef ne bouge pas. */
   haul(x: number, z: number, seconds: number): boolean {
-    if (!this.alive || this.state === 'rout' || this.state === 'leap' || this.kind === 'sonneur') return false;
+    if (!this.alive || this.state === 'rout' || this.state === 'leap' || isChief(this.kind)) return false;
     const k = this.kind === 'enclume' ? 0.5 : 1, p = this.position;
     this.tug.x = p.x + (x - p.x) * k; this.tug.z = p.z + (z - p.z) * k; this.tug.left = seconds;
     this.knock.set(0, 0, 0);
     return true;
   }
-  private reel(seconds: number, why: 'parry' | 'bell' | 'slam'): void {
+  private reel(seconds: number, why: 'parry' | 'bell' | 'ladle' | 'slam'): void {
     if (!this.alive || this.state === 'rout') return;
     if (seconds <= 0) return;
     if (this.kind === 'lanterne') this.dark = LANTERN.out;
@@ -135,6 +138,11 @@ export class FoeUnit implements Foe {
     this.body.act('Stagger', Math.max(0.6, s));
     this.expose(s, why);
   }
+
+  /** Fondeuse : sa poche contient `n` versées. Vide, son métal s'éteint à vue d'œil. */
+  fill(n: number): void { this.metal = n; this.parched = 0; }
+  /** Elle doit retourner au feu : poche vide, ou appel à lancer. */
+  get thirsty(): boolean { return this.kind === 'fondeuse' && (this.metal <= 0 || this.pendingBell); }
 
   /** La plaque saute : bruit de métal, et le Sourd redevient vulnérable de face. */
   private crack(point: THREE.Vector3): void {
@@ -187,12 +195,14 @@ export class FoeUnit implements Foe {
     bus.emit('foe:hit', { foe: this, amount: dealt, point: h.point, push: h.push, dir: h.dir, kind: h.kind, crit: (h.crit ?? false) || (this.open && h.source === 'hero'), killed, source: h.source });
     if (killed) { this.die(h.point, h); return dealt; }
     if (h.burn) this.burn = Math.max(this.burn, h.burn);
-    if (this.attack?.shape === 'bell' && this.state === 'windup') {
+    const vat = this.attack?.shape === 'draw';
+    if ((vat || this.attack?.shape === 'bell') && this.state === 'windup') {
+      const need = (vat ? SMELTER.spill : BOSS.bellBreak) * this.hardness;
       this.bellDamage += dealt * (h.source === 'hero' ? 1 : BOSS.bellArsenal);
-      bus.emit('boss:bell', { foe: this, k: Math.min(1, this.bellDamage / (BOSS.bellBreak * this.hardness)), left: this.span - this.t });
-      if (this.bellDamage >= BOSS.bellBreak * this.hardness) { this.reel(BOSS.bellBreakStagger / this.spec.staggerK, 'bell'); return dealt; }
+      bus.emit('boss:bell', { foe: this, k: Math.min(1, this.bellDamage / need), left: this.span - this.t });
+      if (this.bellDamage >= need) { if (vat) this.fill(SMELTER.dregs); this.reel((vat ? SMELTER.stagger : BOSS.bellBreakStagger) / this.spec.staggerK, vat ? 'ladle' : 'bell'); return dealt; }
     }
-    if (this.kind === 'sonneur') {
+    if (isChief(this.kind)) {
       // Sinon chaque coup lourd et chaque trait l'arrêteraient : il ne jouerait jamais.
       if (h.stagger && h.kind === 'slam' && h.source === 'hero' && this.staggerIn <= 0) { this.staggerIn = BOSS.staggerEvery; this.reel(Math.max(1.2, h.stagger), 'slam'); }
     } else if (h.stagger) this.reel(h.stagger, 'parry');
@@ -247,7 +257,7 @@ export class FoeUnit implements Foe {
     this.hp = 0; this.alive = false;
     this.drop();
     this.open = false;
-    this.enter('dead', this.kind === 'sonneur' ? BOSS.corpse : PACK.corpseTime);
+    this.enter('dead', isChief(this.kind) ? BOSS.corpse : PACK.corpseTime);
     this.burn = Math.min(this.burn, 1.2);
     this.fall(h);
     this.body.pose(0, 0, 'up');
@@ -283,12 +293,13 @@ export class FoeUnit implements Foe {
   /** Avance l'état, le corps et la physique. Le cerveau et l'attaque ont déjà parlé. */
   step(dt: number, time: number, heroDist: number, mix: boolean): void {
     this.t += dt; this.dark -= dt; this.pressed = this.alive && this.pack.lit(this);
-    this.body.kindle = this.kind === 'lanterne' ? (this.burning ? 2 : 0.08) : this.pressed ? 1.8 : 1;
+    this.body.kindle = this.kind === 'lanterne' ? (this.burning ? 2 : 0.08) : this.kind === 'fondeuse' ? (this.metal > 0 ? 1.4 : 0.15) : this.pressed ? 1.8 : 1;
     this.rest -= dt * this.haste; this.steady -= dt; this.staggerIn -= dt;
     // Ici et non dans le cerveau, qui se tait pendant les coups.
+    if (this.thirsty) this.parched += dt;
     this.ringIn -= dt; this.bellIn -= dt; this.chargeIn -= dt;
     if (this.open && this.state !== 'stagger' && this.state !== 'recover') this.open = false;
-    if (this.kind === 'sonneur' && !this.alive && !this.fallen && this.t >= BOSS.fallAt) { this.fallen = true; this.pack.ctx.bus.emit('boss:fall', { foe: this }); }
+    if (isChief(this.kind) && !this.alive && !this.fallen && this.t >= BOSS.fallAt) { this.fallen = true; this.pack.ctx.bus.emit('boss:fall', { foe: this }); }
     this.burnStep(dt);
     const level = this.pack.ctx.level(), p = this.position;
 

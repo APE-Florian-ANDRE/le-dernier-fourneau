@@ -1,5 +1,6 @@
 /** Une nuit, dans une arène : vagues, cartes, mort, relève et bilan. Chargé quand on part se battre. */
 import { damp } from '../core/math';
+import { isChief } from '../core/chief';
 import { isNight } from '../core/route';
 import type { Card, LevelId, NightSpec, PlaceRule } from '../core/types';
 import { createDirector, PACE, VIGIL_SPEC, type Foes } from '../foes';
@@ -92,7 +93,7 @@ export class NightMode implements GameMode<NightOrder> {
     if (!this.host.ctx.player().alive) return 'silence';
     const s = this.director.state;
     // En veille, Vorgar passe au milieu d'une vague : le directeur ne change pas d'état, la musique si.
-    if (s === 'wave' && this.vigil && this.foes.list.some((f) => f.alive && f.kind === 'sonneur')) return 'boss';
+    if (s === 'wave' && this.vigil && this.foes.list.some((f) => f.alive && isChief(f.kind))) return 'boss';
     return s === 'wave' ? 'combat' : s === 'boss' ? 'boss' : s === 'dawn' || s === 'done' ? 'dawn' : 'calm';
   }
 
@@ -112,7 +113,7 @@ export class NightMode implements GameMode<NightOrder> {
   private listen(): void {
     const { host } = this, { ctx, warp, timers } = host, b = ctx.bus;
     b.on('level:up', () => { this.levelUps++; this.cardDelay = Math.max(this.cardDelay, FLOW.cardDelay); });
-    b.on('foe:death', (e) => { if (e.foe.kind !== 'sonneur') return;
+    b.on('foe:death', (e) => { if (!isChief(e.foe.kind)) return;
       // La nuit est gagnée : aucune carte ne doit couper sa chute.
       // En veille, elle continue : les cartes attendent seulement qu'il soit à terre.
       if (this.vigil) this.cardDelay = Math.max(this.cardDelay, FLOW.bossHold + FLOW.bossEase + FLOW.cardDelay);

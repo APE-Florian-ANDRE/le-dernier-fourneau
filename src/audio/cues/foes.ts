@@ -1,4 +1,5 @@
 /** Sons des Sourds : voix sous le masque, armes, pas, contacts, mort. */
+import { isChief } from '../../core/chief';
 import type { GameEvents } from '../../core/events';
 import type { Foe, FoeKind, HeroId, Surface } from '../../core/types';
 import type { SoundName } from '../bank';
@@ -13,6 +14,8 @@ const BODY: Record<FoeKind, Body> = {
   enclume: { voice: 0.72, gain: 1.2, step: 'pas_lourd', stride: 1.25, stepGain: 0.8, whoosh: 'whoosh_marteau', whooshRate: 0.75 },
   lanterne: { voice: 1.12, gain: 0.85, step: 'pas_dirt', stride: 1.1, stepGain: 1.6, whoosh: 'whoosh_marteau', whooshRate: 1.2 },
   bouclier: { voice: 0.86, gain: 1.05, step: 'pas_lourd', stride: 1.1, stepGain: 0.55, whoosh: 'whoosh_marteau', whooshRate: 0.9 },
+  // Une voix de femme sous la tôle : grave, mais loin au-dessus de celle de Vorgar.
+  fondeuse: { voice: 0.92, gain: 1.3, step: 'pas_lourd', stride: 1.3, stepGain: 0.9, whoosh: 'whoosh_marteau', whooshRate: 0.85 },
   sonneur: { voice: 0.58, gain: 1.45, step: 'pas_lourd', stride: 1.4, stepGain: 1.25, whoosh: 'whoosh_marteau', whooshRate: 0.7 },
 };
 /** Hauteur de voix des duellistes. */
@@ -44,7 +47,7 @@ export function foeCues(k: Kit): { update(dt: number): void; dispose(): void } {
     const beast = foe.kind === 'fouisseur';
     if (what === 'bell') toll(foe, 1.15);
     else if (what === 'alert') cry(foe, beast ? 'flaire' : 'sourd_alerte', 1, 2, 0.35);
-    else if (what === 'attack') cry(foe, beast ? 'rugissement' : 'sourd_attaque', 1, foe.kind === 'sonneur' ? 3 : 2);
+    else if (what === 'attack') cry(foe, beast ? 'rugissement' : 'sourd_attaque', 1, isChief(foe.kind) ? 3 : 2);
     else cry(foe, beast ? 'bete_plainte' : 'sourd_douleur', 0.9, 2, 0.12);
   }));
   // Le sol cède sous la bête de sape : éboulis d'abord, terre molle ensuite.
@@ -78,7 +81,7 @@ export function foeCues(k: Kit): { update(dt: number): void; dispose(): void } {
       return;
     }
     const heavy = kind === 'heavy' || kind === 'slam', pointy = kind === 'thrust' || kind === 'arrow';
-    voices.play(heavy ? 'chair_masse' : pointy ? 'chair_pointe' : 'chair_lame', { at: point, prio: 4, gain: e.crit ? 1.35 : 1.1, rate: foe.kind === 'enclume' || foe.kind === 'sonneur' ? 0.86 : 1, send: 0.25, gap: 0.02, spread: 0.09 });
+    voices.play(heavy ? 'chair_masse' : pointy ? 'chair_pointe' : 'chair_lame', { at: point, prio: 4, gain: e.crit ? 1.35 : 1.1, rate: foe.kind === 'enclume' || isChief(foe.kind) ? 0.86 : 1, send: 0.25, gap: 0.02, spread: 0.09 });
     // Le choc lui-même, sans position : plus grave et plus fort quand le coup est lourd ou fatal.
     voices.play('choc', { gain: (heavy ? 1.25 : pointy ? 0.65 : 0.9) * (e.killed ? 1.2 : 1), rate: heavy ? 0.82 : pointy ? 1.25 : 1, prio: 4, gap: 0.03, max: 2, send: 0.05 });
     // Le bois du fer dans la main : une couche proche et sèche, sans position.
@@ -100,6 +103,7 @@ export function foeCues(k: Kit): { update(dt: number): void; dispose(): void } {
       mix.duck(0.05, 3.2, 3.5);
       return;
     }
+    if (foe.kind === 'fondeuse') { cry(foe, 'sourd_mort', 1.4, 4); voices.play('expire', { at: at(foe, 0.6), rate: 0.7, gain: 1.4, prio: 4, delay: 0.4, gap: 0, send: 0.6 }); mix.duck(0.1, 2.6, 3); return; }
     cry(foe, foe.kind === 'fouisseur' ? 'bete_plainte' : 'sourd_mort', 1, 2, 0.07);
     voices.play('corps_tombe', { at: at(foe, 0.1), delay: voices.range(0.35, 0.5), rate: foe.kind === 'enclume' ? 0.72 : 1, gain: foe.kind === 'enclume' ? 1.5 : 1, max: 4 });
   }));

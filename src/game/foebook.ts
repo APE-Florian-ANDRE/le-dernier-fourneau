@@ -55,6 +55,14 @@ export const FOE_BOOK: readonly FoePage[] = [
     text: 'Il marche derrière les autres. Tant que sa lampe brûle, ceux qu’elle éclaire courent plus vite et frappent plus souvent.',
     moves: [{ id: 'perche', name: 'La perche', sign: 'Au contact, il ramène sa lampe de côté.', answer: 'Gardez de ce côté. Une parade souffle la lampe.' }],
     weak: 'Une bourrade éteint sa lampe sept secondes. L’abattre l’éteint pour de bon : allez le chercher.' },
+  { kind: 'fondeuse', name: 'Ysaure, la Fondeuse', first: 7, need: 1, drill: false,
+    text: 'Elle coulait les cloches. Elle attend au dernier feu des expéditions, et c’est le sol qu’elle vous prend.',
+    moves: [
+      { id: 'louche', name: 'La louche', sign: 'Le long manche recule à sa droite, puis balaie.', answer: 'Gardez de ce côté. Une parade l’ouvre.' },
+      { id: 'versee', name: 'La versée', sign: 'Un cercle rouge, la poche levée.', answer: 'Sortez du cercle. La flaque y reste et brûle, vous comme les Sourds.' },
+      { id: 'coulee', name: 'La coulée', sign: 'Un couloir rouge, quand vous êtes loin.', answer: 'Écartez-vous de côté, vers un sol encore libre.' },
+      { id: 'puisee', name: 'La puisée', sign: 'Sa poche éteinte, elle court au feu et s’y penche.', answer: 'Frappez-la sans arrêt pour renverser sa poche. Sinon elle emporte une part du feu.' }],
+    weak: 'D’un feu mort, elle ne tire presque rien. À vous de voir si le froid vaut ce prix.' },
 ];
 export const FOE_KINDS: readonly FoeKind[] = FOE_BOOK.map((p) => p.kind);
 export const pageOf = (kind: FoeKind): FoePage => FOE_BOOK.find((p) => p.kind === kind)!;

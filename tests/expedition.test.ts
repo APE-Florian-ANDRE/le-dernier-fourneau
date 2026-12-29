@@ -16,11 +16,11 @@ const setup = (won = 4) => { const { ctx } = fakeWorld(), store = new MemoryStor
 const legs = (s: NightSpec): NightSpec[] => { const l: NightSpec[] = []; for (let k: NightSpec | null = s; k; k = k.leg!.next) l.push(k); return l; };
 
 describe('le trajet', () => {
-  it('trois lieux différents et déjà connus, quatre vagues, sans chef, toujours plus durs ; il change avec les tours', () => {
+  it('trois lieux différents et déjà connus, la Fondeuse au dernier, toujours plus durs ; il change avec les tours', () => {
     const seen = new Set<string>();
     for (const won of [4, 5]) for (let turn = 0; turn < 40; turn++) {
       const l = legs(tripOf(NIGHTS, turn, won)); expect(l).toHaveLength(TRIP.legs); expect(l.map((k) => k.index)).toEqual(tripStops(turn, won)); expect(new Set(l.map((k) => k.place)).size).toBe(3);
-      l.forEach((k, i) => { expect(k.index).toBeLessThanOrEqual(won); expect(k.boss).toBeUndefined(); expect(k.waves).toHaveLength(TRIP.waves); expect(k.leg).toMatchObject({ n: i, of: 3 }); if (i) expect(k.hardness).toBeGreaterThan(l[i - 1]!.hardness); });
+      l.forEach((k, i) => { expect(k.index).toBeLessThanOrEqual(won); expect(k.boss).toBe(i === 2 ? TRIP.chief : undefined); expect(k.waves).toHaveLength(i === 2 ? TRIP.last : TRIP.waves); expect(k.leg).toMatchObject({ n: i, of: 3 }); if (i) expect(k.hardness).toBeGreaterThan(l[i - 1]!.hardness); });
       seen.add(l.map((k) => k.index).join());
     }
     expect(seen.size).toBeGreaterThan(5); expect(tripOf(NIGHTS, 7, 5)).toEqual(tripOf(NIGHTS, 7, 5)); expect(NIGHTS.every((n) => !n.leg)).toBe(true);
