@@ -79,7 +79,7 @@ export function journalScreen(env: ScreenEnv): ScreenView {
   };
   /** Une aventure refermée, telle qu'on la raconte. */
   const past = (w: ReturnType<typeof env.progress.past>[number]): void => {
-    detail.replaceChildren(h('p', { class: 'jr-who' }, PAGE.past), h('h2', null, w.name), h('p', { class: 'jr-step' }, w.told),
+    detail.replaceChildren(h('p', { class: 'jr-who' }, PAGE.past), h('h2', null, w.name), h('p', { class: 'jr-step' }, w.saison && `${w.saison}. `, w.told),
       ...w.voices.flatMap((v) => [h('p', { class: 'jr-from' }, FOLK[v.who]), h('blockquote', { class: 'jr-text' }, v.text)]), h('button', { class: 'ink jr-copy', type: 'button', 'data-back': '', onclick: story }, PAGE.back));
     detail.scrollTop = 0; detail.querySelector<HTMLElement>('[data-back]')?.focus({ preventScroll: true });
   };

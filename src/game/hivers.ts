@@ -2,11 +2,12 @@
 import type { HeroId, Profile } from '../core/types';
 import { CHOICE_IDS, type Chosen } from './choices';
 import { isName, NAMES, type NameId } from './noms';
+import { isSaison, type SaisonId } from './saisons';
 import { cleanTale, type Tale } from './tale';
 
 /** `mains` : ce que les quatre héros savent faire. `affaires` : ce que l'on possède. */
 export type Keep = 'mains' | 'affaires';
-export interface Winter { hero: HeroId; name: NameId; tale: Tale; chosen: Chosen; vigil: number }
+export interface Winter { hero: HeroId; name: NameId; tale: Tale; chosen: Chosen; vigil: number; /** Absent : un hiver comme un autre. */ saison?: SaisonId }
 /** Au-delà, le plus ancien s'oublie. */
 export const WINTERS = 12;
 export const KEEPS: Readonly<Record<Keep, { say: string; stays: string; goes: string }>> = {
@@ -18,7 +19,7 @@ export const PAGE = {
   what: ['L’hiver passe, et votre histoire rejoint celles que l’on raconte. Tout recommence : les cinq nuits, le village, le chemin, et chaque choix.', 'Les records, les faits d’armes, le carnet, l’arène et les parures vous restent.'],
   sure: 'On n’y revient pas. Refermer ?', no: 'Pas encore',
   past: 'Les autres hivers', back: 'Revenir à cet hiver',
-  arrive: ['La neige a fondu, puis elle est revenue, et les cloches d’en bas avec elle. Je ne pensais pas rouvrir ce registre.', 'On raconte encore l’autre hiver :', 'Mais celui-ci n’a pas de nom. Prenez le chemin que vous voudrez.'],
+  arrive: ['La neige a fondu, puis elle est revenue, et les cloches d’en bas avec elle. Je ne pensais pas rouvrir ce registre.', 'On raconte encore l’autre hiver :'],
   label: 'Se souvenir', cairn: 'Les autres hivers', stones: 'Le village a posé ces pierres pour ceux que l’on raconte encore :',
 } as const;
 export const winterName = (w: Pick<Winter, 'name'>): string => NAMES[w.name].name;
@@ -34,6 +35,6 @@ export function cleanWinters(v: unknown, heroes: readonly HeroId[]): Winter[] {
   return v.flatMap((w): Winter[] => {
     if (!isObj(w)) return []; const { name, vigil } = w, hero = heroes.find((h) => h === w.hero); if (!hero || !isName(name)) return [];
     const chosen: Chosen = {}; if (isObj(w.chosen)) for (const id of CHOICE_IDS) { const a = w.chosen[id]; if (a === 0 || a === 1) chosen[id] = a; }
-    return [{ hero, name, tale: cleanTale(w.tale), chosen, vigil: typeof vigil === 'number' && vigil > 0 ? Math.min(9999, Math.floor(vigil)) : 0 }];
+    return [{ hero, name, tale: cleanTale(w.tale), chosen, vigil: typeof vigil === 'number' && vigil > 0 ? Math.min(9999, Math.floor(vigil)) : 0, ...(isSaison(w.saison) && { saison: w.saison }) }];
   }).slice(-WINTERS);
 }

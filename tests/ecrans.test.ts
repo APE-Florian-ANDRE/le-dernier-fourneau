@@ -150,8 +150,8 @@ describe('journal et bilan', () => {
   });
   it('une aventure nommée se referme en deux appuis, puis se relit parmi les autres hivers', async () => {
     const story = { name: 'La Main', told: 'Pourquoi.', voices: [{ who: 'lise' as const, text: 'Ce que Lise a vu.' }] }, turnPage = vi.fn(() => true);
-    await open(5, { legend: () => story, past: () => [{ ...story, name: 'L’Autre', hero: 'oric' }], turnPage }); Object.defineProperty(progress, 'pageDue', { value: true }); ctx.level = () => ({ ...fakeWorld().ctx.level(), id: 'village' });
-    ui.show('journal'); press('KeyA'); click('[data-winter]'); expect(text('.jr-detail')).toContain('L’Autre'); expect(text('.jr-detail')).toContain('Ce que Lise a vu.'); click('[data-back]');
+    await open(5, { legend: () => story, past: () => [{ ...story, name: 'L’Autre', hero: 'oric', saison: 'Le grand gel' }], turnPage }); Object.defineProperty(progress, 'pageDue', { value: true }); ctx.level = () => ({ ...fakeWorld().ctx.level(), id: 'village' });
+    ui.show('journal'); press('KeyA'); click('[data-winter]'); expect(text('.jr-detail')).toContain('L’Autre'); expect(text('.jr-detail')).toContain('Le grand gel. Pourquoi.'); expect(text('.jr-detail')).toContain('Ce que Lise a vu.'); click('[data-back]');
     click('[data-page]'); click('[data-keep="affaires"]'); expect(turnPage).not.toHaveBeenCalled(); click('[data-keep="mains"]'); expect(turnPage).not.toHaveBeenCalled(); click('[data-keep="mains"]'); expect(turnPage).toHaveBeenCalledWith('mains'); expect(home).toHaveBeenCalledOnce();
   });
   it('le bilan reste court sans défi et complet avec', async () => {

@@ -9,6 +9,7 @@ import { bonusText, CHEST_GEAR, gearById } from './economy';
 import { CHOICES, isChoice } from './choices';
 import { BENCH_LINES, DOG_LINES, RISEN_LINES, STALL_LINES, BOONS, CONTRACTS, hotSpots, isArm, MARBLES, tempersFor, TREMPE_LINES } from './errands';
 import { BREMOND_DONE, bremondLine, MINE_ASK, SKY_ASK, skyLine, mineAnswer, NEIGHBOUR_NAME, odileLine, outLine } from './neighbours';
+import { ASK, SAISON_IDS, SAISONS } from './saisons';
 import { PAGE, winterName } from './hivers';
 import { TOUR, tourOf, WHAT_IDS, WHATS, WHEN_IDS, WHENS } from './tour';
 import { inPocket } from './lettres';
@@ -67,13 +68,23 @@ export class VillageTalk {
       return;
     }
     this.greeted = true;
-    const { winters, turn } = this.progress.village, past = winters.at(-1);
-    if (past && this.wintered !== winters.length && this.progress.profile.nightsWon === 0 && turn === 0) {
-      this.wintered = winters.length; this.robbed = this.keyed = false; this.called = -1; this.told.clear(); this.open('dialog', { speaker: NPC_NAME.lise, text: [PAGE.arrive[0], `${PAGE.arrive[1]} ${winterName(past)}.`, PAGE.arrive[2]].join('\n') }); return;
-    }
+    if (this.progress.seasonDue && this.wintered >= 0) { this.winter(); return; }
     const opened = this.unveil();
     // Tobin attend que Lise ait fini.
     if (opened) this.open('dialog', { speaker: NPC_NAME.lise, text: opened, onChoice: () => this.event() }); else this.event();
+  }
+  /** Un hiver recommence : Lise demande lequel. Fermer sans répondre la fait redemander au retour suivant, tant qu'aucune nuit n'est tenue. */
+  private winter(): void {
+    const { winters } = this.progress.village, fresh = this.wintered !== winters.length, ids = SAISON_IDS.filter((id) => id !== 'blanc' || this.ctx.settings.weather);
+    if (fresh) { this.wintered = winters.length; this.robbed = this.keyed = false; this.called = -1; this.told.clear(); }
+    const say = (text: string): void => this.open('dialog', { speaker: NPC_NAME.lise, text });
+    this.open('dialog', {
+      speaker: NPC_NAME.lise, text: [...(fresh ? [PAGE.arrive[0], `${PAGE.arrive[1]} ${winterName(winters.at(-1)!)}.`] : []), ASK.text].join('\n'), choices: [...ids.map((id) => SAISONS[id].name), ASK.plain],
+      onChoice: (i: number) => {
+        const id = ids[i]; if (!id) { this.wintered = -1; say(ASK.said); return; }
+        this.open('dialog', { speaker: SAISONS[id].name, text: SAISONS[id].text, choices: ['C’est celui-là', 'Un autre'], onChoice: (k: number) => { if (k) this.winter(); else if (this.progress.setSeason(id)) say(SAISONS[id].said); } });
+      },
+    });
   }
   /** Une nuit tenue de plus : on dit ce que le village y a gagné, dès que rien d'autre ne parle. */
   rise(dt = 0): void {

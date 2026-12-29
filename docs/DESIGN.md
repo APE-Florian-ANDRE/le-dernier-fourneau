@@ -444,6 +444,15 @@ Trois paliers par héros, deux gestes par palier, un seul porté (`src/game/arts
 
   Les armes automatiques et l’arène n’en tiennent pas compte.
 
+- **Quel hiver revient** (`src/game/saisons.ts`) : demandé par Lise au premier soir d’un hiver nouveau, jamais à une première partie. Les règles s’ajoutent aux serments dans `startRun`, sans ferveur. Le registre des nuits rappelle l’hiver que l’on vit, et le journal garde celui des aventures refermées.
+
+  | Hiver | Ce que l’on y perd | Ce que l’on y gagne | Nuits tenues sur 192 (152 sans) |
+  |---|---|---|---|
+  | Le grand gel | provisions ×0,5 | allure des Sourds ×0,94 | 160 |
+  | L’hiver des masques | 7 % d’élites de plus | or ×1,2, renommée ×1,1 | 148 |
+  | L’hiver pressé | répits ×0,65 | groupes ×0,9 | 150 |
+  | L’hiver blanc | neige et brume se relaient | la montagne et la brume gênent aussi les Sourds | 154 par la neige, 148 par la brume |
+
 - **L’hiver d’après** (`src/game/hivers.ts`, `turnPage` dans `src/game/progress.ts`, page « Aventure » du journal) : proposé au village à qui a tenu les cinq nuits et reçu son nom. Sans retour, donc en deux appuis.
 
   | Toujours remis à zéro | Toujours gardé | Au choix : ses mains | Au choix : ses affaires |

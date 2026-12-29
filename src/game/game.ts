@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { AssetLibrary } from '../core/assets';
 import { EventBus } from '../core/events';
 import { mulberry32 } from '../core/math';
-import { weatherAt, weatherOf, type WeatherId } from '../core/weather';
+import { weatherAt, weatherOf, whiteAt, type WeatherId } from '../core/weather';
 import { canon, controls, learn } from '../core/controls';
 import { isNight } from '../core/route';
 import type { Audio, Card, Ctx, FoeKind, Fx, GameActions, HeroId, NightSpec, PlayerSystem, Settings } from '../core/types';
@@ -472,8 +472,8 @@ export class Game implements GameHost {
 
   /** Le ciel du village annonce la nuit qui vient. La toute première garde l'air calme : elle s'apprend. */
   private sky(): WeatherId {
-    const { progress } = this, { seed } = progress.mods();
-    return !this.ctx.settings.weather ? 'calme' : seed ? weatherOf(seed) : progress.profile.nightsWon ? weatherAt(fateOf(progress.village, progress.village.sky)) : 'calme';
+    const { progress } = this, { seed } = progress.mods(), { village } = progress;
+    return !this.ctx.settings.weather ? 'calme' : seed ? weatherOf(seed) : village.saison === 'blanc' ? whiteAt(village.sky + village.lot) : progress.profile.nightsWon || village.winters.length ? weatherAt(fateOf(progress.village, progress.village.sky)) : 'calme';
   }
 
   setControl(on: boolean): void { if (on !== this.control) { this.control = on; this.player.setControl(on); } }

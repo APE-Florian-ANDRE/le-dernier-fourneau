@@ -395,7 +395,7 @@ export interface Progress {
   /** Garde pour toujours le trait porté, et libère la place d'un second ; faux s'il n'a pas assez servi. */ keepTrait(h: HeroId): boolean;
   /** Rencontres du chemin et ronde du jour. */ tale(): TaleLine[];
   /** Ce que le village raconte de ce héros, une fois son nom reçu ; null avant la veillée. */ legend(): { name: string; /** Pourquoi ce nom. */ told: string; voices: { who: FolkId; text: string }[] } | null;
-  /** Les aventures refermées, de la plus ancienne à la dernière. */ past(): { name: string; told: string; hero: HeroId; voices: { who: FolkId; text: string }[] }[];
+  /** Les aventures refermées, de la plus ancienne à la dernière. */ saison(): { name: string; text: string } | null; past(): { name: string; told: string; hero: HeroId; /** Quel hiver c'était ; null : comme un autre. */ saison: string | null; voices: { who: FolkId; text: string }[] }[];
   /** L'aventure a son nom : on peut la refermer, et n'en garder qu'une moitié. */ readonly pageDue: boolean; turnPage(keep: 'mains' | 'affaires'): boolean;
   /* quêtes */
   /** Fait d'armes visé pour les prochaines nuits ; null : aucun. */ aim(id: string | null): void;

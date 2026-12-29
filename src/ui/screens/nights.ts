@@ -53,6 +53,9 @@ export function nightsScreen(env: ScreenEnv, data: unknown): ScreenView {
       ...(sworn ? [swear] : []));
   };
 
+  /* ---------- l'hiver que l'on vit ---------- */
+  const year = prog.saison(), winter = year && h('div', { class: 'oa-strip oa-daily' }, icon('heat'), h('p', null, h('strong', null, `${year.name}. `), year.text));
+
   /* ---------- le défi du jour ---------- */
   const d = prog.daily(), trial = d && h('div', { class: 'oa-strip oa-daily' }, icon('heat'),
     h('p', null, h('strong', null, `Défi du jour : ${nightName(d.night)}. `), `Imposés : ${d.oaths.map((o) => `${short(o.name)} ${ROMAN[o.rank] ?? o.rank}`).join(', ')}. `,
@@ -105,7 +108,7 @@ export function nightsScreen(env: ScreenEnv, data: unknown): ScreenView {
   const gear = h('button', { class: 'ink', type: 'button', 'data-open': 'gear', onclick: () => env.openGear() }, 'Équipement', key('G'));
   const hero = h('button', { class: 'ink', type: 'button', 'data-open': 'hero', onclick: () => env.openHero() }, `Changer de héros : ${heroOf(p.hero).name.split(' ')[0]}`, key('H'));
   const prep = ready.length ? h('p', { class: 'ready' }, h('strong', null, 'Prêt pour cette nuit : '), ready.join(' ; '), '.') : null;
-  const nights = h('div', null, list, strip, trial, outing, prep);
+  const nights = h('div', null, list, winter, strip, trial, outing, prep);
   function setView(on: boolean): void {
     if (on && !sworn) return;
     swearing = on;

@@ -4,6 +4,7 @@ import type { Ui } from '../src/core/types';
 import { HERO_IDS } from '../src/game/balance';
 import { cleanWinters, KEEPS, PAGE, WINTERS, type Keep } from '../src/game/hivers';
 import { NAMES } from '../src/game/noms';
+import { ASK, SAISON_IDS } from '../src/game/saisons';
 import { cleanSave, defaultProfile, defaultVillage, type VillageMemory } from '../src/game/profile';
 import { createGameProgress } from '../src/game/progress';
 import { VillageTalk } from '../src/game/village';
@@ -48,9 +49,11 @@ describe('refermer', () => {
 
 describe('au village', () => {
   it('Lise rouvre le registre une fois, et les pierres disent les noms', () => {
-    const { ctx, p } = told(), said: string[] = [], notes: string[] = []; ctx.bus.on('village:note', (e) => { notes.push(e.line); });
-    const talk = new VillageTalk(ctx, p, { show: vi.fn((s: string, d: { text: string }) => { if (s === 'dialog') said.push(d.text); }) } as unknown as Ui, () => undefined, () => undefined);
-    p.turnPage('mains'); talk.arrive(); expect(said).toHaveLength(1); expect(said[0]).toContain(PAGE.arrive[0]); expect(said[0]).toContain(NAMES.veille.name); talk.arrive(); expect(said).toHaveLength(1);
+    const { ctx, p } = told(), said: string[] = [], notes: string[] = []; let pick: ((i: number) => void) | undefined; ctx.bus.on('village:note', (e) => { notes.push(e.line); });
+    const talk = new VillageTalk(ctx, p, { show: vi.fn((s: string, d: { text: string; onChoice?: (i: number) => void }) => { if (s === 'dialog') { said.push(d.text); pick = d.onChoice; } }) } as unknown as Ui, () => undefined, () => undefined);
+    p.turnPage('mains'); talk.arrive(); expect(said).toHaveLength(1); expect(said[0]).toContain(PAGE.arrive[0]); expect(said[0]).toContain(NAMES.veille.name);
+    // Fermé sans répondre : elle redemande, sans tout redire ; une fois répondu, plus rien.
+    talk.arrive(); expect(said[1]).toBe(ASK.text); pick!(SAISON_IDS.length); expect(said.at(-1)).toBe(ASK.said); const n = said.length; talk.arrive(); expect(said).toHaveLength(n); expect(p.saison()).toBeNull();
     talk.use('oeuvre:hivers'); expect(notes.at(-1)).toContain(NAMES.veille.name);
   });
   it('les pierres ne touchent rien', () => {
