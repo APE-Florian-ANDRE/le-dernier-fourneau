@@ -1,7 +1,8 @@
 /** À pied : sur le chemin de la montagne, ou dans une arène au calme, avant et après la nuit. */
 import type { FoeSystem, LevelId, NightSpec, RoadSpot } from '../core/types';
 import { isNight } from '../core/route';
-import { HALT_LINE, HALT_SCRAP, HALTS, haltTitle, TRIP } from '../game/expedition';
+import { haltLine, HALT_SCRAP, HALTS, haltTitle } from '../game/expedition';
+import { restOf } from '../game/fireside';
 import { createRoadLife, type RoadLife } from '../game/road';
 import { NOBODY, type GameHost, type GameMode, type RoadOrder } from './mode';
 
@@ -63,11 +64,11 @@ export class RoadMode implements GameMode<RoadOrder> {
   }
   /** Entre deux feux : une chose, une seule, puis l'on repart. */
   private rest(next: NightSpec): void {
-    const { host } = this, { ctx, progress } = host;
+    const { host } = this, { ctx, progress } = host, heat = progress.trip?.heat ?? 1;
     host.lock.release();
-    host.ui.show('dialog', { speaker: haltTitle(progress.trip?.held ?? 1), text: HALT_LINE, must: true, choices: HALTS.map((o) => o.choice), onChoice: (i: number) => {
+    host.ui.show('dialog', { speaker: haltTitle(progress.trip?.held ?? 1), text: haltLine(heat), must: true, choices: HALTS.map((o) => o.choice), onChoice: (i: number) => {
       const { id, said } = HALTS[i]!;
-      if (id === 'repos') ctx.player().heal(progress.stats().maxHp * TRIP.rest); else if (id === 'gestes') progress.study(); else progress.scavenge(HALT_SCRAP);
+      if (id === 'repos') ctx.player().heal(progress.stats().maxHp * restOf(heat)); else if (id === 'gestes') progress.study(); else progress.scavenge(HALT_SCRAP);
       ctx.bus.emit('village:note', { title: next.name, line: said, time: 5 });
     } });
   }

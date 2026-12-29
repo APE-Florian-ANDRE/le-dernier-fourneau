@@ -42,6 +42,7 @@ function quads(): THREE.InstancedBufferGeometry {
   g.setAttribute('position', q.attributes.position); g.setAttribute('uv', q.attributes.uv); return g;
 }
 export class Fires {
+  /** Tailles de départ, et le foyer de chaque élément. */ private readonly parts: { at: THREE.InstancedBufferAttribute | THREE.BufferAttribute; base: number[]; of: (n: number) => number }[] = [];
   readonly group = new THREE.Group(); private mats: THREE.ShaderMaterial[] = []; private smokeCol = new THREE.Color(); /** Vent et abondance des fumées ; 1 : comme dessinées. */ private wind = { value: 1 }; private puff = { value: 1 };
   constructor(flames: readonly Flame[], smokes: readonly Smoke[], noise: THREE.Texture, embers = 9) {
     const r = mulberry32(5150), t = { value: 0 }, nz = { value: noise };
@@ -49,11 +50,12 @@ export class Fires {
       // Trois langues par foyer, décalées : le feu a du volume de près.
       const n = flames.length * 3, at = new Float32Array(n * 4), s = new Float32Array(n);
       flames.forEach((f, i) => { for (let k = 0; k < 3; k++) { const a = k * 2.1 + i, o = k ? f.size * 0.24 : 0; at.set([f.x + Math.cos(a) * o, f.y - f.size * 0.08, f.z + Math.sin(a) * o, f.size * (k ? 0.72 : 1)], (i * 3 + k) * 4); s[i * 3 + k] = r(); } });
-      const g = quads(); g.setAttribute('aAt', new THREE.InstancedBufferAttribute(at, 4)); g.setAttribute('aSeed', new THREE.InstancedBufferAttribute(s, 1)); g.instanceCount = n;
+      const g = quads(), ga = new THREE.InstancedBufferAttribute(at, 4), sizes = (l: Float32Array): number[] => Array.from({ length: l.length / 4 }, (_, k) => l[k * 4 + 3]!);
+      this.parts.push({ at: ga, base: sizes(at), of: (k) => Math.floor(k / 3) }); g.setAttribute('aAt', ga); g.setAttribute('aSeed', new THREE.InstancedBufferAttribute(s, 1)); g.instanceCount = n;
       this.put(new THREE.Mesh(g, new THREE.ShaderMaterial({ vertexShader: FLAME_V, fragmentShader: FLAME_F, transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, side: THREE.DoubleSide, uniforms: { uTime: t, uNoise: nz, uK: { value: 1 } } })), 5);
       const m = flames.length * embers, ea = new Float32Array(m * 4), es = new Float32Array(m * 3);
       for (let i = 0; i < m; i++) { const f = flames[i % flames.length]; ea.set([f.x, f.y + f.size * 0.4, f.z, f.size], i * 4); es.set([r(), r(), r()], i * 3); }
-      const eg = new THREE.BufferGeometry(); eg.setAttribute('position', new THREE.BufferAttribute(new Float32Array(m * 3), 3)); eg.setAttribute('aAt', new THREE.BufferAttribute(ea, 4)); eg.setAttribute('aSeed', new THREE.BufferAttribute(es, 3));
+      const eg = new THREE.BufferGeometry(); eg.setAttribute('position', new THREE.BufferAttribute(new Float32Array(m * 3), 3)); const eat = new THREE.BufferAttribute(ea, 4); this.parts.push({ at: eat, base: sizes(ea), of: (k) => k % flames.length }); eg.setAttribute('aAt', eat); eg.setAttribute('aSeed', new THREE.BufferAttribute(es, 3));
       const em = new THREE.ShaderMaterial({ vertexShader: EMBER_V, fragmentShader: EMBER_F, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { uTime: t, uPx: { value: 900 } } });
       const pts = new THREE.Points(eg, em); pts.onBeforeRender = (rr, _s, cam) => { em.uniforms.uPx.value = rr.getDrawingBufferSize(size).y * 0.5 * (cam as THREE.PerspectiveCamera).projectionMatrix.elements[5]; };
       this.put(pts, 7);
@@ -64,6 +66,10 @@ export class Fires {
       const g = quads(); g.setAttribute('aAt', new THREE.InstancedBufferAttribute(at, 4)); g.setAttribute('aSeed', new THREE.InstancedBufferAttribute(s, 3)); g.instanceCount = n;
       this.put(new THREE.Mesh(g, new THREE.ShaderMaterial({ vertexShader: SMOKE_V, fragmentShader: SMOKE_F, transparent: true, depthWrite: false, uniforms: { uTime: t, uNoise: nz, uCol: { value: this.smokeCol }, uWind: this.wind, uPuff: this.puff } })), 3);
     }
+  }
+  /** Flammes et braises du foyer `i`, de 0 à 1 ; à 0, il ne reste que des braises. */
+  strength(i: number, k: number): void {
+    for (const p of this.parts) { const v = p.at.array as Float32Array; for (let n = 0; n < p.base.length; n++) if (p.of(n) === i) v[n * 4 + 3] = p.base[n]! * (0.14 + 0.86 * k); p.at.needsUpdate = true; }
   }
   private put(o: THREE.Mesh | THREE.Points, order: number): void { o.frustumCulled = false; o.renderOrder = order; this.group.add(o); this.mats.push(o.material as THREE.ShaderMaterial); }
   update(time: number, smoke: THREE.Color, wind = 1, puff = 1): void { this.wind.value = wind; this.puff.value = puff; for (const m of this.mats) m.uniforms.uTime.value = time; this.smokeCol.copy(smoke); }

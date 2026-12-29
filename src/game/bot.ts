@@ -62,6 +62,7 @@ export class Bot {
 
   /** Marche au clavier vers un point du monde, par le chemin que donne `steer` ; `null` : s'arrête. */
   private goal: THREE.Vector3 | null = null;
+  /** Place à rejoindre et à tenir pendant le combat, le feu par exemple ; `null` : il va où sont les Sourds. */ post: THREE.Vector3 | null = null;
   head(to: THREE.Vector3 | null): void { this.goal = to; if (!to) this.walk(0, 0); }
 
   step(dt: number): void {
@@ -78,6 +79,7 @@ export class Bot {
     const escape = this.clearStones(dt), foe = this.wounded(dt) ?? this.nearest();
     const hero = this.game.ctx.stats().hero, lance = hero === 'ilse';
     this.tap('KeyE', !!foe && (lance ? this.dist(foe) > 2.6 && this.dist(foe) < 8 : this.dist(foe) < 3.5) && p.skill.cooldown <= 0);
+    if (!foe && this.off()) { this.button(0, false); this.button(2, false); this.follow(this.post!, dt, true); return; }
     if (!foe) { this.walk(0, 0); this.button(0, false); this.button(2, false); return; }
     const d = this.dist(foe); const sifa = hero === 'sifa';
     const danger = this.danger();
@@ -108,6 +110,10 @@ export class Bot {
       return;
     }
     this.tap('Space', false);
+    if (this.post && d > 2.8) {
+      if (this.off()) { this.button(0, false); this.follow(this.post, dt, p.stamina > 30); return; }
+      if (!sifa) { this.walk(0, 0); this.button(0, false); return; }
+    }
     if (detour) { this.button(0, false); this.follow(foe.position, dt, d > 7 && p.stamina > 50); return; }
     if (sifa) {
       this.draw = this.draw > 0.85 ? 0 : this.draw + dt;
@@ -128,6 +134,7 @@ export class Bot {
     this.button(0, hit);
   }
 
+  private off(): boolean { const p = this.game.ctx.player().position; return !!this.post && Math.hypot(this.post.x - p.x, this.post.z - p.z) > 3; }
   /** Lève la garde, puis pousse d'un clic ; vrai tant que le geste dure. */
   private shove(dt: number): boolean {
     if (this.shoving < 0) {

@@ -70,6 +70,8 @@ export interface GameEvents {
   /** Plus un Sourd debout. `still` : un feu d'expédition tient, mais le jour ne se lève pas encore. */
   'night:dawn': { still?: boolean };
   'night:won': Record<string, never>;
+  /** Le feu d'une expédition, de 0 à 1. `turn` : il vient de passer un cap. */
+  'fire:heat': { k: number; turn?: 'bas' | 'mort' | 'repris' };
   'level:up': { level: number };
   'unique:forged': { name: string };
   /* exercice */

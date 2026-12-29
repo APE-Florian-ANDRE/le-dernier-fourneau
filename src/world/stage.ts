@@ -52,6 +52,7 @@ export class Stage {
   readonly atmosphere: Atmosphere; private weather: Weather; private fires: Fires; private lights: LightPool; private glow: THREE.DataTexture;
   private extra: THREE.Material[] = []; private smoke = new THREE.Color(); private flicker = 1; private warmth = 1; /** Force des feux du lieu quitté, le temps que la lumière glisse. */ private before = 1; /** Abondance des fumées ; 1 : comme dessinées. */ puff = 1;
   private air: Air = { ...WEATHER.calme }; private seen = -1; private bodies: Body[] = []; private layout = 0; private readonly named: ReadonlySet<string>;
+  /** Lampes du lieu, au repère du monde ; et celles que porte le feu de veille. */ private hearths: Hearth[]; private watchFire: { flame: number; lamp: Hearth; power: number } | null = null; private embers = 1;
   private readonly gates = new Map<string, { solid: string; bars: Portcullis }>();
   /** Animations propres au lieu. */ readonly ticks: ((dt: number, time: number) => void)[] = [];
   private constructor(readonly ctx: Ctx, readonly plan: StagePlan, mats: Materials, glow: THREE.DataTexture, q: WorldQuality, readonly pace: Pacer, asleep: boolean, caves: Caves, roof: THREE.Vector4) {
@@ -63,7 +64,7 @@ export class Stage {
     // Les nuanceurs des feux lisent des positions du monde.
     const out = <T extends { x: number; z: number }>(l: readonly T[]): T[] => l.map((o) => ({ ...o, x: o.x + ox, z: o.z + oz }));
     const lamps = ways.flatMap((p) => LAMPS.map(([x, z]): Hearth => ({ x: p.at[0] + x, y: p.floor + LAMP_Y - 0.3, z: p.at[1] + z, ...LAMP })));
-    this.fires = new Fires(out(plan.flames), out(plan.smokes), noiseTexture()); this.lights = new LightPool(q.lights, [...out(plan.hearths), ...lamps]);
+    this.fires = new Fires(out(plan.flames), out(plan.smokes), noiseTexture()); this.hearths = out(plan.hearths); this.lights = new LightPool(q.lights, [...this.hearths, ...lamps]);
     this.group.add(this.ground, this.atmosphere.group, this.weather.group, this.fires.group, this.lights.group, this.props.group);
     if (!asleep) this.atmosphere.attach(ctx.scene);
     if (ctx.camera.far < FAR) { ctx.camera.far = FAR; ctx.camera.updateProjectionMatrix(); }
@@ -137,6 +138,7 @@ export class Stage {
       resolve: (pos, radius) => now().resolve(pos, radius), steer: (from, to, out) => now().steer(from, to, out), lineOfSight: (a, b) => now().lineOfSight(a, b),
       setDawn: (k) => { this.atmosphere.set(k); this.heat(1 - 0.55 * Math.min(1, Math.max(0, k))); },
       ...(ways.length ? { doors } : {}), ...(o.rule ? { rule: o.rule } : {}), ...(o.targets ? { targets: o.targets } : {}), ...(o.gateNames ? { gateNames: o.gateNames } : {}),
+      hearth: (k) => this.stoke(interactables.find((i) => i.id === 'feu')?.position, k),
       seal: (id, shut) => { const g = this.gates.get(id); if (!g || g.bars.shut === shut) return; g.bars.shut = shut; solids.toggle(g.solid, shut); },
       wake: (from) => {
         this.atmosphere.attach(reach()); this.before = from?.fires ?? this.warmth; this.atmosphere.glide(from?.sky); this.lights.level = this.fire; this.lights.prime(ctx.camera);
@@ -146,7 +148,7 @@ export class Stage {
       air: (): AirState => ({ sky: this.atmosphere.now(), fires: this.fire }),
       update: (dt, time) => {
         navs[this.layout]!.tick(); this.breathe(time); this.atmosphere.update(time); this.weather.update(time, air, this.air); this.lights.level = this.fire; this.lights.update(dt, time, ctx.camera);
-        this.flicker = 0.95 + 0.035 * Math.sin(time * 7.3) + 0.03 * Math.sin(time * 12.9 + 1); this.mats.shared.uGlowK.value = this.flicker * this.fire;
+        this.flicker = 0.95 + 0.035 * Math.sin(time * 7.3) + 0.03 * Math.sin(time * 12.9 + 1); this.mats.shared.uGlowK.value = this.flicker * this.fire * this.embers;
         this.smoke.copy(this.atmosphere.haze.color).multiplyScalar(0.75);
         this.fires.update(time, this.smoke, plan.open === 2 ? this.air.wind : 1, this.puff); this.props.update(dt);
         for (let i = 0; i < this.ticks.length; i++) this.ticks[i]!(dt, time);
@@ -154,6 +156,15 @@ export class Stage {
       // Une règle encore en marche resterait abonnée au bus, et jouerait dans la nuit suivante.
       dispose: () => { o.rule?.stop(); this.dispose(); },
     };
+  }
+  /** Le foyer le plus proche du feu de veille : ses flammes, sa lampe, et un peu de la lueur au sol. */
+  private stoke(at: THREE.Vector3 | undefined, k: number): void {
+    if (!at) return;
+    if (!this.watchFire) {
+      const near = <T extends { x: number; z: number }>(l: readonly T[], o: readonly [number, number]): number => l.reduce((b, f, i) => (Math.hypot(f.x + o[0] - at.x, f.z + o[1] - at.z) < Math.hypot(l[b]!.x + o[0] - at.x, l[b]!.z + o[1] - at.z) ? i : b), 0);
+      const lamp = this.hearths[near(this.hearths, [0, 0])]; if (!lamp || !this.plan.flames.length) return; this.watchFire = { flame: near(this.plan.flames, this.origin), lamp, power: lamp.power };
+    }
+    const w = this.watchFire; this.fires.strength(w.flame, k); w.lamp.power = w.power * (0.12 + 0.88 * k); this.embers = 0.6 + 0.4 * k;
   }
   private dispose(): void {
     this.props.dispose(); this.group.removeFromParent();

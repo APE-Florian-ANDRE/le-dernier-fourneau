@@ -5,7 +5,7 @@ import type { Matters, NightSpec } from '../core/types';
 /** `code` : son numéro pour `startNight`. `after` : nuits tenues avant qu'elle s'ouvre. `gold`, `shards` : à chaque feu tenu, mis à l'abri aussitôt.
  * `hard` : dureté en plus, le héros gardant ses cartes d'un feu à l'autre. `food` : part des vivres habituels.
  * `cards` : cartes gagnées à répéter ses gestes. `hours` : heure qu'il est en repartant. */
-export const TRIP = { code: 8, after: 4, legs: 3, waves: 4, gold: [40, 60, 100], shards: [1, 1, 3], hard: [1.15, 1.42, 1.75], food: 0.25, hours: [23, 2], rest: 0.5, cards: 2 } as const;
+export const TRIP = { code: 8, after: 4, legs: 3, waves: 4, gold: [40, 60, 100], shards: [1, 1, 3], hard: [1.12, 1.35, 1.65], food: 0.25, hours: [23, 2], cards: 2 } as const;
 
 /** Les trois feux de ce tour : des lieux déjà connus, du plus calme au plus rude. Le village tourne, le trajet change. */
 export function tripStops(turn: number, won: number): number[] {
@@ -34,4 +34,6 @@ export const HALTS: readonly { id: HaltId; choice: string; said: string }[] = [
 export const HALT_SCRAP: Matters = { fer: 3, cuir: 3, resine: 2 };
 const HELD = ['Le premier feu tient', 'Le deuxième feu tient'] as const;
 export const haltTitle = (held: number): string => HELD[Math.min(HELD.length, Math.max(1, held)) - 1]!;
-export const HALT_LINE = 'La nuit n’est pas finie, et vos blessures vous suivent. Vous avez le temps de faire une chose, une seule.';
+const LINES = ['La nuit n’est pas finie, et vos blessures vous suivent. Vous avez le temps de faire une chose, une seule.', 'Il ne reste que des braises : elles ne soigneront pas grand-chose. Vous avez le temps de faire une chose, une seule.'] as const;
+/** `heat` : ce qu'il reste du feu, de 0 à 1. */
+export const haltLine = (heat: number): string => LINES[heat < 0.35 ? 1 : 0];

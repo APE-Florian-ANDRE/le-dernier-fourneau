@@ -299,10 +299,17 @@
  "L’expédition.": "The expedition.",
  "Trois feux dans la même nuit, sans rentrer :": "Three fires in a single night, without coming home:",
  "Menée au bout en {0}.": "Seen through in {0}.",
- "{0} or et {1} éclats si les trois tiennent.": "{0} gold and {1} shards if all three hold.",
+ "Jusqu’à {0} or et {1} éclats si les trois tiennent.": "Up to {0} gold and {1} shards if all three hold.",
  "Nouveau au registre : l’expédition.": "New in the register: the expedition.",
  "Trois feux dans la même nuit, sans rentrer. Cartes et blessures vous suivent.": "Three fires in a single night, without coming home. Cards and wounds go with you.",
  "Feux tenus": "Fires held",
  "Temps de combat": "Fighting time",
- "Trois feux tiennent": "Three fires hold"
+ "Trois feux tiennent": "Three fires hold",
+ "Le feu a besoin de vous": "The fire needs you",
+ "Restez près de lui et il reprend. Plus il est vif à la fin, mieux il paie et soigne.": "Stay close and it rises again. The brighter it is at the end, the better it pays and heals.",
+ "Le feu s’éteint": "The fire goes out",
+ "Le froid vous coupe le souffle. Revenez le ranimer.": "The cold takes your breath. Go back and revive it.",
+ "Le feu est mort": "The fire is dead",
+ "Le feu": "The fire",
+ "Il ne reste que des braises : elles ne soigneront pas grand-chose. Vous avez le temps de faire une chose, une seule.": "Only embers are left: they will not heal much. You have time to do one thing, and only one."
 }

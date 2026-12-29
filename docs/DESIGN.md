@@ -138,9 +138,10 @@ Quatre traits (`cuirasse`, `enrage`, `ardent`, `meneur`), lisibles de loin par l
 Trois feux dans la même nuit, sans rentrer. Les lieux sont tirés parmi les nuits déjà tenues et changent à chaque tour du village ; quatre vagues chacun, sans chef.
 
 - **Une seule partie.** Niveau, cartes et blessures passent d'un feu à l'autre. On marche entre les deux ; tomber en route relève à 35 % de vie.
-- **La halte.** Entre deux feux, une chose, une seule : se soigner (la moitié de la vie), répéter ses gestes (deux cartes au feu suivant) ou fouiller (3 ferraille, 3 cuir, 2 résine).
-- **Dureté.** 1,15 puis 1,42 puis 1,75 fois celle du lieu, et un quart des vivres habituels.
-- **Gains.** 40, 60 puis 100 or, et 1, 1 puis 3 éclats, versés à chaque feu tenu : tomber ou rentrer ne reprend rien. Elle ne compte ni comme nuit tenue, ni dans les meilleurs temps des nuits.
+- **La halte.** Entre deux feux, une chose, une seule : se soigner (de 20 à 65 % de la vie, selon ce qu'il reste du feu), répéter ses gestes (deux cartes au feu suivant) ou fouiller (3 ferraille, 3 cuir, 2 résine).
+- **Le feu** (`src/game/fireside.ts`). Pendant une vague il s'éteint en 70 secondes si l'on s'en éloigne, plus vite si des Sourds l'entourent. À moins de 4,2 m il se refait en 7 secondes, et le souffle revient 1,4 fois plus vite. Mort, le souffle tombe à 60 % jusqu'à ce qu'on le ranime.
+- **Dureté.** 1,12 puis 1,35 puis 1,65 fois celle du lieu, et un quart des vivres habituels.
+- **Gains.** 40, 60 puis 100 or si le feu est vif, moitié s'il est mort, et 1, 1 puis 3 éclats, versés à chaque feu tenu : tomber ou rentrer ne reprend rien. Elle ne compte ni comme nuit tenue, ni dans les meilleurs temps des nuits.
 
 ### Défi du jour (`src/game/daily.ts`, ouvert après la nuit 3)
 

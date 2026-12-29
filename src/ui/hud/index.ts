@@ -9,6 +9,7 @@ import { act, FlagCell, h, TextCell } from '../dom';
 import { ComboGauge } from './combo';
 import { DuelBar } from './duel';
 import { DamageNumbers } from './numbers';
+import { FireBar } from './fire';
 import { Guide } from './guide';
 import { Kit } from './kit';
 import { Announcer, BossBar } from './messages';
@@ -29,7 +30,7 @@ export class Hud {
   readonly guide: Guide;
   private pj: Projector; private book: ThreatBook; private chevrons: Chevrons; private numbers: DamageNumbers;
   private vitals: Vitals; private kit: Kit; private reticle: Reticle; private news: Announcer; private boss: BossBar; private arrows: WaveArrows;
-  private combo: ComboGauge; private marks: FoeMarks; private quests: QuestTrack; private errands: Errands; private call: CallHint; private duel: DuelBar; private arena: FlagCell;
+  private combo: ComboGauge; private marks: FoeMarks; private quests: QuestTrack; private errands: Errands; private call: CallHint; private duel: DuelBar; private fire: FireBar; private arena: FlagCell;
   /** Exercice en cours, et ce que valait la dernière réponse. */ private drill: FlagCell; private answer = '';
   private night: FlagCell; private road: FlagCell; /** À pied, au calme. */ private walking = false; private wave: TextCell; private foes: TextCell; private poll = 0;
   /** Index de la première vague de la nuit : le compte s'affiche juste que le directeur parte de 0 ou de 1. */
@@ -53,7 +54,7 @@ export class Hud {
     this.arrows = new WaveArrows(ctx, this.pj);
     this.guide = new Guide(ctx, progress);
     this.combo = new ComboGauge(ctx); this.marks = new FoeMarks(ctx, this.pj, this.guide); this.quests = new QuestTrack(ctx, progress);
-    this.errands = new Errands(ctx, progress); this.call = new CallHint(ctx); this.duel = new DuelBar(ctx, ping);
+    this.errands = new Errands(ctx, progress); this.call = new CallHint(ctx); this.duel = new DuelBar(ctx, ping); this.fire = new FireBar(ctx);
     const w = h('strong', null), f = h('span', null), pt = h('span', null);
     this.wave = new TextCell(w); this.foes = new TextCell(f); this.promptText = new TextCell(pt);
     this.prompt = h('div', { class: 'prompt' }, act('action'), pt);
@@ -61,7 +62,7 @@ export class Hud {
     this.el = h('div', { class: 'hud', 'aria-hidden': 'true' },
       this.vitals.edge, this.marks.el, this.numbers.el, this.arrows.el, this.chevrons.el, this.reticle.el,
       this.vitals.el, this.combo.el, this.kit.el, this.vitals.fame, this.vitals.purse,
-      h('div', { class: 'wave' }, w, f), this.call.el, this.quests.el, this.errands.el, this.boss.el, this.duel.el, this.news.el, this.guide.el, this.prompt);
+      h('div', { class: 'wave' }, w, f), this.call.el, this.quests.el, this.errands.el, this.boss.el, this.fire.el, this.duel.el, this.news.el, this.guide.el, this.prompt);
     this.night = new FlagCell(this.el, 'is-night'); this.road = new FlagCell(this.el, 'is-road'); this.arena = new FlagCell(this.el, 'is-duel'); this.drill = new FlagCell(this.el, 'is-drill');
     this.listen();
   }
@@ -140,7 +141,7 @@ export class Hud {
   }
 
   private reset(): void {
-    this.news.clear(); this.boss.clear(); this.arrows.clear(); this.book.clear(); this.numbers.clear(); this.vitals.reset(); this.marks.clear(); this.quests.clear(); this.call.clear();
+    this.news.clear(); this.boss.clear(); this.fire.clear(); this.arrows.clear(); this.book.clear(); this.numbers.clear(); this.vitals.reset(); this.marks.clear(); this.quests.clear(); this.call.clear();
     this.wave.set(''); this.promptOn.set(false);
   }
   /** Au changement de lieu, rien de la nuit précédente ne doit rester à l'écran. */

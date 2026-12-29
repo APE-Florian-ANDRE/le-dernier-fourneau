@@ -208,6 +208,8 @@ export interface Level {
   setDawn(k: number): void;
   /** Avancée de la nuit avant l'aube, de 0 à 1 : la lune baisse et le ciel pâlit. */
   setWatch?(k: number): void;
+  /** Force du feu de veille, de 0 (des braises) à 1. */
+  hearth?(k: number): void;
   update(dt: number, time: number): void;
   /** Le lieu ne ressemble plus à la partie en cours : à reconstruire au prochain chargement. */
   stale?(): boolean;

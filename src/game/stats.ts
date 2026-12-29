@@ -1,3 +1,4 @@
+import { FIRESIDE } from './fireside';
 import type { ArtId, HeroId, HeroStats, NightMods, Profile, RunState, TraitId, VoieId } from '../core/types';
 import { ARMOR_CAP, GIFT, HERO_BASE, HERO_WEAPON } from './balance';
 import { giftLevel, weaponLevel } from './cards';
@@ -7,7 +8,7 @@ import { TRAITS } from './traits';
 import { voieOf } from './voies';
 
 /** Ce que les ensembles complets réveillent en plein combat : coups embrasés, vivacité, palier d'élan. */
-export interface Surge { flame: boolean; swift: boolean; tier: number }
+export interface Surge { flame: boolean; swift: boolean; tier: number; /** Feu d'expédition : -1 mort, 1 tout près d'un feu vif. */ fire?: -1 | 0 | 1 }
 export interface StatsInput { hero: HeroId; run: RunState; upgrades: Record<string, number>; equipped: Profile['equipped']; gearLevels: Profile['gearLevels']; blessed: boolean; boons?: readonly BoonId[];
   /** Règles de la nuit. */ mods?: Readonly<NightMods>; surge?: Readonly<Surge>; /** Gestes de maîtrise portés. */ arts?: readonly ArtId[]; /** Voie et trait portés. */ voie?: VoieId | null; trait?: TraitId | null }
 
@@ -24,6 +25,7 @@ export function computeStats(out: HeroStats, i: StatsInput): HeroStats {
   out.maxHp += b.hp + GIFT.coeurHp * g('coeur');
   out.maxStamina += b.stamina + GIFT.souffleStamina * g('souffle');
   out.staminaRegen *= 1 + b.regen + GIFT.souffleRegen * g('souffle');
+  if (s?.fire) out.staminaRegen *= s.fire < 0 ? FIRESIDE.cold : FIRESIDE.warm;
   out.armor = Math.min(ARMOR_CAP, out.armor + b.armor + GIFT.cuirArmor * g('cuir_bouilli') + (s && s.tier > 0 && on('sourd') ? SURGE.tierArmor * s.tier : 0));
   out.speed *= 1 + b.speed + GIFT.pasSpeed * g('pas_leger') + (swift ? SURGE.swiftSpeed : 0);
   out.runCost *= (1 - GIFT.pasRunCost * g('pas_leger')) * (1 - b.run);

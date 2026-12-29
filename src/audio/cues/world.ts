@@ -116,6 +116,7 @@ export function worldCues(k: Kit): { update(dt: number): void; dispose(): void }
   }));
   off.push(bus.on('boss:fall', ({ foe }) => { voices.play('masse', { at: foe.position, rate: 0.85, gain: 1.1, prio: 4, gap: 0, send: 0.6 }); }));
   off.push(bus.on('night:dawn', () => { flat('niveau', 0.6, 0.6, 0.5); }));
+  off.push(bus.on('fire:heat', ({ turn }) => { if (turn === 'mort') flat('expire', 1, 0, 0.7); else if (turn === 'repris') flat('braise', 1, 0, 0.8); }));
   off.push(bus.on('night:won', () => { flat('butin_precieux', 0.8, 0.1, 0.75); }));
   off.push(bus.on('level:up', () => { flat('niveau'); mix.duck(0.45, 0.9, 1); }));
   off.push(bus.on('unique:forged', () => { flat('unique'); mix.duck(0.12, 2.4, 2); }));

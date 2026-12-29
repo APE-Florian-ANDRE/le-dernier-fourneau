@@ -41,6 +41,12 @@
 .lf .fame-l { font-size: 1.3rem; }
 .lf .xp { height: .6rem; margin-top: .3rem; }
 .lf .xp .fill { background: var(--melt-1); }
+.lf .fire { left: 50%; top: 1.5rem; width: 15rem; margin-left: -7.5rem; text-align: center; font-size: 1.2rem; font-weight: 600; opacity: 0; transition: opacity .25s; }
+.lf .hud.is-night .fire.on { opacity: 1; }
+.lf .fire-b { height: .5rem; margin-top: .25rem; background: rgb(13 11 10 / .8); border: 1px solid rgb(222 209 188 / .5); }
+.lf .fire-b i { display: block; height: 100%; background: #e08a3c; transform-origin: left; }
+.lf .fire.low { color: #ffb27a; }
+.lf .fire.low .fire-b i { background: #c4442a; }
 .lf .wave { right: 2rem; top: 1.7rem; display: flex; flex-direction: column; align-items: flex-end; font-variant-numeric: tabular-nums; }
 .lf .wave strong { font-size: 1.3rem; font-weight: 600; }
 .lf .wave span { font-size: 1.05rem; color: #ded1bc; }
