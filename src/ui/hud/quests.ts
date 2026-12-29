@@ -12,7 +12,7 @@ export class QuestTrack {
     const t = h('span', null), n = h('strong', null), el = h('div', { class: 'quest' }, t, n);
     return { el, text: new TextCell(t), count: new TextCell(n), on: new FlagCell(el, 'on'), ready: new FlagCell(el, 'ready') };
   });
-  /** Quête surprise en cours : elle passe devant, et reste affichée jusqu'à la fin de la vague. */ private chance: { text: string; count: number; goal: number } | null = null;
+  /** Quête surprise en cours : elle passe devant, et reste affichée jusqu'à la fin de la vague. */ private chance: { text: string; count: number; goal: number; hold?: boolean } | null = null;
   private on: FlagCell; private resting = false; private left = 0; private stale = true; private any = false; private last: string | null = null;
 
   constructor(ctx: Ctx, private progress: Progress) {
@@ -21,7 +21,7 @@ export class QuestTrack {
     const b = ctx.bus, rest = (on: boolean) => () => { this.resting = on; this.stale = true; };
     b.on('wave:end', rest(true)); b.on('night:dawn', rest(true));
     b.on('wave:start', rest(false)); b.on('boss:start', rest(false));
-    b.on('quest:surprise', (e) => { this.chance = e.state === 'offre' ? { text: e.text, count: 0, goal: e.goal } : null; this.stale = true; });
+    b.on('quest:surprise', (e) => { this.chance = e.state === 'offre' ? { text: e.text, count: 0, goal: e.goal, ...(e.hold && { hold: true }) } : null; this.stale = true; });
     b.on('quest:progress', (e) => { if (e.id === SURPRISE) { if (this.chance) this.chance.count = e.count; this.stale = true; return; } this.last = e.id; this.stale = true; if (milestone(e.count, e.goal, e.ready)) this.left = REMIND; });
   }
   /** Mise en place d’une nuit : appelé par le HUD après sa remise à zéro. */
@@ -38,7 +38,7 @@ export class QuestTrack {
     // Seule à l'écran : les quêtes du village attendent le répit.
     const c = this.chance; if (c) {
       this.any = true;
-      this.rows.forEach((r, i) => { r.on.set(i === 0); r.ready.set(false); if (i === 0) { r.text.set(c.text); r.count.set(`${Math.min(c.count, c.goal)} / ${c.goal}`); } });
+      this.rows.forEach((r, i) => { r.on.set(i === 0); r.ready.set(false); if (i === 0) { r.text.set(c.text); r.count.set(c.hold ? '' : `${Math.min(c.count, c.goal)} / ${c.goal}`); } });
       return;
     }
     const list = tracked(this.progress.quests(), this.last);

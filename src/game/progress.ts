@@ -1,3 +1,4 @@
+import { faceKill } from '../core/visage';
 import { turns } from '../core/weather';
 import { HOURS } from './hours';
 import { stream } from '../core/math';
@@ -16,7 +17,7 @@ import { ARMS } from '../core/looks';
 import { COMES, debtDue, EVEN, fell, GONE, HOARD, letGo, QUITS, TAKEN, type Debt } from './dette';
 import { askers, livingIn, LOGIS_FROM, type MarkId } from './logis';
 import { closed, forgiven, lay, pileWord } from './restes';
-import { SURPRISE, surpriseOf, type Surprise } from './surprises';
+import { chanceOf, SURPRISE, surpriseOf, type Surprise } from './surprises';
 import { inPocket, letterFor, POSTAGE } from './lettres';
 import { OWN, OWN_GOAL } from './propre';
 import { guestDue, LEAVES, taleLines, type Tale } from './tale';
@@ -180,7 +181,7 @@ export class ProgressImpl implements GameProgress {
     this.book = new QuestBook(ctx.bus, this.profile, () => this.inRun);
     this.owed = this.redeem();
     this.off.push(
-      ctx.bus.on('wave:start', (e) => { this.tempt(e.index, e.total); this.welcome(e.index, e.total); this.summon(e.index, e.total); }), ctx.bus.on('foe:spared', (e) => { if (e.foe.claims) this.letBe(); else this.spare(); }), ctx.bus.on('foe:yield', (e) => this.halted(e.state)), ctx.bus.on('wave:end', () => this.miss()), ctx.bus.on('foe:escape', () => { if (this.chance?.goal.on === 'thief') this.miss(); }), ctx.bus.on('quest:progress', (e) => { if (e.id === SURPRISE && e.ready) this.seize(); }),
+      ctx.bus.on('wave:start', (e) => { this.tempt(e.index, e.total); this.welcome(e.index, e.total); this.summon(e.index, e.total); }), ctx.bus.on('foe:spared', (e) => { if (e.foe.claims) this.letBe(); else this.spare(); }), ctx.bus.on('foe:yield', (e) => this.halted(e.state)), ctx.bus.on('wave:end', () => { if (this.chance?.sans) this.seize(); else this.miss(); }), ctx.bus.on('foe:escape', () => { if (this.chance?.goal.on === 'thief') this.miss(); }), ctx.bus.on('quest:progress', (e) => { if (e.id === SURPRISE && e.ready) this.seize(); }),
       ctx.bus.on('wave:start', (e) => { if (this.inRun && e.total <= 0) this.vigilId ||= Date.now(); }),
       ctx.bus.on('wave:end', () => { this.noteVigil(); this.train(); }),
       ctx.bus.on('foe:death', (e) => this.onKill(e.foe)),
@@ -188,6 +189,8 @@ export class ProgressImpl implements GameProgress {
       ctx.bus.on('player:hurt', (e) => { if (e.amount > 0) this.struck = e.source ?? -1; }),
       ctx.bus.on('foe:spawn', (e) => { if (e.foe.claims) this.holder = e.foe.id; }),
       ctx.bus.on('player:skill', () => this.ignite()),
+      ctx.bus.on('player:hurt', (e) => { if (e.result === 'parried') this.slip('parade'); }), ctx.bus.on('player:dodge', () => this.slip('esquive')), ctx.bus.on('player:execute', () => this.slip('coup')),
+      ctx.bus.on('player:shove', (e) => { if (e.hits > 0) this.slip('bourrade'); }), ctx.bus.on('foe:hit', (e) => { if (this.chance?.sans === 'visage' && faceKill(e)) this.miss(); }),
       ctx.bus.on('player:perfect', () => this.quicken()),
       ctx.bus.on('player:hurt', (e) => { if (e.result === 'parried') this.quicken(); }),
       ctx.bus.on('player:combo', (e) => { if (!this.inRun || this.surge.tier === e.tier) return; this.surge.tier = e.tier; if (this.full('sourd')) this.recompute(); }),
@@ -542,11 +545,12 @@ export class ProgressImpl implements GameProgress {
   private tempt(index: number, waves: number): void {
     // Ni la première nuit de toutes, ni la veille, ni le défi du jour.
     if (!this.inRun || this.trial || waves <= 0 || this.profile.nightsWon < 1) return;
-    const s = surpriseOf(this.fate, waves, this.hero); if (s?.wave !== index || index === this.claimWave(waves)) return; const { title, goal, goalText } = s.what;
-    this.chance = s.what; this.book.side(SURPRISE, title, goal); this.ctx.bus.emit('quest:surprise', { state: 'offre', title, text: goalText, goal: goal.n, ...(goal.on === 'thief' && { prey: true }) });
+    const s = chanceOf(this.fate, waves, this.hero, this.borrowed ?? wornPli(this.profile, this.hero)); if (s?.wave !== index || index === this.claimWave(waves)) return; const { title, goal, goalText } = s.what;
+    this.chance = s.what; if (!s.what.sans) this.book.side(SURPRISE, title, goal); this.ctx.bus.emit('quest:surprise', { state: 'offre', title, text: goalText, goal: goal.n, ...(goal.on === 'thief' && { prey: true }), ...(s.what.sans && { hold: true }) });
   }
-  private seize(): void { const c = this.chance; if (!c) return; this.chance = null; this.book.drop(SURPRISE); this.add(c.got); this.ctx.bus.emit('quest:surprise', { state: 'tenue', title: c.title, text: '', goal: c.goal.n }); }
-  private miss(): void { const c = this.chance; if (!c) return; this.chance = null; this.book.drop(SURPRISE); this.ctx.bus.emit('quest:surprise', { state: 'passee', title: c.title, text: '', goal: c.goal.n, ...(c.goal.on === 'thief' && { prey: true }) }); }
+  private seize(): void { const c = this.chance; if (!c) return; this.chance = null; this.book.drop(SURPRISE); this.add(c.got); this.profile.shards += c.shards ?? 0; this.ctx.bus.emit('quest:surprise', { state: 'tenue', title: c.title, text: '', goal: c.goal.n, ...(c.sans && { hold: true }) }); }
+  private miss(): void { const c = this.chance; if (!c) return; this.chance = null; this.book.drop(SURPRISE); this.ctx.bus.emit('quest:surprise', { state: 'passee', title: c.title, text: '', goal: c.goal.n, ...(c.goal.on === 'thief' && { prey: true }), ...(c.sans && { hold: true }) }); }
+  /** Le geste que l'on s'était interdit vient de partir. */ private slip(id: PliId): void { if (this.chance?.sans === id) this.miss(); }
   setHero(h: HeroId): void { this.lost = null; this.hero = h; this.profile.hero = h; this.recompute(); this.save(); }
   wear(h: HeroId, look: Look | null): void {
     if (look && !ownsLook(this.profile, h, look)) return;

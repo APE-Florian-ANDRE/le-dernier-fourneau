@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import { ORIGIN } from '../src/core/route';
-import type { HeroId, HeroStats, LevelId, RoadSpot, TraitId } from '../src/core/types';
+import type { HeroId, HeroStats, LevelId, PliId, RoadSpot, TraitId } from '../src/core/types';
 import { createFoes } from '../src/foes';
 import { NIGHTS } from '../src/foes/nights';
 import { ARTS } from '../src/game/arts';
@@ -16,7 +16,7 @@ import { OWN } from '../src/game/propre';
 import { TALES } from '../src/game/road/recits';
 import { GLIMPSE, letterAt, SIGNS } from '../src/game/road/signes';
 import { curioOf } from '../src/game/curios';
-import { SURPRISE, surpriseOf, SURPRISES } from '../src/game/surprises';
+import { AGAINST, chanceOf, SURPRISE, surpriseOf, SURPRISES } from '../src/game/surprises';
 import { AUBIN_PACK, cleanTale, LEFT, ROUNDS, roundsOf, taleLines, type RoundId, type Tale } from '../src/game/tale';
 import { pickTrait, TRAIT_IDS, TRAITS, wornTrait } from '../src/game/traits';
 import { openVoie, pickVoie, trialOf, VOIE_WAVES, VOIES, voieState, wornVoie } from '../src/game/voies';
@@ -166,6 +166,26 @@ describe('l’imprévu', () => {
   });
   it('jamais la toute première nuit, ni pendant la veille', () => { const a = kick(0); a.go(); expect(a.seen).toEqual([]); const b = kick(5); b.go(0); expect(b.seen).toEqual([]); });
   it('n’entre pas dans les quêtes du village', () => { const k = kick(); k.go(); k.p.run.kills = 20; const r = k.p.endRun(true, 1); expect(r.quests ?? []).toEqual([]); expect(r.voie).toBeUndefined(); expect(SURPRISE).not.toBe('maud_1'); });
+});
+
+describe('à contre-main', () => {
+  const PLI = ['parade', 'esquive', 'visage', 'bourrade', 'coup'] as const;
+  it('sans pli, rien ne change ; avec un pli, une occasion sur deux environ, au même moment, et jamais à la place du pillard', () => {
+    let all = 0, mine = 0; for (let t = 0; t < 600; t++) { const s = surpriseOf(t, 5, 'brenna'), c = chanceOf(t, 5, 'brenna', 'parade'); expect(chanceOf(t, 5, 'brenna', null)).toEqual(s); expect(c?.wave).toBe(s?.wave); if (!s) continue; if (s.what.goal.on === 'thief') { expect(c).toEqual(s); continue; } all++; if (c!.what === AGAINST.parade) mine++; else expect(c).toEqual(s); }
+    expect(mine / all).toBeGreaterThan(0.38); expect(mine / all).toBeLessThan(0.62);
+  });
+  const play = (pli: PliId) => {
+    const { ctx } = fakeWorld(), p = createGameProgress(ctx, new MemoryStore()), seen: string[] = []; p.setHero('brenna'); p.profile.nightsWon = 2; p.profile.plis.brenna = { n: { [pli]: 50 }, on: pli }; ctx.bus.on('quest:surprise', (e) => { seen.push(`${e.state}${e.hold ? '+' : ''}`); });
+    const v = p.village as Village; while (chanceOf(p.fate, 5, 'brenna', pli)?.what !== AGAINST[pli]) v.turn++; const { wave } = chanceOf(p.fate, 5, 'brenna', pli)!; p.startRun('brenna'); for (let i = 0; i <= wave; i++) ctx.bus.emit('wave:start', { index: i, total: 5, title: '', line: '' });
+    const foe = new FakeFoe(ctx.bus, 0, 0), hit = (y: number): void => ctx.bus.emit('foe:hit', { foe, killed: true, source: 'hero', kind: 'heavy', amount: 9, point: foe.position.clone().setY(foe.position.y + foe.height * y) } as never);
+    const did: Record<PliId, () => void> = { parade: () => ctx.bus.emit('player:hurt', { result: 'parried', amount: 0 } as never), esquive: () => ctx.bus.emit('player:dodge', {}), visage: () => hit(0.95), bourrade: () => ctx.bus.emit('player:shove', { hits: 1 }), coup: () => ctx.bus.emit('player:execute', { foe } as never) };
+    return { ctx, p, seen, did, hit, end: () => ctx.bus.emit('wave:end', { index: wave } as never) };
+  };
+  it.each(PLI)('%s : les autres gestes sont permis ; s’en passer jusqu’au bout paie une fois, y céder perd tout', (pli) => {
+    const k = play(pli), { shards } = k.p.profile, { fer } = k.p.profile.matter; expect(k.seen).toEqual(['offre+']); for (const id of PLI) if (id !== pli) k.did[id](); k.hit(0.5); k.ctx.bus.emit('player:shove', { hits: 0 }); expect(k.seen).toHaveLength(1);
+    k.end(); k.end(); expect(k.seen).toEqual(['offre+', 'tenue+']); expect([k.p.profile.shards - shards, k.p.profile.matter.fer - fer]).toEqual([1, 2]);
+    const l = play(pli), had = l.p.profile.shards; l.did[pli](); expect(l.seen).toEqual(['offre+', 'passee+']); l.did[pli](); l.end(); expect(l.seen).toHaveLength(2); expect(l.p.profile.shards).toBe(had);
+  });
 });
 
 describe('la mémoire', () => {

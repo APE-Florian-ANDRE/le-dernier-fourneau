@@ -109,7 +109,8 @@ export class Hud {
     });
     b.on('quest:surprise', (e) => {
       if (e.state === 'offre') this.news.push(1, `Imprévu : ${e.title}`, e.text, 4.5, true);
-      else if (e.state === 'tenue') this.news.push(1, 'Imprévu saisi', e.title, 3, true);
+      else if (e.state === 'tenue') this.news.push(1, 'Imprévu saisi', e.hold ? 'Votre corps sait faire autrement. Un éclat de fonte en plus de la matière.' : e.title, 3, true);
+      else if (e.hold) this.news.push(1, 'À contre-main : perdu', 'L’habitude a été plus forte.', 3, true);
       else if (e.prey) this.news.push(1, 'Le pillard est ressorti', 'Son sac est parti avec lui.', 3, true);
     });
     b.on('quest:progress', (e) => {

@@ -103,7 +103,7 @@ export interface GameEvents {
   'ui:hover': Record<string, never>;
   /** Une quête avance ; `ready` : l'objectif est atteint, reste à la rendre. */
   'quest:progress': { id: string; title: string; count: number; goal: number; ready: boolean };
-  /** Quête surprise : elle se présente, elle est tenue, ou la vague l'emporte. */ 'quest:surprise': { state: 'offre' | 'tenue' | 'passee'; title: string; text: string; goal: number; /** Un pillard entre avec elle. */ prey?: boolean };
+  /** Quête surprise : elle se présente, elle est tenue, ou la vague l'emporte. */ 'quest:surprise': { state: 'offre' | 'tenue' | 'passee'; title: string; text: string; goal: number; /** Un pillard entre avec elle. */ prey?: boolean; /** Rien à compter : il faut tenir jusqu'au bout de la vague. */ hold?: boolean };
   /** Un homme sans masque entre, les mains vides ; puis la vague passe, et il est encore debout. */
   'night:guest': { hardness: number };
   /** Celui qui a fait tomber le héros revient, son arme dans le dos. */
