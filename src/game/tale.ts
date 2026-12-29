@@ -1,4 +1,5 @@
 /** Ce que les rencontres du chemin ont laissé : quêtes uniques, ronde du jour. Une partie n'en garde qu'une version, celle que l'on a choisie. */
+import { caseLine, cleanCase, type Inquiry } from './enquete';
 import { cleanLamps, lampLine, type Lamps } from './lampes';
 import { isName, KNOWN, RENOWN, type NameId } from './noms';
 import type { ArmId, FolkId, HeroId, Matters, TaleLine, TraitId } from '../core/types';
@@ -24,7 +25,7 @@ export const DOUX_FROM = 2;
 export const guestDue = (d: Doux | undefined, won: number, turn: number): boolean => (!d ? won >= DOUX_FROM : d.step === 'dit' && d.did === 2 && turn > d.turn && (turn - d.turn) % 2 === 1);
 /** Ce qu'il laisse près du feu, à chaque passage. */
 export const LEAVES: readonly Partial<Matters>[] = [{ fer: 2 }, { resine: 2 }, { cuir: 2 }];
-export interface Tale { /** Le soir des deux lampes. */ lampes?: Lamps; /** Celui qui garde l'arme de chaque héros. */ dette?: Partial<Record<HeroId, Debt>>; /** La maison de l'entrée. */ logis?: Logis; /** Dernier héros croisé sur le chemin. */ releve?: Relay; /** Pioches et masques laissés au bord du chemin. */ restes?: Restes; doux?: Doux; /** Nom reçu à la veillée, par héros. */ noms?: Partial<Record<HeroId, NameId>>; aubin?: AubinTale; /** 0 brisé, 1 tourné vers la vallée, 2 gardé. */ masque?: 0 | 1 | 2; round?: Round; /** Quête propre à chaque héros. */ propre?: Owns; /** Lettres prises, par destinataire. */ lettres?: Mail }
+export interface Tale { /** La caisse des avis. */ enquete?: Inquiry; /** Le soir des deux lampes. */ lampes?: Lamps; /** Celui qui garde l'arme de chaque héros. */ dette?: Partial<Record<HeroId, Debt>>; /** La maison de l'entrée. */ logis?: Logis; /** Dernier héros croisé sur le chemin. */ releve?: Relay; /** Pioches et masques laissés au bord du chemin. */ restes?: Restes; doux?: Doux; /** Nom reçu à la veillée, par héros. */ noms?: Partial<Record<HeroId, NameId>>; aubin?: AubinTale; /** 0 brisé, 1 tourné vers la vallée, 2 gardé. */ masque?: 0 | 1 | 2; round?: Round; /** Quête propre à chaque héros. */ propre?: Owns; /** Lettres prises, par destinataire. */ lettres?: Mail }
 
 /** Ce que chaque issue apprend au héros. */
 export const LEFT: Readonly<Record<'aubin' | 'masque', readonly [TraitId, TraitId, TraitId]>> = { aubin: ['pas_de_guet', 'sang_froid', 'dos_tourne'], masque: ['fer_brise', 'face_vallee', 'masque_garde'] };
@@ -44,7 +45,7 @@ const AUBIN_TOLD = ['Vous lui avez bandé la jambe avec votre cuir.', 'Vous lui 
 const DOUX_TOLD = ['Il trie la matière sous la dernière lanterne, et ne passe pas les portes.', 'Il garde le chemin, et connaît ceux qui y dorment.', 'Il est redescendu en chercher d’autres. Il repasse parfois se chauffer au feu.'] as const;
 const MASK_TOLD = ['Vous l’avez brisé.', 'Vous l’avez tourné vers la vallée.', 'Vous l’avez gardé.'] as const;
 /** Pour le journal, la ronde d'abord. Ce qu'on n'a pas encore rencontré n'est jamais annoncé. */
-export function taleLines(t: Tale, turn: number, hero: HeroId): TaleLine[] {
+export function taleLines(t: Tale, turn: number, hero: HeroId, lot = 0): TaleLine[] {
   const out: TaleLine[] = [], { round, aubin, masque } = t;
   const nom = t.noms?.[hero]; if (nom) out.push({ title: 'Ils connaissent votre nom', text: closed(t.restes) ? 'Plus aucun ne s’arrête devant vous.' : KNOWN[RENOWN[nom]].told, state: 'unique' });
   if (round && round.turn === turn) { const d = ROUNDS[round.id]; out.push({ title: d.title, text: round.id === 'cairns' && !round.over ? [d.goalText, `${round.lit.length} sur ${CAIRN_COUNT}.`].join(' ') : d.goalText, state: round.over ?? 'encours' }); }
@@ -56,6 +57,7 @@ export function taleLines(t: Tale, turn: number, hero: HeroId): TaleLine[] {
   const owed = debtLine(t.dette?.[hero]); if (owed) out.push(owed);
   if (t.logis) out.push({ title: HOUSE_NAME, text: TENANT[t.logis.who].told, state: 'unique' });
   out.push(...pileLines(t.restes));
+  const theft = caseLine(t.enquete, lot); if (theft) out.push(theft);
   const lamps = lampLine(t.lampes); if (lamps) out.push(lamps);
   if (masque !== undefined) out.push({ title: 'Le masque ôté', text: MASK_TOLD[masque], state: 'unique' });
   return out;
@@ -70,6 +72,7 @@ export function cleanTale(v: unknown): Tale {
   if (isObj(v.aubin) && third(v.aubin.did)) out.aubin = { did: v.aubin.did, turn: turnOf(v.aubin.turn), ...(v.aubin.thanked === true ? { thanked: true as const } : {}) };
   if (third(v.masque)) out.masque = v.masque;
   const lampes = cleanLamps(v.lampes); if (lampes) out.lampes = lampes;
+  const enquete = cleanCase(v.enquete); if (enquete) out.enquete = enquete;
   const releve = cleanRelay(v.releve); if (releve) out.releve = releve;
   const logis = cleanLogis(v.logis); if (logis) out.logis = logis;
   const restes = cleanRestes(v.restes); if (restes) out.restes = restes;

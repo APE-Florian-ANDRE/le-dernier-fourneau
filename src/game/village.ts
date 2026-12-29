@@ -3,6 +3,7 @@ import type * as THREE from 'three';
 import type { Ctx, FolkId, NpcId, QuestView, Ui } from '../core/types';
 import { NIGHTS, VIGIL_SPEC } from '../foes/nights';
 import { CURIO_SHRUG, curioById, priceFor } from './curios';
+import { CASE, CLUES, hushed, isSuspect, PEOPLE, type Suspect } from './enquete';
 import { bonusText, CHEST_GEAR, gearById } from './economy';
 import { CHOICES, isChoice } from './choices';
 import { BENCH_LINES, DOG_LINES, RISEN_LINES, STALL_LINES, BOONS, CONTRACTS, hotSpots, isArm, MARBLES, tempersFor, TREMPE_LINES } from './errands';
@@ -25,6 +26,7 @@ export class VillageTalk {
   private visits = { anselin: 0, tobin: 0, bench: 0, stall: 0, dog: 0, odile: 0 };
   /** Qui a déjà parlé de la dernière nuit, à ce retour. */
   private readonly told = new Set<Teller>();
+  /** Le vol a été annoncé. */ private robbed = false;
   /** La clé de la maison vide a été annoncée. */ private keyed = false;
   private turn = -1; /** Retour où la veillée a été annoncée. */ private called = -1; /** Durée restante de la dernière annonce. */ private quiet = 0; /** On a laissé filer la journée : on prévient quand le rond est fait. */ private waiting = false;
   constructor(private readonly ctx: Ctx, private readonly progress: GameProgress, private readonly ui: Ui, private readonly freeMouse: () => void, private readonly seat: (at: THREE.Vector3, yaw: number) => void, private readonly arena: () => void = () => undefined, /** Laisse filer la journée jusqu'à cette heure. */ private readonly wait: (hour: number) => void = () => undefined) {}
@@ -74,6 +76,7 @@ export class VillageTalk {
     // Une fois par retour, quand plus rien d'autre ne s'affiche.
     if (this.quiet > 0) return;
     if (this.called !== this.progress.village.turn && this.progress.profile.nightsWon >= VEILLEE_FROM && this.progress.veillee) { this.called = this.progress.village.turn; this.note('Ce soir, au foyer', 'Tout Val-Tison veille pour vous. Allez au feu quand vous voudrez.', 6); return; }
+    if (!this.robbed && this.progress.theft && !this.progress.village.tale.enquete) { this.robbed = true; this.note(CASE.title, CASE.news, 6); return; }
     if (!this.keyed && this.progress.keyed) { this.keyed = true; this.note(HOUSE_NAME, HOUSE_NEWS, 6); }
   }
   /** Ce qui vient de s'ouvrir au registre ; null si Lise l'a déjà dit. */
@@ -85,7 +88,7 @@ export class VillageTalk {
     switch (id) {
       // Un rabais ou un coffre offert s'annoncent d'abord : la nouvelle attend la visite suivante.
       case 'maud': this.trade('maud', (village.discount ? null : this.news('maud')) ?? maudLine(profile.nightsWon, village.discount)); break;
-      case 'anselin': this.trade('anselin', (village.freeChests > 0 ? null : this.news('anselin')) ?? anselinLine(village.freeChests, this.visits.anselin++)); break;
+      case 'anselin': this.trade('anselin', this.mute('anselin') ?? (village.freeChests > 0 ? null : this.news('anselin')) ?? anselinLine(village.freeChests, this.visits.anselin++)); break;
       // Le conseil de Lise sert à la nuit suivante : la nouvelle le précède, sans le remplacer.
       case 'lise': this.lise([this.unveil(), this.news('lise'), liseLine(profile.nightsWon)].filter(Boolean).join('\n')); break;
       case 'tobin': this.tobin(); break;
@@ -120,6 +123,8 @@ export class VillageTalk {
       if (r.gold) bus.emit('village:act', { what: 'gift' });
       // Le don remplace la réplique : on ne refuse pas d'ouvrir en tendant de l'or.
       this.note(r.name, r.gold > 0 ? out ? `Personne. Sur le seuil, un mouchoir noué, à votre nom : ${r.gold} pièces.` : `La porte s’entrouvre. Une main vous tend ${r.gold} pièces, puis se retire.` : (who && this.news(who)) ?? r.line, 5);
+    } else if (id.startsWith('indice:')) {
+      if (!CLUES[i] || !this.progress.theft) return; bus.emit('hero:gesture', { what: 'reach' }); this.menuAs(CLUES[i]!.name, this.progress.inspect(i), [[CASE.back]]);
     } else if (id.startsWith('oeuvre:')) {
       const k = id.slice(7), a = this.progress.village.chosen[k as keyof typeof CHOICES], w = isChoice(k) && a !== undefined ? CHOICES[k].answers[a] : null;
       if (!w?.seen) return;
@@ -168,8 +173,8 @@ export class VillageTalk {
   }
   private board(): void {
     const { village } = this.progress, list = this.progress.contracts(), cur = village.contract;
-    const text = cur ? `Vous avez pris l’avis « ${CONTRACTS[cur].title} » : ${CONTRACTS[cur].text}. ${CONTRACTS[cur].gold} or à l’aube. Il ne se paie que si la nuit est tenue.`
-      : `Trois avis sont cloués au bois. Un seul à la fois, payé à l’aube si la nuit est tenue.\n${list.map((c) => `${CONTRACTS[c].title} : ${CONTRACTS[c].text}, ${CONTRACTS[c].gold} or.`).join('\n')}`;
+    const text = cur ? `Vous avez pris l’avis « ${CONTRACTS[cur].title} » : ${CONTRACTS[cur].text}. ${this.progress.avisGold(cur)} or à l’aube. Il ne se paie que si la nuit est tenue.`
+      : `Trois avis sont cloués au bois. Un seul à la fois, payé à l’aube si la nuit est tenue.\n${list.map((c) => `${CONTRACTS[c].title} : ${CONTRACTS[c].text}, ${this.progress.avisGold(c)} or.`).join('\n')}`;
     this.ctx.bus.emit('hero:gesture', { what: 'reach' });
     this.open('dialog', {
       speaker: 'Le tableau', text, choices: cur ? ['Garder cet avis', 'Le reclouer'] : [...list.map((c) => CONTRACTS[c].title), 'Laisser'],
@@ -232,12 +237,28 @@ export class VillageTalk {
   }
   /** Boutique ou coffre : ouverts aussitôt, sauf s'il y a une quête à proposer ou à rendre. */
   /** On a de quoi montrer : une réplique de plus, chez tout le monde. `back` : retour au personnage. */
-  private oddments(npc: FolkId, back: () => void): Reply[] { return [...this.mail(npc, back), ...this.trinkets(npc, back)]; }
+  private oddments(npc: FolkId, back: () => void): Reply[] { return [...this.theft(npc, back), ...this.mail(npc, back), ...this.trinkets(npc, back)]; }
+  /** Une personne que l'on a accusée ne dit plus que cela. */
+  private mute(who: Suspect): string | null { const { village: v } = this.progress; return hushed(v.tale.enquete, v.turn, who) ? PEOPLE[who].mute : null; }
+  /** La caisse des avis : Lise raconte, les trois autres répondent, et l'on accuse en face. */
+  private theft(npc: FolkId, back: () => void): Reply[] {
+    const { progress } = this, q = progress.village.tale.enquete;
+    if (npc === 'lise') return progress.theft && !q?.who ? [[CASE.about, () => { progress.inspect(); this.menu('lise', CASE.brief.join('\n'), [[CASE.look], [CASE.refill, () => this.refill(back)], [CASE.back, back]]); }]] : [];
+    if (!isSuspect(npc) || !q) return []; const who = PEOPLE[npc];
+    if (q.end === 'tu' && q.who === npc) return progress.looted('caisse') ? [] : [[CASE.share, () => { if (progress.takeMatter('caisse', { [who.got]: 1 })) this.menu(npc, who.share, [[CASE.thanks, back]]); }]];
+    if (!progress.theft) return []; if (q.who) return q.who === npc ? [[CASE.about, () => this.confess(npc)]] : [];
+    return [[CASE.where, () => this.menu(npc, who.alibi, [[CASE.accuse, () => this.menuAs(CASE.title, CASE.sure, [[CASE.yes, () => { if (progress.accuse(npc)) this.confess(npc); else this.menu(npc, who.hurt, [[CASE.no, () => this.note(CASE.title, CASE.wrong, 5)]]); }], [CASE.no, back]])], [CASE.back, back]])]];
+  }
+  private confess(npc: Suspect): void {
+    const p = PEOPLE[npc], end = (e: 'tu' | 'dit', reply: string): Reply => [e === 'tu' ? CASE.keep : CASE.tell, () => { if (this.progress.settle(e)) this.menu(npc, reply, [[CASE.thanks]]); }];
+    this.menu(npc, [p.motive, CASE.keepRule, p.gain, CASE.tellRule, p.price].join('\n'), [end('tu', p.kept), end('dit', p.told), [CASE.later]]);
+  }
+  private refill(back: () => void): void { this.menu('lise', CASE.refillAsk, [[CASE.refillYes, () => this.menu('lise', this.progress.topUp() ? CASE.refilled : CASE.poor, [[CASE.back, back]])], [CASE.later, back]]); }
   private mail(npc: FolkId, back: () => void): Reply[] {
     if (!inPocket(this.progress.village.tale.lettres, npc)) return [];
     return [[npc === 'tobin' ? 'Une lettre pour toi' : 'Une lettre pour vous', () => { const p = this.progress.post(npc); if (!p) { back(); return; } this.menu(npc, p.gold ? [p.text, '', `Reçu : ${p.gold} or.`].join('\n') : p.text, [['Voilà qui est fait', back]]); }]];
   }
-  private trinkets(npc: FolkId, back: () => void): Reply[] { return this.progress.profile.curios.length ? [['Montrer une trouvaille', () => this.wares(npc, back)]] : []; }
+  private trinkets(npc: FolkId, back: () => void): Reply[] { return this.progress.profile.curios.length && !(isSuspect(npc) && this.mute(npc)) ? [['Montrer une trouvaille', () => this.wares(npc, back)]] : []; }
   /** Quatre au plus à la fois, les plus anciennes d'abord ; chacun dit son prix, et l'on peut toujours garder. */
   private wares(npc: FolkId, back: () => void): void {
     const kinds = [...new Set(this.progress.profile.curios)].slice(0, 4).map((id) => curioById(id)!);
@@ -277,13 +298,14 @@ export class VillageTalk {
 
   /** Odile donne son mot, puis laisse trancher où va sa fournée. */
   private odile(): void {
-    const text = this.news('odile') ?? odileLine(this.progress.profile.nightsWon, this.visits.odile++);
+    const mute = this.mute('odile'), text = mute ?? this.news('odile') ?? odileLine(this.progress.profile.nightsWon, this.visits.odile++);
     const more = this.oddments('odile', () => undefined);
-    if (this.progress.asking('odile')) this.menu('odile', text, [['Vous vouliez me demander quelque chose ?', () => this.decide('odile', () => undefined)], ...more, ['Bonne fournée']]);
+    if (!mute && this.progress.asking('odile')) this.menu('odile', text, [['Vous vouliez me demander quelque chose ?', () => this.decide('odile', () => undefined)], ...more, ['Bonne fournée']]);
     else this.menu('odile', text, [...more, ['Bonne fournée']]);
   }
   /** Une seule question par retour ; la réponse se relit autant qu'on veut. */
   private bremond(): void {
+    const mute = this.mute('bremond'); if (mute) { this.menu('bremond', mute, [...this.oddments('bremond', () => undefined), ['Reposez-vous']]); return; }
     const { nightsWon: won } = this.progress.profile, text = this.news('bremond'), say = (i: number): void => this.menu('bremond', mineAnswer(won, i) ?? bremondLine(won), [['Merci']]);
     // Le temps ne compte pas pour sa question.
     const sky = skyLine(this.ctx.weather?.() ?? 'calme');

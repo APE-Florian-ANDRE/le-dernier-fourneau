@@ -8,7 +8,7 @@ import type { Materials } from './materials';
 export type PropId = Exclude<Extract<ModelId, `p_${string}`>, 'p_scorie' | 'p_miche' | 'p_terrier' | 'p_bloc' | 'p_coulee'>;
 export interface PropAt { x: number; y: number; z: number; ry?: number; scale?: number }
 /** Taille visée : [axe mesuré, mètres]. Le modèle garde ses proportions. */
-const FIT: Record<PropId, ['x' | 'y' | 'z', number]> = { p_enclume: ['y', 0.95], p_coffre: ['x', 1.1], p_brasero: ['y', 1.15], p_soufflet: ['y', 1.25], p_tonneau: ['y', 1.0], p_charrette: ['y', 1.5], p_etal: ['y', 2.58], p_fournee: ['x', 1.31], p_ferraille: ['x', 0.43], p_cuir: ['x', 0.44], p_resine: ['x', 0.18], p_masque: ['x', 0.374], p_role: ['x', 0.37], p_fer: ['x', 0.451], p_fleche: ['x', 0.3], p_croc: ['x', 0.373], p_pioche: ['y', 1.056], p_visage: ['y', 0.353], p_lampe_mine: ['y', 1.382], p_lampe_guet: ['y', 1.596], p_lettre: ['x', 0.342], p_sac: ['y', 0.6], p_boussole: ['x', 0.145], p_cle: ['x', 0.25], p_cheval: ['y', 0.215], p_medaille: ['x', 0.1], p_poincon: ['x', 0.22], p_rouleau: ['x', 0.32], p_aieule: ['y', 0.925], p_poche: ['y', 1.6], p_memorial: ['y', 2.082], p_cairn: ['y', 1.041], p_lanterne: ['y', 2.268], p_ruban: ['y', 1.412], p_wagonnet: ['y', 0.94], p_mannequin: ['y', 1.85], p_trappe: ['x', 1.7], p_cloche: ['y', 2.6], p_bourse: ['x', 0.26], p_gradin: ['y', 2.184], p_banniere: ['y', 3.416], p_gong: ['y', 2.531], p_ratelier: ['y', 1.673] };
+const FIT: Record<PropId, ['x' | 'y' | 'z', number]> = { p_enclume: ['y', 0.95], p_coffre: ['x', 1.1], p_brasero: ['y', 1.15], p_soufflet: ['y', 1.25], p_tonneau: ['y', 1.0], p_charrette: ['y', 1.5], p_etal: ['y', 2.58], p_fournee: ['x', 1.31], p_ferraille: ['x', 0.43], p_cuir: ['x', 0.44], p_resine: ['x', 0.18], p_masque: ['x', 0.374], p_role: ['x', 0.37], p_fer: ['x', 0.451], p_fleche: ['x', 0.3], p_croc: ['x', 0.373], p_pioche: ['y', 1.056], p_visage: ['y', 0.353], p_tronc: ['x', 0.74], p_pas: ['x', 0.84], p_chiffon: ['x', 0.76], p_lampe_mine: ['y', 1.382], p_lampe_guet: ['y', 1.596], p_lettre: ['x', 0.342], p_sac: ['y', 0.6], p_boussole: ['x', 0.145], p_cle: ['x', 0.25], p_cheval: ['y', 0.215], p_medaille: ['x', 0.1], p_poincon: ['x', 0.22], p_rouleau: ['x', 0.32], p_aieule: ['y', 0.925], p_poche: ['y', 1.6], p_memorial: ['y', 2.082], p_cairn: ['y', 1.041], p_lanterne: ['y', 2.268], p_ruban: ['y', 1.412], p_wagonnet: ['y', 0.94], p_mannequin: ['y', 1.85], p_trappe: ['x', 1.7], p_cloche: ['y', 2.6], p_bourse: ['x', 0.26], p_gradin: ['y', 2.184], p_banniere: ['y', 3.416], p_gong: ['y', 2.531], p_ratelier: ['y', 1.673] };
 
 function fallback(id: PropId, kit: Kit): void {
   const ring = (r: number, y: number, t = 0.03) => { const g = new THREE.TorusGeometry(r, t, 6, 20); kit.add('fer', g, place(0, y, 0, 0, Math.PI / 2)); };
@@ -61,6 +61,9 @@ function fallback(id: PropId, kit: Kit): void {
     case 'p_visage': kit.box('neige', 0.2, 0.34, 0.1, 0, 0.17, 0); break;
     case 'p_pioche': kit.box('bois', 0.04, 1, 0.04, 0, 0.5, 0); break;
     case 'p_lampe_mine': case 'p_lampe_guet': kit.box('bois', 0.04, 1.2, 0.04, 0, 0.6, 0).box('fer', 0.12, 0.26, 0.12, 0, 0.8, 0.17); break;
+    case 'p_tronc': kit.box('bois', 0.46, 0.25, 0.3, 0, 0.125, 0); break;
+    case 'p_pas': kit.box('neige', 0.84, 0.05, 2.1, 0, 0.02, 0); break;
+    case 'p_chiffon': kit.box('toile', 0.76, 0.04, 0.68, 0, 0.015, 0); break;
     case 'p_lettre': kit.box('fonte', 0.34, 0.07, 0.25, 0, 0.035, 0); break;
     case 'p_rouleau': kit.box('bois', 0.32, 0.06, 0.06, 0, 0.03, 0); break;
     case 'p_sac': kit.box('toile', 0.36, 0.42, 0.28, 0, 0.21, 0); break;

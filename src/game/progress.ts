@@ -12,6 +12,7 @@ import { TRIP, tripStops } from './expedition';
 import { payOf } from './fireside';
 import { openTiers, pickArt, pickTwin, wornArts } from './arts';
 import { crease, smooth, wornPli } from './pli';
+import { culprit, openCase, payFor, readClue, REFILL, type Suspect } from './enquete';
 import { learn } from './lecons';
 import { lentPli, lesson, relayOf } from './releve';
 import { ARMS } from '../core/looks';
@@ -76,6 +77,9 @@ export interface GameProgress extends Progress {
   /** La veillée des noms est due à ce héros ; null sinon. */ readonly veillee: Veillee | null; /** Reçoit l'un des deux noms proposés, une fois pour toutes. */ christen(id: NameId): void;
   /** Ce que les Sourds savent du héros, pendant une nuit. */ readonly renown: Renown | null; /** Un mort ne condamne plus les suivants. */ readonly forgiven: boolean;
   /** Qui habite la maison de l'entrée ; qui en demande la clé, vide si elle est donnée ou s'il est trop tôt. */ readonly tenant: TenantId | null; /** La clé est sur la porte. */ readonly keyed: boolean; readonly askers: readonly TenantId[];
+  /** La caisse des avis a disparu, et l'affaire n'est pas close. */ readonly theft: boolean; /** Regarde un indice, ou ouvre seulement l'affaire. */ inspect(i?: number): string;
+  /** Une seule accusation ; vrai si c'était bien cette personne. */ accuse(who: Suspect): boolean; /** Ce que l'on fait d'un aveu. */ settle(end: 'tu' | 'dit'): boolean; /** Remet la somme et clôt l'affaire. */ topUp(): boolean;
+  /** Ce que paie un avis, selon ce qu'il reste dans la caisse. */ avisGold(id: ContractId): number;
   /** Donne la clé, une fois pour toutes. */ lodge(who: TenantId): boolean; /** Dit à Thècle où planter sa flamme, une fois par tour. */ mark(at: MarkId): boolean;
   /** Rang des tirages de ce tour, et de ceux du chemin, qui change au retour au village. */ readonly fate: number; readonly roadFate: number;
   /** Héros déjà mené qui attend sur le chemin ce tour-ci. */ readonly relay: HeroId | null;
@@ -297,9 +301,9 @@ export class ProgressImpl implements GameProgress {
       // Repartir vivant d'une nuit qui n'a pas eu lieu ne coûte rien : ni la cotte, ni le rabais. Une mort garde ses propres règles.
       if (this.counted || kept || died) v.discount = false; else if (this.lent) v.blessed = true;
       if (v.contract) {
-        const c = CONTRACTS[v.contract], done = won && c.done(l, r);
-        report.contract = { text: `${c.title} : ${c.text}`, done, gold: c.gold };
-        if (done) p.gold += c.gold;
+        const c = CONTRACTS[v.contract], done = won && c.done(l, r), gold = this.avisGold(v.contract);
+        report.contract = { text: `${c.title} : ${c.text}`, done, gold };
+        if (done) p.gold += gold;
         // Un avis manqué reste au clou tant que la nuit n'est pas tenue.
         if (won) v.contract = null;
       }
@@ -458,12 +462,22 @@ export class ProgressImpl implements GameProgress {
   get veillee(): Veillee | null { return this.inRun || this.profile.nightsWon < VEILLEE_FROM || this.village.tale.noms?.[this.hero] ? null : { voices: voicesOf(this.memory), names: namesFor(this.memory) }; }
   get tenant(): TenantId | null { return livingIn(this.village.tale.logis, this.village.turn); }
   get keyed(): boolean { return !this.village.tale.logis && this.profile.nightsWon >= LOGIS_FROM; }
+  get theft(): boolean { return !this.inRun && openCase(this.village.tale.enquete, this.profile.nightsWon); }
+  /** Ouvre l'affaire si ce n'est fait, et note ce que l'on a regardé. */
+  inspect(i?: number): string { this.retell((t) => { const q = (t.enquete ??= { turn: this.village.turn, seen: [] }); if (i !== undefined && !q.seen.includes(i)) q.seen = [...q.seen, i].sort(); }); return i === undefined ? '' : readClue(i, this.village.lot); }
+  accuse(who: Suspect): boolean {
+    const q = this.village.tale.enquete, right = who === culprit(this.village.lot); if (!this.theft || !q || q.who) return right && q?.who === who;
+    q.who = who; if (!right) { q.end = 'tort'; q.turn = this.village.turn; } this.save(); return right;
+  }
+  settle(end: 'tu' | 'dit'): boolean { const q = this.village.tale.enquete; if (!this.theft || !q?.who) return false; q.end = end; q.turn = this.village.turn; this.save(); return true; }
+  topUp(): boolean { const { profile: p, village: v } = this; if (!this.theft || v.tale.enquete?.who || p.gold < REFILL) return false; p.gold -= REFILL; v.tale.enquete = { turn: v.turn, seen: v.tale.enquete?.seen ?? [], end: 'paye' }; this.save(); return true; }
+  avisGold(id: ContractId): number { return payFor(this.village.tale.enquete, CONTRACTS[id].gold); }
   get askers(): TenantId[] { return this.inRun ? [] : askers(this.village.tale, this.profile.nightsWon); }
   lodge(who: TenantId): boolean { if (!this.askers.includes(who)) return false; this.retell((t) => { t.logis = { who, turn: this.village.turn }; }); return true; }
   mark(at: MarkId): boolean { const { road } = this.village; if (this.tenant !== 'thecle' || this.looted('logis') || this.looted(at)) return false; road.taken.push('logis'); this.retell((t) => { t.logis!.mark = { at, turn: road.turn }; }); return true; }
   christen(id: NameId): void { if (this.veillee?.names.includes(id)) this.retell((t) => { (t.noms ??= {})[this.hero] = id; }); }
   legend(): { name: string; told: string; voices: Voice[] } | null { const id = this.village.tale.noms?.[this.hero]; return id ? { name: NAMES[id].name, told: NAMES[id].told, voices: voicesOf(this.memory) } : null; }
-  tale(): TaleLine[] { return taleLines(this.village.tale, this.village.road.turn, this.hero); }
+  tale(): TaleLine[] { return taleLines(this.village.tale, this.village.road.turn, this.hero, this.village.lot); }
   word(who: FolkId): string | null {
     const own = this.village.tale.propre?.[this.hero], d = OWN[this.hero]; if (own?.step !== 'dit' || own.said || d.who !== who) { const w = pileWord(this.village.tale.restes, who); if (w) this.save(); return w; }
     own.said = true; this.save(); return d.answers[own.did ?? 0].word;
@@ -732,7 +746,7 @@ export class ProgressImpl implements GameProgress {
   ready(): string[] {
     const v = this.village, out = v.boons.map((b) => `${BOONS[b].name}, ${BOONS[b].text}`);
     if (v.blessed) out.push('Cotte du blessé, PV +15, dégâts +8 %');
-    if (v.contract) out.push(`Avis : ${CONTRACTS[v.contract].text}, ${CONTRACTS[v.contract].gold} or`);
+    if (v.contract) out.push(`Avis : ${CONTRACTS[v.contract].text}, ${this.avisGold(v.contract)} or`);
     return out;
   }
   pledge(): string | null {
