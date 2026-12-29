@@ -1,10 +1,11 @@
 /** Ce qu'on peut faire à Val-Tison entre deux nuits : petits préparatifs, avis du tableau, billes de Tobin, portes. Données et fonctions pures. */
-import type { ArmId, HeroStats, RunState } from '../core/types';
+import { stream } from '../core/math';
+import type { ArmId, HeroStats, RunState, TrempeId } from '../core/types';
 import { outLine } from './neighbours';
 import type { NightLog } from './report';
 
 /* ---------- préparatifs : une fois par retour, valables la nuit suivante ---------- */
-export type BoonId = 'eau' | 'chaleur' | 'fil1' | 'fil2' | 'fil3' | ArmId;
+export type BoonId = 'eau' | 'chaleur' | 'fil1' | 'fil2' | 'fil3' | TrempeId | ArmId;
 interface Boon { name: string; text: string; apply(s: HeroStats): void }
 const edge = (k: number) => (s: HeroStats): void => { s.damage *= 1 + k; };
 export const BOONS: Readonly<Record<BoonId, Boon>> = {
@@ -13,6 +14,9 @@ export const BOONS: Readonly<Record<BoonId, Boon>> = {
   fil1: { name: 'Fil redressé', text: 'dégâts +2 %', apply: edge(0.02) },
   fil2: { name: 'Fil repris', text: 'dégâts +3 %', apply: edge(0.03) },
   fil3: { name: 'Fil parfait', text: 'dégâts +5 %', apply: edge(0.05) },
+  trempe_eau: { name: 'Trempe à l’eau', text: 'le premier coup porté à un Sourd intact le fait chanceler, la garde encaisse 5 % de moins', apply: (s) => { s.trempe = 'trempe_eau'; s.guardEfficiency *= 0.95; } },
+  trempe_huile: { name: 'Trempe à l’huile', text: 'une parade rend du souffle, dégâts réduits de 4 %', apply: (s) => { s.trempe = 'trempe_huile'; s.damage *= 0.96; } },
+  trempe_braise: { name: 'Trempe à la braise', text: 'une mise à mort met le feu aux Sourds proches, endurance réduite de 3', apply: (s) => { s.trempe = 'trempe_braise'; s.maxStamina -= 3; } },
   arme_lourde: { name: 'Arme trop lourde', text: 'dégâts +8 %, coups 7 % plus lents', apply: (s) => { s.arm = 'arme_lourde'; s.damage *= 1.08; s.swingTime *= 1.07; } },
   arme_limee: { name: 'Arme trop limée', text: 'coups 10 % plus vifs, dégâts réduits de 9 %', apply: (s) => { s.arm = 'arme_limee'; s.swingTime *= 0.9; s.damage *= 0.91; } },
   arme_longue: { name: 'Arme rallongée', text: 'allonge +10 %, la garde encaisse 20 % de moins', apply: (s) => { s.arm = 'arme_longue'; s.reach *= 1.1; s.guardEfficiency *= 0.8; } },
@@ -26,6 +30,15 @@ export const ARM_LINES: Readonly<Record<ArmId, string>> = {
   arme_lourde: 'Le garde l’a lâchée avant la fin. À la soulever, on comprend.', arme_limee: 'On l’a affûtée chaque soir, jusqu’à n’en laisser presque rien.',
   arme_longue: 'Quelqu’un voulait tenir les Sourds plus loin de lui.', arme_epaisse: 'Faite pour arrêter les coups, moins pour en donner.',
 };
+/** Trempes proposées à l'enclume, dans l'ordre des boutons, et ce qu'en dit Maud. */
+export const TREMPE_IDS: readonly TrempeId[] = ['trempe_eau', 'trempe_huile', 'trempe_braise'];
+export const isTrempe = (b: BoonId): b is TrempeId => (TREMPE_IDS as readonly BoonId[]).includes(b);
+export const TREMPE_LINES: Readonly<Record<TrempeId, string>> = {
+  trempe_eau: 'Froid d’un coup : elle sera dure, et cassante. Frappez les premiers.', trempe_huile: 'Doucement, dans l’huile. Elle pliera avec vous. Laissez-les venir.',
+  trempe_braise: 'Alors on ne l’éteint pas. Achevez-les au milieu des autres.',
+};
+/** Où chauffe le fer, coup par coup : jamais deux retours pareils. */
+export const hotSpots = (turn: number): number[] => { const r = stream(turn, 131); return [0, 1, 2].map(() => 0.24 + r() * 0.52); };
 export const isBoon = (v: unknown): v is BoonId => BOON_IDS.includes(v as BoonId);
 export const edgeBoon = (hits: number): BoonId | null => (hits >= 3 ? 'fil3' : hits === 2 ? 'fil2' : hits === 1 ? 'fil1' : null);
 

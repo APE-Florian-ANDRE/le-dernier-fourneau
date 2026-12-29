@@ -136,6 +136,12 @@ export const ART = {
   repli: 11, talon: 0.9,
 };
 /** Gestes des voies : le prix de chacune est dans `game/voies.ts`. */
+/** Trempes de l'enclume, `game/errands.ts` en dit le prix. */
+export const TREMPE = {
+  /** Chancellement d'un Sourd encore intact. */ eau: 0.6,
+  /** Souffle rendu par une parade. */ huile: 14,
+  /** Secondes de feu autour d'une mise à mort. */ braise: { radius: 4.5, burn: 5 },
+};
 export const VOIE = {
   rempart: { radius: 3.2, stagger: 0.8 },
   /** Élan donné au coup porté en courant, sous celui de la Fente. */ fer_de_lance: { step: 8, stagger: 0.7 },

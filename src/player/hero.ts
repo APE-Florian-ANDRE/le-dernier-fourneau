@@ -1,7 +1,7 @@
 /** Le héros : relie intentions, déplacement, coups, garde, compétences et vue. */
 import * as THREE from 'three';
 import type { DuelAnim } from '../core/duel';
-import type { ArtId, Ctx, Dir, Foe, HeroEmote, HeroId, HeroStats, HitResult, IncomingHit, Look, OutgoingHit, PlayerSystem, VoieId } from '../core/types';
+import type { ArtId, Ctx, Dir, Foe, HeroEmote, HeroId, HeroStats, HitResult, IncomingHit, Look, OutgoingHit, PlayerSystem, TrempeId, VoieId } from '../core/types';
 import { HUSH } from '../core/hush';
 import { clamp } from '../core/math';
 import { modsOf } from '../core/mods';
@@ -20,9 +20,9 @@ import { Haul } from './haul';
 import { THROW_TIME } from './spear';
 import { Lungs } from './lungs';
 import { Stamina } from './stamina';
-import { Striker } from './strike';
+import { chill, Striker } from './strike';
 import { SwingMachine, type SwingKind } from './swing';
-import { AIM, ART, VOIE, BOW, BUFFER, CHASE, COMBO, EXECUTE, GUARD, HAUL, HARD_TARGET, HITSTOP_MAX, LUNGE, MOVE, PERFECT, SHOVE, SKILL, STAMINA, STEADY, WEAPONS, type WeaponTuning } from './tuning';
+import { AIM, ART, TREMPE, VOIE, BOW, BUFFER, CHASE, COMBO, EXECUTE, GUARD, HAUL, HARD_TARGET, HITSTOP_MAX, LUNGE, MOVE, PERFECT, SHOVE, SKILL, STAMINA, STEADY, WEAPONS, type WeaponTuning } from './tuning';
 import { ViewModel, type ViewState } from './viewmodel';
 
 /** Distance au banc, en mètres, après laquelle le héros est tout à fait debout. */
@@ -268,7 +268,8 @@ export class Hero implements PlayerSystem {
   }
   private has(id: ArtId): boolean { return this.ctx.stats().arts?.includes(id) === true; }
   private walks(id: VoieId): boolean { return this.ctx.stats().voie === id; }
-  private art(id: ArtId | VoieId, radius: number, at: THREE.Vector3 = this.position): void { this.ctx.bus.emit('player:art', { id, at: at.clone(), radius }); }
+  private tempered(id: TrempeId): boolean { return this.ctx.stats().trempe === id; }
+  private art(id: ArtId | VoieId | TrempeId, radius: number, at: THREE.Vector3 = this.position): void { this.ctx.bus.emit('player:art', { id, at: at.clone(), radius }); }
   private endRally(): void { this.skill.active = 0; this.breath.free = false; }
   private shake(power: number): void { this.ctx.bus.emit('shake', { power }); }
 
@@ -467,6 +468,7 @@ export class Hero implements PlayerSystem {
     this.riposte = GUARD.riposteWindow; this.combo.gain(COMBO.parry);
     this.view.parried(); this.brieve('parry', 0.35); this.shake(0.28);
     this.ctx.bus.emit('hitstop', { ms: 70 });
+    if (this.tempered('trempe_huile')) { this.breath.refund(TREMPE.huile); this.art('trempe_huile', 0.8); }
     if (this.walks('rempart')) this.jolt('rempart', this.position, VOIE.rempart);
     // Une flèche déviée ne fait pas chanceler un tireur à l'autre bout de la terrasse.
     const list = this.ctx.foes().list;
@@ -647,7 +649,7 @@ export class Hero implements PlayerSystem {
   }
   private arrowHit(h: ArrowHit): boolean {
     const finish = h.foe.finishable === true || (h.marked && h.foe.hp < h.foe.maxHp * EXECUTE.below);
-    const hit: OutgoingHit = { amount: blow(h.foe, h.damage, finish), dir: h.dir, kind: 'arrow', point: h.point, push: h.push, source: 'hero', crit: h.head || h.riposte, burn: this.ctx.stats().flaming ? 3 : undefined };
+    const hit: OutgoingHit = { amount: blow(h.foe, h.damage, finish), dir: h.dir, kind: 'arrow', point: h.point, push: h.push, source: 'hero', crit: h.head || h.riposte, stagger: chill(this.ctx, h.foe, h.point), burn: this.ctx.stats().flaming ? 3 : undefined };
     h.foe.takeHit(hit);
     const killed = !h.foe.alive;
     if (h.first) this.combo.gain(COMBO.hit);
@@ -743,8 +745,19 @@ export class Hero implements PlayerSystem {
     this.heal(EXECUTE.heal); this.breath.refund(EXECUTE.stamina);
     if (this.skill.active > 0 && this.has('serment')) { this.skill.active = Math.min(ART.serment.most, this.skill.active + ART.serment.more); this.art('serment', 1.5); }
     this.reap = VOIE.faucheuse; if (this.walks('seisme')) this.jolt('seisme', foe.position, VOIE.seisme);
+    if (this.tempered('trempe_braise')) this.kindle(foe);
     this.ctx.bus.emit('hitstop', { ms: HITSTOP_MAX });
     this.ctx.bus.emit('player:execute', { foe, point, heal: this.hp - hp });
+  }
+  /** Trempe à la braise : le feu saute du corps à ceux qui l'entourent. Le chef n'y prend pas. */
+  private kindle(dead: Foe): void {
+    const list = this.ctx.foes().list, at = dead.position; let caught = false;
+    for (let n = 0; n < list.length; n++) {
+      const f = list[n];
+      if (!f.alive || f.id === dead.id || f.kind === 'sonneur' || Math.hypot(f.position.x - at.x, f.position.z - at.z) - f.radius > TREMPE.braise.radius) continue;
+      f.takeHit({ amount: 0, dir: 'up', kind: 'area', source: 'hero', burn: TREMPE.braise.burn, point: new THREE.Vector3(f.position.x, f.position.y + f.height * 0.6, f.position.z), push: new THREE.Vector3() }); caught = true;
+    }
+    if (caught) this.art('trempe_braise', TREMPE.braise.radius, at);
   }
   private contact(first: boolean, killed: boolean, crit: boolean, foe: Foe, finished: boolean, point: THREE.Vector3): void {
     const w = WEAPONS[this.id ?? 'brenna'], hard = !killed && foe.height >= HARD_TARGET.height;

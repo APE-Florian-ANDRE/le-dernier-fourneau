@@ -23,7 +23,7 @@ export interface GameEvents {
   'player:shove': { hits: number };
   /** Un geste de maîtrise agit : `at` au sol, `radius` son étendue. */
   /** Halage : la chaîne se tend sur sa première prise. */ 'player:chain': { what: 'prise'; at: THREE.Vector3 };
-  'player:art': { id: import('./types').ArtId | import('./types').VoieId; at: THREE.Vector3; radius: number };
+  'player:art': { id: import('./types').ArtId | import('./types').VoieId | import('./types').TrempeId; at: THREE.Vector3; radius: number };
   /** Un palier de maîtrise s'ouvre. */
   'art:open': { hero: import('./types').HeroId; tier: number };
   /** Mise à mort d'un ennemi chancelant ; `heal` : PV rendus. */
@@ -85,6 +85,7 @@ export interface GameEvents {
   /** Petit message sans panneau, au village. */
   'village:note': { title: string; line: string; time?: number };
   'anvil:strike': { good: boolean };
+  /** Trempe choisie à l'enclume ; `hot` : laissée à la braise. */ 'anvil:quench': { hot: boolean };
   /** Le héros vient d'être posé sur un banc ; son premier pas le relève. */
   'hero:sit': { /** L'œil descend à vue, sans voile. */ slow?: boolean };
   'ui:click': Record<string, never>;

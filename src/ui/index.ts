@@ -26,7 +26,7 @@
  *               Sans choix, un bouton « Continuer » appelle onChoice(0). Après onChoice, si le jeu n'a affiché aucun autre écran
  *               de façon synchrone, l'interface appelle actions.closePanel(). Échap ferme sans choisir.
  *  - shop     : rien, ou { note?: string }. L'interface appelle progress.shop() et progress.buy(id) ; closePanel() pour sortir.
- *  - anvil    : { onDone(coups) => phrase }. Trois frappes à placer ; l'interface émet 'anvil:strike' puis appelle onDone une fois.
+ *  - anvil    : { onDone(coups) => phrase }. Trois frappes à placer ; l'interface émet 'anvil:strike' puis appelle onDone une fois. Si un coup a porté, elle propose `tempers` et rappelle onTemper.
  *  - chest    : rien, ou { note?: string, loot?: ChestLoot, pool?: string[] } (loot : révélation directe ; pool : pièces que les coffres peuvent contenir). L'interface appelle progress.chestPrice() et openChest(), puis equip(id) si le joueur porte la pièce.
  *
  * L'interface émet 'ui:hover' et 'ui:click'. Elle n'émet ni 'gold:spent' ni 'chest:open' : c'est à la progression de le faire.

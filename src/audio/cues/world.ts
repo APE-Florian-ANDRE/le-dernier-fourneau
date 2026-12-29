@@ -159,6 +159,7 @@ export function worldCues(k: Kit): { update(dt: number): void; dispose(): void }
   off.push(bus.on('village:life', ({ what, who, at }) => {
     voices.play(what, { at: { x: at.x, y: at.y + (what === 'envol' ? 0.4 : 1.5), z: at.z }, bus: 'ambience', reach: what === 'envol' ? 6 : 4, prio: 0, max: 2, gap: 0.4, spread: 0.03, send: 0.5, rate: who ? TIMBRE[who] : 1 });
   }));
+  off.push(bus.on('anvil:quench', ({ hot }) => { if (hot) flat('embrasement', 0.8, 0.1, 0.6); else flat('chuintement', 1.1, 0.1, 2.2); }));
   off.push(bus.on('anvil:strike', ({ good }) => { flat('marteau_enclume', good ? 1.1 : 0.7, 0.16, good ? 1 : 0.78); }));
   off.push(bus.on('interact:use', () => { ui('ui_clic', 1, 0.8); }));
   off.push(bus.on('gold:spent', () => { flat('or'); }));

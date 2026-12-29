@@ -82,7 +82,7 @@ Sauvegarde locale `fourneau.v1` ; avant un import, l'ancienne passe dans `fourne
 |---|---|---|
 | Puits | boire | endurance +8, la nuit suivante |
 | Foyer | se réchauffer | PV +6, la nuit suivante |
-| Enclume de Maud | trois frappes à placer | dégâts +2, +3 ou +5 %, la nuit suivante |
+| Enclume de Maud | trois frappes à placer, puis une trempe à choisir | dégâts +2, +3 ou +5 %, et un geste : eau (le premier coup fait chanceler), huile (la parade rend du souffle), braise (la mise à mort embrase autour), la nuit suivante |
 | Tableau | prendre un avis parmi trois | promesse payée 20 à 40 or si la nuit est tenue ; gardée après une défaite |
 | Mannequin d'armure, devant la forge, tourné vers l'arrivée | s'équiper | écran d'équipement : porter, retirer, améliorer |
 | Maud, Père Anselin, Lise, Tobin | prendre ou rendre une quête | voir « Quêtes » |

@@ -240,8 +240,11 @@ export interface HeroStats {
   /** Gestes de maîtrise portés, de nuit et à l'exercice. Absent en arène : les duels restent à armes égales. */ arts?: readonly ArtId[];
   /** Voie portée, avec le geste qu'elle ajoute. Absente en arène. */ voie?: VoieId;
   /** Arme trouvée en route, maniée cette nuit : elle change la silhouette de l'arme en main. */ arm?: ArmId;
+  /** Trempe choisie à l'enclume, avec le geste qu'elle donne à l'arme cette nuit. Absente en arène. */ trempe?: TrempeId;
   /** Pièce d'équipement portée aux mains : elle se voit sur les bras. Absente en arène. */ hands?: string;
 }
+/** Trempes de l'enclume : un geste, un prix, une nuit. */
+export type TrempeId = 'trempe_eau' | 'trempe_huile' | 'trempe_braise';
 /** Armes trouvées en route : un avantage, un défaut, une nuit. */
 export type ArmId = 'arme_lourde' | 'arme_limee' | 'arme_longue' | 'arme_epaisse';
 /** Traits laissés par les rencontres du chemin ; un seul porté par héros. */

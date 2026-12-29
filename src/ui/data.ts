@@ -5,7 +5,9 @@ import type { Card, ChestLoot, Ctx, FoeKind, GameActions, GearSlot, GearState, G
 export interface CardsData { cards: Card[] }
 export interface NightsData { nights?: { index: number; name: string; intro?: string }[]; /** Préparatifs en cours, une ligne chacun. */ ready?: string[] }
 /** Fin du passage à l'enclume : nombre de coups bien placés ; rend la phrase de conclusion. */
-export interface AnvilData { onDone(hits: number): string }
+export interface AnvilData { onDone(hits: number): string
+  /** Centre de la zone chaude, de 0 à 1, pour chaque coup. */ spots?: readonly number[];
+  /** Trempes proposées si au moins un coup a porté ; `onTemper` rend le mot de Maud. */ tempers?: readonly { name: string; text: string }[]; onTemper?(index: number): string }
 export interface DialogData { speaker: string; text: string; choices?: string[]; onChoice?: (index: number) => void }
 export interface ShopData { note?: string }
 export interface ChestData { loot?: ChestLoot; note?: string; /** Identifiants des pièces que les coffres peuvent contenir. */ pool?: string[] }

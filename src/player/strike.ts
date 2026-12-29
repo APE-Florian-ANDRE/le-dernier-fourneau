@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import type { Ctx, Foe, HeroStats, Strikeable } from '../core/types';
 import { clamp } from '../core/math';
 import { blow } from './combo';
-import { ART, EXECUTE, GUARD, LUNGE, type WeaponTuning } from './tuning';
+import { ART, EXECUTE, GUARD, LUNGE, TREMPE, type WeaponTuning } from './tuning';
 import { bearing } from './guard';
 import { bladeAngle, sweepHits, type Sweep, type SwingMachine, type Target } from './swing';
 
@@ -11,6 +11,13 @@ const mid = new THREE.Vector3(), tip = new THREE.Vector3(), probe = new THREE.Ve
 const BURN = 3;
 /** Pièce du décor : au plus cet écart au regard. */
 const AIM = 35 * Math.PI / 180;
+
+/** Trempe à l'eau : un Sourd que rien n'a encore touché chancelle ; ni la fonte ni le chef. À demander avant de porter le coup. */
+export function chill(ctx: Ctx, f: Foe, at: THREE.Vector3): number | undefined {
+  if (ctx.stats().trempe !== 'trempe_eau' || f.hp < f.maxHp || f.kind === 'enclume' || f.kind === 'sonneur') return undefined;
+  ctx.bus.emit('player:art', { id: 'trempe_eau', at: at.clone(), radius: 0.5 });
+  return TREMPE.eau;
+}
 
 export interface StrikeHooks {
   /** Premier contact du coup, puis contacts suivants. */
@@ -84,10 +91,11 @@ export class Striker {
     const low = f.position.y + Math.min(0.3, f.height * 0.4), high = f.position.y + f.height - 0.08;
     const point = new THREE.Vector3(f.position.x - nx * f.radius * 0.75, clamp(eye.y - 0.2 + Math.tan(pitch) * d, low, high), f.position.z - nz * f.radius * 0.75);
     const finish = f.finishable === true || (f.hp < f.maxHp * EXECUTE.below && this.marked.includes(f.id));
+    const cold = chill(this.ctx, f, point);
     f.takeHit({
       amount: daze && !finish ? 0 : blow(f, (near ? near.damage : 1) * st.damage * power * (thrust ? w.thrustFactor : vertical ? w.verticalFactor : 1) * (this.riposte ? GUARD.riposteBonus : 1), finish),
       dir: m.dir, kind: near ? 'light' : thrust ? 'thrust' : w.heavy ? 'heavy' : 'light', point, push, source: 'hero',
-      stagger: hook ? ART.crochet.stagger : daze ? ART.talon : w.stagger > 0 && !thrust ? w.stagger : undefined, burn: st.flaming ? BURN : undefined, crit: this.riposte,
+      stagger: hook ? ART.crochet.stagger : daze ? ART.talon : w.stagger > 0 && !thrust ? Math.max(w.stagger, cold ?? 0) : cold, burn: st.flaming ? BURN : undefined, crit: this.riposte,
     });
     if (first) this.shafted = near !== null; if (daze && first) this.ctx.bus.emit('player:art', { id: 'talon', at: point.clone(), radius: 0.5 });
     this.hooks.contact(first, !f.alive, this.riposte, f, finish && !f.alive, point);

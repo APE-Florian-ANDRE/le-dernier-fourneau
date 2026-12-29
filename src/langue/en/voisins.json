@@ -47,5 +47,14 @@
  "La neige pèse sur les corniches. Quand un bloc part, le sol se marque d’abord. Sortez du cercle, et laissez-y ceux qui vous suivent.": "Snow is weighing on the ledges. When a block breaks off, the ground is marked first. Step out of the circle, and leave whoever follows you inside it.",
  "Ça va souffler fort. Quand vous l’entendez siffler, levez votre garde et plantez vos pieds. Eux ne savent pas faire.": "It is going to blow hard. When you hear it whistle, raise your guard and plant your feet. They do not know how.",
  "Une brume à couper à la pelle. Leurs tireurs n’y verront pas à {0} mètres. Ils viendront plus près. À vous d’en profiter.": "Mist you could cut with a shovel. Their crossbowmen will not see {0} metres ahead. They will come closer. Make use of it.",
- "Rien. Le gel tient tout. Cette nuit, il n’y aura que vous et eux.": "Nothing. The frost holds everything. Tonight it will be only you and them."
+ "Rien. Le gel tient tout. Cette nuit, il n’y aura que vous et eux.": "Nothing. The frost holds everything. Tonight it will be only you and them.",
+ "Trempe à l’eau": "Water quench",
+ "le premier coup porté à un Sourd intact le fait chanceler, la garde encaisse 5 % de moins": "your first blow on an unhurt Tolled staggers it, guard absorbs 5% less",
+ "Trempe à l’huile": "Oil quench",
+ "une parade rend du souffle, dégâts réduits de 4 %": "a parry restores stamina, damage reduced by 4%",
+ "Trempe à la braise": "Ember quench",
+ "une mise à mort met le feu aux Sourds proches, endurance réduite de 3": "an execution sets fire to the Tolled around it, stamina reduced by 3",
+ "Froid d’un coup : elle sera dure, et cassante. Frappez les premiers.": "Cold all at once: it will be hard, and brittle. Strike first.",
+ "Doucement, dans l’huile. Elle pliera avec vous. Laissez-les venir.": "Gently, into the oil. It will bend with you. Let them come.",
+ "Alors on ne l’éteint pas. Achevez-les au milieu des autres.": "Then we do not put it out. Finish them in the middle of the others."
 }

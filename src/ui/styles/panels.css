@@ -152,6 +152,8 @@
 .lf .talk-choices { display: flex; flex-wrap: wrap; gap: .8rem; margin-top: 1.1rem; }
 
 /* Enclume : le fer chaud se lit à sa hauteur et à son contour, pas seulement à sa couleur. */
+.lf .trempes { margin: .9rem 0 0; padding: 0; list-style: none; display: grid; gap: .35rem; }
+.lf .trempes b { margin-right: .4rem; }
 .lf .barre { position: relative; width: 100%; height: 1.9rem; margin-top: 1.1rem; border: .12rem solid var(--ink); background: linear-gradient(#4a413a, #26211e); }
 .lf .barre .hot { position: absolute; top: -.35rem; bottom: -.35rem; border: .14rem solid var(--ink); background: linear-gradient(90deg, #d9501a, #ffe0a0 50%, #d9501a); }
 .lf .barre .mark { position: absolute; top: -.75rem; bottom: -.75rem; width: .34rem; margin-left: -.17rem; background: #fff; box-shadow: 0 0 0 .12rem var(--ink); }

@@ -2,7 +2,7 @@ import { turns } from '../core/weather';
 import { HOURS } from './hours';
 import { stream } from '../core/math';
 import { NEUTRAL } from '../core/mods';
-import type { ArmId, ArtId, FolkId, TaleLine, TraitId, VoieId, Card, ChestLoot, Ctx, DailyPlan, DailyView, Foe, GearSetId, GearState, HeroId, HeroStats, Look, CurioId, Matters, NightMods, NightReport, OathId, OathView, Profile, Progress, QuestView, RecipeView, RunState, ShopItem, VillageEvent } from '../core/types';
+import type { TrempeId, ArmId, ArtId, FolkId, TaleLine, TraitId, VoieId, Card, ChestLoot, Ctx, DailyPlan, DailyView, Foe, GearSetId, GearState, HeroId, HeroStats, Look, CurioId, Matters, NightMods, NightReport, OathId, OathView, Profile, Progress, QuestView, RecipeView, RunState, ShopItem, VillageEvent } from '../core/types';
 import type { Arsenal } from './arsenal';
 import { BANISHES, ELITE_GOLD, GOLD_BY_KIND, HERO_BASE, NIGHT_COUNT, REROLLS, nightBonus, xpToNext } from './balance';
 import { computeMods, isOath, nightShards, oathRank, oathViews, VIGIL, VIGIL_PAYS, vigilGold, vigilShards } from './challenge';
@@ -24,7 +24,7 @@ import { OUT } from '../world/village/revival';
 import { QuestBook } from './quests';
 import { applyCard, drawCards, readyUniques, RECIPES, type CardKey } from './cards';
 import { bonusText, chestCost, DUPLICATE_GOLD, DUPLICATE_SHARDS, EVENT_COST, EVENT_DISCOUNT, EVENT_IDS, EVENTS, gearById, gearLevel, gearScale, gearViews, levelCost, REFORGE_COST, reforgeable, rollGear, setCount, setViews, shopItems, sumBonus, SURGE, type Gear } from './economy';
-import { BOONS, CONTRACTS, DOOR_GIFT, doorLine, edgeBoon, giftDoor, isArm, MARBLES, posted, type BoonId, type ContractId } from './errands';
+import { BOONS, CONTRACTS, DOOR_GIFT, doorLine, edgeBoon, giftDoor, isArm, isTrempe, MARBLES, posted, type BoonId, type ContractId } from './errands';
 import { browserStore, defaultProfile, defaultVillage, loadSave, PURSE, writeSave, type Store, type VillageMemory, type Vow } from './profile';
 import { claimReceipt, dropReceipt, keepReceipt } from './receipt';
 import { defeatHint, nightNotes, NightWatch } from './report';
@@ -71,6 +71,7 @@ export interface GameProgress extends Progress {
   wear(h: HeroId, look: Look | null): void;
   /** Préparatif du village ; false s'il a déjà servi depuis le dernier retour. */
   prepare(what: 'puits' | 'foyer'): boolean;
+  /** Trempe choisie après la frappe, pour la prochaine nuit ; une seule à la fois. */ temper(id: TrempeId): void;
   /** Fin du passage à l'enclume : coups bien placés, de 0 à 3. */
   sharpen(hits: number): BoonId | null;
   contracts(): ContractId[];
@@ -543,6 +544,10 @@ export class ProgressImpl implements GameProgress {
     if (b) this.village.boons.push(b);
     this.save();
     return b;
+  }
+  temper(id: TrempeId): void {
+    const v = this.village; if (!v.used.includes('enclume')) return;
+    v.boons = [...v.boons.filter((b) => !isTrempe(b)), id]; this.save();
   }
   contracts(): ContractId[] { return posted(this.village.turn); }
   accept(id: ContractId | null): void { this.village.contract = id; this.save(); }

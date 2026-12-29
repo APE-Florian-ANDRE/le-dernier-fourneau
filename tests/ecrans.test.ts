@@ -465,3 +465,20 @@ describe('faits d’armes', () => {
     press('Escape'); expect(ui.screen).toBe('journal');
   });
 });
+
+describe('enclume', () => {
+  it('trois coups, puis la trempe au choix ; tout manqué, rien à tremper ; Échap laisse le fer sans trempe', async () => {
+    let now = 1000; const clock = vi.spyOn(performance, 'now').mockImplementation(() => now), frames: Fn[] = []; vi.stubGlobal('requestAnimationFrame', (f: Fn) => frames.push(f));
+    try {
+      for (const [good, code, want] of [[true, 'Digit2', [1]], [true, 'Escape', []], [false, 'Digit1', []]] as const) {
+        await open(1); const got: number[] = [], done = vi.fn((n: number) => `${n} coups`), quench = vi.fn(); ctx.bus.on('anvil:quench', quench);
+        ui.show('anvil', { onDone: done, spots: [0.5, 0.5, 0.5], tempers: [{ name: 'A', text: 'a' }, { name: 'B', text: 'b' }], onTemper: (i: number) => { got.push(i); return 'mot de Maud'; } });
+        // Un aller dure 1,25 s, puis 1,05 s, puis 0,9 s : à mi-course, le repère est au milieu.
+        for (const time of [1.25, 1.05, 0.9]) { now += (good ? time / 2 : 0.02) * 1000; press('Space'); now += 520; }
+        expect(done).toHaveBeenCalledWith(good ? 3 : 0); now += 800; press('Space'); expect(closed).toHaveBeenCalledTimes(good ? 0 : 1);
+        if (good) { expect(text('.trempes')).toContain('b'); press(code); }
+        expect(got).toEqual(want); expect(quench).toHaveBeenCalledTimes(want.length); if (want.length) { expect(text('.talk-text')).toBe('mot de Maud'); now += 600; press('Space'); } expect(closed).toHaveBeenCalledTimes(1);
+      }
+    } finally { clock.mockRestore(); }
+  });
+});

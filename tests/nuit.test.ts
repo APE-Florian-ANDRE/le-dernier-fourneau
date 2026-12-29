@@ -6,7 +6,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { AssetLibrary } from '../src/core/assets';
 import { EventBus } from '../src/core/events';
 import { mulberry32 } from '../src/core/math';
-import type { NightPlace, ArtId, Ctx, DailyPlan, FoeSystem, HeroId, NpcId, OathId, PlayerSystem, Progress, QuestView, VoieId } from '../src/core/types';
+import type { NightPlace, ArtId, Ctx, DailyPlan, FoeSystem, HeroId, NpcId, OathId, PlayerSystem, Progress, QuestView, TrempeId, VoieId } from '../src/core/types';
 import { createDirector, createFoes, NIGHTS, VIGIL_SPEC } from '../src/foes';
 import { Arsenal } from '../src/game/arsenal';
 import { Bot } from '../src/game/bot';
@@ -20,6 +20,7 @@ import { PACE } from '../src/foes/director';
 import { ARTS } from '../src/game/arts';
 import { Mountain } from '../src/game/mountain';
 import type { WeatherId } from '../src/core/weather';
+import { TREMPE_IDS } from '../src/game/errands';
 import { VOIES } from '../src/game/voies';
 import { ORIGIN } from '../src/core/route';
 import { errands } from '../src/ui/hud/texts';
@@ -56,7 +57,7 @@ beforeAll(() => {
 });
 afterAll(() => { vi.unstubAllGlobals(); vi.restoreAllMocks(); });
 
-function play(hero: HeroId, night: number, seed: number, god: boolean, bought: Record<string, number> = {}, duel = 0, oaths: typeof OATHS = [], daily?: DailyPlan, arts: readonly ArtId[] = [], voie?: VoieId) {
+function play(hero: HeroId, night: number, seed: number, god: boolean, bought: Record<string, number> = {}, duel = 0, oaths: typeof OATHS = [], daily?: DailyPlan, arts: readonly ArtId[] = [], voie?: VoieId, trempe?: TrempeId) {
   const rng = mulberry32(seed); let level = flatLevel(); let player: PlayerSystem; let foes: FoeSystem; let progress: ProgressImpl;
   const ctx: Ctx = {
     scene: new THREE.Scene(), camera: new THREE.PerspectiveCamera(), bus: new EventBus(), assets: new AssetLibrary(), settings: defaultSettings(),
@@ -68,6 +69,7 @@ function play(hero: HeroId, night: number, seed: number, god: boolean, bought: R
   progress = new ProgressImpl(ctx, new MemoryStore()); progress.arm(new Arsenal(ctx, progress.run)); Object.assign(progress.profile.upgrades, bought);
   if (WORN) { progress.profile.gear.push(...Object.values(DRESS)); Object.assign(progress.profile.equipped, DRESS); for (const id of Object.values(DRESS)) progress.profile.gearLevels[id] = WORN; }
   if (voie) progress.profile.voies[hero] = { open: [voie], worn: voie };
+  if (trempe) progress.village.boons.push(trempe);
   if (arts.length) { progress.profile.held[hero] = 99; for (const a of arts) if (!progress.setArt(hero, a)) throw new Error(`geste refusé : ${a}`); }
   if (oaths.length) { progress.profile.nightsWon = 5; for (const [id, n] of oaths) progress.setOath(id, n); }
   player = createPlayer(ctx, new EventTarget() as unknown as HTMLElement); foes = createFoes(ctx);
@@ -152,6 +154,13 @@ describe('nuit simulée', () => {
     for (const h of (['brenna', 'oric', 'sifa', 'ilse'] as const).filter((x) => ENV['VOIE'] === '1' || ENV['VOIE'] === x)) for (const side of [0, 1] as const) for (const v of [undefined, VOIES[h][side].id]) {
       const arts = ARTS[h].map((t) => t.arts[side].id), l = nights.map((n) => SEEDS.map((s) => play(h, n, s * 7, false, n > 3 ? { trempe: 2, plastron: 2, rivets: 1 } : { trempe: 2, plastron: 1 }, 0, [], undefined, arts, v)));
       console.log('VOIE', h, side, (v ?? 'sans').padEnd(13), l.map((r, i) => `n${nights[i]} ${r.filter((x) => x.won).length}/${r.length} vagues ${(r.reduce((k, x) => k + x.wave + (x.won ? 1 : 0), 0) / r.length).toFixed(2)}`).join(' | '), `gestes ${(l.flat().reduce((k, x) => k + x.arts, 0) / l.flat().length).toFixed(1)}`);
+    }
+  }, 3_000_000);
+  if (ENV['TREMPE']) it('trempes', () => {
+    const nights = (ENV['NUITS'] ?? '3,4,5').split(',').map(Number);
+    for (const h of (['brenna', 'oric', 'sifa', 'ilse'] as const).filter((x) => ENV['TREMPE'] === '1' || ENV['TREMPE'] === x)) for (const q of [undefined, ...TREMPE_IDS]) {
+      const l = nights.map((n) => SEEDS.map((s) => play(h, n, s * 7, false, n > 3 ? { trempe: 2, plastron: 2, rivets: 1 } : { trempe: 2, plastron: 1 }, 0, [], undefined, [], undefined, q)));
+      console.log('TREMPE', h, (q ?? 'sans').padEnd(13), l.map((r, i) => `n${nights[i]} ${r.filter((x) => x.won).length}/${r.length} vagues ${(r.reduce((k, x) => k + x.wave + (x.won ? 1 : 0), 0) / r.length).toFixed(2)}`).join(' | '), `gestes ${(l.flat().reduce((k, x) => k + x.arts, 0) / l.flat().length).toFixed(1)}`);
     }
   }, 3_000_000);
   if (VEILLE) it('veille', () => {
