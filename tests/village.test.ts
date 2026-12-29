@@ -9,7 +9,7 @@ import { createGameProgress } from '../src/game/progress';
 import { emptyLog } from '../src/game/report';
 import { VillageTalk } from '../src/game/village';
 import { anselinLine, liseLine, MARBLES_DONE, maudLine, NEWS_LINES, type Teller } from '../src/game/villagers';
-import { flexAt, isString, NOCK } from '../src/player/bowflex';
+import { bowFlex, flexAt, isString, NOCK } from '../src/player/bowflex';
 import { ViewModel } from '../src/player/viewmodel';
 import { BARRELS, BENCHES, benchTurn, BOARD, doorstep, HEARTH, HOUSES, local, MANNEQUIN, MARBLES_AT, NPC_AT, SMITHY, solids, spawn, WELL } from '../src/world/village/plan';
 import { mulberry32 } from '../src/core/math';
@@ -181,7 +181,12 @@ describe('arc', () => {
     const spawn = ctx.assets.spawn.bind(ctx.assets);
     ctx.assets.spawn = (id) => { const m = spawn(id), g = made.get(id) ?? new THREE.BoxGeometry(0.02, 1, 0.02); made.set(id, g); m.root.add(new THREE.Mesh(g)); return m; };
     new ViewModel(ctx).setHero('sifa');
-    expect(made.get('w_arc')!.morphAttributes['position']).toHaveLength(1); expect(made.get('w_fleche')!.morphAttributes['position']).toBeUndefined();
+    for (const id of ['w_arc', 'w_fleche']) expect(made.get(id)!.morphAttributes['position']).toBeUndefined();
+  });
+  it('l’arc planté au décor garde sa géométrie, celui qu’on tient a la sienne ; elles partent ensemble', () => {
+    const g = new THREE.BoxGeometry(0.02, 1, 0.02), held = (): THREE.Mesh => { const m = new THREE.Mesh(g); bowFlex(m)(0.5); return m; }, planted = new THREE.Mesh(g), a = held(), b = held();
+    expect(planted.geometry.morphAttributes['position']).toBeUndefined(); expect(a.geometry).not.toBe(g); expect(b.geometry).toBe(a.geometry); expect(a.geometry.morphAttributes['position']).toHaveLength(1); expect(a.morphTargetInfluences).toEqual([0.5]); expect(a.geometry.getAttribute('position')).toBe(g.getAttribute('position'));
+    bowFlex(a)(1); expect(a.geometry).toBe(b.geometry); let gone = 0; a.geometry.addEventListener('dispose', () => { gone++; }); g.dispose(); expect(gone).toBe(1); expect(held().geometry).not.toBe(a.geometry);
   });
   it('la corde part de la main et rejoint les branches ployées', () => {
     const d = new THREE.Vector3(); expect(isString(0, NOCK.y, NOCK.rest)).toBe(true); flexAt(0, NOCK.y, NOCK.rest, d); expect(d.z).toBeCloseTo(NOCK.draw, 2);
