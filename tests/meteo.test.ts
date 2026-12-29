@@ -12,7 +12,7 @@ import { createGameProgress } from '../src/game/progress';
 import type { Mountains } from '../src/world/build/terrain';
 import { DAWN, LATE, NIGHT } from '../src/world/forge';
 import { QUALITY } from '../src/world/quality';
-import { Atmosphere, type SkyState } from '../src/world/sky/atmosphere';
+import { Atmosphere, AURORA, type SkyState } from '../src/world/sky/atmosphere';
 import { Weather } from '../src/world/sky/weather';
 import { MOMENTS } from '../src/world/village/hours';
 import { fakeWorld, flatLevel } from './aide';
@@ -48,6 +48,11 @@ describe('lisibilité', () => {
   });
   it('sur la terrasse, un Sourd à 15 m garde 85 % de son contraste, la moitié à l’autre bout', () => {
     for (const state of [NIGHT, LATE]) for (const id of ALL) { const s = sky(state, DAWN); s.at.tune(WEATHER[id]); const seen = (d: number): number => Math.exp(-((s.fog() * d) ** 2)); expect(seen(15), id).toBeGreaterThan(0.85); expect(seen(37), id).toBeGreaterThan(0.5); s.at.dispose(); }
+  });
+  it('les aurores : par nuit claire seulement, et plus rien au jour', () => {
+    const glow = (state: SkyState, id: WeatherId, k = 0): number => { const s = sky(state, DAWN); s.at.set(k); s.at.tune(WEATHER[id]); const m = (s.at.group.getObjectByName('ciel') as THREE.Mesh).material as THREE.ShaderMaterial, n = m.uniforms.uAurora!.value as number; s.at.dispose(); return n; };
+    expect(glow(NIGHT, 'clair')).toBeCloseTo(AURORA); for (const id of ALL) if (id !== 'clair') expect(glow(NIGHT, id), id).toBe(0);
+    expect(glow(LATE, 'clair')).toBe(0); expect(glow(NIGHT, 'clair', 1)).toBe(0); expect(glow(MOMENTS[0]!.sky, 'clair') === 0 || MOMENTS[0]!.sky.stars > 0.3).toBe(true);
   });
   it('les flocons suivent le vent sans jamais sauter, et leur nombre suit le temps', () => {
     const w = new Weather(100, 4, 30, new THREE.Vector4(), new THREE.Texture(), { snow: 0.3, mist: 0.2 }), scene = new THREE.Scene(), pts = w.group.children[0] as THREE.Points, u = (pts.material as THREE.ShaderMaterial).uniforms;

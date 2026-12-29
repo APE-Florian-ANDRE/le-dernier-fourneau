@@ -8,10 +8,18 @@ import type { WorldQuality } from '../quality';
 
 export type { SkyState };
 const SKY_V = 'varying vec3 vD; void main(){ vD = position; vec4 p = projectionMatrix * mat4(mat3(modelViewMatrix)) * vec4(position, 1.0); gl_Position = p.xyww; }';
-const SKY_F = `varying vec3 vD; uniform vec3 uZen, uHor, uGlow, uSun, uDisc; uniform float uStars, uCloud, uTime, uMoon;
+const SKY_F = `varying vec3 vD; uniform vec3 uZen, uHor, uGlow, uSun, uDisc; uniform float uStars, uCloud, uTime, uMoon, uAurora;
 float h(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
 float n2(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.-2.*f); return mix(mix(h(i),h(i+vec2(1,0)),f.x), mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x), f.y); }
 float fb(vec2 p){ float s=0., a=.5; for(int i=0;i<4;i++){ s+=a*n2(p); p=p*2.07+3.1; a*=.5; } return s; }
+// Un rideau : bord net en bas, qui ondule, et des rais qui montent en s'éteignant. Au nord seulement, sans couture.
+vec3 curtain(float az, float y, float base, float seed){
+  float w = az * 2.6 + seed, t = uTime * .035;
+  float low = base + .16 * (n2(vec2(w * .8 + t, seed)) - .5) + .05 * (n2(vec2(w * 3.1 - t * 1.7, seed + 5.)) - .5);
+  float up = y - low, ray = .35 + .65 * n2(vec2(az * 34. + 5. * n2(vec2(w, t)), uTime * .11 + seed));
+  float body = smoothstep(-.012, .02, up) * exp(-max(up, 0.) * (6.5 - 3. * ray)) * ray * smoothstep(.12, .6, n2(vec2(w * .7 - t * .8, seed + 9.)));
+  return mix(vec3(.10, .85, .42), vec3(.42, .22, .78), smoothstep(.04, .34, up)) * body;
+}
 void main(){
   vec3 d = normalize(vD); float y = max(d.y, 0.);
   vec3 c = mix(uHor, uZen, pow(y, .55));
@@ -24,6 +32,10 @@ void main(){
     vec2 o = vec2(h(id + 7.) - .5, h(id + 13.) - .5) * .6;
     float tw = .75 + .25 * sin(uTime * (1. + r * 3.) + r * 90.);
     c += vec3(.8,.88,1.) * on * smoothstep(.16, .0, length((f - o) * vec2(max(cos(asin(d.y)),.3), 1.))) * uStars * tw * (.25 + 1.6 * h(id + 3.));
+  }
+  if (uAurora > .01 && d.y > .02) {
+    float az = atan(d.x, -d.z), side = smoothstep(1.9, .9, abs(az));
+    if (side > 0.) c += (curtain(az, d.y, .24, 2.) + .6 * curtain(az, d.y, .42, 17.)) * side * uAurora * (.45 + .55 * n2(vec2(uTime * .03, 4.)));
   }
   float a = acos(clamp(dot(d, uSun), -1., 1.));
   if (uMoon > .01 && a < .06) {
@@ -49,6 +61,8 @@ export function mixSky(a: SkyState, b: SkyState, k: number, out: SkyState): SkyS
   for (let i = 0; i < 3; i++) out.sun[i] = a.sun[i]! + (b.sun[i]! - a.sun[i]!) * k;
   return out;
 }
+/** Clarté des aurores : au-dessous des feux et des avertissements, qui doivent toujours se lire d'abord. */
+export const AURORA = 0.42;
 /** Secondes pour passer d'une lumière à l'autre : moins que le temps de sortir de la galerie. */
 const GLIDE = 2;
 const shine = (c: THREE.Color): number => 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b;
@@ -67,7 +81,7 @@ export class Atmosphere {
     const color = () => ({ value: new THREE.Color() });
     this.sky = new THREE.ShaderMaterial({
       vertexShader: SKY_V, fragmentShader: SKY_F, side: THREE.BackSide, depthWrite: false, depthFunc: THREE.LessEqualDepth,
-      uniforms: { uZen: color(), uHor: color(), uGlow: color(), uSun: { value: this.dir }, uDisc: color(), uStars: { value: 0 }, uCloud: { value: 0 }, uTime: { value: 0 }, uMoon: { value: 1 } },
+      uniforms: { uZen: color(), uHor: color(), uGlow: color(), uSun: { value: this.dir }, uDisc: color(), uStars: { value: 0 }, uCloud: { value: 0 }, uTime: { value: 0 }, uMoon: { value: 1 }, uAurora: { value: 0 } },
     });
     const dome = new THREE.Mesh(new THREE.SphereGeometry(1, 48, 32), this.sky); dome.frustumCulled = false; dome.renderOrder = -10; dome.name = 'ciel';
     this.sun = new THREE.DirectionalLight(0xffffff, 1); this.sun.castShadow = true;
@@ -130,6 +144,8 @@ export class Atmosphere {
     blend(this.rim.color, a.rim, b.rim, e); this.rim.intensity = l(a.rimPower, b.rimPower);
     blend(this.fog.color, a.fog, b.fog, e); this.fog.density = l(a.density, b.density); this.envPower = l(a.env, b.env);
     (u.uZen.value as THREE.Color).lerp(cB.copy(u.uHor.value as THREE.Color).multiplyScalar(0.85), air.grey);
+    // Seule une vraie nuit les montre : le jour, le crépuscule et la fin de nuit les effacent.
+    u.uAurora.value = AURORA * air.aurora * THREE.MathUtils.smoothstep(u.uStars.value as number, 0.3, 0.75);
     u.uStars.value *= air.stars; u.uCloud.value = Math.min(1, Math.max(0, u.uCloud.value + air.clouds)); this.fog.density *= air.fog;
     // Astre voilé : ce qu'il perd revient par le ciel, un corps debout reçoit autant de lumière.
     const lost = this.sun.intensity * air.veil; this.sun.intensity -= lost; this.hemi.intensity += lost * shine(this.sun.color) / Math.max(0.05, shine(this.hemi.color));

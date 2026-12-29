@@ -6,18 +6,18 @@ export type WeatherId = 'calme' | 'clair' | 'neige' | 'brume' | 'vent';
 export interface Air {
   /** Flocons, leur taille, vitesse de chute, nappes au sol. */ snow: number; flake: number; fall: number; mist: number;
   /** Épaisseur du brouillard. */ fog: number; /** Vent, en mètres par seconde pour les flocons. */ drift: number;
-  /** Nuages ajoutés (ou ôtés), part des étoiles visibles. */ clouds: number; stars: number;
+  /** Nuages ajoutés (ou ôtés), part des étoiles visibles. */ clouds: number; stars: number; /** Aurores dans un ciel de nuit, de 0 à 1. */ aurora: number;
   /** Ciel couvert, de 0 à 1 : le haut du ciel prend la teinte de l'horizon. */ grey: number;
   /** Part de l'astre voilée ; elle revient dans la lumière diffuse. */ veil: number;
   /** Force du vent, sa clarté, et sifflement. */ wind: number; tone: number; whistle: number;
   /** Étouffement des bruits lointains, 1 : aucun. */ muffle: number;
 }
 export const WEATHER: Readonly<Record<WeatherId, Readonly<Air>>> = {
-  calme: { snow: 1, flake: 1, fall: 1, mist: 1, fog: 1, drift: 0.55, clouds: 0, stars: 1, grey: 0, veil: 0, wind: 1, tone: 1, whistle: 1, muffle: 1 },
-  clair: { snow: 0.12, flake: 0.8, fall: 0.8, mist: 0.4, fog: 0.7, drift: 0.3, clouds: -0.45, stars: 1.25, grey: 0, veil: 0, wind: 0.6, tone: 1.1, whistle: 0.5, muffle: 1 },
-  neige: { snow: 2.4, flake: 1.7, fall: 1.15, mist: 1, fog: 1.45, drift: 0.7, clouds: 0.4, stars: 0.1, grey: 0.75, veil: 0.45, wind: 0.65, tone: 0.65, whistle: 0.3, muffle: 0.5 },
-  brume: { snow: 0.3, flake: 1, fall: 0.6, mist: 3.4, fog: 1.8, drift: 0.15, clouds: 0.3, stars: 0.05, grey: 0.9, veil: 0.5, wind: 0.35, tone: 0.6, whistle: 0, muffle: 0.6 },
-  vent: { snow: 2, flake: 1.15, fall: 1.1, mist: 1.8, fog: 1.2, drift: 5.5, clouds: 0.1, stars: 0.7, grey: 0.2, veil: 0.1, wind: 1.6, tone: 1.35, whistle: 2.4, muffle: 1 },
+  calme: { snow: 1, flake: 1, fall: 1, mist: 1, fog: 1, drift: 0.55, clouds: 0, stars: 1, aurora: 0, grey: 0, veil: 0, wind: 1, tone: 1, whistle: 1, muffle: 1 },
+  clair: { snow: 0.12, flake: 0.8, fall: 0.8, mist: 0.4, fog: 0.7, drift: 0.3, clouds: -0.45, stars: 1.25, aurora: 1, grey: 0, veil: 0, wind: 0.6, tone: 1.1, whistle: 0.5, muffle: 1 },
+  neige: { snow: 2.4, flake: 1.7, fall: 1.15, mist: 1, fog: 1.45, drift: 0.7, clouds: 0.4, stars: 0.1, aurora: 0, grey: 0.75, veil: 0.45, wind: 0.65, tone: 0.65, whistle: 0.3, muffle: 0.5 },
+  brume: { snow: 0.3, flake: 1, fall: 0.6, mist: 3.4, fog: 1.8, drift: 0.15, clouds: 0.3, stars: 0.05, aurora: 0, grey: 0.9, veil: 0.5, wind: 0.35, tone: 0.6, whistle: 0, muffle: 0.6 },
+  vent: { snow: 2, flake: 1.15, fall: 1.1, mist: 1.8, fog: 1.2, drift: 5.5, clouds: 0.1, stars: 0.7, aurora: 0, grey: 0.2, veil: 0.1, wind: 1.6, tone: 1.35, whistle: 2.4, muffle: 1 },
 };
 const TURN: readonly WeatherId[] = ['clair', 'neige', 'brume', 'vent'];
 const bag = (block: number): WeatherId[] => {
