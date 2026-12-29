@@ -29,6 +29,7 @@ export function dialogScreen(env: ScreenEnv, data: unknown): ScreenView {
     onKey(code) {
       const i = digit(code);
       if (choices && i >= 0 && i < choices.length) { pick(i); return true; }
+      if (code === 'Escape' && d.must) return true;
       if (code === 'Escape') { if (choices) env.actions.closePanel(); else pick(0); return true; }
       return false;
     },

@@ -8,11 +8,11 @@ export interface NightsData { nights?: { index: number; name: string; intro?: st
 export interface AnvilData { onDone(hits: number): string
   /** Centre de la zone chaude, de 0 à 1, pour chaque coup. */ spots?: readonly number[];
   /** Trempes proposées si au moins un coup a porté ; `onTemper` rend le mot de Maud. */ tempers?: readonly { name: string; text: string }[]; onTemper?(index: number): string }
-export interface DialogData { speaker: string; text: string; choices?: string[]; onChoice?: (index: number) => void }
+export interface DialogData { speaker: string; text: string; choices?: string[]; onChoice?: (index: number) => void; /** Il faut choisir : Échap ne referme pas. */ must?: boolean }
 export interface ShopData { note?: string }
 export interface ChestData { loot?: ChestLoot; note?: string; /** Identifiants des pièces que les coffres peuvent contenir. */ pool?: string[] }
 export interface ReportData extends NightReport {
-  /** Pages du registre ouvertes par cette nuit. */ opened?: ('serments' | 'defi' | 'veille')[];
+  /** Pages du registre ouvertes par cette nuit. */ opened?: ('serments' | 'defi' | 'expedition' | 'veille')[];
   /** On peut repartir à pied, nuit tenue ou perdue. `next` : la suivante se joue ailleurs. */ onFoot?: { next: boolean };
   /** Nuit perdue avec des préparatifs, conservés pour un nouvel essai immédiat. */ prepared?: boolean;
 }

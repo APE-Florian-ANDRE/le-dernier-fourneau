@@ -11,6 +11,7 @@ import { DAILY, nightName } from '../names';
 const EMPTY: ReportData = { won: false, night: 1, time: 0, kills: 0, level: 1, gold: 0, record: false };
 
 const OPENED: Record<NonNullable<ReportData['opened']>[number], [string, string?]> = {
+  expedition: ['Nouveau au registre : l’expédition.', ' Trois feux dans la même nuit, sans rentrer. Cartes et blessures vous suivent.'],
   defi: ['Nouveau au registre : le défi du jour.', ' Une nuit et des serments imposés, les mêmes pour tous, renouvelés chaque jour.'],
   serments: ['Nouveau au registre : les serments.', ' Des nuits plus dures, contre plus d’or et des éclats.'],
   veille: ['Nouveau au registre : la veille sans fin.'],
@@ -53,7 +54,8 @@ export function reportScreen(env: ScreenEnv, data: unknown): ScreenView {
   const last = r.won && r.night === 5;
   const lines = [
     vigil ? row('Vagues tenues', num(r.vigil ?? 0), r.record ? 'meilleure veille' : undefined) : null,
-    row(r.won ? 'Durée de la nuit' : 'Temps tenu', clock(r.time), r.record && !vigil ? (r.daily ? 'meilleur temps du jour' : 'meilleur temps') : undefined),
+    r.trip ? row('Feux tenus', `${num(r.trip.held)} sur ${num(r.trip.of)}`) : null,
+    row(r.trip ? 'Temps de combat' : r.won ? 'Durée de la nuit' : 'Temps tenu', clock(r.time), r.record && !vigil ? (r.daily ? 'meilleur temps du jour' : 'meilleur temps') : undefined),
     row('Sourds abattus', num(r.kills), feats || undefined),
     row('Niveau atteint', String(r.level)),
     row('Or rapporté', num(r.gold)),
@@ -66,16 +68,16 @@ export function reportScreen(env: ScreenEnv, data: unknown): ScreenView {
   const el = h('section', { class: `scr ledger report ${r.won ? 'won' : 'lost'}`, 'aria-label': 'Bilan de la nuit' },
     h('div', { class: 'page narrow' },
       h('header', { class: 'page-h' },
-        h('h1', null, last ? 'La cloche s’est tue' : vigil ? 'La veille s’achève' : r.won ? 'Le feu a tenu' : 'Le feu a baissé'),
-        h('p', null, vigil ? name : r.daily ? `Défi du jour, ${name}` : `Nuit ${r.night}, ${name}`)),
+        h('h1', null, last ? 'La cloche s’est tue' : r.trip && r.won ? 'Trois feux tiennent' : vigil ? 'La veille s’achève' : r.won ? 'Le feu a tenu' : 'Le feu a baissé'),
+        h('p', null, vigil || r.trip ? name : r.daily ? `Défi du jour, ${name}` : `Nuit ${r.night}, ${name}`)),
       h('dl', { class: `entries${lines.length > 5 || r.quests?.length || r.notes ? ' re-tight' : ''}${r.quests?.length && r.notes ? ' re-full' : ''}` }, ...lines),
       r.notes ? notebook(r.notes) : null,
       r.quests?.length ? h('div', { class: 're-quests' }, h('h2', null, 'Quêtes'), h('ul', null, ...r.quests.map((q) => h('li', { class: q.ready ? 're-ready' : '' }, q.ready ? icon('check') : null, h('span', null, q.title), h('b', null, q.ready ? 'à rendre' : `${num(q.count)} sur ${num(q.goal)}`))))) : null,
       r.hint ? h('p', { class: 'hint' }, r.hint) : null,
       h('div', { class: 'stamp', 'aria-hidden': 'true' }, vigil ? 'Veillée' : r.won ? 'Tenue' : 'Perdue'),
       news.length ? h('div', { class: 're-open' }, icon('heat'), h('div', null, ...news.map(([what, why]) => h('p', null, h('strong', null, what), why)))) : null,
-      h('footer', { class: 'page-f' }, ...(r.won ? [onward, walk, home, book] : [again, train, book, walk ?? home])),
+      h('footer', { class: 'page-f' }, ...(r.won ? [onward, walk, home, book] : [r.trip ? null : again, train, book, walk ?? home])),
       h('button', { class: 're-say', type: 'button', 'data-open': 'avis', onclick: () => env.openFeedback() }, 'Un mot sur cette nuit ? Donner votre avis'),
       r.prepared && !r.won ? h('p', { class: 're-kept' }, 'Vos préparatifs tiennent encore si vous repartez aussitôt.') : null));
-  return { el, focus: r.won ? onward ?? walk ?? home : again };
+  return { el, focus: r.won || r.trip ? onward ?? walk ?? home : again };
 }

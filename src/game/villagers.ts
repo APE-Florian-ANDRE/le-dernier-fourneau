@@ -84,9 +84,10 @@ export const liseLine = (won: number): string => pick(LISE, won);
 export const tobinLine = (visits: number): string => pick(TOBIN, visits % TOBIN.length);
 export const WELCOME = 'Vous arrivez à temps. La montagne a sonné cette nuit, et ce qui en descend n’a plus de visage. Faites le tour du village : Maud, Tobin et moi avons chacun quelque chose à vous demander, et la touche {journal} ouvre votre journal. Le moment venu, le portail mène à la Porte des Soufflets.';
 /** Ce qui vient de s'ouvrir au registre, dit une seule fois par Lise. */
-export const OPENED_LINES: Readonly<Record<'serments' | 'defi' | 'veille', string>> = {
+export const OPENED_LINES: Readonly<Record<'serments' | 'defi' | 'expedition' | 'veille', string>> = {
   serments: 'Vous avez tenu une nuit : le registre vous ouvre la page des serments. Chacun rend la nuit plus dure, et la Porte paie en conséquence. Rien ne vous y oblige.',
   defi: 'Trois nuits tenues ! J’épingle désormais un défi du jour au registre : une nuit et des serments choisis d’avance, les mêmes pour tous les veilleurs. Il change chaque jour, et la première réussite paie.',
+  expedition: 'Quatre nuits tenues, et trois postes sans gardien. J’ai tracé une expédition au registre : trois feux dans la même nuit, sans rentrer. Vos blessures vous suivront, vos cartes aussi.',
   veille: 'Vous avez fait taire la cloche, et pourtant il en monte encore. J’ai ajouté une page au registre : la veille sans fin. On n’y attend pas le jour, on y compte les vagues.',
 };
 

@@ -286,7 +286,7 @@ export interface PlayerSystem {
   /** false : menus, cartes, dialogue. */
   setControl(on: boolean): void;
   /** `keepMoving` : l'arme sort sans couper la marche ni le regard. */ setCombat(on: boolean, keepMoving?: boolean): void;
-  /** Vie, endurance et compétence pleines, élan à zéro. Ne touche ni position, ni regard, ni vitesse. */ renew(): void;
+  /** Vie, endurance et compétence pleines, élan à zéro. Ne touche ni position, ni regard, ni vitesse. `wounded` : les blessures restent. */ renew(wounded?: boolean): void;
   setHero(id: HeroId, look?: Look | null): void;
   teleport(p: THREE.Vector3, yaw: number): void;
   /** Poursuit la seule marche pendant un arrêt sur image, pour que la vue ne saccade pas. */
@@ -324,7 +324,8 @@ export interface FoeSystem {
 export interface WaveSpec { title: string; line: string; gates: GateId[]; groups: { kind: FoeKind; count: number; delay: number }[] }
 export interface NightSpec { index: number; /** Arène où elle se joue. */ place: NightPlace; name: string; intro: string; hardness: number; waves: WaveSpec[]; boss?: FoeKind;
   /** Veille sans fin : vague suivante à volonté, `waves` ne sert plus. */ next?: (wave: number) => WaveSpec;
-  /** Défi du jour : ses règles remplacent les serments du joueur. */ daily?: DailyPlan }
+  /** Défi du jour : ses règles remplacent les serments du joueur. */ daily?: DailyPlan;
+  /** Étape d'une expédition, `n` partant de 0 ; `next` : le feu suivant, null au dernier. */ leg?: { readonly n: number; readonly of: number; readonly next: NightSpec | null } }
 export interface NightDirector {
   start(n: NightSpec): void; stop(): void; update(dt: number, time: number): void;
   readonly state: 'idle' | 'respite' | 'wave' | 'boss' | 'dawn' | 'done'; readonly wave: number;
@@ -350,7 +351,8 @@ export interface Progress {
   pledge?(): string | null;
   /* défi */
   oaths(): OathView[]; /** Rang d'un serment, borné ; sauvegardé. Refusé pendant une nuit. */ setOath(id: OathId, rank: number): void;
-  mods(): NightMods; /** Les serments s'ouvrent après la nuit 1 ; le défi du jour après la nuit 3, la veille sans fin après la nuit 5. */ unlocked(what: 'serments' | 'defi' | 'veille'): boolean;
+  /** L'expédition du tour : les nuits de ses trois feux et le meilleur temps ; null tant qu'elle est fermée. */ outing(): { stops: number[]; time: number; gold: number; shards: number } | null;
+  mods(): NightMods; /** Les serments s'ouvrent après la nuit 1 ; le défi du jour après la nuit 3, la veille sans fin après la nuit 5. */ unlocked(what: 'serments' | 'defi' | 'expedition' | 'veille'): boolean;
   /** Défi du jour, ou null tant qu'il est fermé. */ daily(): DailyView | null;
   /* équipement */
   gear(): GearState; /** Porte la pièce dans son emplacement, ou la retire si elle y est déjà. */ equip(id: string): boolean; improveGear(id: string): boolean;
@@ -367,7 +369,7 @@ export interface Profile { version: 1; gold: number; hero: HeroId; nightsWon: nu
   /** Pièce portée par emplacement, niveau des pièces (1 par défaut), éclats de fonte. */
   equipped: Partial<Record<GearSlot, string>>; gearLevels: Record<string, number>; shards: number; /** Ferraille, cuir, résine. */ matter: Matters; /** Trouvailles gardées, dans l'ordre où on les a prises. */ curios: CurioId[];
   oaths: Oaths; /** Meilleure ferveur tenue par nuit. */ heatBest: Record<number, number>;
-  /** Meilleure vague de la veille sans fin. */ bestVigil: number; daily: DailyRecord;
+  /** Meilleure vague de la veille sans fin. */ bestVigil: number; /** Meilleur temps de combat d'une expédition menée au bout ; 0 : aucune. */ bestTrip: number; daily: DailyRecord;
   /** Carnet des Sourds : les espèces déjà vues. */ foes: Partial<Record<FoeKind, FoeNote>>;
   /** Faits d'armes inscrits, et avec quel héros ; celui que l'on vise. */ feats: Partial<Record<string, HeroId>>; aim: string | null;
   /** Arène : champions battus, duels gagnés et perdus. */ arena: { beaten: string[]; won: number; lost: number; /** Coupes gagnées. */ cups: number };
@@ -383,7 +385,7 @@ export interface VillageEvent { id: VillageEventId; speaker: string; text: strin
 export interface NightReport { won: boolean; night: number; time: number; kills: number; level: number; gold: number; record: boolean; /** Voie que cette nuit vient d'ouvrir. */ voie?: string; /** Quête propre au héros dont la nuit est faite : son titre. */ signe?: string; hint?: string;
   /** Avis du tableau accepté avant la nuit. */ contract?: { text: string; done: boolean; gold: number };
   /** Ferveur de la nuit et première fois qu'elle est tenue. */ heat?: number; heatRecord?: boolean;
-  /** Éclats gagnés. */ shards?: number; /** Veille sans fin : vagues tenues. */ vigil?: number; daily?: NightOutcomeDaily;
+  /** Éclats gagnés. */ shards?: number; /** Veille sans fin : vagues tenues. */ vigil?: number; /** Expédition : feux tenus. */ trip?: { held: number; of: number }; daily?: NightOutcomeDaily;
   /** Quêtes qui ont avancé pendant la nuit. */ quests?: { title: string; count: number; goal: number; ready: boolean }[];
   /** Faits d'armes inscrits cette nuit. */ feats?: string[];
   /** Celui qui a fait tomber le héros. */ killer?: FoeKind;

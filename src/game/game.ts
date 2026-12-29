@@ -35,6 +35,7 @@ import { defaultSettings } from './profile';
 import { createGameProgress, type GameProgress } from './progress';
 import { Timers } from './timers';
 import { stepsFor, TimeWarp } from './timewarp';
+import { TRIP, tripOf } from './expedition';
 import { Trek } from './trek';
 
 /** Millisecondes pour qu'un voile se ferme sur un lieu déjà prêt. */
@@ -213,7 +214,7 @@ export class Game implements GameHost {
 
   /* ---------- lieux et modes ---------- */
   /** Le code d'un mode, chargé au premier besoin et gardé ensuite. */
-  private async need(id: ModeId): Promise<GameMode<never>> {
+  async need(id: ModeId): Promise<GameMode<never>> {
     const m = this.modes;
     if (id === 'night') return (m.night ??= new (await import('../modes/night')).NightMode(this));
     if (id === 'duel') return (m.duel ??= new (await import('../modes/duel')).DuelMode(this));
@@ -294,8 +295,8 @@ export class Game implements GameHost {
 
   /** La nuit de ce numéro, si elle est ouverte au joueur. */
   private specOf(n: number, force = false): NightSpec | null {
-    const vigil = n === VIGIL_SPEC.index, daily = n === DAILY.code, spec = vigil ? VIGIL_SPEC : daily ? dailySpec(NIGHTS, dailyPlan(today())) : NIGHTS.find((k) => k.index === n);
-    const open = vigil ? this.progress.unlocked('veille') : daily ? this.progress.unlocked('defi') : n <= this.progress.profile.nightsWon + 1;
+    const vigil = n === VIGIL_SPEC.index, daily = n === DAILY.code, trip = n === TRIP.code, spec = vigil ? VIGIL_SPEC : daily ? dailySpec(NIGHTS, dailyPlan(today())) : trip ? tripOf(NIGHTS, this.progress.village.turn, this.progress.profile.nightsWon) : NIGHTS.find((k) => k.index === n);
+    const open = vigil ? this.progress.unlocked('veille') : daily ? this.progress.unlocked('defi') : trip ? this.progress.unlocked('expedition') : n <= this.progress.profile.nightsWon + 1;
     return spec && (force || open) ? spec : null;
   }
   /** Droit au feu de l'arène, derrière un écran : nouvel essai, veille, robot. */
@@ -324,7 +325,7 @@ export class Game implements GameHost {
   private setGoal(n: number): void {
     const spec = this.specOf(n); if (this.busy || !spec) return;
     this.trek.aim(spec); this.resume(); if (this.phase === 'village') this.foresee();
-    this.ctx.bus.emit('village:note', { title: spec.name, line: this.phase === 'village' ? 'Le chemin part derrière le portail. Un feu de veille vous attend au bout.' : 'Suivez le chemin. Le feu de veille vous attend au bout.', time: 5 });
+    this.ctx.bus.emit('village:note', { title: spec.leg ? `L’expédition, ${spec.name}` : spec.name, line: this.phase === 'village' ? 'Le chemin part derrière le portail. Un feu de veille vous attend au bout.' : 'Suivez le chemin. Le feu de veille vous attend au bout.', time: 5 });
   }
   /** Nuit perdue ou abandonnée : sous un voile court les Sourds s'en vont, et l'on se relève au même endroit. */
   private async riseLost(): Promise<void> {

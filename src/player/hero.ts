@@ -225,9 +225,10 @@ export class Hero implements PlayerSystem {
     this.placeEye();
   }
   /** Le feu de veille rend tout, sans toucher à la marche ni au regard. */
-  renew(): void {
+  renew(wounded = false): void {
+    const { hp } = this;
     this.alive = true; this.safe = false; this.endRally(); this.skill.cooldown = 0; this.riposte = this.mercy = this.dazed = 0; this.combo.reset();
-    this.refill(this.ctx.stats()); this.fill = true;
+    this.refill(this.ctx.stats()); this.fill = !wounded; if (wounded) this.hp = Math.min(this.hp, Math.max(1, hp));
   }
   private refill(st: HeroStats): void { this.hp = st.maxHp; this.breath.reset(st.maxStamina); this.lungs.reset(); }
   /** Lâche tout sans rien déclencher. */

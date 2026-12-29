@@ -3,7 +3,7 @@ import type { NightsData, ScreenEnv, ScreenView } from '../data';
 import { dawnPay, digit, heatOf, heatPays, isObj, topDawn, type DawnPay } from '../data';
 import { clock, h, key } from '../dom';
 import { icon } from '../icons';
-import { heroOf, DAILY, NIGHT_TEXTS, nightName, VIGIL } from '../names';
+import { heroOf, DAILY, TRIP, NIGHT_TEXTS, nightName, VIGIL } from '../names';
 
 const ROMAN = ['', 'I', 'II', 'III', 'IV', 'V'];
 /** « 30 éclats à l’aube, dont 21 de record », ou la forme courte s'il n'y a plus de record à battre. */
@@ -60,6 +60,12 @@ export function nightsScreen(env: ScreenEnv, data: unknown): ScreenView {
       d.paid ? 'Gain du jour touché. ' : `${d.gold} or et ${d.shards} éclats de plus à la première réussite. `, h('em', null, `Le suivant dans ${d.hours} h.`)),
     h('button', { class: 'ink', type: 'button', onclick: () => env.actions.startNight(DAILY) }, 'Relever', key('J')));
 
+  /* ---------- l'expédition ---------- */
+  const o = prog.outing(), outing = o && h('div', { class: 'oa-strip oa-daily' }, icon('heat'),
+    h('p', null, h('strong', null, 'L’expédition. '), 'Trois feux dans la même nuit, sans rentrer : ', o.stops.map(nightName).join(', '), '. ',
+      o.time ? `Menée au bout en ${clock(o.time)}. ` : '', `${o.gold} or et ${o.shards} éclats si les trois tiennent.`),
+    h('button', { class: 'ink', type: 'button', onclick: () => env.actions.startNight(TRIP) }, 'Partir', key('X')));
+
   const total = h('p', { class: 'oa-total', role: 'status' });
   const set = (id: OathView['id'], rank: number): void => {
     const o = prog.oaths().find((x) => x.id === id);
@@ -99,7 +105,7 @@ export function nightsScreen(env: ScreenEnv, data: unknown): ScreenView {
   const gear = h('button', { class: 'ink', type: 'button', 'data-open': 'gear', onclick: () => env.openGear() }, 'Équipement', key('G'));
   const hero = h('button', { class: 'ink', type: 'button', 'data-open': 'hero', onclick: () => env.openHero() }, `Changer de héros : ${heroOf(p.hero).name.split(' ')[0]}`, key('H'));
   const prep = ready.length ? h('p', { class: 'ready' }, h('strong', null, 'Prêt pour cette nuit : '), ready.join(' ; '), '.') : null;
-  const nights = h('div', null, list, strip, trial, prep);
+  const nights = h('div', null, list, strip, trial, outing, prep);
   function setView(on: boolean): void {
     if (on && !sworn) return;
     swearing = on;
@@ -112,7 +118,7 @@ export function nightsScreen(env: ScreenEnv, data: unknown): ScreenView {
   const leave = (): void => { if (swearing) { setView(false); swear.focus(); } else env.back(); };
   setView(false);
   const el = h('section', { class: 'scr ledger', 'aria-label': 'Choix de la nuit' },
-    h('div', { class: `page oa-page${vigil && d ? ' oa-full' : ''}` }, h('header', { class: 'page-h' }, title, sub), nights, oaths, h('footer', { class: 'page-f' }, quit, gear, hero, clear)));
+    h('div', { class: `page oa-page${(vigil && d) || o ? ' oa-full' : ''}` }, h('header', { class: 'page-h' }, title, sub), nights, oaths, h('footer', { class: 'page-f' }, quit, gear, hero, clear)));
 
   /** Serment qui a le focus. */
   const held = (): OathView | undefined => {
@@ -138,6 +144,7 @@ export function nightsScreen(env: ScreenEnv, data: unknown): ScreenView {
         return false;
       }
       if (code === 'KeyJ' && d) { env.actions.startNight(DAILY); return true; }
+      if (code === 'KeyX' && o) { env.actions.startNight(TRIP); return true; }
       if (code === 'KeyG') { env.openGear(); return true; }
       if (code === 'KeyH') { env.openHero(); return true; }
       const n = digit(code);

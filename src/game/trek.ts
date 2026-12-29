@@ -36,6 +36,8 @@ export class Trek {
   /** La nuit qui se joue dans cette arène, si l'on y allume le feu maintenant. */
   specAt(p: NightPlace): NightSpec | null {
     const { goal, won } = this; if (goal?.place === p) return goal;
+    // En expédition, aucun autre feu ne s'allume.
+    if (goal?.leg) return null;
     const open = NIGHTS.filter((n) => n.place === p && n.index <= won + 1); return open.find((n) => n.index === won + 1) ?? open.at(-1) ?? null;
   }
   /** Nuit tenue : celle qui suit, si elle se joue ailleurs. Au même endroit, le jour y est levé : il faut en sortir d'abord. */
@@ -76,7 +78,7 @@ export class Trek {
     const { goal } = this; return goal?.place ?? 'village';
   }
   /** Cette porte mène à un lieu dont une nuit au moins est ouverte. */
-  private open(p: Passage): boolean { return [p.a, p.b].every((id) => !isNight(id) || this.specAt(id) !== null); }
+  private open(p: Passage): boolean { return [p.a, p.b].every((id) => !isNight(id) || id === this.host.places.id || this.specAt(id) !== null); }
 
   private prepare(id: LevelId, x: number, z: number): void {
     const { places } = this.host, state = places.readiness(id), old = places.spareId;

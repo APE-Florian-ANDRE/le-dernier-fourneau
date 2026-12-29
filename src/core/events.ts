@@ -67,7 +67,8 @@ export interface GameEvents {
   /** Le corps du chef touche le sol. */
   'boss:fall': { foe: Foe };
   /** La montagne se tait : l'annonce tombe dans `time` secondes. */ 'wave:hush': { time: number; boss: boolean };
-  'night:dawn': Record<string, never>;
+  /** Plus un Sourd debout. `still` : un feu d'expédition tient, mais le jour ne se lève pas encore. */
+  'night:dawn': { still?: boolean };
   'night:won': Record<string, never>;
   'level:up': { level: number };
   'unique:forged': { name: string };

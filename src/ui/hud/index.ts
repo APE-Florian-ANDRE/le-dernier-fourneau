@@ -125,7 +125,7 @@ export class Hud {
     b.on('road:matter', ({ got, have }) => { const l = (['fer', 'cuir', 'resine'] as const).filter((m) => got[m]); this.news.push(1, l.map((m) => `${MATTER[m]} +${got[m]}`).join(', '), `Pour l’établi de Maud. En réserve : ${l.map((m) => have[m]).join(', ')}.`, 2.6); });
     b.on('road:curio', (e) => this.news.push(1, e.name, e.text, 6.5));
     b.on('road:piece', (e) => this.news.push(2, e.name, e.worn ? 'Trouvée en route. Vous la portez.' : 'Trouvée en route. Elle est dans votre équipement.', 3.4));
-    b.on('night:dawn', () => { this.arrows.clear(); this.book.clear(); this.wave.set('L’aube'); this.news.push(4, 'L’aube se lève', 'Les Sourds reculent.', 4); });
+    b.on('night:dawn', ({ still }) => { this.arrows.clear(); this.book.clear(); this.wave.set(still ? 'Le feu tient' : 'L’aube'); if (still) this.news.push(4, 'Le feu tient', 'La nuit, elle, n’est pas finie.', 4); else this.news.push(4, 'L’aube se lève', 'Les Sourds reculent.', 4); });
     b.on('player:hurt', (e) => { if (e.result === 'hit') this.vitals.hurt(e.amount / Math.max(1, this.ctx.stats().maxHp)); });
     b.on('player:death', () => { this.arrows.clear(); this.book.clear(); });
     b.on('interact:near', (e) => { this.near = e; this.invite(); });

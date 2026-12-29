@@ -6,7 +6,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { AssetLibrary } from '../src/core/assets';
 import { EventBus } from '../src/core/events';
 import { mulberry32 } from '../src/core/math';
-import type { NightPlace, ArtId, Ctx, DailyPlan, FoeSystem, HeroId, NpcId, OathId, PlayerSystem, Progress, QuestView, TrempeId, VoieId } from '../src/core/types';
+import type { NightPlace, ArtId, Ctx, DailyPlan, FoeSystem, HeroId, NpcId, OathId, PlayerSystem, Progress, QuestView, NightSpec, TrempeId, VoieId } from '../src/core/types';
 import { createDirector, createFoes, NIGHTS, VIGIL_SPEC } from '../src/foes';
 import { Arsenal } from '../src/game/arsenal';
 import { Bot } from '../src/game/bot';
@@ -20,6 +20,7 @@ import { PACE } from '../src/foes/director';
 import { ARTS } from '../src/game/arts';
 import { Mountain } from '../src/game/mountain';
 import type { WeatherId } from '../src/core/weather';
+import { TRIP, tripOf, type HaltId } from '../src/game/expedition';
 import { TREMPE_IDS } from '../src/game/errands';
 import { VOIES } from '../src/game/voies';
 import { ORIGIN } from '../src/core/route';
@@ -57,14 +58,14 @@ beforeAll(() => {
 });
 afterAll(() => { vi.unstubAllGlobals(); vi.restoreAllMocks(); });
 
-function play(hero: HeroId, night: number, seed: number, god: boolean, bought: Record<string, number> = {}, duel = 0, oaths: typeof OATHS = [], daily?: DailyPlan, arts: readonly ArtId[] = [], voie?: VoieId, trempe?: TrempeId) {
+function play(hero: HeroId, night: number, seed: number, god: boolean, bought: Record<string, number> = {}, duel = 0, oaths: typeof OATHS = [], daily?: DailyPlan, arts: readonly ArtId[] = [], voie?: VoieId, trempe?: TrempeId, trip?: { turn: number; halt: HaltId }) {
   const rng = mulberry32(seed); let level = flatLevel(); let player: PlayerSystem; let foes: FoeSystem; let progress: ProgressImpl;
   const ctx: Ctx = {
     scene: new THREE.Scene(), camera: new THREE.PerspectiveCamera(), bus: new EventBus(), assets: new AssetLibrary(), settings: defaultSettings(),
     level: () => level, player: () => player, foes: () => foes, stats: () => progress.stats(), rng, mods: () => progress.mods(),
   };
   // Les essais où le héros ne craint rien gardent leur salle vide : un bilan ne change pas ce qu'ils vérifient.
-  const spec = [...NIGHTS, VIGIL_SPEC].find((n) => n.index === night); if (!spec) throw new Error('nuit inconnue');
+  const first = trip ? tripOf(NIGHTS, trip.turn, 5) : [...NIGHTS, VIGIL_SPEC].find((n) => n.index === night); if (!first) throw new Error('nuit inconnue'); let spec: NightSpec = first;
   if (REAL && !god) { level = bareLevel(ctx, GROUNDS[(ENV['LIEU'] as NightPlace | undefined) ?? spec.place]); level.seal!('seuil', true); }
   progress = new ProgressImpl(ctx, new MemoryStore()); progress.arm(new Arsenal(ctx, progress.run)); Object.assign(progress.profile.upgrades, bought);
   if (WORN) { progress.profile.gear.push(...Object.values(DRESS)); Object.assign(progress.profile.equipped, DRESS); for (const id of Object.values(DRESS)) progress.profile.gearLevels[id] = WORN; }
@@ -83,27 +84,35 @@ function play(hero: HeroId, night: number, seed: number, god: boolean, bought: R
   ctx.bus.on('night:won', () => { seen.won = true; }); ctx.bus.on('player:death', () => { seen.dead = true; }); ctx.bus.on('level:up', () => { seen.levels++; });
   ctx.bus.on('player:hurt', (e) => { seen.hurt += e.amount; seen.results[e.result] = (seen.results[e.result] ?? 0) + 1; });
   if (god) player.receiveHit = () => 'ignored';
-  progress.startRun(hero, daily); player.setHero(hero); player.setCombat(true); player.teleport(level.spawn.position, 0); player.setControl(true);
+  progress.startRun(hero, daily, !!trip); player.setHero(hero); player.setCombat(true); player.teleport(level.spawn.position, 0); player.setControl(true);
   // Duel seul : aucune vague, mais la renommée qu'elles auraient donnée.
-  director.start(duel ? { ...spec, waves: [] } : spec); const rule = spec.next ? undefined : level.rule; rule?.start(); if (ENV['CIEL']) { ctx.weather = () => ENV['CIEL'] as WeatherId; mountain.start(); }
+  director.start(duel ? { ...spec, waves: [] } : spec); let rule = spec.next ? undefined : level.rule; rule?.start(); if (ENV['CIEL']) { ctx.weather = () => ENV['CIEL'] as WeatherId; mountain.start(); }
   if (duel) progress.addXp(duel);
   const fight = { from: 0, windups: {} as Record<string, number>, open: 0, hp: 1 };
   ctx.bus.on('boss:start', () => { fight.from = t; });
   ctx.bus.on('foe:windup', (e) => { if (e.foe.kind === 'sonneur') fight.windups[e.kind] = (fight.windups[e.kind] ?? 0) + 1; });
-  const dt = 1 / 60; let t = 0; let cards = 0;
-  while (!seen.won && !seen.dead && t < (night === VIGIL_SPEC.index ? 3600 : 1500)) {
+  const dt = 1 / 60; let t = 0; let cards = 0; const legs: { t: number; hp: number }[] = [];
+  while (!seen.won && !seen.dead && t < (night === VIGIL_SPEC.index ? 3600 : trip ? 3000 : 1500)) {
     t += dt; clock += dt;
     if (STRUCK && rule && foes.aliveCount() > 3) level.targets?.find((x) => x.enabled)?.struck();
     level.update(dt, t); player.update(dt, t); director.update(dt, t); rule?.step(dt, t); mountain.step(dt); foes.update(dt, t); progress.update(dt, t); pickups.update(dt, t); bot.step(dt);
     const chief = foes.list.find((f) => f.kind === 'sonneur'); if (chief) { fight.hp = chief.hp / chief.maxHp; if ((chief as unknown as { state: string }).state === 'stagger') fight.open += dt; }
     seen.peak = Math.max(seen.peak, foes.aliveCount());
     while (cards < seen.levels) { const c = bot.choose(progress.draw()); if (c) progress.pick(c); cards++; }
+    // Un feu tient : la halte, puis le suivant, sans rien rendre d'autre.
+    const onward: NightSpec | null | undefined = seen.won ? spec.leg?.next : null;
+    if (onward) {
+      legs.push({ t, hp: player.hp / progress.stats().maxHp }); seen.won = false; progress.holdLeg(); rule?.stop(); director.stop(); foes.clear(); pickups.clear();
+      if (trip!.halt === 'repos') player.heal(progress.stats().maxHp * TRIP.rest); else if (trip!.halt === 'gestes') progress.study();
+      spec = onward; if (REAL && !god) { level = bareLevel(ctx, GROUNDS[spec.place]); level.seal!('seuil', true); }
+      const { hp } = player; player.teleport(level.spawn.position, 0); player.hp = hp; player.renew(true); progress.resumeRun(); director.start(spec); rule = level.rule; rule?.start();
+    }
     if (![player.position.x, player.position.z, player.hp].every(Number.isFinite)) throw new Error(`valeur invalide à ${t.toFixed(1)} s`);
   }
   const wave = director.wave; bot.enable(false); player.setControl(false);
-  const report = progress.endRun(seen.won, night);
+  const report = progress.endRun(seen.won, trip ? TRIP.code : night);
   mountain.stop(); director.stop(); foes.clear(); pickups.dispose(); progress.dispose(); player.dispose();
-  return { ...seen, fight: { ...fight, time: t - fight.from }, t, wave, report, armes: progress.run.weapons.map((w) => `${w.unique ?? w.id}${w.level}`), dons: progress.run.gifts.map((g) => `${g.id}${g.level}`) };
+  return { ...seen, legs, fight: { ...fight, time: t - fight.from }, t, wave, report, armes: progress.run.weapons.map((w) => `${w.unique ?? w.id}${w.level}`), dons: progress.run.gifts.map((g) => `${g.id}${g.level}`) };
 }
 
 describe('nuit simulée', () => {
@@ -154,6 +163,15 @@ describe('nuit simulée', () => {
     for (const h of (['brenna', 'oric', 'sifa', 'ilse'] as const).filter((x) => ENV['VOIE'] === '1' || ENV['VOIE'] === x)) for (const side of [0, 1] as const) for (const v of [undefined, VOIES[h][side].id]) {
       const arts = ARTS[h].map((t) => t.arts[side].id), l = nights.map((n) => SEEDS.map((s) => play(h, n, s * 7, false, n > 3 ? { trempe: 2, plastron: 2, rivets: 1 } : { trempe: 2, plastron: 1 }, 0, [], undefined, arts, v)));
       console.log('VOIE', h, side, (v ?? 'sans').padEnd(13), l.map((r, i) => `n${nights[i]} ${r.filter((x) => x.won).length}/${r.length} vagues ${(r.reduce((k, x) => k + x.wave + (x.won ? 1 : 0), 0) / r.length).toFixed(2)}`).join(' | '), `gestes ${(l.flat().reduce((k, x) => k + x.arts, 0) / l.flat().length).toFixed(1)}`);
+    }
+  }, 3_000_000);
+  it('expédition : trois feux, une seule partie, sans blocage', () => {
+    const r = play('brenna', 0, 3, true, {}, 0, [], undefined, [], undefined, undefined, { turn: 2, halt: 'gestes' }); expect(r.won).toBe(true); expect(r.legs).toHaveLength(2); expect(r.report.trip).toEqual({ held: 3, of: 3 }); expect(r.levels).toBeGreaterThan(8);
+  }, 120_000);
+  if (ENV['EXPEDITION']) it('expéditions', () => {
+    for (const h of (['brenna', 'oric', 'sifa', 'ilse'] as const).filter((x) => ENV['EXPEDITION'] === '1' || ENV['EXPEDITION'] === x)) for (const halt of ['repos', 'gestes', 'fouille'] as const) {
+      const l = SEEDS.map((s, i) => play(h, 0, s * 7, false, LAST, 0, [], undefined, [], undefined, undefined, { turn: i, halt })), held = (n: number): number => l.filter((r) => r.legs.length + (r.won ? 1 : 0) >= n).length;
+      console.log('EXPEDITION', h, halt.padEnd(8), `feux ${held(1)} ${held(2)} ${held(3)} sur ${l.length}`, `minutes ${(l.filter((r) => r.won).reduce((k, r) => k + r.t, 0) / 60 / Math.max(1, held(3))).toFixed(1)}`, `niveau ${(l.reduce((k, r) => k + r.levels + 1, 0) / l.length).toFixed(1)}`, `vie aux haltes ${l.flatMap((r) => r.legs.map((x) => x.hp.toFixed(2))).join(' ')}`);
     }
   }, 3_000_000);
   if (ENV['TREMPE']) it('trempes', () => {

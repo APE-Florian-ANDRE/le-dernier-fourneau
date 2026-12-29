@@ -46,7 +46,7 @@ import { Hud } from './hud';
 import { Loading, warmScenery } from './loading';
 import { KINDS } from './hud/texts';
 import { NIGHTS } from '../foes/nights';
-import { DAILY, nightName, VIGIL } from './names';
+import { DAILY, nightName, TRIP, VIGIL } from './names';
 import { loadScreens, SCREENS } from './registry';
 import { dummy, kits, rehearse } from './rehearse';
 import { Rounds } from './rounds';
@@ -92,7 +92,7 @@ export function createUi(root: HTMLElement, ctx: Ctx, progress: Progress, asked:
   const aim = (place: LevelId, line?: string): void => { bound = { place, line }; };
   const actions: GameActions = {
     ...asked,
-    startNight: (n) => { if ((levelId() === 'village' && screen !== 'title') || road) { asked.startNight(n); return; } const d = n === DAILY ? progress.daily() : null; aim(NIGHTS.find((k) => k.index === (d?.night ?? n))?.place ?? 'forge', d ? `Défi du jour : ${nightName(d.night)}` : `${n === VIGIL.n ? '' : `Nuit ${n} : `}${nightName(n)}`); asked.startNight(n); },
+    startNight: (n) => { if ((levelId() === 'village' && screen !== 'title') || road) { asked.startNight(n); return; } const d = n === DAILY ? progress.daily() : null, first = n === TRIP ? progress.outing()?.stops[0] : undefined; aim(NIGHTS.find((k) => k.index === (d?.night ?? first ?? n))?.place ?? 'forge', d ? `Défi du jour : ${nightName(d.night)}` : `${n === VIGIL.n || n === TRIP ? '' : `Nuit ${n} : `}${nightName(n)}`); asked.startNight(n); },
     chooseHero: (id) => { aim('village'); asked.chooseHero(id); }, toVillage: () => { aim('village'); asked.toVillage(); }, toTitle: () => { aim('village'); asked.toTitle(); }, rescue: () => { aim('village'); asked.rescue(); },
     practice: (kind, night) => { aim('forge', `Exercice : ${KINDS[kind]}`); asked.practice(kind, night); },
     // La page se ferme avec la fenêtre : on sauvegarde d'abord.

@@ -38,7 +38,9 @@ export const NIGHT_TEXTS: NightText[] = [
 export const VIGIL: NightText = { n: 6, name: 'La veille sans fin', waves: 'Vagues sans fin', text: 'Personne n’a dit quand cela s’arrête.', foe: 'Vorgar toutes les dix vagues' };
 /** Numéro du défi du jour pour `startNight` ; le même que dans src/game/daily.ts. */
 export const DAILY = 7;
-export const nightName = (n: number): string => (n === VIGIL.n ? VIGIL.name : NIGHT_TEXTS[n - 1]?.name ?? '');
+/** Numéro de l'expédition ; le même que dans src/game/expedition.ts. */
+export const TRIP = 8;
+export const nightName = (n: number): string => (n === TRIP ? 'L’expédition' : n === VIGIL.n ? VIGIL.name : NIGHT_TEXTS[n - 1]?.name ?? '');
 
 export const SLOTS: { id: GearSlot; name: string }[] = [
   { id: 'arme', name: 'Arme' }, { id: 'torse', name: 'Torse' }, { id: 'mains', name: 'Mains' },

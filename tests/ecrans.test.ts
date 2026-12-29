@@ -41,6 +41,14 @@ const click = (sel: string): void => { const b = root.querySelector(sel); expect
 beforeEach(() => { El.active = null; });
 
 describe('registre des nuits', () => {
+  it('l’expédition : au registre après quatre nuits, trois feux nommés ; son bilan ne propose pas de la retenter', async () => {
+    await open(3); ui.show('nights'); press('KeyX'); expect(started).toEqual([]);
+    await open(4); ui.show('nights'); expect(root.textContent).toContain('L’expédition.'); press('KeyX'); expect(started).toEqual([8]);
+    ui.show('report', { won: false, night: 8, time: 300, kills: 50, level: 9, gold: 70, record: false, hint: '', trip: { held: 1, of: 3 }, onFoot: true } as never); expect(text('.entries')).toContain('Feux tenus'); expect(root.textContent).not.toContain('Retenter');
+  });
+  it('un choix obligé ne se referme pas par Échap', async () => {
+    await open(4); const pick = vi.fn(); ui.show('dialog', { speaker: 'Le feu', text: 'Bon.', choices: ['Un', 'Deux'], onChoice: pick, must: true }); press('Escape'); expect(ui.screen).toBe('dialog'); expect(pick).not.toHaveBeenCalled();
+  });
   it('avant la première nuit : serments scellés et expliqués, pas de veille', async () => {
     await open(0); ui.show('nights');
     expect(root.querySelectorAll('.night')).toHaveLength(5);

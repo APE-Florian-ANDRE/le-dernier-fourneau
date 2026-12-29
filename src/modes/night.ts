@@ -5,8 +5,12 @@ import type { Card, LevelId, NightSpec, PlaceRule } from '../core/types';
 import { createDirector, PACE, VIGIL_SPEC, type Foes } from '../foes';
 import { Band } from '../game/band';
 import { FLOW } from '../game/balance';
+import { TRIP } from '../game/expedition';
 import { Mountain } from '../game/mountain';
 import type { GameHost, GameMode, Mood, NightOrder } from './mode';
+
+/** Le numéro sous lequel la nuit se solde. */
+const codeOf = (n: NightSpec): number => (n.leg ? TRIP.code : n.index);
 
 export class NightMode implements GameMode<NightOrder> {
   readonly id = 'night';
@@ -42,9 +46,10 @@ export class NightMode implements GameMode<NightOrder> {
   /** À pied, on vient d'allumer le feu : le héros reste où il est, tourné où il veut. */
   enter({ spec, onFoot }: NightOrder): void {
     const { host } = this, { progress } = host, level = host.ctx.level();
-    progress.startRun(progress.profile.hero, spec.daily);
+    // D'un feu à l'autre, c'est la même partie : mêmes cartes, mêmes blessures.
+    const going = !!spec.leg?.n && progress.resumeRun(); if (!going) progress.startRun(progress.profile.hero, spec.daily, !!spec.leg);
     this.rescue = spec.index === 1 && progress.profile.nightsWon === 0; this.won = false; this.watch = 0;
-    if (onFoot) { const p = host.ctx.player(); p.setCombat(true, true); p.renew(); } else host.place(true);
+    if (onFoot) { const p = host.ctx.player(); p.setCombat(true, true); p.renew(going); } else host.place(true);
     host.phase = 'night'; this.night = spec; host.trek.fought = true; host.trek.last = spec;
     // Allumé, le feu n'invite plus.
     const feu = level.interactables.find((i) => i.id === 'feu'); if (feu) feu.hidden = true;
@@ -57,7 +62,7 @@ export class NightMode implements GameMode<NightOrder> {
   }
   leave(): void {
     const { progress } = this.host;
-    if (progress.inRun && this.night) progress.endRun(false, this.night.index);
+    if (progress.inRun && this.night) progress.endRun(false, codeOf(this.night));
     this.director.stop(); this.band.tidy(); this.host.ctx.level().seal?.('seuil', false);
     // Nuit tenue : le lieu reste tel qu'il a fini ; Trek le remet en ordre quand on en est sorti.
     if (!this.won) this.rule?.stop(); this.rule = null; this.mountain.stop();
@@ -70,7 +75,7 @@ export class NightMode implements GameMode<NightOrder> {
 
   step(dt: number, time: number): void {
     this.director.update(dt, time); this.rule?.step(dt, time); this.mountain.step(dt);
-    if (this.host.ctx.settings.hours) this.host.ctx.level().setWatch?.(this.watch = damp(this.watch, this.director.progress, 0.12, dt));
+    if (this.host.ctx.settings.hours) this.host.ctx.level().setWatch?.(this.watch = damp(this.watch, this.night?.leg ? (this.night.leg.n + this.director.progress) / this.night.leg.of : this.director.progress, 0.12, dt));
     this.foes.update(dt, time);
     if (this.host.ctx.player().alive && !this.settled) this.host.progress.update(dt, time);
     this.band.pickups?.update(dt, time);
@@ -173,13 +178,22 @@ export class NightMode implements GameMode<NightOrder> {
   private finish(won: boolean): void {
     const { host } = this;
     if (host.phase !== 'night' || !this.night) return;
-    const report = host.progress.endRun(won, this.night.index);
+    const onward = won ? this.night.leg?.next : null;
+    if (onward) { this.halt(onward); return; }
+    const report = host.progress.endRun(won, codeOf(this.night));
     this.won = won;
     host.phase = 'report';
     host.lock.release(); host.setControl(false); this.band.pickups?.clear();
-    const next = won && !this.vigil && !this.night.daily ? host.trek.after(this.night) : null;
+    const next = won && !this.vigil && !this.night.daily && !this.night.leg ? host.trek.after(this.night) : null;
     // Perdue, ou veille achevée : on se relève où l'on est et l'on redescend.
     host.ui.show('report', host.ctx.level().doors ? { ...report, onFoot: { next: next !== null } } : report);
+  }
+
+  /** Un feu d'expédition tient : l'or est à l'abri, et l'on repart à pied. */
+  private halt(next: NightSpec): void {
+    const { host } = this; if (this.won) return;
+    this.won = true; this.held = false; host.progress.holdLeg(); host.trek.aim(next);
+    void host.need('route').then(() => { if (host.phase === 'night' && this.night) host.slip('route', { from: null, halt: next }); });
   }
 
   /* ---------- cartes ---------- */

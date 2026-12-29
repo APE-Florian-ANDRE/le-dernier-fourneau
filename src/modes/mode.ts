@@ -30,7 +30,7 @@ export interface NightOrder { spec: NightSpec; onFoot: boolean }
 /** `back` : on rentre d'une nuit. */
 export interface VillageOrder { back: boolean; onFoot: boolean; /** On remonte de la Fosse : au pied de son escalier, tourné vers le jour. */ pit?: boolean }
 /** `from` : le lieu quitté ; null, on n'a pas bougé. `lost` : la nuit vient d'être perdue ou abandonnée ici, le feu peut se rallumer. */
-export interface RoadOrder { from: LevelId | null; lost?: boolean }
+export interface RoadOrder { from: LevelId | null; lost?: boolean; /** Expédition : le feu d'ici tient, celui-là vient ensuite. */ halt?: NightSpec }
 
 /** `O` : ce qu'on demande en entrant (la nuit choisie, l'adversaire…). Un mode vit jusqu'à la fermeture du jeu ; ses écouteurs vérifient `host.phase`. */
 export interface GameMode<O = void> {
@@ -76,6 +76,7 @@ export interface GameHost {
   go(id: ModeId, order?: unknown): Promise<boolean>;
   /** Change de mode sur place, dans l'image : ni écran, ni fondu, ni pose. Le code du mode est déjà là. */
   slip(id: ModeId, order?: unknown): void;
+  /** Charge le code d'un mode sans y entrer. */ need(id: ModeId): Promise<unknown>;
   /** But, lieu voisin et passages. */ readonly trek: Trek;
   /** Sourds, prises et arsenal ; null tant qu'aucune nuit n'a été préparée. */ readonly band: Band | null;
   /** Tenu une fois le voyage en cours achevé. */

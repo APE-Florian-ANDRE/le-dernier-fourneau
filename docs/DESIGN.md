@@ -133,6 +133,15 @@ Récompenses : or +7 % et renommée +2 % par point ; à la victoire, 2 éclats +
 ### Élites
 Quatre traits (`cuirasse`, `enrage`, `ardent`, `meneur`), lisibles de loin par la silhouette ou la lueur, jamais par la seule couleur. PV ×1,8, or ×3. Jamais le chef. La plaque du cuirassé cède à une parade, à une bourrade (sauf porte-enclume), à un coup lourd, à une riposte ou à un trait au visage, et le coup qui la brise en profite ; jamais à l'arsenal. Elle ne protège pas le dos. Un élite ardent annonce son éclatement par un cercle au sol (3 m, 1,3 s) : sa hotte s'emballe, puis une couronne de flammes va jusqu'au bord du rayon et laisse une tache de suie. La suie a ses places réservées parmi les taches et reste avec « Sang : aucun ».
 
+### Expédition (`src/game/expedition.ts`, ouverte après la nuit 4)
+
+Trois feux dans la même nuit, sans rentrer. Les lieux sont tirés parmi les nuits déjà tenues et changent à chaque tour du village ; quatre vagues chacun, sans chef.
+
+- **Une seule partie.** Niveau, cartes et blessures passent d'un feu à l'autre. On marche entre les deux ; tomber en route relève à 35 % de vie.
+- **La halte.** Entre deux feux, une chose, une seule : se soigner (la moitié de la vie), répéter ses gestes (deux cartes au feu suivant) ou fouiller (3 ferraille, 3 cuir, 2 résine).
+- **Dureté.** 1,15 puis 1,42 puis 1,75 fois celle du lieu, et un quart des vivres habituels.
+- **Gains.** 40, 60 puis 100 or, et 1, 1 puis 3 éclats, versés à chaque feu tenu : tomber ou rentrer ne reprend rien. Elle ne compte ni comme nuit tenue, ni dans les meilleurs temps des nuits.
+
 ### Défi du jour (`src/game/daily.ts`, ouvert après la nuit 3)
 
 La date universelle donne une nuit (de 1 à 4, chacune une fois tous les quatre jours) et jusqu'à trois serments imposés, qui remplacent ceux du joueur : ferveur d'au plus 6 à la nuit 1, 3 à la nuit 4. `NightMods.seed` donne à chaque main de cartes, à chaque Sourd et à chaque entrée son propre tirage (`stream`, `src/core/math.ts`) : mêmes choix, mêmes cartes, quoi que le combat ait consommé. Les réactions au combat restent libres, et chacun vient avec son héros, son équipement et ses préparatifs. Première réussite du jour : 60 or et 3 éclats en plus de l'or de la nuit, une seule fois, même si l'horloge recule. Meilleur temps et essais sont gardés pour la journée ; ni `nightsWon`, ni `best`, ni `heatBest` ne bougent. Quêtes et avis comptent comme une nuit ordinaire. Mesure du robot sur 16 jours : 91 défis tenus sur 96, 91 sur 96 aussi sans les serments ; la nuit 2 est la seule où ils coûtent des défaites, et aucun joueur n'a encore jugé la difficulté.

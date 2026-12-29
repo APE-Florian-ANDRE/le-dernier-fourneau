@@ -18,7 +18,7 @@ export function forgetAnswers(): void { for (const k of Object.keys(answers) as 
 export function rememberNight(r: ReportData, hero: HeroId): void {
   const n = r.notes, hurt = n?.wounds.slice(0, 3).map((w) => `${w.kind ? KINDS[w.kind] : 'Autre'} ${Math.round(w.lost)}`).join(', ');
   night = [
-    `${r.vigil !== undefined ? `Veille, ${r.vigil} vagues` : `Nuit ${r.night} (${nightName(r.night)}), ${r.won ? 'tenue' : 'perdue'}`} en ${clock(r.time)}, ${heroOf(hero).name}`,
+    `${r.vigil !== undefined ? `Veille, ${r.vigil} vagues` : r.trip ? `Expédition, ${r.trip.held} feux sur ${r.trip.of}` : `Nuit ${r.night} (${nightName(r.night)}), ${r.won ? 'tenue' : 'perdue'}`} en ${clock(r.time)}, ${heroOf(hero).name}`,
     `Sourds abattus : ${r.kills} ; niveau ${r.level}`,
     n ? `Blessures : ${hurt || 'aucune'} ; parades ${n.parried}, blocages ${n.blocked} (${n.wrongSide} du mauvais côté), esquives ${n.dodged} (${n.perfect} parfaites)` : '',
   ].filter(Boolean).join('\n');

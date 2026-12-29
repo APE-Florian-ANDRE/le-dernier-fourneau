@@ -183,12 +183,13 @@ export class Director implements NightDirector {
   private dawn(): void {
     this.state = 'dawn'; this.t = 0; this.boss = null;
     this.ctx.foes().rout();
-    this.ctx.bus.emit('night:dawn', {});
+    this.ctx.bus.emit('night:dawn', this.night?.leg?.next ? { still: true } : {});
   }
 
   private sunrise(): void {
     const k = Math.min(1, this.t / PACE.dawn);
-    this.ctx.level().setDawn(k * k * (3 - 2 * k));
+    // Entre deux feux d'une expédition, il fait encore nuit.
+    if (!this.night?.leg?.next) this.ctx.level().setDawn(k * k * (3 - 2 * k));
     if (!this.won && this.t >= PACE.won) { this.won = true; this.ctx.bus.emit('night:won', {}); }
     if (this.t >= PACE.dawn && this.state === 'dawn') this.state = 'done';
   }

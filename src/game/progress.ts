@@ -7,6 +7,7 @@ import type { Arsenal } from './arsenal';
 import { BANISHES, ELITE_GOLD, GOLD_BY_KIND, HERO_BASE, NIGHT_COUNT, REROLLS, nightBonus, xpToNext } from './balance';
 import { computeMods, isOath, nightShards, oathRank, oathViews, VIGIL, VIGIL_PAYS, vigilGold, vigilShards } from './challenge';
 import { DAILY, dailyEnd, dailyView } from './daily';
+import { TRIP, tripStops } from './expedition';
 import { openTiers, pickArt, wornArts } from './arts';
 import { SURPRISE, surpriseOf, type Surprise } from './surprises';
 import { inPocket, letterFor, POSTAGE } from './lettres';
@@ -33,13 +34,19 @@ import { arsenalPower, computeStats, type StatsInput, type Surge } from './stats
 /** Sourds abattus à partir desquels une nuit perdue compte comme un vrai retour. */
 const REAL_NIGHT_KILLS = 10;
 
-type Opening = 'serments' | 'defi' | 'veille';
+type Opening = 'serments' | 'defi' | 'expedition' | 'veille';
 /** Le bilan, plus ce que la nuit vient d'ouvrir et les préparatifs qui resserviront si l'on retente aussitôt. */
+/** Une expédition en cours. `study` : des cartes attendent au prochain feu. */
+export interface Trip { held: number; gold: number; shards: number; study: boolean }
 export interface NightOutcome extends NightReport { opened?: Opening[]; prepared?: boolean }
 
 /** Le contrat Progress, plus ce dont la boucle de jeu a besoin. */
 export interface GameProgress extends Progress {
-  startRun(hero: HeroId, daily?: DailyPlan): void;
+  /** `trip` : premier feu d'une expédition. */ startRun(hero: HeroId, daily?: DailyPlan, trip?: boolean): void;
+  /** Expédition en cours : feux tenus, et ce qu'ils ont déjà rapporté. */ readonly trip: Trip | null;
+  /** Un feu tient : l'or est versé, la partie attend le suivant. */ holdLeg(): void;
+  /** Reprend la partie au feu suivant ; false s'il n'y a rien à reprendre. */ resumeRun(): boolean;
+  /** Halte : des cartes de plus au prochain feu ; ou de la matière. */ study(): void; scavenge(got: Partial<Matters>): void;
   /** Oublie cartes et butin de la dernière nuit : le héros tel qu'il part. Sans effet pendant une nuit. */
   bare(): void;
   readonly village: Readonly<VillageMemory>;
@@ -100,7 +107,7 @@ export interface GameProgress extends Progress {
   dispose(): void;
 }
 
-const OPENINGS: readonly Opening[] = ['serments', 'defi', 'veille'];
+const OPENINGS: readonly Opening[] = ['serments', 'defi', 'expedition', 'veille'];
 const emptyRun = (): RunState => ({ level: 1, xp: 0, xpNext: xpToNext(1), gold: 0, kills: 0, time: 0, weapons: [], gifts: [], rerolls: 0, banishes: 0 });
 
 export class ProgressImpl implements GameProgress {
@@ -124,6 +131,7 @@ export class ProgressImpl implements GameProgress {
   /** Préparatifs de la nuit qu'on vient de perdre, pour la retenter aussitôt. Jamais sauvegardés. */
   private lost: { boons: BoonId[]; blessed: boolean } | null = null;
   private opened: Opening[] = [];
+  trip: Trip | null = null;
   private xpFrac = 0;
   private goldFrac = 0;
   private xpMul = 1;
@@ -165,7 +173,28 @@ export class ProgressImpl implements GameProgress {
   }
 
   /* ---------- nuit ---------- */
-  startRun(hero: HeroId, daily?: DailyPlan): void {
+  /** Solde une expédition laissée en chemin. L'or des feux tenus est déjà versé. */
+  private closeTrip(): Trip | null {
+    const { trip } = this; if (!trip || this.inRun) return null;
+    this.inRun = true; this.endRun(false, TRIP.code); return trip;
+  }
+  holdLeg(): void {
+    const { trip: t, run: r, profile: p } = this; if (!t || !this.inRun || t.held >= TRIP.legs - 1) return;
+    this.addGold(TRIP.gold[t.held]!); r.gold += Math.round(r.gold * (this.rules.gold - 1));
+    p.gold += r.gold; t.gold += r.gold; r.gold = 0; p.shards += TRIP.shards[t.held]!; t.shards += TRIP.shards[t.held]!;
+    this.village.hour = TRIP.hours[t.held]!; t.held++;
+    this.inRun = false; this.hand = []; this.calm(); this.arsenal?.clear(); this.recompute(); this.save();
+  }
+  resumeRun(): boolean {
+    if (!this.trip || this.inRun) return false;
+    this.inRun = true; this.recompute();
+    if (this.trip.study) { this.trip.study = false; this.xpFrac = 0; for (let i = 0; i < TRIP.cards; i++) { this.run.xp = this.run.xpNext; this.levelUp(); } }
+    return true;
+  }
+  study(): void { if (this.trip) this.trip.study = true; }
+  scavenge(got: Partial<Matters>): void { this.add(got); this.save(); }
+  startRun(hero: HeroId, daily?: DailyPlan, trip = false): void {
+    this.closeTrip(); this.trip = trip ? { held: 0, gold: 0, shards: 0, study: false } : null;
     this.trial = daily ?? null; this.draws = 0;
     this.hero = hero; this.profile.hero = hero;
     this.arsenal?.clear();
@@ -181,7 +210,7 @@ export class ProgressImpl implements GameProgress {
     // Les préparatifs partent avec la nuit : recharger la page en plein combat ne doit pas bloquer le puits.
     this.village.used = this.village.used.filter((u) => u === 'cadeau');
     this.watch.reset(); this.feats.reset(); this.look = 0; this.calm();
-    this.rules = daily ? { ...computeMods(daily.oaths), seed: daily.seed } : computeMods(this.unlocked('serments') ? this.profile.oaths : {});
+    this.rules = daily ? { ...computeMods(daily.oaths), seed: daily.seed } : computeMods(this.unlocked('serments') ? this.profile.oaths : {}); if (trip) this.rules = { ...this.rules, food: this.rules.food * TRIP.food };
     this.inRun = true;
     this.book.begin(); this.chance = null; const test = trialOf(this.profile, this.hero); if (test && !daily) this.book.side(test.id, test.name, test.goal);
     if (!daily && this.village.tale.propre?.[this.hero]?.step === 'promis') this.book.side(OWN_GOAL, OWN[this.hero].title, OWN[this.hero].goal);
@@ -193,17 +222,17 @@ export class ProgressImpl implements GameProgress {
   bare(): void { if (this.inRun) return; this.arsenal?.clear(); this.strip(); this.recompute(); }
 
   endRun(won: boolean, night: number): NightOutcome {
-    const r = this.run, p = this.profile, l = this.watch.log, heat = this.rules.heat, vigil = night === VIGIL;
+    const r = this.run, p = this.profile, l = this.watch.log, heat = this.rules.heat, vigil = night === VIGIL, { trip } = this;
     if (vigil) won = false;
     // La ferveur se paie à l'arrivée : quitter une nuit difficile à peine entamée ne rapporte pas plus qu'une nuit simple.
-    const kept = won || (vigil && l.waves >= VIGIL_PAYS);
-    if (this.inRun && kept) {
-      this.addGold(won ? nightBonus(night) : vigilGold(l.waves));
+    const paid = won || (vigil && l.waves >= VIGIL_PAYS), kept = paid || (trip !== null && trip.held > 0);
+    if (this.inRun && paid) {
+      this.addGold(trip ? TRIP.gold[TRIP.legs - 1]! : won ? nightBonus(night) : vigilGold(l.waves));
       r.gold += Math.round(r.gold * (this.rules.gold - 1));
     }
     // Le défi du jour tient ses propres comptes : ni l'histoire ni les records des nuits n'avancent.
     const trial = this.inRun && this.trial ? dailyEnd(p.daily, this.trial, won, r.time, l.waves) : null;
-    const before = p.best[night];
+    const before = trip ? p.bestTrip || undefined : p.best[night];
     const record = trial ? trial.record : this.inRun && (vigil ? l.waves > p.bestVigil : won && (before === undefined || r.time < before));
     const report: NightOutcome = { won, night, time: r.time, kills: r.kills, level: r.level, gold: r.gold, record };
     if (!won) report.hint = defeatHint(l, r, night);
@@ -214,17 +243,21 @@ export class ProgressImpl implements GameProgress {
       report.bestCombo = l.combo; report.executions = l.executions;
       if (heat > 0) report.heat = heat;
       let shards = 0;
-      if (vigil) { report.vigil = l.waves; shards = vigilShards(l.waves); p.bestVigil = Math.max(p.bestVigil, l.waves); }
+      if (trip) {
+        const held = trip.held + (won ? 1 : 0); report.trip = { held, of: TRIP.legs }; report.gold = r.gold + trip.gold;
+        if (won) { shards = TRIP.shards[TRIP.legs - 1]!; if (record) p.bestTrip = r.time; }
+      } else if (vigil) { report.vigil = l.waves; shards = vigilShards(l.waves); p.bestVigil = Math.max(p.bestVigil, l.waves); }
       else if (trial) { shards = trial.shards; r.gold += trial.gold; report.gold = r.gold; report.daily = { tries: trial.tries, waves: trial.waves, gold: trial.gold, shards }; }
       else if (won) {
         const old = p.heatBest[night] ?? 0;
         shards = nightShards(heat, old, night);
         if (heat > old) { p.heatBest[night] = heat; report.heatRecord = true; }
       }
-      if (shards > 0) { p.shards += shards; report.shards = shards; }
+      if (shards > 0) p.shards += shards;
+      if (shards + (trip?.shards ?? 0) > 0) report.shards = shards + (trip?.shards ?? 0);
       p.gold += r.gold;
-      if (won && record && !trial) p.best[night] = r.time;
-      if (won && !trial) p.nightsWon = Math.min(NIGHT_COUNT, Math.max(p.nightsWon, night));
+      if (won && record && !trial && !trip) p.best[night] = r.time;
+      if (won && !trial && !trip) p.nightsWon = Math.min(NIGHT_COUNT, Math.max(p.nightsWon, night));
       const opened = shut.filter((w) => this.unlocked(w));
       if (opened.length) { report.opened = opened; this.opened.push(...opened); }
       this.lost = died && !vigil && (this.boons.length > 0 || this.blessed) ? { boons: this.boons, blessed: this.blessed } : null;
@@ -247,7 +280,7 @@ export class ProgressImpl implements GameProgress {
       const own = v.tale.propre?.[this.hero]; if (own?.step === 'promis' && this.book.reached.includes(OWN_GOAL)) { own.step = 'tenu'; report.signe = OWN[this.hero].title; }
       if (this.counted) { v.used = []; v.turn++; v.news = report.contract?.done ? 'avis' : kept ? 'tenue' : 'perdue'; } else v.used = v.used.filter((u) => u === 'cadeau');
     }
-    this.inRun = false; this.trial = null; this.blessed = this.lent = false; this.boons = []; this.hand = [];
+    this.inRun = false; this.trial = null; this.trip = null; this.blessed = this.lent = false; this.boons = []; this.hand = [];
     this.rules = { ...NEUTRAL }; this.calm();
     this.arsenal?.clear();
     this.recompute();
@@ -275,6 +308,9 @@ export class ProgressImpl implements GameProgress {
     const whole = Math.floor(this.xpFrac);
     this.xpFrac -= whole;
     this.run.xp += whole;
+    this.levelUp();
+  }
+  private levelUp(): void {
     while (this.run.xp >= this.run.xpNext) {
       this.run.xp -= this.run.xpNext;
       this.run.level++;
@@ -470,6 +506,8 @@ export class ProgressImpl implements GameProgress {
   }
 
   comeHome(): void {
+    const t = this.closeTrip();
+    if (t) queueMicrotask(() => this.ctx.bus.emit('village:note', { title: 'L’expédition s’arrête là', line: `Feux tenus : ${t.held} sur ${TRIP.legs}. Ce qu’ils ont rapporté est à vous.`, time: 5 }));
     this.lost = null; this.bare(); this.refill();
     const o = this.owed; this.owed = null;
     // Après l'arrivée : changer de lieu vide les annonces.
@@ -602,7 +640,11 @@ export class ProgressImpl implements GameProgress {
   }
   /** Lu à chaque image par les Sourds : toujours le même objet pendant une nuit. */
   mods(): NightMods { return this.rules; }
-  unlocked(what: Opening): boolean { return this.profile.nightsWon >= (what === 'serments' ? 1 : what === 'defi' ? DAILY.after : NIGHT_COUNT); }
+  unlocked(what: Opening): boolean { return this.profile.nightsWon >= (what === 'serments' ? 1 : what === 'defi' ? DAILY.after : what === 'expedition' ? TRIP.after : NIGHT_COUNT); }
+  outing(): { stops: number[]; time: number; gold: number; shards: number } | null {
+    if (!this.unlocked('expedition')) return null; const sum = (l: readonly number[]): number => l.reduce((a, b) => a + b, 0);
+    return { stops: tripStops(this.village.turn, this.profile.nightsWon), time: this.profile.bestTrip, gold: sum(TRIP.gold), shards: sum(TRIP.shards) };
+  }
   daily(): DailyView | null { return this.unlocked('defi') ? dailyView(this.profile.daily) : null; }
 
   /* ---------- équipement ---------- */

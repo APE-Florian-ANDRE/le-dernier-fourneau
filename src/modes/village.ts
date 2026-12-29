@@ -36,6 +36,8 @@ export class VillageMode implements GameMode<VillageOrder> {
   enter({ back, onFoot, pit }: VillageOrder): void {
     const { host } = this;
     host.trek.fought = false;
+    // Rentrer clôt l'expédition : le feu suivant ne se rejoint plus.
+    if (host.trek.goal?.leg?.n) host.trek.aim(null);
     if (back) host.progress.rollVillageEvent();
     this.seat = this.walk = null;
     this.talk.tidy();
