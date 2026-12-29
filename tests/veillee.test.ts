@@ -22,7 +22,14 @@ describe('ce qui se raconte', () => {
     const plain = voicesOf(mem()).map((v) => v.text), said = (t: Tale, c: Chosen = {}, h: HeroId = 'brenna'): string => { const d = voicesOf(mem(t, c, h)).map((v) => v.text).filter((x) => !plain.includes(x)); expect(d, JSON.stringify([t, c])).toHaveLength(1); return d[0]!; }, all: string[] = [];
     for (const did of [0, 1, 2] as const) { all.push(said({ aubin: { did, turn: 1 } }), said({ masque: did }), said({ doux: { step: 'dit', did, turn: 1 } })); } all.push(said({ doux: { step: 'abattu', turn: 1 } }), said({ doux: { step: 'epargne', turn: 1 } }), said({ lettres: { maud: 'lue' } }), said({ lettres: { maud: 'remise' } }));
     for (const h of HERO_IDS) for (const did of [0, 1] as const) all.push(said({ propre: { [h]: { step: 'dit', did } } }, {}, h)); for (const k of ['maud_4', 'maud_6', 'anselin_4', 'lise_2', 'odile_1', 'tobin_2'] as const) for (const a of [0, 1] as const) all.push(said({}, { [k]: a }));
-    expect(new Set(all).size).toBe(all.length); expect(all).toHaveLength(33);
+    for (const who of ['aubin', 'mathurin', 'thecle'] as const) all.push(said({ logis: { who, turn: 1 } })); for (const end of ['reprise', 'quitte'] as const) all.push(said({ dette: { brenna: { kind: 'piocheur', rank: 1, turn: 1, end } } }));
+    for (const id of ['pioches', 'masques'] as const) for (const did of [0, 1] as const) all.push(said({ restes: { [id]: { n: 3, seen: true, did } } }));
+    expect(new Set(all).size).toBe(all.length); expect(all).toHaveLength(42);
+  });
+  it('qui a reçu la clé n’est plus raconté sur le chemin, et une dette ouverte ne se dit pas', () => {
+    const say = (t: Tale): string => voicesOf(mem(t)).map((v) => v.text).join(' ');
+    expect(say({ aubin: { did: 0, turn: 1, thanked: true }, logis: { who: 'aubin', turn: 2 } })).not.toContain('garde la descente'); expect(say({ doux: { step: 'dit', did: 0, turn: 1 }, logis: { who: 'mathurin', turn: 2 } })).not.toContain('dernière lanterne');
+    expect(say({ dette: { brenna: { kind: 'piocheur', rank: 1, turn: 1 } } })).toBe(say({})); expect(say({ dette: { oric: { kind: 'piocheur', rank: 1, turn: 1, end: 'quitte' } } })).toBe(say({}));
   });
   it('la quête d’un autre héros ne se raconte pas à sa place', () => { expect(voicesOf(mem({ propre: { oric: { step: 'dit', did: 1 } } }, {}, 'sifa'))).toEqual(voicesOf(mem({}, {}, 'sifa'))); });
   it('Tobin est le seul à tutoyer, et rien ne porte de tiret long', () => { for (const v of voicesOf(mem())) { if (v.who !== 'tobin') expect(v.text).not.toMatch(/\b(tu|toi|ton)\b/i); expect(v.text).not.toMatch(/[—']/); } });

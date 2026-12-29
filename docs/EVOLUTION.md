@@ -22,7 +22,7 @@ Le jeu a un combat validé, un village, cinq arènes de nuit reliées à pied, u
 | Village | 6 personnages, quêtes, coffres, équipement, établi | Un village qui change avec les victoires |
 | Arène | 8 champions, Coupe à quatre combats, entraînement, duel par code, serveur hébergé | Classement |
 | Accès | Couleurs contrastées, sang, secousses, balancement, manette, touches au choix, anglais | Relecture de l’anglais |
-| Technique | 1 464 essais, couverture tenue au-dessus de 80 % par GitHub, bancs de mesure, applications | Signature, mises à jour |
+| Technique | 1 465 essais, couverture tenue au-dessus de 80 % par GitHub, bancs de mesure, applications | Signature, mises à jour |
 
 ## Ce qui ne change pas
 
@@ -112,6 +112,7 @@ Règle : un choix ferme une porte et en ouvre une autre. Aucun gain sans prix.
 - **Fait** : un tirage par partie (`fateOf`). Jusque-là, le chemin ne dépendait que du nombre de retours : tous les joueurs trouvaient les mêmes choses aux mêmes tours. Chacun a maintenant son ordre, et les parties commencées reçoivent le leur en s'ouvrant.
 - **Fait** : la maison de l'entrée (`logis.ts`). À la troisième nuit tenue, on dit qui en reçoit la clé, entre une et trois personnes selon son histoire. Le village change de visage, et le chemin perd ce que cette personne y faisait. À voir avec des joueurs : lisent-ils le prix avant de donner la clé ?
 - **Fait** : la dette (`dette.ts`). Perdre une nuit ouvre une histoire : celui qui vous a fait tomber revient avec votre arme, et c'est à vous de le défier. À voir avec des joueurs : comprennent-ils qu'ils peuvent le laisser repartir ?
+- **Fait** : la veillée des noms suit les derniers choix (`veillee.ts`). Neuf phrases de plus : qui habite la maison, comment la dette s'est réglée, ce que sont devenus les pioches et les masques. Ces choix pèsent aussi dans les deux noms proposés.
 - **Fait** : chaque voie ajoute un geste, et ne chiffre plus que son prix. Mesuré par `VOIE=1 npx vitest run tests/nuit.test.ts -t voies`. Séisme et Fauche semblent un peu moins payantes que les autres sous la main du robot, à confirmer avec des joueurs.
 
 ### 1.4 « La Fosse ouverte » : l'arène en société
