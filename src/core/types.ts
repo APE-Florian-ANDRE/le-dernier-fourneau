@@ -19,6 +19,8 @@ export type LevelId = 'village' | 'chemin' | 'arene' | NightPlace;
 /** Passages d'un lieu à l'autre, à pied (core/route.ts). */
 export type DoorId = 'portail' | NightPlace;
 /** Ceux que l'on croise sur la route ; Lise et Tobin gardent leurs modèles du village. */
+/** Qui peut recevoir la clé de la maison de l'entrée. */
+export type TenantId = 'aubin' | 'mathurin' | 'thecle';
 export type WayfarerId = 'hughes' | 'thecle' | 'lise' | 'tobin' | 'aubin' | 'mathurin' | 'releve';
 export type WeaponId = 'arme_heros' | 'javelots' | 'braseros' | 'cor_de_brume' | 'chaines' | 'carreaux';
 export type GiftId = 'souffle' | 'cuir_bouilli' | 'coeur' | 'pas_leger' | 'poing' | 'allonge';
@@ -118,6 +120,7 @@ export interface Ctx {
   /** Temps qu'il fait ; absent : calme. */ weather?: () => WeatherId;
   /** Réponses données aux personnages (game/choices.ts) : le village en garde la trace. */
   chosen?: () => Readonly<Record<string, number | undefined>>;
+  /** Qui habite la maison de l'entrée. */ tenant?: () => TenantId | null; /** Sa clé attend sur la porte. */ keyed?: () => boolean;
   /** Tirage donné à une partie qui n'en a pas. Absent : toutes se ressemblent, comme aux essais. */ lot?: () => number;
   /** Celui qui attend sur le chemin et celui que l'on mène : leurs corps doivent être là. Vide s'il n'y a personne. */ relay?: () => readonly { hero: HeroId; look: Look | null }[];
   /** Un homme sans masque peut entrer cette nuit : son modèle doit être là. */ guest?: () => boolean;
@@ -236,7 +239,7 @@ export interface Level {
 /** Choses de la route et des arènes avec lesquelles on interagit. */
 export type RoadSpot = 'feu' | `passant:${WayfarerId}` | `butin:${string}`;
 /** Choses du village avec lesquelles on interagit ; les suffixes numérotent les maisons, bancs et billes du plan. */
-export type VillageSpot = 'portail' | 'puits' | 'foyer' | 'tableau' | 'enclume' | 'mannequin' | 'arene' | 'etal' | 'chien' | `banc:${number}` | `porte:${number}` | `bille:${number}` | `oeuvre:${string}`;
+export type VillageSpot = 'portail' | 'puits' | 'foyer' | 'tableau' | 'enclume' | 'mannequin' | 'arene' | 'etal' | 'chien' | 'logis' | `banc:${number}` | `porte:${number}` | `bille:${number}` | `oeuvre:${string}`;
 /** `prop` : objet à cacher une fois ramassé. */
 /** Un pas marqué d'avance dans la neige : où, vers où, quel pied, et s'il traîne. */
 export interface TrailStep { readonly x: number; readonly z: number; readonly dx: number; readonly dz: number; readonly left: boolean; readonly drag: boolean }

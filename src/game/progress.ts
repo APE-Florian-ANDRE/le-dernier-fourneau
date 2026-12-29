@@ -2,7 +2,7 @@ import { turns } from '../core/weather';
 import { HOURS } from './hours';
 import { stream } from '../core/math';
 import { NEUTRAL } from '../core/mods';
-import type { PliId, Renown, TrempeId, ArmId, ArtId, FolkId, TaleLine, TraitId, VoieId, Card, ChestLoot, Ctx, DailyPlan, DailyView, Foe, GearSetId, GearState, HeroId, HeroStats, Look, CurioId, Matters, NightMods, NightReport, OathId, OathView, Profile, Progress, QuestView, RecipeView, RunState, ShopItem, VillageEvent } from '../core/types';
+import type { PliId, Renown, TenantId, TrempeId, ArmId, ArtId, FolkId, TaleLine, TraitId, VoieId, Card, ChestLoot, Ctx, DailyPlan, DailyView, Foe, GearSetId, GearState, HeroId, HeroStats, Look, CurioId, Matters, NightMods, NightReport, OathId, OathView, Profile, Progress, QuestView, RecipeView, RunState, ShopItem, VillageEvent } from '../core/types';
 import type { Arsenal } from './arsenal';
 import { BANISHES, ELITE_GOLD, GOLD_BY_KIND, HERO_BASE, NIGHT_COUNT, REROLLS, nightBonus, xpToNext } from './balance';
 import { computeMods, isOath, nightShards, oathRank, oathViews, VIGIL, VIGIL_PAYS, vigilGold, vigilShards } from './challenge';
@@ -12,6 +12,7 @@ import { payOf } from './fireside';
 import { openTiers, pickArt, pickTwin, wornArts } from './arts';
 import { crease, smooth, wornPli } from './pli';
 import { lentPli, lesson, relayOf } from './releve';
+import { askers, livingIn, LOGIS_FROM, type MarkId } from './logis';
 import { closed, forgiven, lay, pileWord } from './restes';
 import { SURPRISE, surpriseOf, type Surprise } from './surprises';
 import { inPocket, letterFor, POSTAGE } from './lettres';
@@ -70,6 +71,8 @@ export interface GameProgress extends Progress {
   /** Change la mémoire des rencontres, donne un trait s'il y en a un, et sauvegarde. */ retell(change: (t: Tale) => void, trait?: TraitId): void;
   /** La veillée des noms est due à ce héros ; null sinon. */ readonly veillee: Veillee | null; /** Reçoit l'un des deux noms proposés, une fois pour toutes. */ christen(id: NameId): void;
   /** Ce que les Sourds savent du héros, pendant une nuit. */ readonly renown: Renown | null; /** Un mort ne condamne plus les suivants. */ readonly forgiven: boolean;
+  /** Qui habite la maison de l'entrée ; qui en demande la clé, vide si elle est donnée ou s'il est trop tôt. */ readonly tenant: TenantId | null; /** La clé est sur la porte. */ readonly keyed: boolean; readonly askers: readonly TenantId[];
+  /** Donne la clé, une fois pour toutes. */ lodge(who: TenantId): boolean; /** Dit à Thècle où planter sa flamme, une fois par tour. */ mark(at: MarkId): boolean;
   /** Rang des tirages de ce tour, et de ceux du chemin, qui change au retour au village. */ readonly fate: number; readonly roadFate: number;
   /** Héros déjà mené qui attend sur le chemin ce tour-ci. */ readonly relay: HeroId | null;
   /** Son corps et celui du héros mené, à charger avec le chemin. */ readonly pair: readonly { hero: HeroId; look: Look | null }[];
@@ -437,6 +440,11 @@ export class ProgressImpl implements GameProgress {
   setTrait(h: HeroId, id: TraitId): boolean { if (this.inRun || !pickTrait(this.profile, h, id)) return false; this.recompute(); this.save(); return true; }
   private get memory(): Memory { return { tale: this.village.tale, chosen: this.village.chosen, hero: this.hero, vigil: this.profile.bestVigil }; }
   get veillee(): Veillee | null { return this.inRun || this.profile.nightsWon < VEILLEE_FROM || this.village.tale.noms?.[this.hero] ? null : { voices: voicesOf(this.memory), names: namesFor(this.memory) }; }
+  get tenant(): TenantId | null { return livingIn(this.village.tale.logis, this.village.turn); }
+  get keyed(): boolean { return !this.village.tale.logis && this.profile.nightsWon >= LOGIS_FROM; }
+  get askers(): TenantId[] { return this.inRun ? [] : askers(this.village.tale, this.profile.nightsWon); }
+  lodge(who: TenantId): boolean { if (!this.askers.includes(who)) return false; this.retell((t) => { t.logis = { who, turn: this.village.turn }; }); return true; }
+  mark(at: MarkId): boolean { const { road } = this.village; if (this.tenant !== 'thecle' || this.looted('logis') || this.looted(at)) return false; road.taken.push('logis'); this.retell((t) => { t.logis!.mark = { at, turn: road.turn }; }); return true; }
   christen(id: NameId): void { if (this.veillee?.names.includes(id)) this.retell((t) => { (t.noms ??= {})[this.hero] = id; }); }
   legend(): { name: string; told: string; voices: Voice[] } | null { const id = this.village.tale.noms?.[this.hero]; return id ? { name: NAMES[id].name, told: NAMES[id].told, voices: voicesOf(this.memory) } : null; }
   tale(): TaleLine[] { return taleLines(this.village.tale, this.village.road.turn, this.hero); }
@@ -677,7 +685,7 @@ export class ProgressImpl implements GameProgress {
     this.save(); return true;
   }
   knock(i: number): { name: string; line: string; gold: number } {
-    const gold = i === giftDoor(this.fate) && this.profile.nightsWon > 0 && this.once('cadeau') ? DOOR_GIFT : 0;
+    const gold = this.tenant !== 'mathurin' && i === giftDoor(this.fate) && this.profile.nightsWon > 0 && this.once('cadeau') ? DOOR_GIFT : 0;
     if (gold) { this.profile.gold += gold; this.save(); }
     return { ...doorLine(i, this.profile.nightsWon), gold };
   }

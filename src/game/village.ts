@@ -5,9 +5,10 @@ import { NIGHTS, VIGIL_SPEC } from '../foes/nights';
 import { CURIO_SHRUG, curioById, priceFor } from './curios';
 import { bonusText, CHEST_GEAR, gearById } from './economy';
 import { CHOICES, isChoice } from './choices';
-import { BENCH_LINES, DOG_LINES, RISEN_LINES, STALL_LINES, BOONS, CONTRACTS, hotSpots, MARBLES, tempersFor, TREMPE_LINES } from './errands';
+import { BENCH_LINES, DOG_LINES, RISEN_LINES, STALL_LINES, BOONS, CONTRACTS, hotSpots, isArm, MARBLES, tempersFor, TREMPE_LINES } from './errands';
 import { BREMOND_DONE, bremondLine, MINE_ASK, SKY_ASK, skyLine, mineAnswer, NEIGHBOUR_NAME, odileLine, outLine } from './neighbours';
 import { inPocket } from './lettres';
+import { BACK, FLAMES, GIVEN, HAND, HOUSE, HOUSE_ASK, HOUSE_NAME, HOUSE_NEWS, HOUSE_ONCE, HOUSE_OPEN, HOUSE_WAIT, LEAVE, MARKS, NO_THANKS, PILES, RISEN_LAST, SHARE, TENANT, WALL } from './logis';
 import { NAMES as EPITHETS, type NameId } from './noms';
 import type { GameProgress } from './progress';
 import { atFire, EVENING, VEILLEE_FROM } from './veillee';
@@ -24,6 +25,7 @@ export class VillageTalk {
   private visits = { anselin: 0, tobin: 0, bench: 0, stall: 0, dog: 0, odile: 0 };
   /** Qui a déjà parlé de la dernière nuit, à ce retour. */
   private readonly told = new Set<Teller>();
+  /** La clé de la maison vide a été annoncée. */ private keyed = false;
   private turn = -1; /** Retour où la veillée a été annoncée. */ private called = -1; /** Durée restante de la dernière annonce. */ private quiet = 0; /** On a laissé filer la journée : on prévient quand le rond est fait. */ private waiting = false;
   constructor(private readonly ctx: Ctx, private readonly progress: GameProgress, private readonly ui: Ui, private readonly freeMouse: () => void, private readonly seat: (at: THREE.Vector3, yaw: number) => void, private readonly arena: () => void = () => undefined, /** Laisse filer la journée jusqu'à cette heure. */ private readonly wait: (hour: number) => void = () => undefined) {}
 
@@ -67,11 +69,12 @@ export class VillageTalk {
   rise(dt = 0): void {
     this.quiet -= dt;
     const n = this.progress.takeRisen();
-    if (n) { this.note('Val-Tison se relève', RISEN_LINES[Math.min(n, RISEN_LINES.length) - 1]!, 6); return; }
+    if (n) { this.note('Val-Tison se relève', n >= RISEN_LINES.length && this.progress.tenant ? RISEN_LAST : RISEN_LINES[Math.min(n, RISEN_LINES.length) - 1]!, 6); return; }
     if (this.waiting && atFire(this.ctx.hour?.() ?? 0) && this.gathered()) { this.waiting = false; this.note('Au foyer', 'Le rond est fait. Il reste une place.', 5); return; }
     // Une fois par retour, quand plus rien d'autre ne s'affiche.
-    if (this.quiet > 0 || this.called === this.progress.village.turn || this.progress.profile.nightsWon < VEILLEE_FROM || !this.progress.veillee) return;
-    this.called = this.progress.village.turn; this.note('Ce soir, au foyer', 'Tout Val-Tison veille pour vous. Allez au feu quand vous voudrez.', 6);
+    if (this.quiet > 0) return;
+    if (this.called !== this.progress.village.turn && this.progress.profile.nightsWon >= VEILLEE_FROM && this.progress.veillee) { this.called = this.progress.village.turn; this.note('Ce soir, au foyer', 'Tout Val-Tison veille pour vous. Allez au feu quand vous voudrez.', 6); return; }
+    if (!this.keyed && this.progress.keyed) { this.keyed = true; this.note(HOUSE_NAME, HOUSE_NEWS, 6); }
   }
   /** Ce qui vient de s'ouvrir au registre ; null si Lise l'a déjà dit. */
   private unveil(): string | null { return this.progress.takeOpened().map((w) => OPENED_LINES[w]).join('\n') || null; }
@@ -95,6 +98,7 @@ export class VillageTalk {
       case 'tableau': this.board(); break;
       case 'enclume': this.anvil(); break;
       case 'etal': this.note('L’étal', STALL_LINES[this.visits.stall++ % STALL_LINES.length]!, 5); break;
+      case 'logis': this.tenant(); break;
       case 'chien': this.ctx.bus.emit('hero:gesture', { what: 'reach' }); this.ctx.bus.emit('village:act', { what: 'pat' }); this.note('Suie', DOG_LINES[this.visits.dog++ % DOG_LINES.length]!, 4); break;
       case 'mannequin': this.ctx.bus.emit('hero:gesture', { what: 'reach' }); this.open('gear', {}); break;
       default: this.spot(id);
@@ -108,6 +112,8 @@ export class VillageTalk {
       if (s) this.seat(s.at, s.yaw);
       bus.emit('village:act', { what: 'sit' });
       this.note('', this.news('banc') ?? BENCH_LINES[(this.visits.bench++ + i) % BENCH_LINES.length]!, 5);
+    } else if (id === `porte:${HOUSE}` && this.house()) {
+      bus.emit('hero:gesture', { what: 'reach' }); bus.emit('village:act', { what: 'knock' });
     } else if (id.startsWith('porte:')) {
       const r = this.progress.knock(i), out = outLine(i, this.progress.profile.nightsWon) !== null, who = out ? undefined : DOOR_TELLERS[i];
       bus.emit('hero:gesture', { what: 'reach' }); bus.emit('village:act', { what: 'knock' });
@@ -286,6 +292,23 @@ export class VillageTalk {
     const told = this.progress.mine;
     if (told !== null) { this.menu('bremond', text ?? BREMOND_DONE, [['Redites-le-moi', () => say(told)], ...more, ['À plus tard']]); return; }
     this.menu('bremond', [text, bremondLine(won)].filter(Boolean).join('\n'), [...MINE_ASK.map((q, i): Reply => [q, () => { this.progress.askMine(i); say(i); }]), ...more, ['Plus tard']]);
+  }
+
+  /** La maison de l'entrée : à qui la donner. Faux tant que personne ne la demande. */
+  private house(): boolean {
+    const { progress } = this, { logis } = progress.village.tale, list = progress.askers; if (logis) { this.note(HOUSE_NAME, progress.tenant ? HOUSE_OPEN : HOUSE_WAIT, 5); return true; }
+    if (!list.length) return false;
+    this.menuAs(HOUSE_NAME, HOUSE_ASK, [...list.map((who): Reply => { const t = TENANT[who]; return [t.sign, () => this.menuAs(HOUSE_NAME, [t.plea, t.gain, t.price, HOUSE_ONCE].join('\n'), [
+      [HAND, () => { if (progress.lodge(who)) this.menuAs(HOUSE_NAME, t.reply, [['Voilà qui est fait']]); }], [BACK, () => { this.house(); }],
+    ])]; }), [LEAVE]]); return true;
+  }
+  /** Ce que rend la personne logée, une fois par retour. */
+  private tenant(): void {
+    const { progress } = this, who = progress.tenant; if (!who) return; const { name, line, done } = TENANT[who], given = (ok: boolean): void => { if (ok) this.menuAs(name, GIVEN[who], [['Merci']]); };
+    if (progress.looted('logis')) { this.menuAs(name, done, [['Merci']]); return; }
+    if (who === 'aubin') this.menuAs(name, [line, ...WALL.map((a) => (a === 'arme_longue' ? `Arme rallongée : ${BOONS[a].text}.` : `Arme épaisse : ${BOONS[a].text}.`)), ...(progress.village.boons.some(isArm) ? ['Elle remplacera celle que vous avez déjà trouvée.'] : [])].join('\n'), [...WALL.map((a): Reply => [BOONS[a].name, () => given(progress.takeArm('logis', a))]), [NO_THANKS]]);
+    else if (who === 'mathurin') this.menuAs(name, line, [...PILES.map(([m, say]): Reply => [say, () => given(progress.takeMatter('logis', { [m]: SHARE }))]), [NO_THANKS]]);
+    else this.menuAs(name, line, [...MARKS.filter((m) => !progress.looted(m)).map((m): Reply => [FLAMES[m], () => given(progress.mark(m))]), [NO_THANKS]]);
   }
 
   private event(): void {

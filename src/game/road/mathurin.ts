@@ -36,7 +36,7 @@ export class Mathurin {
   get cleared(): boolean { return this.doux?.lead === this.turn; }
 
   enter(): void {
-    const { doux: d } = this; this.said = 0; if (!d || d.step === 'abattu') { this.around.show(ID, null); return; }
+    const { doux: d } = this; this.said = 0; if (!d || d.step === 'abattu' || this.host.progress.village.tale.logis?.who === 'mathurin') { this.around.show(ID, null); return; }
     // Il tient sa place le jour même ; ensuite, chacun va où on lui a montré.
     const at = d.step === 'epargne' || d.turn === this.turn || d.did === 1 ? PLACES_OF.wait : d.did === 0 ? PLACES_OF.gate : null; this.around.show(ID, at);
   }

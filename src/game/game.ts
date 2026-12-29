@@ -90,7 +90,7 @@ export class Game implements GameHost {
       level: () => this.places.current(), player: () => this.player, foes: () => this.mode?.foes ?? NOBODY,
       stats: () => this.mode?.stats?.() ?? this.progress.stats(),
       rng: () => this.random(),
-      mods: () => this.progress.mods(), won: () => this.progress.profile.nightsWon, chosen: () => this.progress.village.chosen, guest: () => this.progress.guest, relay: () => this.progress.pair, lot: () => 1 + Math.floor(Math.random() * LOTS), renown: () => this.progress.renown, forgiven: () => this.progress.forgiven,
+      mods: () => this.progress.mods(), won: () => this.progress.profile.nightsWon, chosen: () => this.progress.village.chosen, guest: () => this.progress.guest, relay: () => this.progress.pair, tenant: () => this.progress.tenant, keyed: () => this.progress.keyed, lot: () => 1 + Math.floor(Math.random() * LOTS), renown: () => this.progress.renown, forgiven: () => this.progress.forgiven,
       hour: () => (this.ctx.settings.hours ? this.progress.village.hour : HOURS.still),
       weather: () => this.sky(),
     };

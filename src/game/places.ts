@@ -9,6 +9,7 @@ import { isNight } from '../core/route';
 import type { Ctx, FoeKind, HeroId, Level, LevelId, Look, ModelId, NeighbourId, NightSpec } from '../core/types';
 import { NIGHTS } from '../foes/nights';
 import { createLevel } from '../world';
+import { goodsOf } from '../world/village/logis';
 import { OUT } from '../world/village/revival';
 import { LOAF_MODEL, SLAG_MODEL } from './balance';
 
@@ -87,7 +88,7 @@ export class Places {
 
   /** Un chef qui n'est pas de ce lieu y attend : celui du dernier feu d'une expédition. */ guest: { id: LevelId; kind: FoeKind } | null = null;
   /** Modèles que cette partie emporte partout : la fonte de la lame. */ private get own(): readonly ModelId[] { return [...(this.ctx.chosen?.()['maud_6'] === 0 ? ['p_coulee' as const] : []), ...(this.ctx.guest?.() ? ['n_mathurin' as const] : [])]; }
-  private extra(id: LevelId): readonly ModelId[] { if (id === 'chemin') return (this.ctx.relay?.() ?? []).map((r): ModelId => `d_${r.hero}`); return this.guest?.id === id ? [`f_${this.guest.kind}` as ModelId, 'p_coulee'] : []; }
+  private extra(id: LevelId): readonly ModelId[] { const who = id === 'village' && this.ctx.tenant?.(); if (who) return goodsOf(who); if (id === 'village' && this.ctx.keyed?.()) return ['p_cle']; if (id === 'chemin') return (this.ctx.relay?.() ?? []).map((r): ModelId => `d_${r.hero}`); return this.guest?.id === id ? [`f_${this.guest.kind}` as ModelId, 'p_coulee'] : []; }
   /** Sourds à préparer dans ce lieu, invité compris. */
   kinds(id: LevelId): readonly FoeKind[] { return this.guest?.id === id ? [...kindsAt(id), this.guest.kind] : kindsAt(id); }
 

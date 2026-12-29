@@ -17,6 +17,7 @@ import { Recits, type Around } from './recits';
 import { Releve } from './releve';
 import { Restes } from './restes';
 import { Signes } from './signes';
+import { markFor } from '../logis';
 import { deep, shunned } from '../restes';
 import { HUGHES, LISE, THECLE, TOBIN, type Moment } from './lines';
 
@@ -56,6 +57,8 @@ const GONE = 24;
 type Who = 'hughes' | 'thecle' | 'lise' | 'tobin';
 const NAMES: Readonly<Record<Who, string>> = { hughes: 'Hughes', thecle: 'Thècle', lise: 'Lise', tobin: 'Tobin' };
 
+/** Un pas de côté, vers le milieu du chemin : la flamme ne cache pas ce qu'elle montre. */
+export const beside = ([x, z]: At): At => { const d = Math.hypot(x, z) || 1; return [x - (x / d) * 0.85, z - (z / d) * 0.85]; };
 class Life implements RoadLife {
   private readonly guet: Guet; /** Celui qui attend au bout d'une piste. */ private readonly lone: Guet; private piste: Piste | null = null;
   private now: Moment = { goal: 0, won: 0 }; private spec: NightSpec | null = null;
@@ -88,7 +91,7 @@ class Life implements RoadLife {
     this.track(progress.village.road.turn, won); this.recits.enter(won, goal !== null); this.signes.enter(won); this.mathurin.enter(); this.restes.enter(); this.releve.enter(); this.guet.deep = this.lone.deep = deep(restes);
 
     this.show('passant:hughes', SPOTS.hughes);
-    this.show('passant:thecle', this.now.goal >= 2 || (!goal && won >= 1) ? SPOTS.thecle : null);
+    this.show('passant:thecle', progress.village.tale.logis?.who !== 'thecle' && (this.now.goal >= 2 || (!goal && won >= 1)) ? SPOTS.thecle : null);
     // Lise monte à l'aube voir le feu d'une nuit tenue ; Tobin suit le héros jusqu'à la première lanterne. Le reste du temps, ils sont au village.
     this.show('passant:lise', !out && !goal && won >= 1 ? SPOTS.lise : null); this.show('passant:tobin', out && goal && won >= 1 ? SPOTS.tobin : null);
     this.show('butin:lumignon', null); this.show('butin:bourse', progress.looted('bourse') ? null : this.purse);
@@ -109,6 +112,8 @@ class Life implements RoadLife {
     const found = curioOf(turn); for (const c of CURIOS) this.show(`butin:${c.id}`, c.id === found.curio.id && !progress.looted('curio') ? found.at : null);
     this.show('butin:sac', progress.looted('sac') ? null : packOf(turn, progress.profile.gear).at);
     const blade = progress.looted('arme') ? null : bladeOf(turn, this.now.won); this.show('butin:arme', blade && blade.at, blade?.arm);
+    // La flamme que Thècle est montée planter, un pas devant ce qu'elle montre.
+    const mark = markFor(progress.village.tale.logis, progress.village.road.turn), at = !mark || progress.looted(mark) ? null : mark === 'curio' ? found.at : mark === 'arme' ? blade?.at : this.piste?.at; if (at) this.show('butin:lumignon', beside(at));
   }
   /** L'arme plantée : on l'emporte pour une nuit, on la brise, ou on la laisse à son garde. */
   private pull(): void {

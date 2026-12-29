@@ -15,8 +15,8 @@ export interface Revival {
   /** Une bougie posée sur le seuil de la maison vide. */ candle: boolean;
   stall: boolean; flags: boolean; lanterns: boolean;
 }
-/** `won` : nuits tenues, de 0 à 5. */
-export const revival = (won: number): Revival => ({
-  lit: (i) => won >= (LIT[i] ?? 0), holed: (i) => won < 2 && HOLED.includes(i), candle: won >= 2 && won < 5,
+/** `won` : nuits tenues, de 0 à 5. `home` : la maison de l'entrée est habitée, elle a son feu avant l'heure. */
+export const revival = (won: number, home = false): Revival => ({
+  lit: (i) => won >= (LIT[i] ?? 0) || (home && i === 5), holed: (i) => won < 2 && HOLED.includes(i), candle: won >= 2 && won < 5 && !home,
   stall: won >= 3, flags: won >= 4, lanterns: won >= 5,
 });

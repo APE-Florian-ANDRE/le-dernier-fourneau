@@ -46,7 +46,7 @@ export class Recits {
     const { around, tale, turn } = this, { progress } = this.host, a = tale.aubin; this.said = 0; this.held = 0; this.goal = goal;
     // Blessé, il attend aussi longtemps qu'il faut ; laissé sans lance, on ne le revoit plus, et ses rondes avec lui.
     const at = !a ? (won >= FROM.aubin ? TALES.hurt : null) : turn === a.turn ? TALES.hurt : a.did === 2 ? null : TALES.guard;
-    around.show('passant:aubin', at); around.show('butin:paquet', a?.did === 1 && turn > a.turn && a.thanked && !progress.looted('paquet') && turn === a.turn + 1 ? TALES.pack : null);
+    around.show('passant:aubin', tale.logis?.who === 'aubin' ? null : at); around.show('butin:paquet', a?.did === 1 && turn > a.turn && a.thanked && !progress.looted('paquet') && turn === a.turn + 1 ? TALES.pack : null);
     around.show('butin:masque', (tale.masque === undefined ? won >= FROM.mask : tale.masque === 1) ? TALES.mask : null); this.cairns();
   }
   private cairns(): void {
