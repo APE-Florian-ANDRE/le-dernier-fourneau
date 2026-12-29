@@ -1,5 +1,6 @@
 /** Un autre héros sur le chemin : ce qu'il propose, et la place qu'il prend si on la lui laisse. */
-import type { HeroId, RoadSpot } from '../../core/types';
+import type { ArtId, HeroId, RoadSpot } from '../../core/types';
+import { left, offered, PASSED, taught } from '../lecons';
 import { PLIS, wornPli } from '../pli';
 import { lesson, RELAY_NAMES, SHOWN, VOICES } from '../releve';
 import type { RoadHost } from '.';
@@ -8,7 +9,7 @@ import type { Around } from './recits';
 type At = readonly [x: number, z: number];
 /** En local du chemin : au bord du sentier, là où il quitte la galerie du village. */
 export const RELAY_AT: At = [-5.5, 25];
-const ID: RoadSpot = 'passant:releve', LEARN = 'Lui demander de vous montrer', SWAP = 'Lui laisser la suite', LATER = 'Poursuivre votre route';
+const ID: RoadSpot = 'passant:releve', LEARN = 'Lui demander de vous montrer', SWAP = 'Lui laisser la suite', LATER = 'Poursuivre votre route', TEACH = 'Lui demander une leçon', TAKE = 'L’apprendre, pour toujours', THINK = 'Y réfléchir encore';
 export class Releve {
   private met = false; private at: At = RELAY_AT;
   constructor(private readonly host: RoadHost, private readonly around: Around) {}
@@ -24,7 +25,15 @@ export class Releve {
       const d = PLIS[pli]; lines.push(`Pli : ${d.name}`, d.text, d.cost, wornPli(profile, hero) ? 'Cette nuit, il remplacerait le vôtre.' : 'Pour cette nuit seulement.');
       acts.push({ say: LEARN, go: () => { if (this.who !== who || !progress.borrow(pli)) return; around.say(name, SHOWN[pli]); host.ctx.bus.emit('village:note', { title: d.name, line: 'Jusqu’à votre retour au village.', time: 6 }); } });
     }
+    const art = offered(profile, who, hero); if (art) acts.push({ say: TEACH, go: () => this.teach(who, art) });
     acts.push({ say: SWAP, go: () => { if (this.who === who && !around.awake()) host.swap?.(who, this.at, (left) => { this.stand(left); host.ctx.bus.emit('village:note', { title: RELAY_NAMES[hero], line: VOICES[hero].stay, time: 6 }); }); } });
     host.open({ speaker: name, text: lines.join('\n'), choices: [...acts.map((a) => a.say), LATER], onChoice: (i) => acts[i]?.go() });
+  }
+  /** On lit ce que l'on gagne et ce que l'on ferme avant de dire oui : cela ne se refait pas. */
+  private teach(who: HeroId, art: ArtId): void {
+    const { host, around } = this, { progress } = host, { hero } = progress.profile, a = taught(art), name = RELAY_NAMES[who];
+    host.open({ speaker: name, text: [`Geste : ${a.name}`, a.text, a.cost, `Il prendra la place de vos premiers gestes, qui se fermeront : ${left(hero)}.`, 'Une seule leçon par héros, et l’on n’y revient pas.'].join('\n'), choices: [TAKE, THINK], onChoice: (i) => {
+      if (i !== 0 || this.who !== who || !progress.learn(art)) return; around.say(name, PASSED[who]); host.ctx.bus.emit('village:note', { title: a.name, line: 'Un geste appris, pour toujours.', time: 6 });
+    } });
   }
 }

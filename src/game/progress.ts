@@ -12,6 +12,7 @@ import { TRIP, tripStops } from './expedition';
 import { payOf } from './fireside';
 import { openTiers, pickArt, pickTwin, wornArts } from './arts';
 import { crease, smooth, wornPli } from './pli';
+import { learn } from './lecons';
 import { lentPli, lesson, relayOf } from './releve';
 import { ARMS } from '../core/looks';
 import { COMES, debtDue, EVEN, fell, GONE, HOARD, letGo, QUITS, TAKEN, type Debt } from './dette';
@@ -451,6 +452,7 @@ export class ProgressImpl implements GameProgress {
   unfold(h: HeroId): boolean { if (this.inRun || !smooth(this.profile, h)) return false; this.recompute(); this.save(); return true; }
   setVoie(h: HeroId, id: VoieId): boolean { if (this.inRun || !pickVoie(this.profile, h, id)) return false; this.recompute(); this.save(); return true; }
   setTrait(h: HeroId, id: TraitId): boolean { if (this.inRun || !pickTrait(this.profile, h, id)) return false; this.recompute(); this.save(); return true; }
+  learn(id: ArtId): boolean { const { relay: who } = this; if (!who || !learn(this.profile, who, this.hero, id)) return false; this.recompute(); this.save(); return true; }
   keepTrait(h: HeroId): boolean { if (this.inRun || !keepTrait(this.profile, h)) return false; this.recompute(); this.save(); return true; }
   private get memory(): Memory { return { tale: this.village.tale, chosen: this.village.chosen, hero: this.hero, vigil: this.profile.bestVigil }; }
   get veillee(): Veillee | null { return this.inRun || this.profile.nightsWon < VEILLEE_FROM || this.village.tale.noms?.[this.hero] ? null : { voices: voicesOf(this.memory), names: namesFor(this.memory) }; }

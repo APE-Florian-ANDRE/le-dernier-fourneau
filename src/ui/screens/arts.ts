@@ -1,6 +1,7 @@
 /** Maîtrise : trois paliers de deux gestes, puis la voie où ils mènent, et les traits rapportés du chemin. Se choisit au calme, se change quand on veut ; se lit pendant la nuit. */
 import type { ArtId, HeroId, TraitId, VoieId } from '../../core/types';
 import { ART_WAVES, ARTS, canTwin, openTiers, TWIN_WAVES, twinOf, wornArts } from '../../game/arts';
+import { FROM, left as lost, lessonOf } from '../../game/lecons';
 import { PLIS, wornPli } from '../../game/pli';
 import { canKeep, ROOT, rootOf, suits, TRAITS, wornFor, wornTrait } from '../../game/traits';
 import { VOIE_ARTS, VOIE_WAVES, VOIES, leaning, voieState, type VoieState } from '../../game/voies';
@@ -34,7 +35,7 @@ export function artsScreen(env: ScreenEnv): ScreenView {
       h('h2', null, 'Votre voie', h('span', { class: 'jr-state' }, shut ? icon('lock') : null, shut ? `${held} vagues sur ${VOIE_WAVES}` : '')),
       ...VOIES[hero].map((v, i) => {
         const side = i as 0 | 1, st = voieState(p, hero, side), n = cards.length + 1, on = st === 'portee' || st === 'epreuve' || st === 'endormie';
-        const need = st === 'gestes' || st === 'endormie' ? `Il faut ${VOIE_ARTS} de ces gestes : ${ARTS[hero].map((t) => t.arts[side].name).join(', ')}. Vous en portez ${leaning(p, hero, side)}.` : st === 'libre' || st === 'epreuve' ? `Épreuve : ${v.trial}` : '';
+        const need = st === 'gestes' || st === 'endormie' ? `Il faut ${VOIE_ARTS} de ces gestes : ${ARTS[hero].slice(lessonOf(p, hero) ? 1 : 0).map((t) => t.arts[side].name).join(', ')}. Vous en portez ${leaning(p, hero, side)}.` : st === 'libre' || st === 'epreuve' ? `Épreuve : ${v.trial}` : '';
         const c = h('button', { class: 'ar-card', type: 'button', 'data-voie': v.id, 'aria-pressed': String(on), 'aria-disabled': String(still || st === 'scellee' || st === 'gestes'), onclick: () => follow(v.id) },
           h('span', { class: 'ar-name' }, key(String(n)), h('strong', null, v.name), h('span', { class: 'jr-state' }, st === 'portee' ? icon('check') : null, shut ? '' : PATH[st])),
           h('span', { class: 'ar-text' }, v.text), h('span', { class: 'ar-cost' }, v.cost), need ? h('span', { class: 'ar-need' }, need) : null);
@@ -56,7 +57,7 @@ export function artsScreen(env: ScreenEnv): ScreenView {
     if (!mine.length) foot.append(quit);
   }
   function paint(): void {
-    const held = p.held[hero] ?? 0, open = openTiers(p, hero), worn = wornArts(p, hero), twin = twinOf(p, hero), able = canTwin(p, hero);
+    const held = p.held[hero] ?? 0, open = openTiers(p, hero), worn = wornArts(p, hero), twin = twinOf(p, hero), able = canTwin(p, hero), got = lessonOf(p, hero);
     tabs.forEach((t) => t.setAttribute('aria-pressed', String(t.dataset['hero'] === hero)));
     sub.textContent = still ? 'Vos gestes de cette nuit. Ils se changent au village.' : open === 0 ? `Tenez cinq vagues avec ${first(hero)} pour apprendre un premier geste.` : able ? 'Un geste par palier, ou les deux gestes d’un palier contre le dernier. Ils ne servent pas dans l’arène.' : open === 3 ? `Un geste par palier. À ${TWIN_WAVES} vagues, un palier pourra porter les deux. Vous en êtes à ${held}.` : 'Un geste par palier. Changez-en quand vous voulez, au village. Ils ne servent pas dans l’arène.';
     // Ce que le corps a retenu : on le lit, on s'en défait, on ne le choisit pas.
@@ -65,6 +66,12 @@ export function artsScreen(env: ScreenEnv): ScreenView {
     cards = [];
     body.replaceChildren(...ARTS[hero].map((t, i) => {
       const left = twin !== null && i === 2, shut = i >= open || left, both = twin === i;
+      if (i === 0 && got) {
+        const c = h('button', { class: 'ar-card', type: 'button', 'data-art': got.id, 'aria-pressed': 'true', 'aria-disabled': 'true' },
+          h('span', { class: 'ar-name' }, key(String(cards.length + 1)), h('strong', null, got.name), h('span', { class: 'jr-state' }, icon('lock'), FROM[got.by])),
+          h('span', { class: 'ar-text' }, got.text), h('span', { class: 'ar-cost' }, got.cost), h('span', { class: 'ar-need' }, `À la place de : ${lost(hero)}.`));
+        cards.push(c); return h('section', { class: 'ar-tier', 'aria-label': 'Votre leçon' }, h('h2', null, 'Votre leçon'), c);
+      }
       return h('section', { class: `ar-tier${shut ? ' ar-shut' : ''}`, 'aria-label': t.name },
         h('h2', null, t.name, h('span', { class: 'jr-state' }, shut ? icon('lock') : null, left ? 'Laissé' : shut ? `${held} vagues sur ${ART_WAVES[i]!}` : ''),
           able && i < 2 ? h('button', { class: 'ink ar-twin', type: 'button', 'data-twin': String(i), 'aria-pressed': String(both), 'aria-disabled': String(still), onclick: () => pair(i as 0 | 1) }, 'Les deux') : null),

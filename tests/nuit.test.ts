@@ -37,6 +37,7 @@ class Mouse extends Event { button: number; movementX: number; movementY: number
 /** `BILAN=1 npx vitest run tests/nuit.test.ts` joue 75 nuits pour juger l'équilibre ; BILAN=oric n'en joue que 25.
  * MAITRISE=oric mesure chaque geste seul, puis les deux branches (GESTE=sans,belier pour n'en garder que certains, NUITS=3,4).
  * PLI=parade, esquive, visage, bourrade ou coup : le pli du corps ; le bilan dit aussi quels gestes le robot a faits.
+ * LECON=belier : le geste appris d'un autre héros, à la place du premier palier.
  * TRAITS=dos_tourne,main_lourde : le trait porté, puis celui que l'on a gardé.
  * DOUBLE=0 ou 1 : les deux gestes de ce palier.
  * RENOM=clemence, crainte ou partage : le dernier d'une vague peut s'arrêter, et le robot le laisse partir.
@@ -81,6 +82,7 @@ function play(hero: HeroId, night: number, seed: number, god: boolean, bought: R
   if (trempe) progress.village.boons.push(trempe);
   if (arts.length) { progress.profile.held[hero] = 99; for (const a of arts) if (!progress.setArt(hero, a)) throw new Error(`geste refusé : ${a}`); }
   if (ENV['PLI']) progress.profile.plis[hero] = { n: { [ENV['PLI']]: 50 }, on: ENV['PLI'] as PliId };
+  if (ENV['LECON']) { progress.profile.held[hero] = 99; progress.profile.learned[hero] = ENV['LECON'] as ArtId; progress.setHero(hero); }
   if (ENV['TRAITS']) { const [worn, kept] = ENV['TRAITS'].split(',') as TraitId[]; progress.profile.traits.push(...[worn!, kept!].filter(Boolean)); progress.profile.bent[hero] = worn!; if (kept) progress.profile.roots[hero] = { n: 20, kept }; }
   if (ENV['DOUBLE']) { progress.profile.held[hero] = 99; if (!progress.setTwin(hero, Number(ENV['DOUBLE']) as 0 | 1)) throw new Error('palier refusé'); }
   if (oaths.length) { progress.profile.nightsWon = 5; for (const [id, n] of oaths) progress.setOath(id, n); }

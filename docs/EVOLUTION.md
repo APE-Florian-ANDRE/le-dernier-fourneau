@@ -22,7 +22,7 @@ Le jeu a un combat validé, un village, cinq arènes de nuit reliées à pied, u
 | Village | 6 personnages, quêtes, coffres, équipement, établi | Un village qui change avec les victoires |
 | Arène | 8 champions, Coupe à quatre combats, entraînement, duel par code, serveur hébergé | Classement |
 | Accès | Couleurs contrastées, sang, secousses, balancement, manette, touches au choix, anglais | Relecture de l’anglais |
-| Technique | 1 490 essais, couverture tenue au-dessus de 80 % par GitHub, bancs de mesure, applications | Signature, mises à jour |
+| Technique | 1 501 essais, couverture tenue au-dessus de 80 % par GitHub, bancs de mesure, applications | Signature, mises à jour |
 
 ## Ce qui ne change pas
 
@@ -116,6 +116,7 @@ Règle : un choix ferme une porte et en ouvre une autre. Aucun gain sans prix.
 - **Fait** : le trait gardé (`traits.ts`). Vingt vagues avec le même trait, et l'on peut le garder pour toujours : il ne s'ôte plus, et laisse la place d'un second. Au banc, nuits 3 à 5 : de 103 à 114 nuits tenues sur 144 selon la paire, 111 sans trait. À voir avec des joueurs : hésitent-ils avant de garder, ou attendent-ils toujours mieux ?
 - **Fait** : « À contre-main » (`surprises.ts`). À qui a pris un pli, un imprévu sur deux environ demande de finir la vague sans ce geste-là : un peu de tout et un éclat à la clé. Y céder une fois perd tout. À voir avec des joueurs : changent-ils vraiment de façon de se battre, ou se contentent-ils d'attendre ?
 - **Fait** : « Deux lampes » (`lampes.ts`, `road/lampes.ts`). Un soir de départ, une seule fois, deux flammes faiblissent aux deux bouts de la clairière. En rejoindre une éteint l’autre : on choisit avec ses pas. La lampe du mineur laisse ensuite une part de matière un tour sur deux ; la lanterne du guet empêche les Sourds de fouiller celui qui tombe en route. À voir avec des joueurs : remarque-t-on les deux flammes avant de partir tout droit ?
+- **Fait** : la leçon (`lecons.ts`). Un héros croisé sur le chemin peut enseigner le geste de garde ou d’épaule qu’il porte lui-même. Il remplace pour toujours le premier palier de l’élève, une seule fois par héros. La façon dont on joue l’un décide de ce que l’autre peut apprendre. Au banc, nuits 3 à 5, sur 144 nuits : 111 tenues sans leçon, 111 avec Moulinet, 107 avec Hérisson ; les autres, mesurés sur 48 nuits, restent dans l’écart du hasard. Le robot ne se sert ni de Percée ni de Renvoi : leur poids n’est pas mesuré. À voir avec des joueurs : changent-ils le geste d’un héros exprès pour l’enseigner à un autre ?
 - **Fait** : chaque voie ajoute un geste, et ne chiffre plus que son prix. Mesuré par `VOIE=1 npx vitest run tests/nuit.test.ts -t voies`. Séisme et Fauche semblent un peu moins payantes que les autres sous la main du robot, à confirmer avec des joueurs.
 
 ### 1.4 « La Fosse ouverte » : l'arène en société
@@ -172,7 +173,7 @@ Chacune est de taille P et peut se glisser entre deux chantiers.
 | Équilibre | Garder les bancs, mais trancher avec des joueurs | Toujours |
 | Taille du code | Environ 21 600 lignes : pas de nouveau lieu sans partager le code des nuits | 1.2 |
 | Signature | Certificats Apple et Windows, payants, avant toute diffusion large | Avant la page publique |
-| Sauvegarde | **Fait** : dix-sept parties écrites par le code de leur époque (`tests/sauvegardes`), relues sans perte à chaque essai. En ajouter une quand la forme change | Chaque version |
+| Sauvegarde | **Fait** : dix-huit parties écrites par le code de leur époque (`tests/sauvegardes`), relues sans perte à chaque essai. En ajouter une quand la forme change | Chaque version |
 | Mesures de jeu | Seulement avec accord du joueur, sans identité | 1.1 |
 
 ## Équilibre : ce que l'on sait et ce que l'on ignore

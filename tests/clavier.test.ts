@@ -135,6 +135,12 @@ describe('écrans', () => {
     all('[data-trait="dos_tourne"]')[0]!.click(); expect(p.roots.oric!.kept).toBe('dos_tourne'); all('[data-trait="fer_brise"]')[0]!.click(); expect(p.bent.oric).toBe('fer_brise');
     e.env.night = () => ({ on: true, vigil: false, held: false }); p.roots = { oric: { n: 20 } }; mount(artsScreen(e.env)); expect(all('[data-keep]')).toHaveLength(0);
   });
+  it('maîtrise : une leçon prend la place du premier palier, dit de qui elle vient, et ne se touche plus', async () => {
+    const { artsScreen } = await import('../src/ui/screens/arts'), e = env(), p = e.progress.profile; p.hero = 'oric'; p.held = { oric: 99 }; p.arts = { oric: ['fracas'] }; p.learned = { oric: 'percee' }; mount(artsScreen(e.env));
+    expect(text('[data-art="percee"]')).toContain('Appris de Brenna'); expect(text('[data-art="percee"]')).toContain('Contrecoup, Bélier'); expect(all('[data-art="belier"]')).toHaveLength(0); expect(all('[data-twin="0"]')).toHaveLength(0); expect(all('[data-twin="1"]')).toHaveLength(1);
+    expect(text('[data-voie="enclume"]')).toContain('Crochet, Appel'); expect(text('[data-voie="enclume"]')).not.toContain('Bélier');
+    all('[data-art="percee"]')[0]!.click(); expect(p.learned.oric).toBe('percee'); expect(p.arts.oric).toEqual(['fracas']); all('[data-hero="sifa"]')[0]!.click(); expect(all('[data-art="bond"]')).toHaveLength(1);
+  });
   it('sauvegarde : un import se confirme, se refuse, et un faux fichier ne change rien', async () => {
     const { saveBox } = await import('../src/ui/savebox'), e = env(), other = loadSave(null); other.profile.gold = 777; other.profile.hero = 'ilse'; const keep = new MemoryStore(); writeSave(keep, other); const file = [...keep.data.values()][0]!;
     const reload = vi.fn(), box = (): Field => { mount({ el: saveBox(e.env, reload) }); return body.querySelector('input') as Field; }, give = async (t: string | null): Promise<void> => { const f = box(); f.files = [{ text: () => (t === null ? Promise.reject(new Error('x')) : Promise.resolve(t)) }]; fire(f, 'change'); for (let i = 0; i < 4; i++) await Promise.resolve(); };

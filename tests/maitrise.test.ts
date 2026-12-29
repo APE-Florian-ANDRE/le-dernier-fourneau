@@ -6,6 +6,7 @@ import type { ArtId, Dir, HeroId, HeroStats, IncomingHit, OutgoingHit, VoieId } 
 import { duelSheet } from '../src/game/arena';
 import { ART_WAVES, ARTS, openTiers, TWIN_WAVES, twinOf, unpicked, wornArts } from '../src/game/arts';
 import { HERO_BASE, HERO_IDS } from '../src/game/balance';
+import { TAUGHT } from '../src/game/lecons';
 import { cleanSave, loadSave } from '../src/game/profile';
 import { createGameProgress } from '../src/game/progress';
 import { leaning, VOIES } from '../src/game/voies';
@@ -40,6 +41,19 @@ function arena(id: HeroId, ...arts: ArtId[]) {
   return { ctx, hero, st, run, of, at, hurt, hits, guard, shove, slash, arts: () => of('player:art').map((e) => e.id) };
 }
 const gone = (a: ReturnType<typeof arena>): number => a.hero.position.z;
+
+describe('gestes appris', () => {
+  it('chacun des sept agit dans les mains des trois autres héros', () => {
+    for (const by of HERO_IDS) for (const id of TAUGHT[by]) for (const h of HERO_IDS) {
+      if (h === by) continue; const a = arena(h, id), f = a.at(0, id === 'renvoi' ? -14 : id === 'moulinet' ? 1.5 : -1.5), what = `${id} chez ${h}`;
+      if (id === 'renvoi') { a.guard(0.08); expect(a.hero.receiveHit(a.hurt({ kind: 'arrow', from: f.position, sourceId: f.id })), what).toBe('parried'); a.run(1); expect(a.hits(f), what).toHaveLength(1); }
+      else if (id === 'herisson') { a.guard(0.6); expect(a.hero.receiveHit(a.hurt({ sourceId: f.id })), what).toBe('blocked'); expect(a.hits(f), what).toHaveLength(1); }
+      else if (id === 'contrecoup') { const blow = (g: boolean): number => { const b = arena(h, ...(g ? [id] : [])), t = b.at(0, -1.5); b.guard(0.6); b.hero.receiveHit(b.hurt()); button(2, false); b.run(0.05); button(0); b.run(h === 'sifa' ? 1.2 : 0.05); button(0, false); b.run(1); return b.hits(t)[0]!.amount; }; expect(blow(true), what).toBeGreaterThan(blow(false) * 1.2); }
+      else if (id === 'belier') { Object.defineProperty(f, 'kind', { value: 'enclume' }); const s = vi.spyOn(f, 'stagger'); a.shove(false); expect(s, what).toHaveBeenCalled(); }
+      else { a.shove(id === 'percee'); expect(a.arts(), what).toEqual([id]); if (id === 'moulinet') expect(a.of('player:shove')[0]!.hits, what).toBe(1); else if (id === 'bond') expect(gone(a), what).toBeGreaterThan(0.5); else expect(a.hits(f), what).toHaveLength(1); }
+    }
+  });
+});
 
 describe('Brenna', () => {
   it('Renvoi : le carreau paré touche le tireur ; gardé, il ne repart pas', () => {
