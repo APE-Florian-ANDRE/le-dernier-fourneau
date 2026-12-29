@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import type { Ctx, Interactable, ModelId, ModelInstance, NpcClip, RoadSpot } from '../../core/types';
 import type { Stage } from '../stage';
-import { bundle, lumignon, token, type Bundle } from './objets';
+import { bundle, hoard, lumignon, token, type Bundle } from './objets';
 
 export interface Wayfarers {
   /** Rendus au chemin avec `hidden` : `show` les fait paraître. */ interactables: Interactable[];
@@ -44,6 +44,7 @@ export function placeWayfarers(st: Stage, ctx: Ctx): Wayfarers {
   const odd = { boussole: ['Ramasser la boussole', 1.6], cle: ['Ramasser la clé', 1.5], cheval: ['Ramasser le jouet', 1.4], medaille: ['Ramasser la médaille', 1.7], poincon: ['Ramasser l’étui', 1.5], rouleau: ['Ramasser le rouleau', 1.3] } as const;
   for (const k of Object.keys(odd) as (keyof typeof odd)[]) rough(`butin:${k}`, `p_${k}`, odd[k][0], odd[k][1] * 1.3);
   rough('butin:sac', 'p_sac', 'Fouiller le sac', 1.35);
+  { const root = hoard(st.mats); root.visible = false; st.ground.add(root); things.set('butin:cache', { root, spot: spotOf('butin:cache', 'Creuser dans la neige', 1.8) }); }
   const lamp = lumignon(st.mats); lamp.visible = false; st.ground.add(lamp); things.set('butin:lumignon', { root: lamp, spot: null });
 
   // On ne traverse pas quelqu'un : le héros et les Sourds en sont écartés, comme au village.

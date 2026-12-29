@@ -8,6 +8,7 @@ import { bonusText } from '../economy';
 import { lodesOf, packOf, SCRAP, spoilOf, type Lode } from '../matter';
 import type { GameProgress } from '../progress';
 import { Guet } from './guet';
+import { pisteOf, type Piste } from './piste';
 import { HUGHES, LISE, THECLE, TOBIN, type Moment } from './lines';
 
 export interface RoadLife {
@@ -46,15 +47,15 @@ type Who = 'hughes' | 'thecle' | 'lise' | 'tobin';
 const NAMES: Readonly<Record<Who, string>> = { hughes: 'Hughes', thecle: 'Thècle', lise: 'Lise', tobin: 'Tobin' };
 
 class Life implements RoadLife {
-  private readonly guet: Guet;
+  private readonly guet: Guet; /** Celui qui attend au bout d'une piste. */ private readonly lone: Guet; private piste: Piste | null = null;
   private now: Moment = { goal: 0, won: 0 }; private spec: NightSpec | null = null;
-  /** Le côté des Sourds pour ce tour, et ce tour-là. */ private side: Side = 0; private tour = '';
+  /** Le côté des Sourds pour ce tour, et ce tour-là. */ private side: Side = 0; private tour = ''; private trodden = '';
   /** Phrases déjà dites par chacun depuis qu'on est là. */ private readonly said: Record<Who, number> = { hughes: 0, thecle: 0, lise: 0, tobin: 0 };
   /** Ceux qui rentrent dès qu'on ne les voit plus. */ private readonly leaving = new Map<Who, At>();
   private planted = false; private lodes: Lode[] = [];
   /** Ce que les Sourds tombés ont laissé, tant qu'on ne l'a pas pris. */ private readonly spoils = new Map<string, { at: At; what: Lode['what']; n: number }>();
-  constructor(private readonly host: RoadHost) { this.guet = new Guet(host.ctx, () => host.band(), (rank, kind, at) => this.spoil(rank, kind, at)); }
-  get awake(): boolean { return this.guet.awake; }
+  constructor(private readonly host: RoadHost) { this.guet = new Guet(host.ctx, () => host.band(), (rank, kind, at) => this.spoil(rank, kind, at)); this.lone = new Guet(host.ctx, () => host.band()); }
+  get awake(): boolean { return this.guet.awake || this.lone.awake; }
   private show(id: RoadSpot, at: At | null): void { this.host.ctx.level().road?.show(id, at); }
 
   enter(goal: NightSpec | null, from: LevelId): void {
@@ -67,6 +68,7 @@ class Life implements RoadLife {
     // Repasser par ici dans le même tour ne relève pas ceux qui sont tombés.
     const tour = `${turn}:${this.side}:${kinds.join()}`;
     if (tour !== this.tour) { this.tour = tour; const [x, z] = SPOTS.foes[this.side]; this.spoils.clear(); this.guet.post(kinds, x, z); } else this.guet.back();
+    this.track(progress.village.road.turn, won);
 
     this.show('passant:hughes', SPOTS.hughes);
     this.show('passant:thecle', this.now.goal >= 2 || (!goal && won >= 1) ? SPOTS.thecle : null);
@@ -79,7 +81,7 @@ class Life implements RoadLife {
     NIGHT_PLACES.forEach((id, i) => this.show(`butin:jeton:${id}`, progress.looted(`jeton:${id}`) ? null : TOKENS[i]!));
   }
   spared(): void {
-    this.guet.sated(); const { progress, ctx } = this.host, { purse, matter } = progress.robbed(); this.show('butin:bourse', null);
+    this.guet.sated(); this.lone.sated(); const { progress, ctx } = this.host, { purse, matter } = progress.robbed(); this.show('butin:bourse', null);
     ctx.bus.emit('village:note', { title: 'Vous vous relevez', time: 6, line: matter ? purse ? 'Les Sourds sont partis. Ils ont pris la bourse, et la moitié de votre matière.' : 'Les Sourds sont partis, avec la moitié de votre matière.' : purse ? 'Les Sourds sont partis, et la bourse avec eux.' : 'Les Sourds vous ont fouillé, puis ils sont partis. Vous n’aviez rien pour eux.' });
   }
   /** Matières et sac du tour : le même tour, le même chemin, quel que soit le côté par où l'on revient. */
@@ -89,6 +91,12 @@ class Life implements RoadLife {
     for (const what of ['fer', 'cuir'] as const) for (let k = 2; k < 5; k++) { const s = this.spoils.get(`${what}:${k}`); this.show(`butin:${what}:${k}`, s ? s.at : null); }
     const found = curioOf(turn); for (const c of CURIOS) this.show(`butin:${c.id}`, c.id === found.curio.id && !progress.looted('curio') ? found.at : null);
     this.show('butin:sac', progress.looted('sac') ? null : packOf(turn, progress.profile.gear).at);
+  }
+  /** La piste du tour. Une fois la cache vidée, les pas restent : on sait que l'on est déjà venu. */
+  private track(turn: number, won: number): void {
+    const { ctx, progress } = this.host, [ox, oz] = ORIGIN.chemin, key = `${turn}:${won}`, p = this.piste = pisteOf(turn, won);
+    if (key !== this.trodden) { this.trodden = key; this.lone.post(p.lame && !progress.looted('cache') ? ['rodeur'] : [], ...p.foe); } else this.lone.back();
+    this.show('butin:cache', progress.looted('cache') ? null : p.at); ctx.bus.emit('road:trail', { steps: p.steps.map((s) => ({ ...s, x: s.x + ox, z: s.z + oz })) });
   }
   /** Un pas à côté du corps, sur un sol où l'on tient. */
   private spoil(rank: number, kind: FoeKind, at: Vector3): void {
@@ -118,10 +126,10 @@ class Life implements RoadLife {
   /** Derrière les Sourds s'il y en a, sinon à l'écart. */
   private get purse(): At { return troop(this.spec, this.now.won).length ? SPOTS.purse[this.side] : SPOTS.alone; }
   step(dt: number): void {
-    this.guet.step(dt); if (!this.leaving.size) return;
+    this.guet.step(dt); this.lone.step(dt); if (!this.leaving.size) return;
     const p = this.host.ctx.player().position; for (const [who, [x, z]] of this.leaving) if (Math.hypot(p.x - ORIGIN.chemin[0] - x, p.z - ORIGIN.chemin[1] - z) > GONE) { this.leaving.delete(who); this.show(`passant:${who}`, null); }
   }
-  leave(): void { this.guet.leave(); }
+  leave(): void { this.guet.leave(); this.lone.leave(); this.host.ctx.bus.emit('road:trail', { steps: [] }); }
 
   use(id: RoadSpot): void {
     // On ne cause pas avec un Sourd dans le dos.
@@ -130,6 +138,7 @@ class Life implements RoadLife {
   private take(id: RoadSpot): void {
     const { progress } = this.host, loot = id.slice(6); if (loot === 'lumignon' || progress.looted(loot)) return;
     if (loot === 'sac') { this.open(); return; }
+    if (loot === 'cache') { if (!this.awake && this.piste && progress.takeMatter('cache', this.piste.got)) this.took(id, true); return; }
     const { curio } = curioOf(progress.village.road.turn);
     if (loot === curio.id) { if (progress.takeCurio(curio.id)) this.took(id, false); else if (!progress.looted('curio')) this.host.ctx.bus.emit('village:note', { title: '', line: 'Vos poches sont pleines de choses inutiles. Vendez-en au village.' }); return; }
     const lode = this.lodes.find((l) => l.id === loot) ?? this.spoils.get(loot);

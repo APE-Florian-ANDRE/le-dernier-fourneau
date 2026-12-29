@@ -179,7 +179,7 @@ describe('qui l’on croise', () => {
     }
   });
   it('promise avant la première nuit, sa parole attend le premier départ où des Sourds barrent la route', () => {
-    const j = trip(0); j.life.enter(night(1), 'village'); j.talk('hughes', 4); j.last().onChoice!(0);
+    const j = trip(0); j.life.enter(night(1), 'village'); j.talk('hughes', 5); j.last().onChoice!(0);
     // Repartir sans s'être battu, autant de fois qu'on veut : rien n'est dépensé.
     for (let i = 0; i < 2; i++) { j.life.leave(); j.life.enter(night(1), 'village'); expect(j.progress.village.road.hughes).toEqual({ side: 0 }); }
     j.life.leave(); j.ctx.won = () => 1; j.village.turn = 2; j.life.enter(night(2), 'village'); j.run(0.1); expect(Math.sign(j.units()[0]!.position.x)).toBe(1); expect(j.progress.village.road.hughes).toEqual({ side: 0, turn: 2 });
@@ -245,7 +245,7 @@ describe('sur le chemin', () => {
     const bodyOf = (k: number): THREE.Object3D => group.children[k]!; eye(0, 90); return { w, s, spot, eye, run, bodyOf, ground };
   };
   it('tout est caché tant que la route n’a rien dit, puis paraît, posé au sol', async () => {
-    const j = await stage(); for (const i of j.w.interactables) expect(i.hidden).toBe(true); expect(j.w.interactables).toHaveLength(29);
+    const j = await stage(); for (const i of j.w.interactables) expect(i.hidden).toBe(true); expect(j.w.interactables).toHaveLength(30);
     for (const [id, at] of [['passant:hughes', SPOTS.hughes], ['butin:bourse', SPOTS.purse[0]], ['butin:jeton:sape', TOKENS[2]!]] as const) { j.w.show(id, at); const i = j.spot(id); expect(i.hidden).toBe(false); expect(i.position.toArray()).toEqual([at[0] + OX, road.heightAt(at[0], at[1]), at[1] + OZ]); }
     j.w.show('butin:lumignon', SPOTS.mark[0]); j.w.show('butin:inconnu', [0, 0]); expect(j.ground.children.filter((c) => c.visible)).toHaveLength(3);
     for (const id of ['passant:hughes', 'butin:bourse'] as const) { j.w.show(id, null); expect(j.spot(id).hidden).toBe(true); } expect(j.bodyOf(0).visible).toBe(false);

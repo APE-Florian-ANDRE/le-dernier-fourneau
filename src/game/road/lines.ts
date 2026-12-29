@@ -14,8 +14,10 @@ const HUGHES_GOAL = [
   'Au puits, je livrais la corde. Trois cloches, et jamais personne pour les graisser. Elles sonnaient quand même.',
   'La route est rouverte. Je devrais être parti. Je regarde encore un peu la montagne ne rien faire.',
 ];
+/** Il apprend à lire la neige, avant que cela compte. */
+const HUGHES_TRAIL = 'Des fois, des pas quittent le sentier. S’ils sont nets, un garde a caché quelque chose au bout. Si un pied traîne, quelqu’un attend à côté.';
 export const HUGHES = {
-  first: ({ goal, won }: Moment): string[] => (won === 0 ? [...HUGHES_FIRST, HUGHES_GOAL[0]!] : [at(HUGHES_GOAL, won >= 5 ? 6 : Math.max(2, goal))]),
+  first: ({ goal, won }: Moment): string[] => (won === 0 ? [...HUGHES_FIRST, HUGHES_TRAIL, HUGHES_GOAL[0]!] : [at(HUGHES_GOAL, won >= 5 ? 6 : Math.max(2, goal))]),
   ask: 'Je peux dégager un côté avant votre prochain tour. Lequel ?', sides: ['Le couchant', 'Le levant'], reply: 'Bon. Ils iront traîner en face.',
   after: ['Le couchant, c’est dit. Au prochain tour, vous y marcherez tranquille.', 'Le levant, c’est dit. Au prochain tour, vous y marcherez tranquille.'],
   /** Sa parole est tenue en ce moment : il n'en donne pas une autre avant le prochain tour. */

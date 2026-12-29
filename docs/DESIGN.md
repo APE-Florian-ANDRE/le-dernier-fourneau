@@ -170,6 +170,7 @@ Tout se ramasse en marchant, une fois par tour : le chemin se regarnit au retour
 - **Sac d'un garde** : à l'écart, deux pièces que l'on n'a pas, de places différentes. On n'en emporte qu'une, ou l'on défait le tout. Jamais de pièce précieuse ni de pièce de quête : elles restent au coffre et aux gens du village.
 - **Trouvailles** : six objets sans usage, une par tour. La description laisse deviner qui en voudrait, sans le nommer ; se tromper d'acheteur coûte 20 or. Elles se relisent dans le journal (touche T), douze au plus en poche.
 - **Établi** : le coffre donne au hasard, l'établi donne ce que l'on choisit. Commune : 8 mesures et 15 or ; rare : 13 mesures et 35 or. Six mesures fondues rendent un éclat.
+- **Pistes** (`src/game/road/piste.ts`) : à chaque tour, des pas quittent le sentier et mènent à une cache enfouie, que rien d'autre ne signale. Des pas nets : trois mesures, personne autour. Un pied qui traîne creuse un sillon : six mesures, et un Rôdeur qui dort derrière la caisse. On le sait avant d'y aller, et Hughes l'apprend au premier départ. Avant la première nuit tenue, personne n'attend. On ne creuse pas tant qu'un Sourd est éveillé.
 - **Tomber en route** ne ramène plus au village : on se relève au même endroit, sans la bourse du tour et avec la moitié de sa matière. Pièces et trouvailles restent.
 
 L'effet sur la durée des nuits n'est pas mesuré : ces pièces valent 2 à 10 % d'une seule valeur, et arrivent au plus une par tour. À regarder avec des joueurs.

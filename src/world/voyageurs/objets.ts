@@ -1,6 +1,6 @@
 /** Ce que les passants ont posé près d'eux, et les petites choses de la route : assemblées avec l'atelier du décor. */
 import * as THREE from 'three';
-import { cylGeo, Kit, place } from '../build/kit';
+import { cylGeo, Kit, place, roughen } from '../build/kit';
 import type { Materials } from '../build/materials';
 
 const built = (kit: Kit, mats: Materials): THREE.Group => { const g = new THREE.Group(); kit.build(g, mats, ['lampe']); return g; };
@@ -25,6 +25,13 @@ export function bundle(what: Bundle, mats: Materials): THREE.Group {
     for (let i = 0; i < 7; i++) { const x = -0.96 + i * 0.32; k.beam('bois', [x, 0.09, -0.2], [x, 0.09, 0.2], 0.04, 0.04, true); }
     k.cyl('fer', 0.12, 0.15, 0.26, 0.2, 0.13, 0.62, 12).cyl('fer', 0.15, 0.07, 0.1, 0.2, 0.31, 0.62, 12).cyl('bois', 0.05, 0.05, 0.07, 0.2, 0.39, 0.62, 8);
   }
+  return built(k, mats);
+}
+/** Une cache : le coin d'une caisse et sa sangle, sous une bosse de neige qu'on n'a pas faite ici par hasard. */
+export function hoard(mats: Materials): THREE.Group {
+  const k = new Kit(), heap = new THREE.SphereGeometry(0.62, 18, 10, 0, Math.PI * 2, 0, Math.PI / 2); heap.scale(1.15, 0.52, 0.95);
+  k.add('neige', roughen(heap, 0.05, 2.2, 17), place(0, -0.03, 0)); k.from(place(0.24, 0.1, 0.16, 0.6, 0.32, 0.24));
+  k.box('bois', 0.52, 0.34, 0.4, 0, 0.06, 0, 0, 0.012).box('fer', 0.05, 0.36, 0.42, -0.18, 0.06, 0).box('fer', 0.05, 0.36, 0.42, 0.18, 0.06, 0).box('cuir', 0.09, 0.355, 0.415, 0, 0.06, 0);
   return built(k, mats);
 }
 /** Un jeton de descente, pendu à un clou sur un piquet de galerie. */
