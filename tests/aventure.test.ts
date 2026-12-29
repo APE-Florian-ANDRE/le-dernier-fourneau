@@ -17,6 +17,7 @@ import { OWN } from '../src/game/propre';
 import { TALES } from '../src/game/road/recits';
 import { GLIMPSE, letterAt, SIGNS } from '../src/game/road/signes';
 import { curioOf } from '../src/game/curios';
+import { STORIES } from '../src/game/rendezvous';
 import { AGAINST, chanceOf, SURPRISE, surpriseOf, SURPRISES } from '../src/game/surprises';
 import { AUBIN_PACK, cleanTale, LEFT, ROUNDS, roundsOf, taleLines, type RoundId, type Tale } from '../src/game/tale';
 import { pickTrait, TRAIT_IDS, TRAITS, wornTrait } from '../src/game/traits';
@@ -130,7 +131,7 @@ const diff = (h: HeroId, f: (s: HeroStats) => void): { up: number; down: number;
 describe('traits et voies', () => {
   it('chacun donne et prend, et rien ne pèse plus d’un cinquième', () => {
     for (const h of HERO_IDS) { for (const t of TRAIT_IDS) { const d = diff(h, TRAITS[t].apply); expect(d.up, t).toBeGreaterThan(0); expect(d.down, t).toBeGreaterThan(0); expect(d.top, `${h} ${t}`).toBeLessThanOrEqual(0.15); } for (const v of VOIES[h]) { const d = diff(h, v.apply); expect(d.up, `${v.id} : un geste, pas un chiffre`).toBe(0); expect(d.down, v.id).toBeGreaterThan(0); expect(d.top, v.id).toBeLessThanOrEqual(0.181); } }
-    expect(new Set([...Object.values(LEFT).flat(), ...HERO_IDS.flatMap((h) => OWN[h].answers.map((a) => a.trait)), 'main_lourde', 'arme_reprise', 'arme_laissee', ...PACT_TRAIT]).size).toBe(TRAIT_IDS.length); for (const h of HERO_IDS) for (const a of OWN[h].answers) expect(TRAITS[a.trait].hero).toBe(h);
+    expect(new Set([...Object.values(LEFT).flat(), ...HERO_IDS.flatMap((h) => OWN[h].answers.map((a) => a.trait)), 'main_lourde', 'arme_reprise', 'arme_laissee', ...PACT_TRAIT, ...Object.values(STORIES).map((m) => m.trait)]).size).toBe(TRAIT_IDS.length); for (const h of HERO_IDS) for (const a of OWN[h].answers) expect(TRAITS[a.trait].hero).toBe(h);
   });
   it('l’armure reste sous son plafond', () => { const { ctx } = fakeWorld(), p = createGameProgress(ctx, new MemoryStore()); p.profile.traits.push('masque_garde'); for (const h of HERO_IDS) { p.setHero(h); p.setTrait(h, 'masque_garde'); expect(p.stats().armor).toBeLessThanOrEqual(ARMOR_CAP); } });
   it('un trait se porte, se retire, et ne s’invente pas ; rien ne bouge pendant une nuit', () => {

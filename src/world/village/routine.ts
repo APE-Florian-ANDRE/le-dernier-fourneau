@@ -33,6 +33,10 @@ export const ROUTINE: Readonly<Record<FolkId, readonly Stop[]>> = {
 const during = <T extends { from: number }>(list: readonly T[], hour: number): T => { let s = list[list.length - 1]!; for (const k of list) if (k.from <= hour) s = k; return s; };
 export const stopAt = (id: FolkId, hour: number): Stop => during(ROUTINE[id], hour);
 
+/** Là où l'on attend quelqu'un le soir : sa place de midi, près du puits. */
+const MEETS = Object.fromEntries((Object.keys(ROUTINE) as FolkId[]).map((id) => [id, ROUTINE[id].find((s) => !s.post && !s.fire && Math.hypot(s.at[0] - WELL.x, s.at[1] - WELL.z) < 4)])) as Partial<Record<FolkId, Stop>>;
+export const meetAt = (id: FolkId): Stop | null => MEETS[id] ?? null;
+
 /** Grand vent ou forte neige : les bêtes se terrent. */
 export const rough = (air: Readonly<Air>): boolean => air.wind > 1.4 || air.snow > 2;
 /** Le chien suit Tobin tout le jour, dort au feu la nuit, et s'abrite sous le toit de la forge par gros temps. */

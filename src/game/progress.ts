@@ -25,6 +25,7 @@ import { Cibles, LOST, type Verdict } from './cibles';
 import { SAISONS, seasoned, type SaisonId } from './saisons';
 import { cleared, WINTERS, type Keep } from './hivers';
 import { learnTour, tourFree, tourLine, tourOf, tourReady } from './tour';
+import { avisShard, billDue, forgeFavour, gathered, hostOf, meetHour, pending, STORIES, type Host } from './rendezvous';
 import { culprit, openCase, payFor, readClue, REFILL, type Suspect } from './enquete';
 import { learn } from './lecons';
 import { lentPli, lesson, relayOf } from './releve';
@@ -94,6 +95,7 @@ export interface GameProgress extends Progress {
   /** Un hiver recommence, et l'on n'a pas dit lequel. */ readonly seasonDue: boolean; setSeason(id: SaisonId): boolean;
   /** Tour de main : null, rien à montrer encore ; vrai s'il peut en changer à ce retour. */ readonly tourOpen: boolean | null; learnTour(on: TourWhen, what: TourWhat): boolean; /** Fait graver l'arme du héros. */ engrave(kind: FoeKind, how: GraveHow): boolean; /** Fait refaire l'arme du héros sur une forme essayée. */ recast(arm: ArmId): boolean;
   /** Sorte de Sourd dont le héros mené garde la blessure ouverte ; null : rien à fermer. */ readonly wounded: FoeKind | null;
+  /** Un billet vient d'arriver, et on ne l'a pas lu. */ readonly billed: boolean; /** Le rendez-vous tient toujours pour ce soir. */ readonly invited: boolean; /** Lit le billet. */ readBill(): void; /** Qui attend au puits, à cette heure. */ readonly meeting: Host | null; /** Répond à cette personne. */ answerMeeting(did: 0 | 1): boolean;
   /** La caisse des avis a disparu, et l'affaire n'est pas close. */ readonly theft: boolean; /** Regarde un indice, ou ouvre seulement l'affaire. */ inspect(i?: number): string;
   /** Une seule accusation ; vrai si c'était bien cette personne. */ accuse(who: Suspect): boolean; /** Ce que l'on fait d'un aveu. */ settle(end: 'tu' | 'dit'): boolean; /** Remet la somme et clôt l'affaire. */ topUp(): boolean;
   /** Ce que paie un avis, selon ce qu'il reste dans la caisse. */ avisGold(id: ContractId): number;
@@ -327,7 +329,7 @@ export class ProgressImpl implements GameProgress {
       if (v.contract) {
         const c = CONTRACTS[v.contract], done = won && c.done(l, r), gold = this.avisGold(v.contract);
         report.contract = { text: `${c.title} : ${c.text}`, done, gold };
-        if (done) p.gold += gold;
+        if (done) { p.gold += gold; const extra = avisShard(v.tale.billet, v.lot); if (extra) { p.shards += extra; report.shards = (report.shards ?? 0) + extra; } }
         // Un avis manqué reste au clou tant que la nuit n'est pas tenue.
         if (won) v.contract = null;
       }
@@ -339,7 +341,7 @@ export class ProgressImpl implements GameProgress {
       const { noire } = this.run; if (noire) report.noire = { id: noire, lit: burnt(p, this.hero, noire) };
       const own = v.tale.propre?.[this.hero]; if (own?.step === 'promis' && this.book.reached.includes(OWN_GOAL)) { own.step = 'tenu'; report.signe = OWN[this.hero].title; }
       const { conte } = v.tale; if (conte?.step === 'promis' && v.saison && this.book.reached.includes(CONTE_GOAL)) { conte.step = 'tenu'; report.conte = CONTES[v.saison].title; }
-      if (this.counted) { v.used = []; v.turn++; this.cast(); v.news = report.contract?.done ? 'avis' : kept ? 'tenue' : 'perdue'; } else v.used = v.used.filter((u) => u === 'cadeau');
+      if (this.counted) { this.add(gathered(v.tale.billet, v.lot)); if (pending(v.tale.billet)) v.tale.billet = { turn: v.turn, missed: true }; v.used = []; v.turn++; this.cast(); v.news = report.contract?.done ? 'avis' : kept ? 'tenue' : 'perdue'; } else v.used = v.used.filter((u) => u === 'cadeau');
       if (died && this.counted && !trial && !trip) {
         const mine = this.claim && this.struck === this.holder ? this.claim : null, debt = fell(v.tale.dette?.[this.hero], l.killer, v.turn, mine);
         if (debt) { (v.tale.dette ??= {})[this.hero] = debt; report.dette = mine ? 'gardee' : 'prise'; }
@@ -515,6 +517,12 @@ export class ProgressImpl implements GameProgress {
   get veillee(): Veillee | null { return this.inRun || this.profile.nightsWon < VEILLEE_FROM || this.village.tale.noms?.[this.hero] ? null : { voices: voicesOf(this.memory), names: namesFor(this.memory) }; }
   get tenant(): TenantId | null { return livingIn(this.village.tale.logis, this.village.turn); }
   get keyed(): boolean { return !this.village.tale.logis && this.profile.nightsWon >= LOGIS_FROM; }
+  get billed(): boolean { return !this.inRun && billDue(this.village.tale.billet, this.profile.nightsWon, this.village.lot); }
+  get invited(): boolean { return !this.inRun && pending(this.village.tale.billet); }
+  readBill(): void { if (this.billed) this.retell((t) => { t.billet = { turn: this.village.turn }; }); }
+  // Sans l'heure qui passe, il ferait toujours jour : on attend alors tout de suite.
+  get meeting(): Host | null { return this.invited && (!this.ctx.settings.hours || meetHour(this.village.hour)) ? hostOf(this.village.lot) : null; }
+  answerMeeting(did: 0 | 1): boolean { if (!this.invited) return false; const who = hostOf(this.village.lot); this.retell((t) => { t.billet = { turn: this.village.turn, did }; }, did === 0 ? STORIES[who].trait : undefined); return true; }
   get theft(): boolean { return !this.inRun && openCase(this.village.tale.enquete, this.profile.nightsWon); }
   /** Ouvre l'affaire si ce n'est fait, et note ce que l'on a regardé. */
   inspect(i?: number): string { this.retell((t) => { const q = (t.enquete ??= { turn: this.village.turn, seen: [] }); if (i !== undefined && !q.seen.includes(i)) q.seen = [...q.seen, i].sort(); }); return i === undefined ? '' : readClue(i, this.village.lot); }
@@ -643,7 +651,7 @@ export class ProgressImpl implements GameProgress {
   }
 
   /* ---------- village ---------- */
-  private discount(): number { return this.village.discount ? EVENT_DISCOUNT : 0; }
+  private discount(): number { return (this.village.discount ? EVENT_DISCOUNT : 0) + forgeFavour(this.village.tale.billet, this.village.lot); }
   shop(): ShopItem[] { return shopItems(this.profile.upgrades, this.discount()); }
 
   buy(id: string): boolean {

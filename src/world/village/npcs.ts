@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { mulberry32 } from '../../core/math';
 import type { Ctx, FolkId, Interactable, ModelInstance, NpcClip } from '../../core/types';
 import { neighbours } from './revival';
-import { stopAt, type Stop } from './routine';
+import { meetAt, stopAt, type Stop } from './routine';
 import { straight, Walker, type Body, type Steer } from './walker';
 
 const LABELS: Record<FolkId, string> = { maud: 'Parler à Maud, l’armurière', anselin: 'Ouvrir les coffres du père Anselin', lise: 'Consulter le tableau de guet de Lise', tobin: 'Écouter Tobin', odile: 'Parler à Odile, la boulangère', bremond: 'Parler au vieux Brémond' };
@@ -30,7 +30,7 @@ export class Villagers {
   constructor(private ctx: Ctx, steer: Steer = straight) {
     this.group.userData.shared = true; this.hour = ctx.hour?.() ?? NOON;
     for (const id of ['maud', 'anselin', 'lise', 'tobin', ...neighbours(ctx.won?.() ?? 5)] as const) {
-      const m = ctx.assets.spawn(`n_${id}`), stop = stopAt(id, this.hour), w = new Walker(m.root, PACES[id], 0.36, steer);
+      const m = ctx.assets.spawn(`n_${id}`), stop = (ctx.meeting?.() === id ? meetAt(id) : null) ?? stopAt(id, this.hour), w = new Walker(m.root, PACES[id], 0.36, steer);
       const spot: Interactable = { id, label: LABELS[id], position: new THREE.Vector3(), radius: id === 'tobin' ? 2.2 : 2.6 };
       const n: Npc = { id, m, w, clip: 'Talk', near: false, met: false, left: 0, said: 0, stop, there: true, late: 0, spot }; this.settle(n);
       this.loop(n, this.rest(n), 0); m.mixer.update(this.all.length * 0.9); this.group.add(m.root); this.all.push(n); this.bodies.push(w); this.interactables.push(spot);
@@ -61,7 +61,7 @@ export class Villagers {
   private follow(): void {
     const h = this.ctx.hour?.() ?? NOON, d = Math.abs(h - this.hour), jump = Math.min(d, 24 - d) > JUMP; this.hour = h;
     for (const n of this.all) {
-      const s = stopAt(n.id, h); if (s === n.stop && !(jump && !n.there)) continue;
+      const s = (this.ctx.meeting?.() === n.id ? meetAt(n.id) : null) ?? stopAt(n.id, h); if (s === n.stop && !(jump && !n.there)) continue;
       n.stop = s; n.there = false; n.late = 0; if (n === this.speaker) this.speaker = null;
       if (jump) this.settle(n); else this.tag(n);
     }

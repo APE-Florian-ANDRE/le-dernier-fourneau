@@ -21,6 +21,7 @@ import { inPocket } from './lettres';
 import { BACK, FLAMES, GIVEN, HAND, HOUSE, HOUSE_ASK, HOUSE_NAME, HOUSE_NEWS, HOUSE_ONCE, HOUSE_OPEN, HOUSE_WAIT, LEAVE, MARKS, NO_THANKS, PILES, RISEN_LAST, SHARE, TENANT, WALL } from './logis';
 import { NAMES as EPITHETS, type NameId } from './noms';
 import type { GameProgress } from './progress';
+import { BILL, MEET, STORIES } from './rendezvous';
 import { atFire, EVENING, VEILLEE_FROM } from './veillee';
 import { questGear, questTitle } from './quests';
 import { anselinLine, DOOR_TELLERS, liseLine, liseTopics, MARBLES_DONE, marblesLost, maudLine, NEWS_LINES, NPC_NAME, OPENED_LINES, QUEST_YES, askAgain, questAsk, tobinLine, WELCOME, type Teller } from './villagers';
@@ -38,12 +39,13 @@ export class VillageTalk {
   private readonly told = new Set<Teller>();
   /** Le vol a été annoncé. */ private robbed = false;
   /** La clé de la maison vide a été annoncée. */ private keyed = false; /** La lettre des pierres aussi. */ private lettered = false; /** Et la promesse tenue. */ private praised = false; /** Et la braise qui ne s'éteint plus. */ private warned = false;
+  /** On a laissé filer la journée jusqu'au rendez-vous. */ private awaited = false;
   private turn = -1; /** Retour où la veillée a été annoncée. */ private called = -1; /** Durée restante de la dernière annonce. */ private quiet = 0; /** On a laissé filer la journée : on prévient quand le rond est fait. */ private waiting = false;
   constructor(private readonly ctx: Ctx, private readonly progress: GameProgress, private readonly ui: Ui, private readonly freeMouse: () => void, private readonly seat: (at: THREE.Vector3, yaw: number) => void, private readonly arena: () => void = () => undefined, /** Laisse filer la journée jusqu'à cette heure. */ private readonly wait: (hour: number) => void = () => undefined) {}
 
   /** À chaque arrivée : les billes déjà ramassées ne reparaissent pas, la nuit perdue ne se retente plus d'ici. */
   tidy(): void {
-    this.waiting = false; this.progress.comeHome(); this.hide();
+    this.waiting = this.awaited = false; this.progress.comeHome(); this.hide();
   }
   private hide(): void {
     const list = this.ctx.level().interactables, found = this.progress.village.marbles;
@@ -105,14 +107,26 @@ export class VillageTalk {
     if (pacte?.kept && !this.praised) { this.praised = true; this.note(TRAITS[PACT_TRAIT[pacte.way]].name, LETTER.kept[pacte.way], 6); return; }
     if (!this.lettered && this.progress.letter) { this.lettered = true; this.note(LETTER.who, LETTER.news, 6); return; }
     if (!this.warned && this.progress.ember) { this.warned = true; this.note(EMBER.title, EMBER.news, 6); return; }
-    if (!this.keyed && this.progress.keyed) { this.keyed = true; this.note(HOUSE_NAME, HOUSE_NEWS, 6); }
+    if (!this.keyed && this.progress.keyed) { this.keyed = true; this.note(HOUSE_NAME, HOUSE_NEWS, 6); return; }
+    if (this.progress.billed) { this.progress.readBill(); this.note(BILL.title, BILL.news, 8); return; }
+    if (this.awaited && this.progress.meeting) { this.awaited = false; this.note('', BILL.here, 5); }
   }
+  /** Le billet : attendre l'heure au puits, puis écouter qui est venu. Faux s'il n'y a pas de rendez-vous. */
+  private rendezvous(): boolean {
+    const { progress } = this, who = progress.meeting; if (!progress.invited) return false;
+    if (!who) {
+      this.open('dialog', { speaker: BILL.title, text: BILL.well, choices: [BILL.wait, BILL.drink, BILL.later], onChoice: (i: number) => { if (i === 0) { this.awaited = true; this.wait(MEET.from); } else if (i === 1) this.drink(); } }); return true;
+    }
+    const { ask, answers } = STORIES[who];
+    this.menu(who, [...ask, ...answers.map((a) => a.rule)].join('\n'), [...answers.map((a, i): Reply => [a.say, () => { if (progress.answerMeeting(i as 0 | 1)) this.menu(who, a.reply, [['Merci']]); }]), [BILL.think]]); return true;
+  }
+  private drink(): void { this.prepare('puits', 'drink', 'well', 'L’eau vous glace les dents, puis les idées.', 'Un seau suffit. Le reste attendra votre retour.'); }
   /** Ce qui vient de s'ouvrir au registre ; null si Lise l'a déjà dit. */
   private unveil(): string | null { return this.progress.takeOpened().map((w) => OPENED_LINES[w]).join('\n') || null; }
 
   use(id: string): void {
     const { profile, village } = this.progress;
-    this.freshen();
+    this.freshen(); if ((id === 'puits' || id === this.progress.meeting) && this.rendezvous()) return;
     switch (id) {
       // Un rabais ou un coffre offert s'annoncent d'abord : la nouvelle attend la visite suivante.
       case 'maud': this.trade('maud', (village.discount ? null : this.news('maud')) ?? maudLine(profile.nightsWon, village.discount)); break;
@@ -124,7 +138,7 @@ export class VillageTalk {
       case 'bremond': this.bremond(); break;
       case 'portail': this.nights(); break;
       case 'arene': this.arena(); break;
-      case 'puits': this.prepare('puits', 'drink', 'well', 'L’eau vous glace les dents, puis les idées.', 'Un seau suffit. Le reste attendra votre retour.'); break;
+      case 'puits': this.drink(); break;
       case 'foyer': if (this.hearth() || this.ember()) break; this.prepare('foyer', 'warm', 'hearth', 'Vous remettez une bûche. La chaleur vous suit jusque dans les os.', 'Vous avez déjà chaud. Le feu, lui, se porte bien.'); break;
       case 'tableau': this.board(); break;
       case 'enclume': this.anvil(); break;

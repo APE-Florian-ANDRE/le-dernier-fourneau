@@ -12,7 +12,7 @@ import { Beasts, TROT } from '../src/world/village/beasts';
 import { obstacles, deedsOf } from '../src/world/village/deeds';
 import { Villagers, PACES } from '../src/world/village/npcs';
 import { BARRELS, BENCHES, benchTurn, doorstep, HALF, HOUSES, HEARTH, local, MANNEQUIN, NPC_AT, PORTAL, solids, spawn, WELL } from '../src/world/village/plan';
-import { chimneysAt, crowsOut, dogAt, KENNEL, PERCHES, ROUTINE, RUG, stopAt, type Stop } from '../src/world/village/routine';
+import { chimneysAt, crowsOut, dogAt, KENNEL, PERCHES, ROUTINE, RUG, meetAt, stopAt, type Stop } from '../src/world/village/routine';
 import { shove, Walker } from '../src/world/village/walker';
 import { fakeWorld } from './aide';
 import { realModels } from './modeles';
@@ -73,6 +73,11 @@ describe('trajets', () => {
       for (const n of t.all) { inside = Math.max(inside, 0.3 - built.s.distance(n.w.at.x, n.w.at.z)); late = Math.max(late, (n as unknown as { late: number }).late * (n.there ? 0 : 1)); for (const o of t.all) if (o !== n) close = Math.min(close, n.w.at.distanceTo(o.w.at)); }
     }, HOURS.pace);
     expect(inside, 'dans un mur').toBeLessThan(0.05); expect(close, 'l’un dans l’autre').toBeGreaterThan(0.45); expect(late, 'secondes de marche').toBeLessThan(75);
+  });
+  it.each(['lise', 'maud', 'tobin'] as const)('%s quitte le feu pour le puits, à pied, puis y retourne', async (id) => {
+    const t = await town(21.4), n = t.man(id), home = n.w.at.clone(), [x, z] = meetAt(id)!.at; let step = 0, inside = 0, who: FolkId | null = null; const was = n.w.at.clone(); t.ctx.meeting = () => who;
+    const each = (): void => { step = Math.max(step, was.distanceTo(n.w.at)); was.copy(n.w.at); inside = Math.max(inside, 0.3 - built.s.distance(n.w.at.x, n.w.at.z)); };
+    who = id; t.run(30, each); expect(n.there).toBe(true); expect(Math.hypot(n.w.at.x - x, n.w.at.z - z)).toBeLessThan(0.6); who = null; t.run(30, each); expect(n.w.at.distanceTo(home)).toBeLessThan(0.6); expect(step).toBeLessThan(0.1); expect(inside).toBeLessThan(0.05);
   });
   it('le pied d’appui ne glisse pas : la marche avance à la vitesse du clip', async () => {
     const t = await town();

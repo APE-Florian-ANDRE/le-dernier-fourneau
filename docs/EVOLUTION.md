@@ -22,7 +22,7 @@ Le jeu a un combat validé, un village, cinq arènes de nuit reliées à pied, u
 | Village | 6 personnages, quêtes, coffres, équipement, établi | Un village qui change avec les victoires |
 | Arène | 8 champions, Coupe à quatre combats, entraînement, duel par code, serveur hébergé | Classement |
 | Accès | Couleurs contrastées, sang, secousses, balancement, manette, touches au choix, anglais | Relecture de l’anglais |
-| Technique | 1 650 essais, couverture tenue au-dessus de 80 % par GitHub, bancs de mesure, applications | Signature, mises à jour |
+| Technique | 1 666 essais, couverture tenue au-dessus de 80 % par GitHub, bancs de mesure, applications | Signature, mises à jour |
 
 ## Ce qui ne change pas
 
@@ -131,6 +131,7 @@ Règle : un choix ferme une porte et en ouvre une autre. Aucun gain sans prix.
 - **Fait** : l’arme gravée (`gravure.ts`). Rien ne liait l’arme à ce que l’on avait vraiment combattu. Maud lit maintenant sur le fil les deux espèces que ce héros a le plus abattues, et grave un nom, une seule fois, avec l’un de trois effets : deux joueurs du même héros n’ont pas forcément les mêmes noms à choisir. Mesuré sur 144 nuits par réglage : de 111 à 114 tenues, contre 111 sans. À voir avec des joueurs : choisissent-ils l’espèce qu’ils craignent, ou celle qu’ils croisent le plus ?
 - **Fait** : les jumeaux et le témoin (`cibles.ts`), deux imprévus qui désignent des Sourds. Les autres imprévus demandent un geste ; ceux-ci demandent un ordre : faire tomber deux Sourds presque ensemble, ou en garder un pour la fin de la vague alors qu’il se bat. L’arsenal ne les blesse pas, pour que le choix reste au joueur. Mesuré au pire, chaque vague désignant ses Sourds et le robot n’en tenant aucun compte : 108 et 100 nuits tenues sur 144, contre 111. À voir avec des joueurs : huit secondes suffisent-elles quand les jumeaux sont des tireurs éloignés ?
 - **Fait** : l’arme refaite (`refonte.ts`). L’arme d’un garde, trouvée en chemin, cassait au matin et ne laissait rien. Deux nuits tenues avec de telles armes, et Maud propose de refaire celle du héros sur l’une des deux dernières formes essayées, avec son défaut, une fois pour toutes. On n’adopte que ce que l’on a essayé, et le tirage de la partie décide de ce que l’on trouve. Mesuré sur 144 nuits par forme : de 106 à 110 tenues, contre 111 sans. À voir avec des joueurs : prennent-ils les armes trouvées plus souvent qu’avant ?
+- **Fait** : le rendez-vous (`rendezvous.ts`). L’heure passait au village sans que rien n’en dépende. Après deux ou trois nuits tenues, un billet sans nom donne rendez-vous au puits, le soir même. Lise, Maud ou Tobin, selon le tirage de la partie, quitte le feu et y va à pied, avec un secret et deux réponses possibles : un trait, ou un petit changement au village pour tout l’hiver. Ne pas y aller est aussi une réponse : personne ne le redemande. Trois traits de plus, mesurés sur 144 nuits chacun, contre 111 sans : 112 avec le carnet de Lise, 104 avec l’oreille de Maud, 118 avec la leçon de Tobin. À voir avec des joueurs : vont-ils au rendez-vous, ou partent-ils avant le soir ?
 - **Fait** : chaque voie ajoute un geste, et ne chiffre plus que son prix. Mesuré par `VOIE=1 npx vitest run tests/nuit.test.ts -t voies`. Séisme et Fauche semblent un peu moins payantes que les autres sous la main du robot, à confirmer avec des joueurs.
 
 ### 1.4 « La Fosse ouverte » : l'arène en société
@@ -187,7 +188,7 @@ Chacune est de taille P et peut se glisser entre deux chantiers.
 | Équilibre | Garder les bancs, mais trancher avec des joueurs | Toujours |
 | Taille du code | Environ 21 600 lignes : pas de nouveau lieu sans partager le code des nuits | 1.2 |
 | Signature | Certificats Apple et Windows, payants, avant toute diffusion large | Avant la page publique |
-| Sauvegarde | **Fait** : trente et une parties écrites par le code de leur époque (`tests/sauvegardes`), relues sans perte à chaque essai. En ajouter une quand la forme change | Chaque version |
+| Sauvegarde | **Fait** : trente-deux parties écrites par le code de leur époque (`tests/sauvegardes`), relues sans perte à chaque essai. En ajouter une quand la forme change | Chaque version |
 | Mesures de jeu | Seulement avec accord du joueur, sans identité | 1.1 |
 
 ## Équilibre : ce que l'on sait et ce que l'on ignore

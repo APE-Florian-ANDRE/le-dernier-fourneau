@@ -124,6 +124,7 @@ export interface Ctx {
   /** Réponses données aux personnages (game/choices.ts) : le village en garde la trace. */
   chosen?: () => Readonly<Record<string, number | undefined>>;
   /** Qui habite la maison de l'entrée. */ tenant?: () => TenantId | null; /** Sa clé attend sur la porte. */ keyed?: () => boolean; /** La caisse des avis a disparu, et l'on cherche encore. */ inquiry?: () => boolean;
+  /** Qui attend le héros au puits, en ce moment. */ meeting?: () => FolkId | null;
   /** Tirage donné à une partie qui n'en a pas. Absent : toutes se ressemblent, comme aux essais. */ lot?: () => number;
   /** Celui qui attend sur le chemin et celui que l'on mène : leurs corps doivent être là. Vide s'il n'y a personne. */ relay?: () => readonly { hero: HeroId; look: Look | null }[];
   /** Un homme sans masque peut entrer cette nuit : son modèle doit être là. */ guest?: () => boolean;
@@ -273,7 +274,8 @@ export type ArmId = 'arme_lourde' | 'arme_limee' | 'arme_longue' | 'arme_epaisse
 /** Traits laissés par les rencontres du chemin ; un seul porté par héros. */
 export type TraitId = 'pas_de_guet' | 'sang_froid' | 'dos_tourne' | 'fer_brise' | 'face_vallee' | 'masque_garde' | 'main_lourde' | 'arme_reprise' | 'arme_laissee'
   /* laissés par la quête propre à chaque héros */ | 'trois_lattes' | 'garde_relevee' | 'marque_tenue' | 'fer_refondu' | 'signe_tenu' | 'fleche_reprise' | 'croc_laisse' | 'corde_renouee'
-  /* la lettre d'un autre hiver */ | 'memes_pas' | 'chemin_neuf';
+  /* la lettre d'un autre hiver */ | 'memes_pas' | 'chemin_neuf'
+  /* le rendez-vous au puits */ | 'carnet_porte' | 'oreille_pretee' | 'lecon_donnee';
 /** Voies : l'évolution d'une classe, deux par héros. */
 export type VoieId = 'rempart' | 'fer_de_lance' | 'seisme' | 'enclume' | 'tireuse' | 'volante' | 'faucheuse' | 'haleuse';
 /** Plis : ce que le corps prend du geste que l'on fait le plus. */
