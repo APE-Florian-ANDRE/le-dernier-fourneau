@@ -90,7 +90,7 @@ export interface GameEvents {
   /** Un geste du village vient d'aboutir : son et particules. */
   'village:act': { what: 'well' | 'hearth' | 'knock' | 'marble' | 'board' | 'sit' | 'gift' | 'ring' | 'pat' };
   /** Vie du village, à entendre d'où elle vient : causerie, rire, air fredonné, corbeaux qui s'envolent. */
-  'village:life': { what: 'murmure' | 'rire' | 'fredon' | 'envol'; who?: import('./types').FolkId; at: { x: number; y: number; z: number } };
+  'village:life': { what: 'murmure' | 'rire' | 'fredon' | 'envol' | 'corbeau'; who?: import('./types').FolkId; at: { x: number; y: number; z: number } };
   /** Petit message sans panneau, au village. */
   /** À la veillée des noms, la parole passe à quelqu'un ; null : elle retourne à tous. */
   'village:tell': { who: import('./types').FolkId | null };
@@ -144,6 +144,8 @@ export interface GameEvents {
   /** Une pièce de l'arène agit. `k` : 0 prévient, 1 fait. */
   'place:act': { what: 'herse' | 'mur' | 'trappe' | 'plancher' | 'cloche' | 'bloc' | 'lampe'; at: THREE.Vector3; k: 0 | 1 };
   /** Bourse ou jeton ramassé en chemin ; les gains sont ceux vraiment versés. */
+  /** Le nid de la corneille, vidé. */
+  'road:nest': { gold: number; shards: number };
   'road:loot': { id: string; gold: number; shards: number };
   /** Matière ramassée en route, et ce que l'on en a maintenant. */ 'road:matter': { got: Partial<import('./types').Matters>; have: import('./types').Matters };
   /** Une pièce d'équipement trouvée en route. */ 'road:piece': { name: string; rarity: string; worn: boolean };

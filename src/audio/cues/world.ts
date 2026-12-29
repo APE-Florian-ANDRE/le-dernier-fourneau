@@ -61,6 +61,7 @@ export function worldCues(k: Kit): { update(dt: number): void; dispose(): void }
   off.push(bus.on('curio:sold', ({ right }) => flat(right ? 'butin_rare' : 'butin_commun', 0.7)));
   off.push(bus.on('road:piece', ({ rarity }) => flat(rarity === 'rare' ? 'butin_rare' : 'butin_commun', 0.8, 0.1)));
   off.push(bus.on('gear:craft', ({ rarity }) => { flat('fonte', 0.8); flat('fonte', 0.7, 0.28, 1.06); flat(rarity === 'rare' ? 'butin_rare' : 'butin_commun', 0.8, 0.6); }));
+  off.push(bus.on('road:nest', () => { flat('or', 0.9); flat('butin_commun', 0.6, 0.2); }));
   off.push(bus.on('road:loot', ({ shards }) => { flat('or', 0.9); if (shards) flat('butin_commun', 0.6, 0.2); }));
   // On change de lieu sous terre : les zones annoncées au sol appartenaient à l'autre.
   off.push(bus.on('place:cross', () => { slams.length = 0; }));
@@ -164,7 +165,7 @@ export function worldCues(k: Kit): { update(dt: number): void; dispose(): void }
   }));
   // Bribes de voix sans paroles : on reconnaît chacun à son timbre, jamais à ses mots.
   off.push(bus.on('village:life', ({ what, who, at }) => {
-    voices.play(what, { at: { x: at.x, y: at.y + (what === 'envol' ? 0.4 : 1.5), z: at.z }, bus: 'ambience', reach: what === 'envol' ? 6 : 4, prio: 0, max: 2, gap: 0.4, spread: 0.03, send: 0.5, rate: who ? TIMBRE[who] : 1 });
+    voices.play(what, { at: { x: at.x, y: at.y + (what === 'envol' || what === 'corbeau' ? 0.4 : 1.5), z: at.z }, bus: 'ambience', reach: what === 'corbeau' ? 9 : what === 'envol' ? 6 : 4, prio: 0, max: 2, gap: 0.4, spread: 0.03, send: 0.5, rate: who ? TIMBRE[who] : 1 });
   }));
   off.push(bus.on('anvil:quench', ({ hot }) => { if (hot) flat('embrasement', 0.8, 0.1, 0.6); else flat('chuintement', 1.1, 0.1, 2.2); }));
   off.push(bus.on('anvil:strike', ({ good }) => { flat('marteau_enclume', good ? 1.1 : 0.7, 0.16, good ? 1 : 0.78); }));

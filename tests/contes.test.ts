@@ -12,6 +12,7 @@ import { createGameProgress } from '../src/game/progress';
 import { createRoadLife, SPOTS, TOKENS } from '../src/game/road';
 import { BLADES } from '../src/game/road/armes';
 import { CONTE_AT } from '../src/game/road/hiver';
+import { NEST_AT } from '../src/game/road/corneille';
 import { POSTS } from '../src/game/road/lampes';
 import { TALES } from '../src/game/road/recits';
 import { RELAY_AT } from '../src/game/road/releve';
@@ -54,7 +55,7 @@ describe('sur le chemin', () => {
   });
   it('sa place : au sol, hors des murs, à l’écart de tout', () => {
     const s = road.solids(); s.seal(); const [x, z] = CONTE_AT, p = new THREE.Vector3(x, 0, z); s.push(p, 0.6); expect(Math.hypot(p.x - x, p.z - z)).toBeLessThan(0.02);
-    for (const [a, b] of [SPOTS.hughes, SPOTS.thecle, SPOTS.lise, SPOTS.tobin, SPOTS.alone, ...SPOTS.foes, ...SPOTS.purse, ...SPOTS.mark, ...TOKENS, ...POSTS, TALES.hurt, TALES.guard, TALES.mask, ...TALES.cairns, ...PLACES, ...PACKS, ...BLADES, ...Object.values(LODES).flat(), ...Object.values(ROWS).flat(), ...Object.values(SIGNS), RELAY_AT]) expect(Math.hypot(a - x, b - z), `${a},${b}`).toBeGreaterThan(5);
+    for (const [a, b] of [SPOTS.hughes, SPOTS.thecle, SPOTS.lise, SPOTS.tobin, SPOTS.alone, ...SPOTS.foes, ...SPOTS.purse, ...SPOTS.mark, ...TOKENS, ...POSTS, TALES.hurt, TALES.guard, TALES.mask, ...TALES.cairns, ...PLACES, ...PACKS, ...BLADES, ...Object.values(LODES).flat(), ...Object.values(ROWS).flat(), ...Object.values(SIGNS), RELAY_AT, NEST_AT]) expect(Math.hypot(a - x, b - z), `${a},${b}`).toBeGreaterThan(5);
   });
 });
 

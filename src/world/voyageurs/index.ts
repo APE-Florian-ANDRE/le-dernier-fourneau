@@ -3,11 +3,13 @@ import * as THREE from 'three';
 import type { ArmId, Ctx, HeroId, Interactable, Look, ModelId, ModelInstance, NpcClip, RoadSpot } from '../../core/types';
 import type { Stage } from '../stage';
 import { ARMS, armsOf, SHAPES } from '../../core/looks';
+import { Corneille } from './corneille';
 import { bundle, hoard, lumignon, prop, token, wick, type Bundle } from './objets';
 
 export interface Wayfarers {
   /** Rendus au chemin avec `hidden` : `show` les fait paraître. */ interactables: Interactable[];
   /** Coordonnées locales du chemin ; null cache. */ show(id: RoadSpot, at: readonly [x: number, z: number] | null, which?: ArmId | HeroId): void;
+  /** La corneille : voir `road.crow`. */ crow(to: readonly [x: number, z: number] | null, fly: boolean): number;
   update(dt: number): void;
 }
 /** `pace` : vitesse du clip Walk (tools/blender/models). `beat` : aller et retour, en mètres depuis sa place ; sans lui, on attend sur place. `yaw` : où il regarde quand personne ne vient. */
@@ -82,6 +84,10 @@ export function placeWayfarers(st: Stage, ctx: Ctx): Wayfarers {
     rough(`butin:lampe:${i}`, model, 'Se pencher sur la lampe', LAMP);
     for (const [name, full] of [['veilleuse', false], ['flamme', true]] as const) { const root = wick(st.mats, full); root.traverse((o) => { if (o instanceof THREE.Sprite) st.own(o.material); }); root.scale.setScalar(LAMP); root.visible = false; st.ground.add(root); things.set(`butin:${name}:${i}`, { root, spot: null }); if (!full) waning.push(root); }
   });
+  // Le nid, et ce qu'elle y a rangé en rond : on le voit partir quand on le vide.
+  let home: readonly [number, number] | null = null; rough('butin:nid', 'p_nid', 'Regarder dans le nid', 1);
+  { const set = new THREE.Group(); set.visible = false; st.props.group.add(set); (['p_medaille', 'p_cle', 'p_medaille'] as const).forEach((model, i) => { const { root } = ctx.assets.spawn(model), a = i * 2.1 + 0.5; root.scale.multiplyScalar(i === 1 ? 0.75 : 1); root.position.set(0.045 + Math.cos(a) * 0.085, 0.985, Math.sin(a) * 0.085); root.rotation.set(0.12, a, 0.1); set.add(root); }); things.set('butin:tresor', { root: set, spot: null }); }
+  const crow = new Corneille(ctx, st.props.group, st.origin, () => home);
   rough('butin:part', 'p_ferraille', 'Prendre la part de mine', 1.7);
   // La ronde des cairns : l'invite d'abord, puis le lumignon que l'on a planté.
   for (let i = 0; i < 3; i++) {
@@ -121,8 +127,9 @@ export function placeWayfarers(st: Stage, ctx: Ctx): Wayfarers {
     return f.speed > 0.05;
   };
   return {
-    interactables,
+    interactables, crow: (to, fly) => crow.go(to, fly),
     show(id, at, which) {
+      if (id === 'butin:nid') home = at;
       const f = folk.find((k) => k.role.id === id && (at ? !k.role.hero || k.role.hero === which : !k.role.hero || k.m.root.visible));
       if (f) {
         const same = !!at && f.m.root.visible && f.home.x === at[0] && f.home.y === at[1]; if (same) return;
@@ -141,7 +148,7 @@ export function placeWayfarers(st: Stage, ctx: Ctx): Wayfarers {
     },
     update(dt) {
       age += dt; waning.forEach((w, i) => { for (const c of w.children) c.visible = Math.sin(age * 9 + i * 2) + Math.sin(age * 5.3 + i) > -1.1; });
-      ctx.camera.getWorldPosition(eye); const ex = eye.x - ox, ez = eye.z - oz;
+      ctx.camera.getWorldPosition(eye); const ex = eye.x - ox, ez = eye.z - oz; crow.update(dt, ex, ez);
       for (const f of folk) {
         const { root } = f.m; if (!root.visible) continue;
         const p = root.position, dx = ex - p.x, dz = ez - p.z, d = Math.hypot(dx, dz); if (d > FORGET) f.met = false; f.near = d < (f.near ? LEAVE : NOTICE);

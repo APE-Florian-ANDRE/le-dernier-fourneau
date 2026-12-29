@@ -45,6 +45,7 @@ import { CHOICES, isChoice, type ChoiceId, type Chosen } from './choices';
 import { FeatWatch, FEATS } from './feats';
 import { pen } from './foebook';
 import { ownsLook, wornLook } from './looks';
+import { NEST } from './corneille';
 import { CURIO_MAX, curioById, priceFor } from './curios';
 import { canPay, MATTER_MAX, MATTERS, MELT, recipeOf, recipeViews, COMMON_GEAR } from './matter';
 import { OUT } from '../world/village/revival';
@@ -83,6 +84,7 @@ export interface GameProgress extends Progress {
   /** Verse aussitôt une bourse (`bourse`, en or) ou un jeton (`jeton:<arène>`, en éclats), et sauvegarde. Rend ce qui est versé : zéro si c'était déjà pris. */ takeLoot(id: string, gold: number, shards?: number): { gold: number; shards: number };
   /** Ajoute de la matière prise en route, une fois par `id` et par tour. */ takeMatter(id: string, got: Partial<Matters>): boolean;
   /** Tombé en route : la bourse du tour est perdue, et la moitié de la matière. */ robbed(): { purse: boolean; matter: boolean };
+  /** Vide le nid de la corneille (0), ou y laisse une pièce (1). */ nest(did: 0 | 1): void;
   /** Range une trouvaille ; false si le sac en est plein. */ takeCurio(id: CurioId): boolean;
   /** La vend à quelqu'un. L'or reçu, ou 0. */ sellCurio(id: CurioId, who: FolkId): number;
   /** Emporte l'arme d'un garde pour la prochaine nuit ; elle remplace celle que l'on portait déjà. */ takeArm(id: string, arm: ArmId): boolean;
@@ -910,6 +912,12 @@ export class ProgressImpl implements GameProgress {
   }
   takeArm(id: string, arm: ArmId): boolean {
     if (this.looted(id)) return false; const v = this.village; v.road.taken.push(id); v.boons = [...v.boons.filter((b) => !isArm(b)), arm]; this.save(); return true;
+  }
+  nest(did: 0 | 1): void {
+    const p = this.profile; if (this.village.tale.corneille || (did === 1 && p.gold < NEST.coin)) return;
+    if (did === 0) { p.gold += NEST.gold; p.shards += NEST.shards; } else p.gold -= NEST.coin;
+    this.retell((t) => { t.corneille = { did, turn: this.village.road.turn }; });
+    if (did === 0) this.ctx.bus.emit('road:nest', { gold: NEST.gold, shards: NEST.shards });
   }
   robbed(): { purse: boolean; matter: boolean } {
     const purse = !this.looted(PURSE.id), { matter } = this.profile; let lost = 0; if (purse) this.village.road.taken.push(PURSE.id);

@@ -54,7 +54,7 @@ export type ModelId =
   | 'e_plaque' | 'e_fers' | 'e_hotte' | 'e_fanion'
   | 'p_mannequin' | 'p_enclume' | 'p_coffre' | 'p_brasero' | 'p_soufflet' | 'p_tonneau' | 'p_charrette' | 'p_ratelier' | 'p_etal'
   /** Ouvrages laissés au village par les réponses du héros. */
-  | 'p_aieule' | 'p_poche' | 'p_memorial' | 'p_cairn' | 'p_lanterne' | 'p_ruban' | 'p_wagonnet' | 'p_glas' | 'p_traineau' | 'p_seau' | 'p_moule' | 'p_tambour' | 'p_jalon'
+  | 'p_aieule' | 'p_poche' | 'p_memorial' | 'p_cairn' | 'p_lanterne' | 'p_ruban' | 'p_wagonnet' | 'p_glas' | 'p_traineau' | 'p_seau' | 'p_moule' | 'p_tambour' | 'p_jalon' | 'p_nid'
   /** Terrier que le Fouisseur ouvre en sortant du sol. */
   | 'p_terrier'
   /** Prises au sol : éclat de scorie et miche. */
@@ -237,7 +237,7 @@ export interface Level {
   /** Prend la scène : brouillard, reflet, lampes déjà allumées. `from` : la lumière du lieu quitté. */ wake?(from?: AirState): void;
   /** Rend la scène, garde tout en mémoire. */ sleep?(): void;
   air?(): AirState;
-  /** Chemin seulement : montre ou cache un passant, un objet. Coordonnées locales. */ road?: { show(id: RoadSpot, at: readonly [x: number, z: number] | null, /** Pour l'arme plantée : sa sorte. Pour la relève : le héros. */ which?: ArmId | HeroId): void };
+  /** Chemin seulement : montre ou cache un passant, un objet. Coordonnées locales. */ road?: { show(id: RoadSpot, at: readonly [x: number, z: number] | null, /** Pour l'arme plantée : sa sorte. Pour la relève : le héros. */ which?: ArmId | HeroId): void; /** La corneille va là, ou s'en va. `fly` : en volant, sinon elle y est déjà. Rend la durée du vol. */ crow?(to: readonly [x: number, z: number] | null, fly: boolean): number };
   dispose(): void;
 }
 /** Choses de la route et des arènes avec lesquelles on interagit. */
