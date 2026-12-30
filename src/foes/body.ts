@@ -4,7 +4,7 @@ import { isChief } from '../core/chief';
 import type { Assets, Dir, EliteId, FoeClip, FoeKind, ModelId, ModelInstance } from '../core/types';
 import { dropSkeletons } from '../core/assets';
 import { clamp, damp } from '../core/math';
-import { coalsOf, LOOK, regalia, sack, trophy } from './elites';
+import { coalsOf, LOOK, regalia, clapper, sack, trophy } from './elites';
 import { wrap } from './shared';
 import { SPECS, type FoeSpec } from './specs';
 
@@ -146,7 +146,7 @@ export class FoeBody {
     this.stride = 0; this.rate = 1; this.clip = '';
     this.fire.value.set(0, 0, 0, this.spec.height); this.setCoals(1); this.primed = false;
     this.model.mixer.stopAllAction();
-    this.dress(null); this.carry(false); this.bear(null);
+    this.dress(null); this.carry(false); this.ringer(false); this.bear(null);
     this.root.visible = true;
   }
 
@@ -170,6 +170,9 @@ export class FoeBody {
     if (this.sack) this.sack.visible = on;
   }
   private sack: THREE.Object3D | null = null;
+  /** Lui met une cloche sur le dos, ou la lui ôte. */
+  ringer(on: boolean): THREE.Object3D | null { if (on) this.bronze ??= clapper(this.kind, this.root, this.model.bone('chest'), this.spec.height, this.assets); if (this.bronze) this.bronze.visible = on; return this.bronze; }
+  private bronze: THREE.Object3D | null = null;
   /** Lui passe une arme du héros en travers du dos, ou la lui ôte. */
   bear(arm: ModelId | null): void {
     if (this.arm) this.arm.visible = false;

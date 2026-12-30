@@ -78,7 +78,7 @@ export interface GameEvents {
   /** La Fondeuse a puisé dans le feu de veille ; `k` : part du feu emportée. */
   /** Trempe à la fonte : la riposte laisse une flaque sous le Sourd touché. */
   'hero:pour': { at: THREE.Vector3 };
-  /** La lampe d'un veilleur se dresse au feu de veille : ceux qui l'approchent reculent. */ 'night:lamp': { at: THREE.Vector3; radius: number }; /** Celui qui regarde refait un geste. */ 'foe:mimic': { foe: import('./types').Foe; what: 'lame' | 'garde' | 'pas' }; /** Un coup, tout au fond de la montagne : les Sourds l'écoutent. */ 'night:hark': { at: THREE.Vector3 }; /** Un Sourd se prend les pieds dans la longe. */ 'night:trip': { at: THREE.Vector3 };
+  /** La lampe d'un veilleur se dresse au feu de veille : ceux qui l'approchent reculent. */ 'night:lamp': { at: THREE.Vector3; radius: number }; /** Celui qui regarde refait un geste. */ 'foe:mimic': { foe: import('./types').Foe; what: 'lame' | 'garde' | 'pas' }; /** Un coup, tout au fond de la montagne : les Sourds l'écoutent. */ 'night:hark': { at: THREE.Vector3 }; /** Une cloche sonne sur le dos d'un Sourd ; `split` : elle vient de se fendre. */ 'night:peal': { at: THREE.Vector3; radius: number; split: boolean }; /** Un Sourd se prend les pieds dans la longe. */ 'night:trip': { at: THREE.Vector3 };
   'fire:drawn': { at: THREE.Vector3; k: number };
   /** Le corps du chef touche le sol. */
   'boss:fall': { foe: Foe };

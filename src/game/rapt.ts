@@ -6,6 +6,7 @@ import type { Ctx, ModelInstance, NpcClip } from '../core/types';
 import type { Foes } from '../foes/system';
 import type { FoeUnit } from '../foes/unit';
 import { LONGE, RAPT, RAPT_SAID, type CaptiveEnd } from './captif';
+import { crossing } from './traversee';
 
 /** Ce que la partie en sait. */
 export interface RaptBook { abducts(night: number): boolean; settleRapt(did: CaptiveEnd): void; readonly tether: boolean }
@@ -49,11 +50,8 @@ export class Rapt {
   }
   /** Par la porte la plus éloignée, vers la plus éloignée de celle-là. */
   private enter(): void {
-    const { ctx } = this, foes = ctx.foes() as Partial<Foes>, level = ctx.level(), hero = ctx.player().position, gates = Object.values(level.gates).flatMap((g) => g ?? []); if (gates.length < 2 || !foes.runner) return;
-    const far = (from: THREE.Vector3, but?: THREE.Vector3): THREE.Vector3 => gates.filter((g) => g !== but).reduce((a, b) => (flat(b, from) > flat(a, from) ? b : a)), from = far(hero), way = [far(from, from)];
-    // Trop court pour qu'on ait le temps de choisir : ils font un détour par une troisième porte.
-    if (flat(from, way[0]!) < RAPT.reach && gates.length > 2) way.push(gates.filter((g) => g !== way[0] && g !== from).reduce((a, b) => (flat(b, way[0]!) > flat(a, way[0]!) ? b : a)));
-    this.captor = foes.runner(from.clone(), way, this.hardness * RAPT.hp, RAPT.span, RAPT.pace, 'geolier'); this.mood = 'emmene'; this.yaw = this.captor.heading;
+    const { ctx } = this, foes = ctx.foes() as Partial<Foes>, go = foes.runner ? crossing(ctx.level(), ctx.player().position, RAPT.reach) : null; if (!go) return;
+    this.captor = foes.runner!(go.from, go.way, this.hardness * RAPT.hp, RAPT.span, RAPT.pace, 'geolier'); this.mood = 'emmene'; this.yaw = this.captor.heading;
     this.man = ctx.assets.spawn('n_hughes'); this.clip = ''; const p = this.man.root.position; p.copy(this.captor.position); p.x += Math.sin(this.yaw) * RAPT.ahead; p.z += Math.cos(this.yaw) * RAPT.ahead; this.man.root.rotation.y = this.yaw; this.man.root.traverse((o) => { o.castShadow = true; o.frustumCulled = false; }); ctx.scene.add(this.man.root);
     ctx.bus.emit('foe:voice', { foe: this.captor, what: 'alert' }); this.say(RAPT_SAID.title, RAPT_SAID.seen, 8);
   }

@@ -101,6 +101,12 @@ export function sack(kind: FoeKind, root: THREE.Object3D, chest: THREE.Object3D 
   return strap(g, kind, root, chest, height, { r: FIT[kind]?.r ?? 0, p: [0, -0.12, -0.3], s: [1.15, 1.15, 1.15] });
 }
 
+/** Une cloche, sanglée comme un sac. */
+export function clapper(kind: FoeKind, root: THREE.Object3D, chest: THREE.Object3D | null, height: number, assets: Assets): THREE.Object3D {
+  const g = new THREE.Group(); g.name = 'cloche'; g.add(assets.spawn('p_clarine').root);
+  return strap(g, kind, root, chest, height, { r: FIT[kind]?.r ?? 0, p: [0, -0.2, -0.45], s: [0.95, 0.95, 0.95] });
+}
+
 /** L'arme du héros, en travers du dos, poignée vers l'épaule. */
 export function trophy(arm: ModelId, kind: FoeKind, root: THREE.Object3D, chest: THREE.Object3D | null, height: number, assets: Assets): THREE.Object3D {
   const g = new THREE.Group(), tilt = new THREE.Group(), { root: w } = assets.spawn(arm); g.name = 'arme_prise';
