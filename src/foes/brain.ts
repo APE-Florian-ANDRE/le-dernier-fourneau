@@ -144,6 +144,7 @@ function shoot(u: FoeUnit, dist: number): void {
 
 export function think(u: FoeUnit, dt: number, dist: number, time: number): void {
   if (isChief(u.kind)) phases(u);
+  if (u.hark > 0) { u.wish.set(0, 0, 0); u.wishSpeed = 0; return; }
   u.orbitFor -= dt;
   const token = u.pack.tokens.has(u.id);
   if (token) u.engaged += dt;

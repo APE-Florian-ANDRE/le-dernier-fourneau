@@ -119,6 +119,10 @@ export class Foes implements FoeSystem, Pack {
     }
     return this.beside(from, PUPIL_AT);
   }
+  /** Combien sont prêts à s'arrêter, à cette distance du héros. */ ready(near: number): number { const p = this.ctx.player().position; let n = 0; for (const u of this.units) if (u.idle && distXZ(u.position, p) < near) n++; return n; }
+  /** Le fond de la montagne, par la porte la plus éloignée du héros. */ mouth(): THREE.Vector3 | null { return this.farGate(); }
+  /** Tous ceux qui le peuvent s'arrêtent et écoutent. */ harken(time: number): void { const at = this.farGate(); if (at) for (const u of this.units) u.harken(time, at); }
+  /** Ils reprennent. */ rouse(): void { for (const u of this.units) u.rouse(); }
   /** Il repart ; `hurry` : en courant. */
   excuse(u: FoeUnit, hurry: boolean): void { u.tag = undefined; u.scared = hurry; u.part(this.nearGate(u.position) ?? u.position); }
 

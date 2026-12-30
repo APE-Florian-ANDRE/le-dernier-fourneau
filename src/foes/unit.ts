@@ -181,7 +181,7 @@ export class FoeUnit implements Foe {
   }
 
   takeHit(h: OutgoingHit): number {
-    if (!this.alive || ((this.mild || this.tag) && h.source !== 'hero') || (this.kneels ? this.tolls || this.quits > KNEEL.wait - KNEEL.grace : this.quits > YIELD.wait - YIELD.grace)) return 0;
+    if (!this.alive || ((this.mild || this.tag || this.hark > 0) && h.source !== 'hero') || (this.kneels ? this.tolls || this.quits > KNEEL.wait - KNEEL.grace : this.quits > YIELD.wait - YIELD.grace)) return 0;
     if (this.circle && this.tag !== 'duel') { if (this.circle === 1 && h.source === 'hero' && h.amount > 0) this.pack.ctx.bus.emit('circle:touch', { foe: this, kind: h.kind }); return 0; }
     if (this.polite) { if (h.source !== 'hero') return 0; if (h.amount > 0) { this.polite = false; this.rest = SALUTE.rest; } }
     if (this.mild && (this.claims || (this.circle && h.amount > 0))) this.answer();
@@ -297,8 +297,12 @@ export class FoeUnit implements Foe {
   /** Entre les mains vides : `at`, sa place devant le feu. */
   visit(at: THREE.Vector3, fire: THREE.Vector3): void { this.mild = true; this.aim.copy(at); this.fire.copy(fire); this.enter('rout', GUEST.span); this.thinkIn = 0; this.arriving = false; }
   /** Il est à sa place, et il regarde. */ get standing(): boolean { return this.alive && this.warmed >= 0 && !this.leaving; }
-  /** Venu regarder, sans se battre. */ pupil = false; /** Il repart en courant. */ scared = false;
+  /** Secondes à écouter la montagne, sans se battre. */ hark = 0; private harkAt = 0; /** Venu regarder, sans se battre. */ pupil = false; /** Il repart en courant. */ scared = false;
   /** Temps qu'il lui reste à refaire un geste. */ private mirror = 0;
+  /** Libre de s'arrêter : arrivé, et sans geste en cours. */ get idle(): boolean { return this.alive && this.state === 'move' && !this.arriving && !this.mild && !this.tag && !this.circle && !isChief(this.kind); }
+  /** Il s'arrête et se tourne vers ce qu'il entend. */
+  harken(time: number, at: THREE.Vector3): void { if (this.hark <= 0) { if (!this.idle) return; this.faceHero = false; this.pack.tokens.release(this.id); this.harkAt = Math.atan2(at.x - this.position.x, at.z - this.position.z); } this.hark = time; }
+  /** Il reprend. */ rouse(): void { if (this.hark > 0) { this.hark = 0; this.thinkIn = 0; } }
   /** Refait un geste du héros ; `slide` : élan de côté. Faux s'il n'est pas à sa place. */
   mimic(clip: FoeClip, time: number, slide: number): boolean {
     if (!this.standing) return false; this.body.act(clip, time, 0.12); this.mirror = time; this.knock.x += Math.cos(this.heading) * slide; this.knock.z -= Math.sin(this.heading) * slide; return true;
@@ -346,7 +350,7 @@ export class FoeUnit implements Foe {
 
   /** Avance l'état, le corps et la physique. Le cerveau et l'attaque ont déjà parlé. */
   step(dt: number, time: number, heroDist: number, mix: boolean): void {
-    this.t += dt; this.dark -= dt; this.pressed = this.alive && (this.hurried || this.pack.lit(this));
+    this.t += dt; this.hark -= dt; this.dark -= dt; this.pressed = this.alive && (this.hurried || this.pack.lit(this));
     this.body.kindle = this.yielded || this.kneels ? YIELD.ember : this.kind === 'lanterne' ? (this.burning ? 2 : 0.08) : this.kind === 'fondeuse' ? (this.metal > 0 ? 1.4 : 0.15) : this.pressed ? 1.8 : 1;
     this.rest -= dt * this.haste; this.steady -= dt; this.staggerIn -= dt;
     // Ici et non dans le cerveau, qui se tait pendant les coups.
@@ -384,7 +388,7 @@ export class FoeUnit implements Foe {
     this.heading = wrap(this.heading + Math.max(-m, Math.min(m, d)));
   }
   private turn(dt: number): void {
-    if (this.seated) return; const hero = this.pack.ctx.player().position;
+    if (this.seated) return; const hero = this.pack.ctx.player().position; if (this.hark > 0 && this.state === 'move') { this.turnTo(this.harkAt, 2, dt); return; }
     if (this.quits > 0 || ((this.claims || this.circle || this.pupil) && this.warmed >= 0)) this.turnTo(Math.atan2(hero.x - this.position.x, hero.z - this.position.z), 2.4, dt);
     else if (this.warmed >= 0) this.turnTo(Math.atan2(this.fire.x - this.position.x, this.fire.z - this.position.z), 2.4, dt);
     else if (this.faceHero && this.state === 'move') this.turnTo(Math.atan2(hero.x - this.position.x, hero.z - this.position.z), this.spec.turn, dt);
@@ -399,6 +403,7 @@ export class FoeUnit implements Foe {
       if (this.arriving) this.arriving = this.state === 'move' && (sp >= run || this.t < 0.8) && b.enter(sp, dt);
       if (this.arriving) { /* l'entrée mène le corps */ }
       else if (this.quits > 0) b.loop(this.seated ? 'Sit' : 'Yield', 1, this.seated ? 1.3 : this.kneels ? 0.9 : 0.45);
+      else if (this.hark > 0 && sp < 0.3) b.loop(this.kind === 'rodeur' || this.kind === 'piocheur' ? 'Yield' : 'Idle', 0.7, 0.6);
       else if (this.toil && sp < 0.3) b.loop('Attack_A', 0.8, 0.25);
       else if (this.mirror > 0 && sp < 0.3) this.mirror -= dt;
       else if (sp < 0.3) b.loop(this.warmed >= 0 && !this.claims && !this.circle && !this.pupil ? 'Warm' : 'Idle', 1, this.warmed >= 0 ? 0.6 : 0.18);
