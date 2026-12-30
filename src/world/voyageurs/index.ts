@@ -86,6 +86,9 @@ export function placeWayfarers(st: Stage, ctx: Ctx): Wayfarers {
     rough(`butin:lampe:${i}`, model, 'Se pencher sur la lampe', LAMP);
     for (const [name, full] of [['veilleuse', false], ['flamme', true]] as const) { const root = wick(st.mats, full); root.traverse((o) => { if (o instanceof THREE.Sprite) st.own(o.material); }); root.scale.setScalar(LAMP); root.visible = false; st.ground.add(root); things.set(`butin:${name}:${i}`, { root, spot: null }); if (!full) waning.push(root); }
   });
+  // Le pot de braises, le feu des veilleurs, et l'endroit d'où l'on peut le verser.
+  rough('butin:pot', 'p_pot_braises', 'Prendre le pot de braises', 1); rough('butin:guet', 'p_feu_guet', 'S’approcher du feu des veilleurs', 1); things.get('butin:guet')!.spot!.radius = 2.4;
+  { const none = new THREE.Group(); none.visible = false; st.ground.add(none); things.set('butin:verser', { root: none, spot: spotOf('butin:verser', 'Verser les braises', 5.5) }); }
   // Le nid, et ce qu'elle y a rangé en rond : on le voit partir quand on le vide.
   let home: readonly [number, number] | null = null; rough('butin:nid', 'p_nid', 'Regarder dans le nid', 1);
   { const set = new THREE.Group(); set.visible = false; st.props.group.add(set); (['p_medaille', 'p_cle', 'p_medaille'] as const).forEach((model, i) => { const { root } = ctx.assets.spawn(model), a = i * 2.1 + 0.5; root.scale.multiplyScalar(i === 1 ? 0.75 : 1); root.position.set(0.045 + Math.cos(a) * 0.085, 0.985, Math.sin(a) * 0.085); root.rotation.set(0.12, a, 0.1); set.add(root); }); things.set('butin:tresor', { root: set, spot: null }); }
@@ -110,7 +113,9 @@ export function placeWayfarers(st: Stage, ctx: Ctx): Wayfarers {
 
   // On ne traverse pas quelqu'un : le héros et les Sourds en sont écartés, comme au village.
   const { solids } = st.plan, walls = solids.push.bind(solids);
+  const pit = things.get('butin:guet')!.root;
   solids.push = (p, radius) => {
+    if (pit.visible) { const dx = p.x - pit.position.x, dz = p.z - pit.position.z, m = 0.62 + radius, d = Math.hypot(dx, dz); if (d < m) { const k = d > 1e-4 ? m / d : 0; p.x = pit.position.x + (k ? dx * k : m); p.z = pit.position.z + dz * k; } }
     for (const f of folk) {
       if (!f.m.root.visible) continue; const at = f.m.root.position, dx = p.x - at.x, dz = p.z - at.z, m = f.role.r + radius, d = Math.hypot(dx, dz);
       if (d < m) { const k = d > 1e-4 ? m / d : 0; p.x = at.x + (k ? dx * k : m); p.z = at.z + dz * k; }

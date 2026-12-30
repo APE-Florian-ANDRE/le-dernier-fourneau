@@ -154,7 +154,7 @@ export class Hero implements PlayerSystem {
     });
     this.crash = new AnvilStrike(ctx, () => this.shake(0.3), (_first, foe, finished, at) => { if (finished) this.execute(foe, at); });
     this.shove = new Shove(ctx, (hits) => this.shoved(hits));
-    this.off.push(ctx.bus.on('shake', (e) => this.rig.shake(e.power)), ctx.bus.on('hero:gesture', (e) => this.view.act(e.what)), ctx.bus.on('hero:carry', (e) => this.view.carry(e.on)), ctx.bus.on('hero:sit', (e) => { this.sitting = true; this.sink = e.slow ? 0 : 1; this.seat = this.sink; this.seatAt.copy(this.position); this.placeEye(); }),
+    this.off.push(ctx.bus.on('shake', (e) => this.rig.shake(e.power)), ctx.bus.on('hero:gesture', (e) => this.view.act(e.what)), ctx.bus.on('hero:carry', (e) => this.view.carry(e.on, e.what, e.heat)), ctx.bus.on('hero:sit', (e) => { this.sitting = true; this.sink = e.slow ? 0 : 1; this.seat = this.sink; this.seatAt.copy(this.position); this.placeEye(); }),
       ctx.bus.on('foe:hit', (e) => { if (faceKill(e)) this.fold('visage'); if (e.source === 'hero' && e.amount > 0) this.marked(e.foe, e.killed); }), ctx.bus.on('wave:end', () => this.combo.rest()), ctx.bus.on('wave:start', () => this.combo.arrive()), ctx.bus.on('boss:start', () => this.combo.arrive()),
       ctx.bus.on('night:dawn', () => { this.safe = true; if (this.alive) this.emote('victory'); }),
       ctx.bus.on('hero:emote', (e) => this.view.emote(e.what)), ctx.bus.on('night:start', () => this.emote('unsheathe')),

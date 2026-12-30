@@ -22,7 +22,7 @@ Le jeu a un combat validé, un village, cinq arènes de nuit reliées à pied, u
 | Village | 6 personnages, quêtes, coffres, équipement, établi | Un village qui change avec les victoires |
 | Arène | 8 champions, Coupe à quatre combats, entraînement, duel par code, serveur hébergé | Classement |
 | Accès | Couleurs contrastées, sang, secousses, balancement, manette, touches au choix, anglais | Relecture de l’anglais |
-| Technique | 1 815 essais, couverture tenue au-dessus de 80 % par GitHub, bancs de mesure, applications | Signature, mises à jour |
+| Technique | 1 826 essais, couverture tenue au-dessus de 80 % par GitHub, bancs de mesure, applications | Signature, mises à jour |
 
 ## Ce qui ne change pas
 
@@ -145,6 +145,7 @@ Règle : un choix ferme une porte et en ouvre une autre. Aucun gain sans prix.
 - **Fait** : le corps (`corps.ts`, `ui/screens/corps.ts`). Les attributs d’un héros n’évoluaient jamais d’une nuit à l’autre, sauf par ce qu’il achète. À dix, vingt-cinq et quarante-cinq vagues tenues, il renforce maintenant un attribut parmi cinq (coffre, souffle, bras, pied, garde) et en cède un autre, pour toujours. Le même renforcé deux fois ouvre une aptitude, un comportement et non un chiffre. Mesuré sur 288 nuits par carrure, une fois adouci : quatre carrures complètes de 221 à 240 tenues, contre 218 sans ; « pied », mesurée avant ces retouches, 212. Le robot ne souffre presque pas de céder le pied. À demander aux joueurs : le sentent-ils, eux, et lisent-ils le prix avant de confirmer ?
 - **Fait** : le feu prend (`brasier.ts`, `incendie.ts`). Les quêtes du village attendaient toutes que l’on vienne leur parler. Après une à trois nuits tenues selon la partie, la charrette du père Anselin et les deux tonneaux d’avoine prennent feu au retour du héros, et il n’y a qu’un seau, au puits. Un feu se sauve sans courir ; les deux à l’eau demandent une course sans hésitation. On peut aussi en éteindre un à mains nues, tout de suite : moins de vie la prochaine nuit, et le trait « Mains brûlées ». La charrette sauvée baisse le prix des coffres, l’avoine sauvée donne un peu d’endurance, et ce qui a brûlé reste noir sur la place. Mesuré sur 288 nuits (218 tenues sans rien) : avoine 229, avoine et mains brûlées 218, trait seul 212. À vérifier avec de vrais joueurs : voient-ils la fumée avant de lire l’annonce ?
 - **Fait** : l’arme à l’ordre (`ordre.ts`, `ui/screens/ordre.ts`). L’arsenal tirait tout seul, de la même façon pour tout le monde. L’arme qu’un héros nourrit le plus finit par s’offrir : elle n’agit plus qu’à un geste choisi parmi trois (parade, esquive, mise à mort), mais comme une arme deux niveaux plus haut, plus fort et plus souvent, et se présente dès la première main. Quinze réglages, à changer ou à rendre au village. Mesuré sur 144 nuits par réglage, avec un robot qui n’en joue pas exprès : de 99 à 111 tenues, contre 111 sans. À voir avec des joueurs : gardent-ils un geste pour le bon moment, ou oublient-ils l’arme ?
+- **Fait** : le feu des veilleurs (`braises.ts`, `road/braises.ts`), une quête unique qui se porte à bout de bras. Un soir de départ, le feu du sentier haut est éteint et un pot de braises attend près du village. Il occupe les mains, chaque pas l’use, courir l’use trois fois plus vite, et si un Sourd se lève le pot va dans la neige. On peut rallumer le feu : on s’y chauffe à chaque montée, et la nuit suivante commence avec une carte. On peut s’approcher à pas légers des dormeurs et verser les braises sur eux : ils ne se relèvent pas, et un trait reste. Ou les perdre en route. Mesuré sur 288 nuits : 229 tenues avec la carte, 225 avec le trait, contre 218 sans. À voir avec des joueurs : comprennent-ils seuls qu’il ne faut pas courir ?
 - **Fait** : chaque voie ajoute un geste, et ne chiffre plus que son prix. Mesuré par `VOIE=1 npx vitest run tests/nuit.test.ts -t voies`. Séisme et Fauche semblent un peu moins payantes que les autres sous la main du robot, à confirmer avec des joueurs.
 
 ### 1.4 « La Fosse ouverte » : l'arène en société
@@ -201,7 +202,7 @@ Chacune est de taille P et peut se glisser entre deux chantiers.
 | Équilibre | Garder les bancs, mais trancher avec des joueurs | Toujours |
 | Taille du code | Environ 21 600 lignes : pas de nouveau lieu sans partager le code des nuits | 1.2 |
 | Signature | Certificats Apple et Windows, payants, avant toute diffusion large | Avant la page publique |
-| Sauvegarde | **Fait** : quarante-deux parties écrites par le code de leur époque (`tests/sauvegardes`), relues sans perte à chaque essai. En ajouter une quand la forme change | Chaque version |
+| Sauvegarde | **Fait** : quarante-trois parties écrites par le code de leur époque (`tests/sauvegardes`), relues sans perte à chaque essai. En ajouter une quand la forme change | Chaque version |
 | Mesures de jeu | Seulement avec accord du joueur, sans identité | 1.1 |
 
 ## Équilibre : ce que l'on sait et ce que l'on ignore

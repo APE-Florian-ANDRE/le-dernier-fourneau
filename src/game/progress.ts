@@ -23,6 +23,7 @@ import { feed, setOrder, wornOrder } from './ordre';
 import { crease, smooth, wornPli } from './pli';
 import { letterDue, letterText, PACT_TRAIT, pactKept, pactLine } from './pacte';
 import { CONTE_GOAL, conteLine, CONTES, finOf } from './contes';
+import { emberWord } from './braises';
 import { burnt, CLEAN, cleanHands, keptNoire, NOIRE, noireCard, noireDue, noireLine, omen, settle } from './noires';
 import { engrave, graveLine, graveOf, tally } from './gravure';
 import { inHand, reforge, refonteLine, tried } from './refonte';
@@ -100,6 +101,7 @@ export interface GameProgress extends Progress {
   /** La vend à quelqu'un. L'or reçu, ou 0. */ sellCurio(id: CurioId, who: FolkId): number;
   /** Emporte l'arme d'un garde pour la prochaine nuit ; elle remplace celle que l'on portait déjà. */ takeArm(id: string, arm: ArmId): boolean;
   /** Emporte une pièce trouvée en route ; portée d'office si sa place est libre. */ takePiece(id: string, gear: string): boolean;
+  /** Se chauffer au feu des veilleurs, une fois par montée : une carte dès le début de la prochaine nuit. */ warmHands(): boolean;
   /** Change la mémoire des rencontres, donne un trait s'il y en a un, et sauvegarde. */ retell(change: (t: Tale) => void, trait?: TraitId): void;
   /** La veillée des noms est due à ce héros ; null sinon. */ readonly veillee: Veillee | null; /** Reçoit l'un des deux noms proposés, une fois pour toutes. */ christen(id: NameId): void;
   /** Ce que les Sourds savent du héros, pendant une nuit. */ readonly renown: Renown | null; /** Un mort ne condamne plus les suivants. */ readonly forgiven: boolean;
@@ -297,6 +299,7 @@ export class ProgressImpl implements GameProgress {
     if (!daily && this.village.tale.propre?.[this.hero]?.step === 'promis') this.book.side(OWN_GOAL, OWN[this.hero].title, OWN[this.hero].goal);
     { const { saison, tale } = this.village; if (!daily && saison && tale.conte?.step === 'promis') this.book.side(CONTE_GOAL, CONTES[saison].title, CONTES[saison].goal); }
     this.recompute();
+    if (!daily && this.village.tale.braises?.warm) { this.run.xp = this.run.xpNext; this.levelUp(); }
     this.save();
   }
 
@@ -371,7 +374,7 @@ export class ProgressImpl implements GameProgress {
       const { noire } = this.run; if (noire) report.noire = { id: noire, lit: burnt(p, this.hero, noire) };
       const own = v.tale.propre?.[this.hero]; if (own?.step === 'promis' && this.book.reached.includes(OWN_GOAL)) { own.step = 'tenu'; report.signe = OWN[this.hero].title; }
       const { conte } = v.tale; if (conte?.step === 'promis' && v.saison && this.book.reached.includes(CONTE_GOAL)) { conte.step = 'tenu'; report.conte = CONTES[v.saison].title; }
-      if (this.counted) { delete v.tale.brasier?.sore; this.add(gathered(v.tale.billet, v.lot)); if (pending(v.tale.billet)) v.tale.billet = { turn: v.turn, missed: true }; v.used = []; v.turn++; this.cast(); v.news = report.contract?.done ? 'avis' : kept ? 'tenue' : 'perdue'; } else v.used = v.used.filter((u) => u === 'cadeau');
+      if (this.counted) { delete v.tale.brasier?.sore; if (!trial) delete v.tale.braises?.warm; this.add(gathered(v.tale.billet, v.lot)); if (pending(v.tale.billet)) v.tale.billet = { turn: v.turn, missed: true }; v.used = []; v.turn++; this.cast(); v.news = report.contract?.done ? 'avis' : kept ? 'tenue' : 'perdue'; } else v.used = v.used.filter((u) => u === 'cadeau');
       if (died && this.counted && !trial && !trip) {
         const mine = this.claim && this.struck === this.holder ? this.claim : null, debt = fell(v.tale.dette?.[this.hero], l.killer, v.turn, mine);
         if (debt) { (v.tale.dette ??= {})[this.hero] = debt; report.dette = mine ? 'gardee' : 'prise'; }
@@ -581,7 +584,7 @@ export class ProgressImpl implements GameProgress {
   legend(): { name: string; told: string; voices: Voice[] } | null { const id = this.village.tale.noms?.[this.hero]; return id ? { name: NAMES[id].name, told: NAMES[id].told, voices: voicesOf(this.memory) } : null; }
   tale(): TaleLine[] { const w = woundLine(this.profile, this.hero), l = taleLines(this.village.tale, this.village.road.turn, this.hero, this.village.lot); const g = glasLine(this.village.chosen.glas), t = tourLine(this.profile, this.hero), m = graveLine(this.profile, this.hero), r = refonteLine(this.profile, this.hero), n = pactLine(this.before, this.village.chosen, this.village.tale.pacte); const c = conteLine(this.village.saison, this.village.tale.conte); const e = noireLine(this.profile, this.hero); return [...(c ? [c] : []), ...(e ? [e] : []), ...(n ? [n] : []), ...(w ? [w] : []), ...(t ? [t] : []), ...(m ? [m] : []), ...(r ? [r] : []), ...l, ...(g ? [g] : [])]; }
   word(who: FolkId): string | null {
-    const own = this.village.tale.propre?.[this.hero], d = OWN[this.hero]; if (own?.step !== 'dit' || own.said || d.who !== who) { const w = pileWord(this.village.tale.restes, who) ?? raidWord(this.village.tale.pillards, who) ?? blazeWord(this.village.tale.brasier, who); if (w) this.save(); return w; }
+    const own = this.village.tale.propre?.[this.hero], d = OWN[this.hero]; if (own?.step !== 'dit' || own.said || d.who !== who) { const w = pileWord(this.village.tale.restes, who) ?? raidWord(this.village.tale.pillards, who) ?? blazeWord(this.village.tale.brasier, who) ?? emberWord(this.village.tale.braises, who); if (w) this.save(); return w; }
     own.said = true; this.save(); return d.answers[own.did ?? 0].word;
   }
   post(who: FolkId): { text: string; gold: number } | null {
@@ -679,6 +682,7 @@ export class ProgressImpl implements GameProgress {
   get blazing(): boolean { return !this.inRun && blazeDue(this.village.tale.brasier, this.village.lot, this.profile.nightsWon); }
   get ashes(): readonly [0 | 1 | null, 0 | 1 | null] | null { const { brasier: b } = this.village.tale; return b ? [b.chariot ?? null, b.tonneaux ?? null] : null; }
   quench(b: Omit<Blaze, 'turn'>): void { this.retell((t) => { t.brasier ??= { turn: this.village.turn, ...b }; }, b.sore && 'mains_brulees'); this.recompute(); }
+  warmHands(): boolean { const { braises: b } = this.village.tale; if (this.inRun || b?.did !== 0 || b.warm || this.looted('chauffe')) return false; this.village.road.taken.push('chauffe'); b.warm = true; this.save(); return true; }
   sack(b: Bag, did: 0 | 1): boolean {
     const { pillards: r } = this.village.tale; if (this.inRun || !r || r[b] !== undefined) return false; r[b] = did;
     if (b === 'outils' && did === 0) this.village.freeChests += RAID_PAY.chests; else if (b === 'simples' && did === 1) { this.profile.gold += RAID_PAY.gold; this.ctx.bus.emit('road:loot', { id: 'besace', gold: RAID_PAY.gold, shards: 0 }); }

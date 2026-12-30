@@ -58,7 +58,7 @@ export type ModelId =
   | 'm_bande' | 'm_ruban' | 'm_bracelet' | 'm_braise' | 'm_virole'
   | 'p_mannequin' | 'p_enclume' | 'p_coffre' | 'p_brasero' | 'p_soufflet' | 'p_tonneau' | 'p_charrette' | 'p_ratelier' | 'p_etal'
   /** Ouvrages laissés au village par les réponses du héros. */
-  | 'p_aieule' | 'p_poche' | 'p_memorial' | 'p_cairn' | 'p_lanterne' | 'p_ruban' | 'p_wagonnet' | 'p_glas' | 'p_traineau' | 'p_seau' | 'p_seau_plein' | 'p_moule' | 'p_tambour' | 'p_jalon' | 'p_nid'
+  | 'p_aieule' | 'p_poche' | 'p_memorial' | 'p_cairn' | 'p_lanterne' | 'p_ruban' | 'p_wagonnet' | 'p_glas' | 'p_traineau' | 'p_seau' | 'p_seau_plein' | 'p_pot_braises' | 'p_feu_guet' | 'p_moule' | 'p_tambour' | 'p_jalon' | 'p_nid'
   /** Terrier que le Fouisseur ouvre en sortant du sol. */
   | 'p_terrier'
   /** Prises au sol : éclat de scorie et miche. */
@@ -286,7 +286,7 @@ export type TrempeId = 'trempe_eau' | 'trempe_huile' | 'trempe_braise' | 'trempe
 /** Armes trouvées en route : un avantage, un défaut, une nuit. */
 export type ArmId = 'arme_lourde' | 'arme_limee' | 'arme_longue' | 'arme_epaisse';
 /** Traits laissés par les rencontres du chemin ; un seul porté par héros. */
-export type TraitId = 'mains_brulees' | 'pas_de_guet' | 'sang_froid' | 'dos_tourne' | 'fer_brise' | 'face_vallee' | 'masque_garde' | 'main_lourde' | 'arme_reprise' | 'arme_laissee'
+export type TraitId = 'feu_verse' | 'mains_brulees' | 'pas_de_guet' | 'sang_froid' | 'dos_tourne' | 'fer_brise' | 'face_vallee' | 'masque_garde' | 'main_lourde' | 'arme_reprise' | 'arme_laissee'
   /* laissés par la quête propre à chaque héros */ | 'trois_lattes' | 'garde_relevee' | 'marque_tenue' | 'fer_refondu' | 'signe_tenu' | 'fleche_reprise' | 'croc_laisse' | 'corde_renouee'
   /* la lettre d'un autre hiver */ | 'memes_pas' | 'chemin_neuf'
   /* le rendez-vous au puits */ | 'carnet_porte' | 'oreille_pretee' | 'lecon_donnee';

@@ -25,6 +25,7 @@ export const TRAITS: Readonly<Record<TraitId, Trait>> = {
   carnet_porte: { name: 'Carnet porté', from: 'Lise vous a confié les noms de ceux qui ne sont pas revenus.', text: 'La compétence revient 9 % plus vite.', cost: 'Marche et course 4 % plus lentes.', apply: (s) => { s.skillCooldown *= 0.91; s.speed *= 0.96; } },
   oreille_pretee: { name: 'Oreille prêtée', from: 'Vous avez écouté chanter le fer à la place de Maud.', text: 'Fenêtre de parade allongée de 0,01 s, et la garde encaisse 6 % de mieux.', cost: 'Dégâts réduits de 3 %.', apply: (s) => { s.parryWindow += 0.01; s.guardEfficiency *= 1.06; s.damage *= 0.97; } },
   mains_brulees: { name: 'Mains brûlées', from: 'Vous avez pris le feu à pleines mains, un jour où l’eau était trop loin.', text: 'Fenêtre de parade allongée de 0,015 s.', cost: 'La garde encaisse 8 % de moins.', apply: (s) => { s.parryWindow += 0.015; s.guardEfficiency *= 0.92; } },
+  feu_verse: { name: 'Feu versé', from: 'Vous avez marché sans bruit jusqu’à des dormeurs, un pot de braises dans les mains.', text: 'Endurance +8.', cost: 'La compétence revient 5 % moins vite.', apply: (s) => { s.maxStamina += 8; s.skillCooldown *= 1.05; } },
   lecon_donnee: { name: 'Leçon donnée', from: 'Vous avez appris à Tobin à tomber, un soir, près du puits.', text: '5 PV de plus, et le souffle revient 4 % plus vite.', cost: 'Allonge réduite de 5 %.', apply: (s) => { s.maxHp += 5; s.staminaRegen *= 1.04; s.reach *= 0.95; } },
 };
 export const TRAIT_IDS = Object.keys(TRAITS) as TraitId[];

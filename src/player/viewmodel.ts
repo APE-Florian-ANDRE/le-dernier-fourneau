@@ -103,7 +103,7 @@ export class ViewModel {
   /** Mains nues à l'écran ; au village, inspecter son arme la sort un instant. */
   private bare = false;
   private armed = false;
-  /** Le seau porté au village, et la part de la main qui le tient. */ private pail: ModelInstance | null = null; private load = 0; private loaded = false;
+  /** Le seau porté au village, et la part de la main qui le tient. */ private pail: ModelInstance | null = null; private handle: number = PAIL.grip; private load = 0; private loaded = false;
   /** Lance : main avant le long de la hampe, et ce que tient cette main. */ private slide = 0.44; private readonly palm = new THREE.Object3D();
   /** Oric et Ilse : part de la main gauche hors du manche. */
   private freed = 0;
@@ -236,17 +236,18 @@ export class ViewModel {
     // La Volée part sans corde bandée au préalable : la main se pose sur la corde tirée, pas à l'origine de l'arc.
     if (this.hero === 'sifa' && as === 'sifa') this.nock.position.set(0, NOCK.y, NOCK.rest + NOCK.draw * BOW.volleyDraw);
   }
-  /** Prend un seau plein, ou le vide. */
-  carry(on: boolean): void {
-    this.loaded = on; if (!on || this.pail || !this.arms) return;
-    this.pail = this.ctx.assets.spawn('p_seau_plein'); this.pail.root.name = 'hero_pail'; this.pail.root.traverse((o) => { o.castShadow = false; o.frustumCulled = false; }); this.held.add(this.pail.root);
+  /** Prend un seau plein ou un pot de braises, ou s'en défait. `heat` : l'éclat des braises. */
+  carry(on: boolean, what?: 'braises', heat = 1): void {
+    this.loaded = on; if (!on || !this.arms) return; const id = what ? 'p_pot_braises' : 'p_seau_plein';
+    if (this.pail?.root.name !== id) { this.pail?.root.removeFromParent(); this.pail = this.ctx.assets.spawn(id); this.pail.root.name = id; this.pail.root.traverse((o) => { o.castShadow = false; o.frustumCulled = false; }); this.held.add(this.pail.root); }
+    this.handle = what ? 0.533 : PAIL.grip; if (what) this.pail.root.traverse((o) => { const m = (o as THREE.Mesh).material; if (m instanceof THREE.MeshStandardMaterial) { const full = (m.userData['full'] ??= m.emissiveIntensity) as number; m.emissiveIntensity = full * heat; } });
   }
   /** Il pend toujours d'aplomb sous la main, où que l'on regarde. */
   private hang(right: Pose): void {
     if (!this.pail) return; const { root } = this.pail; root.visible = this.bare && this.load > 0.02; if (!root.visible) return;
     this.ctx.camera.getWorldQuaternion(plumb); const yaw = Math.atan2(2 * (plumb.w * plumb.y + plumb.x * plumb.z), 1 - 2 * (plumb.y * plumb.y + plumb.x * plumb.x));
     root.quaternion.copy(plumb.invert()).multiply(turned.setFromAxisAngle(tip.set(0, 1, 0), yaw + PAIL.turn));
-    root.position.copy(right.p).addScaledVector(tip.set(0, 1, 0).applyQuaternion(root.quaternion), -PAIL.grip);
+    root.position.copy(right.p).addScaledVector(tip.set(0, 1, 0).applyQuaternion(root.quaternion), -this.handle);
   }
   act(what: HeroGesture): void {
     this.hush();

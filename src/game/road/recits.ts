@@ -31,6 +31,7 @@ const MASK = 'Posé à plat sur la neige, face au ciel. Les attaches ne sont pas
 export interface Around {
   show(id: RoadSpot, at: At | null, which?: ArmId | HeroId): void; say(speaker: string, text: string): void; took(id: RoadSpot, rare: boolean): void;
   /** Il reste des Sourds en travers du chemin. */ foes(): boolean; /** Mètres du dormeur le plus proche. */ asleep(): number; awake(): boolean;
+  /** Où ils dorment. */ beds(): At; /** Le feu les prend dans leur sommeil. */ scorch(): void;
 }
 export class Recits {
   /** Phrases dites depuis l'arrivée. */ private said = 0; private held = 0; private goal = false;

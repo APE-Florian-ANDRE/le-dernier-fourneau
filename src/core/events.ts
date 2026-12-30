@@ -97,12 +97,12 @@ export interface GameEvents {
   /** Petit message sans panneau, au village. */
   /** À la veillée des noms, la parole passe à quelqu'un ; null : elle retourne à tous. */
   'village:tell': { who: import('./types').FolkId | null };
-  /** Un feu du village, redit tant qu'il brûle ; à zéro, il s'éteint. `wet` : on vient d'y jeter de l'eau. */ 'village:fire': { at: import('three').Vector3; heat: number; wet?: boolean };
+  /** Un feu du village, redit tant qu'il brûle ; à zéro, il s'éteint. `wet` : on vient d'y jeter de l'eau. */ 'village:fire': { at: import('three').Vector3; heat: number; wet?: boolean; /** Un feu de camp, entre ses pierres. */ small?: boolean };
   'village:note': { title: string; line: string; time?: number };
   'anvil:strike': { good: boolean };
   /** Trempe choisie à l'enclume ; `hot` : laissée à la braise. */ 'anvil:quench': { hot: boolean };
   /** Le héros vient d'être posé sur un banc ; son premier pas le relève. */
-  /** Un seau plein à bout de bras, ou plus rien. */ 'hero:carry': { on: boolean };
+  /** Un seau plein à bout de bras, ou plus rien. `what` : un pot de braises ; `heat` : ce qu'il leur reste, de 0 à 1. */ 'hero:carry': { on: boolean; what?: 'braises'; heat?: number };
   'hero:sit': { /** L'œil descend à vue, sans voile. */ slow?: boolean };
   'ui:click': Record<string, never>;
   'ui:hover': Record<string, never>;

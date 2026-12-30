@@ -48,6 +48,7 @@ class Mouse extends Event { button: number; movementX: number; movementY: number
  * NOIRE=faim : une braise noire gardée pour toujours (game/noires.ts).
  * SAISON=gel : quel hiver l'on vit (game/saisons.ts) ; gel:0 ou gel:1, sa quête une fois tranchée ; gel:q, promise.
  * ORDRE=javelots:parade : cette arme n'agit qu'à ce geste (parade, esquive ou mort).
+ * BRAISES=1 : on s'est chauffé au feu des veilleurs, une carte dès le début.
  * AVOINE=1 : l'écuelle d'avoine sauvée du feu ; AVOINE=2, avec les mains brûlées de la première nuit.
  * BOCAL=1 : le remède de la rebouteuse, au premier répit.
  * CORPS=bras:pied,bras:coffre : attributs renforcés, puis cédés.
@@ -103,6 +104,7 @@ function play(hero: HeroId, night: number, seed: number, god: boolean, bought: R
   if (ENV['CORPS']) { progress.profile.corps[hero] = ENV['CORPS'].split(',').map((s) => s.split(':') as [AttrId, AttrId]); progress.setHero(hero); }
   if (ENV['ORDRE']) { const [on, by] = ENV['ORDRE'].split(':') as [OrderId, Signal]; progress.profile.ordres[hero] = { n: { [on]: 30 }, on, by }; }
   if (ENV['AVOINE']) { progress.village.tale.brasier = { turn: 0, tonneaux: 0, ...(ENV['AVOINE'] === '2' ? { sore: true as const } : {}) }; progress.setHero(hero); }
+  if (ENV['BRAISES']) progress.village.tale.braises = { did: 0, turn: 0, warm: true };
   if (ENV['BOCAL']) progress.village.tale.pillards = { turn: 0, simples: 0 };
   if (ENV['ACCENT']) { progress.profile.accents[hero] = { n: { [ENV['ACCENT']]: 20 }, on: ENV['ACCENT'] as SkillUse }; progress.setHero(hero); }
   if (ENV['APPUI']) { progress.profile.appuis[hero] = { n: { [ENV['APPUI']]: 40 }, on: ENV['APPUI'] as StepWay }; progress.setHero(hero); }

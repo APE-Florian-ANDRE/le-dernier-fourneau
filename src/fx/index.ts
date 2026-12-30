@@ -123,7 +123,7 @@ export function createFx(ctx: Ctx): Fx & { dispose(): void } {
       if (e.winner === 'me') { if (e.final) impacts.levelUp(); else impacts.ring(ctx.player().position, 2.2); return; }
       const f = e.winner && rival(); if (f) { over.copy(f.position); over.y += 0.2; impacts.sparks(over, 0, 1, 0, e.final ? 44 : 20, 4.5); }
     }),
-    bus.on('pickup', (e) => impacts.pickup(e)), bus.on('village:fire', (e) => fires.keep(e.at, e.heat, !!e.wet)), bus.on('road:take', (e) => impacts.take(e.at, e.rare)), bus.on('village:life', (e) => { if (e.what === 'gratte') impacts.scratch(e.at); }), bus.on('road:trail', (e) => tracks.trail(e.steps)),
+    bus.on('pickup', (e) => impacts.pickup(e)), bus.on('village:fire', (e) => fires.keep(e.at, e.heat, !!e.wet, !!e.small)), bus.on('road:take', (e) => impacts.take(e.at, e.rare)), bus.on('village:life', (e) => { if (e.what === 'gratte') impacts.scratch(e.at); }), bus.on('road:trail', (e) => tracks.trail(e.steps)),
     bus.on('gear:craft', (e) => { const maud = ctx.level().interactables.find((i) => i.id === 'enclume'); if (maud) { over.copy(maud.position); over.y += 1; impacts.forge(over, e.rarity === 'rare'); } }),
     bus.on('level:up', () => impacts.levelUp()),
     bus.on('unique:forged', () => impacts.unique()),
