@@ -82,11 +82,13 @@ export class Foes implements FoeSystem, Pack {
       let best = at, score = -1; for (const g of all) { const s = distXZ(g, at) * (way.includes(g) ? 0.5 : 1); if (g !== at && s > score) { score = s; best = g; } }
       way.push(best); at = best;
     }
-    const u = new FoeUnit('rodeur', from, hardness * PREY.hp, this.pool.take('rodeur'), this);
-    u.bolt(way, PREY.span); this.units.push(u);
-    u.body.update(0, 0, u.position, u.heading, 0, false, false, true);
-    this.ctx.bus.emit('foe:spawn', { foe: u }); this.ctx.bus.emit('foe:voice', { foe: u, what: 'alert' });
-    return u;
+    const u = this.runner(from, way, hardness * PREY.hp, PREY.span); this.ctx.bus.emit('foe:voice', { foe: u, what: 'alert' }); return u;
+  }
+  /** Un pillard, son sac sur le dos, là ; il suit cette route et disparaît au bout. */
+  runner(from: THREE.Vector3, way: readonly THREE.Vector3[], hardness: number, span: number, lope: number = PREY.pace): Foe {
+    this.ctx.level().resolve(from, 0.5); const u = new FoeUnit('rodeur', from, hardness, this.pool.take('rodeur'), this);
+    u.bolt(way, span, lope); u.heading = Math.atan2(way[0]!.x - from.x, way[0]!.z - from.z); this.units.push(u);
+    u.body.update(0, 0, u.position, u.heading, 0, false, false, true); this.ctx.bus.emit('foe:spawn', { foe: u }); return u;
   }
 
   /** Un homme sans masque entre par la porte la plus éloignée, et marche jusqu'au feu. Null sans porte. */

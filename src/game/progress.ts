@@ -14,6 +14,7 @@ import { openTiers, pickArt, pickTwin, wornArts, passOf } from './arts';
 import { mend, scarStat, wound, woundLine, woundOf } from './cicatrices';
 import { HOLDS } from './renfort';
 import { GLAS_FROM, glasLine } from './glas';
+import { RAID, RAID_PAY, raidWord, type Bag } from './pillards';
 import { setAccent, speak, wornAccent } from './accent';
 import { setAppui, tread, wornAppui } from './appui';
 import { crease, smooth, wornPli } from './pli';
@@ -89,6 +90,7 @@ export interface GameProgress extends Progress {
   /** Verse aussitôt une bourse (`bourse`, en or) ou un jeton (`jeton:<arène>`, en éclats), et sauvegarde. Rend ce qui est versé : zéro si c'était déjà pris. */ takeLoot(id: string, gold: number, shards?: number): { gold: number; shards: number };
   /** Ajoute de la matière prise en route, une fois par `id` et par tour. */ takeMatter(id: string, got: Partial<Matters>): boolean;
   /** Tombé en route : la bourse du tour est perdue, et la moitié de la matière. */ robbed(): { purse: boolean; matter: boolean };
+  /** Rend (0) ou garde (1) le sac d'un pillard ; faux si c'est déjà fait. */ sack(b: Bag, did: 0 | 1): boolean;
   /** Vide le nid de la corneille (0), ou y laisse une pièce (1). */ nest(did: 0 | 1): void;
   /** Range une trouvaille ; false si le sac en est plein. */ takeCurio(id: CurioId): boolean;
   /** La vend à quelqu'un. L'or reçu, ou 0. */ sellCurio(id: CurioId, who: FolkId): number;
@@ -217,7 +219,7 @@ export class ProgressImpl implements GameProgress {
     this.off.push(
       ctx.bus.on('wave:start', (e) => { if (this.recalled) return; this.tempt(e.index, e.total); this.welcome(e.index, e.total); this.summon(e.index, e.total); }), ctx.bus.on('foe:spared', (e) => { if (e.foe.claims) this.letBe(); else this.spare(); }), ctx.bus.on('foe:yield', (e) => this.halted(e.state)), ctx.bus.on('wave:end', () => { if (this.cibles) this.rule(this.cibles.end()); else if (this.chance?.place) this.miss(true); else if (this.chance?.sans) this.seize(); else this.miss(); }), ctx.bus.on('foe:escape', () => { if (this.chance?.goal.on === 'thief') this.miss(); }), ctx.bus.on('quest:progress', (e) => { if (e.id === SURPRISE && e.ready) this.seize(); }),
       ctx.bus.on('wave:start', (e) => { if (this.inRun && e.total <= 0) this.vigilId ||= Date.now(); }),
-      ctx.bus.on('wave:end', () => { this.noteVigil(); this.train(); if (this.recalled === 'prise') { this.recalled = 'repris'; this.tell(RECALL_SAID.won, lootOf(this.village.lot).back); } }),
+      ctx.bus.on('wave:end', () => { this.soothe(); this.noteVigil(); this.train(); if (this.recalled === 'prise') { this.recalled = 'repris'; this.tell(RECALL_SAID.won, lootOf(this.village.lot).back); } }),
       ctx.bus.on('night:recall', (e) => { if (e.state === 'offre') { this.recalled = 'offre'; this.dawnAt = this.run.time; } else if (e.state === 'prise') this.recalled = 'prise'; }),
       ctx.bus.on('foe:death', (e) => this.onKill(e.foe)),
       ctx.bus.on('foe:spawn', (e) => { if (this.inRun) pen(this.profile, e.foe.kind); }),
@@ -264,7 +266,7 @@ export class ProgressImpl implements GameProgress {
     return wave && { wave, title: RECALL_SAID.title, line: `${lootOf(lot).line} ${RECALL_SAID.ask}` };
   }
   startRun(hero: HeroId, daily?: DailyPlan, trip = false): void {
-    this.recalled = null;
+    this.recalled = null; this.soothed = false;
     this.closeTrip(); this.trip = trip ? { held: 0, gold: 0, shards: 0, study: false, heat: 1 } : null;
     this.trial = daily ?? null; this.draws = 0;
     this.hero = hero; this.profile.hero = hero;
@@ -569,7 +571,7 @@ export class ProgressImpl implements GameProgress {
   legend(): { name: string; told: string; voices: Voice[] } | null { const id = this.village.tale.noms?.[this.hero]; return id ? { name: NAMES[id].name, told: NAMES[id].told, voices: voicesOf(this.memory) } : null; }
   tale(): TaleLine[] { const w = woundLine(this.profile, this.hero), l = taleLines(this.village.tale, this.village.road.turn, this.hero, this.village.lot); const g = glasLine(this.village.chosen.glas), t = tourLine(this.profile, this.hero), m = graveLine(this.profile, this.hero), r = refonteLine(this.profile, this.hero), n = pactLine(this.before, this.village.chosen, this.village.tale.pacte); const c = conteLine(this.village.saison, this.village.tale.conte); const e = noireLine(this.profile, this.hero); return [...(c ? [c] : []), ...(e ? [e] : []), ...(n ? [n] : []), ...(w ? [w] : []), ...(t ? [t] : []), ...(m ? [m] : []), ...(r ? [r] : []), ...l, ...(g ? [g] : [])]; }
   word(who: FolkId): string | null {
-    const own = this.village.tale.propre?.[this.hero], d = OWN[this.hero]; if (own?.step !== 'dit' || own.said || d.who !== who) { const w = pileWord(this.village.tale.restes, who); if (w) this.save(); return w; }
+    const own = this.village.tale.propre?.[this.hero], d = OWN[this.hero]; if (own?.step !== 'dit' || own.said || d.who !== who) { const w = pileWord(this.village.tale.restes, who) ?? raidWord(this.village.tale.pillards, who); if (w) this.save(); return w; }
     own.said = true; this.save(); return d.answers[own.did ?? 0].word;
   }
   post(who: FolkId): { text: string; gold: number } | null {
@@ -656,6 +658,16 @@ export class ProgressImpl implements GameProgress {
     if (state === 'abattu') { this.tell('Il ne se défendait plus', this.forgiven ? 'Les autres l’ont vu. Ils ne s’arrêteront pas tout de suite.' : 'Cette nuit, plus aucun ne s’arrêtera.'); return; }
     if (known === 'partage') { this.add(LEAVES[this.run.kills % LEAVES.length]!); this.save(); }
     this.tell(KNOWN[known].title, KNOWN[known].line);
+  }
+  /** Le bocal de la rebouteuse, au premier répit d'une nuit. */ private soothed = false;
+  private soothe(): void {
+    if (this.soothed || !this.inRun || this.trial || this.village.tale.pillards?.simples !== 0) return; this.soothed = true; const h = this.ctx.player(); if (!h.alive || h.hp >= this.cached.maxHp) return;
+    h.heal(this.cached.maxHp * RAID_PAY.balm); this.tell(RAID.balm, RAID.balmLine);
+  }
+  sack(b: Bag, did: 0 | 1): boolean {
+    const { pillards: r } = this.village.tale; if (this.inRun || !r || r[b] !== undefined) return false; r[b] = did;
+    if (b === 'outils' && did === 0) this.village.freeChests += RAID_PAY.chests; else if (b === 'simples' && did === 1) { this.profile.gold += RAID_PAY.gold; this.ctx.bus.emit('road:loot', { id: 'besace', gold: RAID_PAY.gold, shards: 0 }); }
+    this.save(); return true;
   }
   private tell(title: string, line: string): void { this.ctx.bus.emit('village:note', { title, line, time: 6 }); }
   /** Quête surprise en cours. */ private chance: Surprise | null = null;

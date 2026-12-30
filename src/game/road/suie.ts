@@ -23,6 +23,8 @@ export class Compagnon {
   private noise(what: 'chien' | 'gratte', at: Vector3): void { this.host.ctx.bus.emit('village:life', { what, at }); }
   /** Il gronde : personne ne dort près de lui. */ get growls(): boolean { return this.mood !== 'absent' && this.suie?.did === 1; }
 
+  /** Ce soir, c'est lui la surprise. */ get comes(): boolean { return this.mood === 'attend'; }
+
   /** `out` : on quitte le village pour une nuit. `busy` : ce départ a déjà sa surprise. */
   enter(out: boolean, won: number, busy: boolean): void {
     const { suie: s, dog } = this, p = this.host.ctx.player().position, x = p.x - ORIGIN.chemin[0], z = p.z - ORIGIN.chemin[1];

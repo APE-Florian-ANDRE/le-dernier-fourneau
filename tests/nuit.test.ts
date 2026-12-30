@@ -47,6 +47,7 @@ class Mouse extends Event { button: number; movementX: number; movementY: number
  * PASSE=oric : la compétence d'un autre héros (game/passes.ts).
  * NOIRE=faim : une braise noire gardée pour toujours (game/noires.ts).
  * SAISON=gel : quel hiver l'on vit (game/saisons.ts) ; gel:0 ou gel:1, sa quête une fois tranchée ; gel:q, promise.
+ * BOCAL=1 : le remède de la rebouteuse, au premier répit.
  * ACCENT=foule : l'accent de la compétence, foule, peine ou entree.
  * APPUI=avant : l'appui pris, avant, cote ou arriere.
  * TOUR=parade:ecart : le tour de main, moment puis effet.
@@ -96,6 +97,7 @@ function play(hero: HeroId, night: number, seed: number, god: boolean, bought: R
   if (trempe) progress.village.boons.push(trempe);
   if (arts.length) { progress.profile.held[hero] = 99; for (const a of arts) if (!progress.setArt(hero, a)) throw new Error(`geste refusé : ${a}`); }
   if (ENV['PLI']) progress.profile.plis[hero] = { n: { [ENV['PLI']]: 50 }, on: ENV['PLI'] as PliId };
+  if (ENV['BOCAL']) progress.village.tale.pillards = { turn: 0, simples: 0 };
   if (ENV['ACCENT']) { progress.profile.accents[hero] = { n: { [ENV['ACCENT']]: 20 }, on: ENV['ACCENT'] as SkillUse }; progress.setHero(hero); }
   if (ENV['APPUI']) { progress.profile.appuis[hero] = { n: { [ENV['APPUI']]: 40 }, on: ENV['APPUI'] as StepWay }; progress.setHero(hero); }
   if (ENV['SAISON']) { const [id, did] = ENV['SAISON'].split(':'), v = progress.village as VillageMemory; v.saison = id as SaisonId; if (did) v.tale.conte = did === 'q' ? { step: 'promis' } : { step: 'dit', did: Number(did) as 0 | 1 }; }
