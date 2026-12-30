@@ -9,6 +9,7 @@ import { BRINKS, wornBrink } from './sursaut';
 import { WAITS, wornWait } from './attente';
 import { CONVICTIONS, wornConviction } from './conviction';
 import { GAZES, wornGaze } from './regard';
+import { MEALS, wornMeal } from './repas';
 import { BREATHS, wornBreath } from './souffle';
 import { ALLOY_TEXT, alloyCard, wornAlloy } from './alliage';
 import { BORN, wornBorn } from './inne';
@@ -53,6 +54,7 @@ const PARTS: readonly Part[] = [
   { what: 'Attente', how: 'L’endroit où la vague vous trouve finit par compter.', read: (p, h) => { const id = wornWait(p, h); return [id && WAITS[id].name]; } },
   { what: 'Regard', how: 'Celui que vous choisissez de frapper finit par compter.', read: (p, h) => { const id = wornGaze(p, h); return [id && GAZES[id].name]; } },
   { what: 'Second souffle', how: 'Ce que vous faites une fois à bout finit par vous rendre le souffle autrement.', read: (p, h) => { const id = wornBreath(p, h); return [id && BREATHS[id].name]; } },
+  { what: 'Repas', how: 'Le moment où vous mangez, au combat, finit par compter.', read: (p, h) => { const id = wornMeal(p, h); return [id && MEALS[id].name]; } },
   { what: 'Alliage', how: ALLOY_TEXT.how, read: (p, h) => { const a = wornAlloy(p, h); return [a && alloyCard(a).name]; } },
   { what: 'Conviction', how: 'Les fins de vos quêtes uniques penchent d’un côté, et vos coups finissent par le suivre.', read: (p, h) => { const id = wornConviction(p, h); return [id && CONVICTIONS[id].name]; } },
   { what: 'Nœud', how: 'Deux gestes que vous portez longtemps ensemble finissent par se répondre.', read: (p, h) => { const id = wornKnot(p, h); return [id && knotCard(id).name]; } },

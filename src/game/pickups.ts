@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { modsOf } from '../core/mods';
 import type { Assets, Ctx, ModelId } from '../core/types';
+import { eat } from './repas';
 import { LOAF_MODEL, PICKUP, SLAG_MODEL, XP_BY_KIND } from './balance';
 
 export { LOAF_MODEL, SLAG_MODEL };
@@ -181,7 +182,7 @@ export class Pickups {
     i.on = false;
     this.ctx.bus.emit('pickup', { what: i.food ? 'food' : 'xp', at: i.p.clone() });
     // heal() applique lui-même la règle de soin de la nuit.
-    if (i.food) this.ctx.player().heal(i.value); else this.gain(i.value);
+    if (i.food) this.ctx.player().heal(i.value * eat(this.ctx)); else this.gain(i.value);
   }
 
   clear(): void {

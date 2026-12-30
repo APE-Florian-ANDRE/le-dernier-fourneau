@@ -3,7 +3,7 @@ import { turns } from '../core/weather';
 import { HOURS } from './hours';
 import { stream } from '../core/math';
 import { NEUTRAL } from '../core/mods';
-import type { GiftId, KnotId, RenonceId, KnockRule, AlarmWay, BellRule, GrudgeEnd, GrudgeView, OrderId, Signal, StakeId, FlowWay, SkillUse, StrikeWay, EndWay, SerieWay, BrinkWay, WaitWay, GazeWay, BreathWay, Alloy, CounterId, VowId, ConvictionId, FoeKind, NoireId, PliId, Renown, TenantId, TrempeId, ArmId, AttrId, ArtId, FolkId, TaleLine, TourWhat, TourWhen, TraitId, VoieId, Card, ChestLoot, Ctx, DailyPlan, DailyView, Foe, GearSetId, GearState, HeroId, HeroStats, Look, CurioId, Matters, NightMods, NightReport, OathId, OathView, Profile, Progress, QuestView, RecipeView, RunState, ShopItem, VillageEvent, GraveHow, StepWay, WaveSpec, NightPlace } from '../core/types';
+import type { GiftId, KnotId, RenonceId, KnockRule, AlarmWay, BellRule, GrudgeEnd, GrudgeView, OrderId, Signal, StakeId, FlowWay, SkillUse, StrikeWay, EndWay, SerieWay, BrinkWay, WaitWay, GazeWay, BreathWay, MealWay, Alloy, CounterId, VowId, ConvictionId, FoeKind, NoireId, PliId, Renown, TenantId, TrempeId, ArmId, AttrId, ArtId, FolkId, TaleLine, TourWhat, TourWhen, TraitId, VoieId, Card, ChestLoot, Ctx, DailyPlan, DailyView, Foe, GearSetId, GearState, HeroId, HeroStats, Look, CurioId, Matters, NightMods, NightReport, OathId, OathView, Profile, Progress, QuestView, RecipeView, RunState, ShopItem, VillageEvent, GraveHow, StepWay, WaveSpec, NightPlace } from '../core/types';
 import type { Arsenal } from './arsenal';
 import { BANISHES, ELITE_GOLD, GOLD_BY_KIND, HERO_BASE, NIGHT_COUNT, REROLLS, nightBonus, xpToNext } from './balance';
 import { computeMods, isOath, nightShards, oathRank, oathViews, VIGIL, VIGIL_PAYS, vigilGold, vigilShards } from './challenge';
@@ -27,6 +27,7 @@ import { setBrink, survive, wornBrink } from './sursaut';
 import { setWait, waited, wornWait } from './attente';
 import { setConviction, sideOf, wornConviction } from './conviction';
 import { gazed, setGaze, wornGaze } from './regard';
+import { ate, setMeal, wornMeal } from './repas';
 import { setBreath, winded, wornBreath } from './souffle';
 import { setAlloy, wornAlloy } from './alliage';
 import { countered, setCounter, wornCounter } from './contre';
@@ -457,7 +458,7 @@ export class ProgressImpl implements GameProgress {
       const brink = trial ? null : survive(p, this.hero, l.brinks); if (brink) report.sursaut = brink;
       const wait = trial ? null : waited(p, this.hero, l.waits); if (wait) report.attente = wait;
       const gaze = trial ? null : gazed(p, this.hero, l.gazes); if (gaze) report.regard = gaze;
-      const air = trial ? null : winded(p, this.hero, l.winds); if (air) report.souffle = air;
+      const air = trial ? null : winded(p, this.hero, l.winds); if (air) report.souffle = air; const meal = trial ? null : ate(p, this.hero, l.meals); if (meal) report.repas = meal;
       const vow = trial ? null : vowed(p, this.hero, l.waves, l.vow); if (vow) report.voeu = vow; if (!trial && countered(p, this.hero, l.answers)) report.contre = true;
       const { lean } = this; if (!trial && lean && lean !== this.village.tale.penche) report.conviction = this.village.tale.penche = lean;
       const gift = trial ? null : grown(p, this.hero, this.run.gifts, this.born); if (gift) report.inne = gift;
@@ -588,7 +589,7 @@ export class ProgressImpl implements GameProgress {
 
   private recompute(): void {
     const { upgrades, equipped, gearLevels } = this.profile;
-    const input: StatsInput = { hero: this.hero, run: this.run, upgrades, equipped, gearLevels, blessed: this.blessed, boons: inHand(this.profile, this.hero, this.boons), mods: this.rules, surge: this.surge, arts: wornArts(this.profile, this.hero), voie: wornVoie(this.profile, this.hero), fork: wornFork(this.profile, this.hero), trait: wornTrait(this.profile, this.hero), kept: rootOf(this.profile, this.hero), pli: this.borrowed ?? wornPli(this.profile, this.hero), appui: wornAppui(this.profile, this.hero), accent: wornAccent(this.profile, this.hero), elan: wornFlow(this.profile, this.hero), frappe: wornStrike(this.profile, this.hero), fin: wornEnd(this.profile, this.hero), serie: wornSerie(this.profile, this.hero), sursaut: wornBrink(this.profile, this.hero), attente: wornWait(this.profile, this.hero), regard: wornGaze(this.profile, this.hero), souffle: wornBreath(this.profile, this.hero), alliage: wornAlloy(this.profile, this.hero), contre: wornCounter(this.profile, this.hero), voeu: wornVow(this.profile, this.hero), fruit: wornFruit(this.profile, this.hero), conviction: wornConviction(this.profile, this.hero), temper: wornTemper(this.profile, this.hero), renonce: renonceOf(this.profile, this.hero), noeud: wornKnot(this.profile, this.hero), corps: shiftsOf(this.profile, this.hero), apts: aptsOf(this.profile, this.hero), scar: scarStat(this.profile, this.hero), tour: tourOf(this.profile, this.hero), botte: botteOf(this.profile, this.hero), noire: this.run.noire ?? keptNoire(this.profile, this.hero), skill: passOf(this.profile, this.hero), grave: graveOf(this.profile, this.hero) };
+    const input: StatsInput = { hero: this.hero, run: this.run, upgrades, equipped, gearLevels, blessed: this.blessed, boons: inHand(this.profile, this.hero, this.boons), mods: this.rules, surge: this.surge, arts: wornArts(this.profile, this.hero), voie: wornVoie(this.profile, this.hero), fork: wornFork(this.profile, this.hero), trait: wornTrait(this.profile, this.hero), kept: rootOf(this.profile, this.hero), pli: this.borrowed ?? wornPli(this.profile, this.hero), appui: wornAppui(this.profile, this.hero), accent: wornAccent(this.profile, this.hero), elan: wornFlow(this.profile, this.hero), frappe: wornStrike(this.profile, this.hero), fin: wornEnd(this.profile, this.hero), serie: wornSerie(this.profile, this.hero), sursaut: wornBrink(this.profile, this.hero), attente: wornWait(this.profile, this.hero), regard: wornGaze(this.profile, this.hero), souffle: wornBreath(this.profile, this.hero), repas: wornMeal(this.profile, this.hero), alliage: wornAlloy(this.profile, this.hero), contre: wornCounter(this.profile, this.hero), voeu: wornVow(this.profile, this.hero), fruit: wornFruit(this.profile, this.hero), conviction: wornConviction(this.profile, this.hero), temper: wornTemper(this.profile, this.hero), renonce: renonceOf(this.profile, this.hero), noeud: wornKnot(this.profile, this.hero), corps: shiftsOf(this.profile, this.hero), apts: aptsOf(this.profile, this.hero), scar: scarStat(this.profile, this.hero), tour: tourOf(this.profile, this.hero), botte: botteOf(this.profile, this.hero), noire: this.run.noire ?? keptNoire(this.profile, this.hero), skill: passOf(this.profile, this.hero), grave: graveOf(this.profile, this.hero) };
     computeStats(this.cached, input);
     // Une écuelle d'avoine avant la nuit, ou des mains qui font mal. Pas au défi du jour.
     const { brasier } = this.village.tale; if (brasier && !this.trial) { if (brasier.tonneaux !== undefined) this.cached.maxStamina += BLAZE_PAY.stamina; if (brasier.sore) this.cached.maxHp -= BLAZE_PAY.sore; }
@@ -628,6 +629,7 @@ export class ProgressImpl implements GameProgress {
   setVow(h: HeroId, id: VowId | null): boolean { if (this.inRun || !setVow(this.profile, h, id)) return false; this.recompute(); this.save(); return true; }
   setCounter(h: HeroId, id: CounterId | null): boolean { if (this.inRun || !setCounter(this.profile, h, id)) return false; this.recompute(); this.save(); return true; }
   setFruit(h: HeroId, id: VowId): boolean { if (this.inRun || !setFruit(this.profile, h, id)) return false; this.recompute(); this.save(); return true; }
+  setMeal(h: HeroId, way: MealWay | null): boolean { if (this.inRun || !setMeal(this.profile, h, way)) return false; this.recompute(); this.save(); return true; }
   setBreath(h: HeroId, way: BreathWay | null): boolean { if (this.inRun || !setBreath(this.profile, h, way)) return false; this.recompute(); this.save(); return true; }
   setGaze(h: HeroId, way: GazeWay | null): boolean { if (this.inRun || !setGaze(this.profile, h, way)) return false; this.recompute(); this.save(); return true; }
   setBrink(h: HeroId, way: BrinkWay | null): boolean { if (this.inRun || !setBrink(this.profile, h, way)) return false; this.recompute(); this.save(); return true; }

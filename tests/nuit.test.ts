@@ -27,6 +27,7 @@ import { Penombre } from '../src/game/penombre';
 import { Miroir } from '../src/game/miroir';
 import { Oreille } from '../src/game/oreille';
 import { Porteur } from '../src/game/porteur';
+import type { MealWay } from '../src/core/types';
 import type { BellEnd } from '../src/game/clarine';
 import type { HarkEnd } from '../src/game/ecoute';
 import type { IceEnd } from '../src/game/gel';
@@ -158,6 +159,7 @@ function play(hero: HeroId, night: number, seed: number, god: boolean, bought: R
   if (ENV['FEU'] && ENV['FEU'] !== 'tombe') progress.village.tale.feu = { did: ENV['FEU'] as GloomEnd, turn: 0 };
   if (ENV['PAS']) progress.village.tale.petits = { did: ENV['PAS'] as StrayEnd, turn: 0 };
   // « 01 » : premier geste du premier palier, second du suivant, noués ; « n01 » : portés sans nœud.
+  if (ENV['REPAS']) { progress.profile.repas[hero] = { n: { [ENV['REPAS']]: 20 }, on: ENV['REPAS'] as MealWay }; progress.setHero(hero); }
   if (ENV['SOUFFLE']) { progress.profile.souffles[hero] = { n: { [ENV['SOUFFLE']]: 20 }, on: ENV['SOUFFLE'] as BreathWay }; progress.setHero(hero); }
   if (ENV['CONTRE']) { const id = ENV['CONTRE'].replace('.', ':') as CounterId; progress.profile.contres[hero] = { n: { [id]: 60 }, on: id }; progress.setHero(hero); }
   if (ENV['VOEU'] || ENV['FRUIT']) { const f = ENV['FRUIT'] as VowId | undefined; progress.profile.voeux[hero] = { ...(ENV['VOEU'] && { on: ENV['VOEU'] as VowId }), ...(f && { done: [f], fruit: f }) }; progress.setHero(hero); }
@@ -195,6 +197,8 @@ function play(hero: HeroId, night: number, seed: number, god: boolean, bought: R
   const dusk = new Penombre(ctx, { fades: () => ENV['FEU'] === 'tombe', settleFire: () => undefined, watchfire: progress.village.tale.feu?.did ?? null });
   // `passe` : la scène elle-même ; les autres, ce qu'il en reste.
   const porteur = new Porteur(ctx, { bells: () => ENV['CLARINE'] === 'passe', settleBell: (d) => { if (BILAN) console.log('CLARINE', d, hero, night); } }); if (ENV['CLARINE'] && !trip) porteur.start(night, spec.hardness);
+  /** Le robot ne va pas chercher les provisions : elles viennent à lui dès qu'elles lui serviraient en entier. */
+  const dine = (): void => { if (!ENV['GOURMAND'] || player.hp > progress.stats().maxHp - 18) return; for (const i of (pickups as unknown as { items: { on: boolean; food: boolean; p: THREE.Vector3 }[] }).items) if (i.on && i.food) { i.p.copy(player.position); return; } };
   const oreille = new Oreille(ctx, { harkens: () => ENV['ECOUTE'] === 'passe', settleHark: (d) => { if (BILAN) console.log('ECOUTE', d, hero, night); } }); if (ENV['ECOUTE'] && !trip) oreille.start(night);
   const miroir = new Miroir(ctx, { watches: () => ENV['ELEVE'] === 'passe', settlePupil: (d) => { if (BILAN) console.log('ELEVE', d, hero, night); } });
   const rapt = new Rapt(ctx, { abducts: () => ENV['CAPTIF'] === 'passe', settleRapt: (d) => { if (BILAN) console.log('CAPTIF', d, hero, night); }, tether: ENV['CAPTIF'] === 'sauve' });
@@ -238,7 +242,7 @@ function play(hero: HeroId, night: number, seed: number, god: boolean, bought: R
   while (!seen.won && !seen.dead && t < (night === VIGIL_SPEC.index ? 3600 : trip ? 3000 : 1500)) {
     t += dt; clock += dt;
     if (STRUCK && rule && foes.aliveCount() > 3) level.targets?.find((x) => x.enabled)?.struck();
-    level.update(dt, t); player.update(dt, t); if (posted) player.position.copy(post); director.update(dt, t); dusk.step(dt); rapt.step(dt); miroir.step(dt); oreille.step(dt); porteur.step(dt); if (director.parting) director.hasten(); if (ENV['APPEL'] && director.callable === 'vague' && director.wave > 0) director.hasten(); rule?.step(dt, t); bag.step(); if (dared && director.ripe) ring.open(dt); ring.step(dt); director.halted = ring.state !== 'loin'; if (betray && Math.floor(t) !== Math.floor(t - dt)) { const f = foes.list.find((x) => x.alive && x.mild && !x.tag); if (f) { betray--; f.takeHit({ amount: 1, dir: 'left', kind: 'light', source: 'hero', point: f.position.clone(), push: new THREE.Vector3() }); } } mountain.step(dt); blaze.step(dt); if (progress.wood === 0 && !trip) bot.post = blaze.lit && player.hp < progress.stats().maxHp * 0.95 ? level.interactables.find((i) => i.id === 'feu')!.position : null; if (trip) { if (trip.heat !== undefined) { fire.heat = trip.heat; } fire.step(dt); if (ENV['SOIN']) { const at = level.interactables[0]!.position; if (fire.heat < 0.5) bot.post = at; else if (fire.heat > 0.95) bot.post = null; } } foes.update(dt, t); if (ENV['RENFORT']) mate.step(dt, t); progress.update(dt, t); pickups.update(dt, t); bot.step(dt);
+    level.update(dt, t); player.update(dt, t); if (posted) player.position.copy(post); director.update(dt, t); dusk.step(dt); rapt.step(dt); miroir.step(dt); oreille.step(dt); porteur.step(dt); dine(); if (director.parting) director.hasten(); if (ENV['APPEL'] && director.callable === 'vague' && director.wave > 0) director.hasten(); rule?.step(dt, t); bag.step(); if (dared && director.ripe) ring.open(dt); ring.step(dt); director.halted = ring.state !== 'loin'; if (betray && Math.floor(t) !== Math.floor(t - dt)) { const f = foes.list.find((x) => x.alive && x.mild && !x.tag); if (f) { betray--; f.takeHit({ amount: 1, dir: 'left', kind: 'light', source: 'hero', point: f.position.clone(), push: new THREE.Vector3() }); } } mountain.step(dt); blaze.step(dt); if (progress.wood === 0 && !trip) bot.post = blaze.lit && player.hp < progress.stats().maxHp * 0.95 ? level.interactables.find((i) => i.id === 'feu')!.position : null; if (trip) { if (trip.heat !== undefined) { fire.heat = trip.heat; } fire.step(dt); if (ENV['SOIN']) { const at = level.interactables[0]!.position; if (fire.heat < 0.5) bot.post = at; else if (fire.heat > 0.95) bot.post = null; } } foes.update(dt, t); if (ENV['RENFORT']) mate.step(dt, t); progress.update(dt, t); pickups.update(dt, t); bot.step(dt);
     const chief = foes.list.find((f) => f.kind === 'sonneur'); if (chief) { fight.hp = chief.hp / chief.maxHp; if ((chief as unknown as { state: string }).state === 'stagger') fight.open += dt; }
     seen.peak = Math.max(seen.peak, foes.aliveCount());
     while (cards < seen.levels) { const c = bot.choose(progress.draw()); if (c) progress.pick(c); cards++; }

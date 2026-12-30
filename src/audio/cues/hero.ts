@@ -91,6 +91,8 @@ export function heroCues(k: Kit): { update(dt: number): void; dispose(): void } 
     else if (id === 'contre_garde') voices.play('garde', { at, prio: 3, rate: 1.2, gain: 0.5, gap: 0.2 });
     else if (id === 'contre_esquive') voices.play('garde', { at, prio: 3, rate: 1.7, gain: 0.4, gap: 0.2 });
     else if (id === 'contre_arret') voices.play('bourrade', { at, prio: 3, rate: 1.1, gain: 0.6, gap: 0.2 });
+    else if (id === 'repas_faim' || id === 'repas_table') voices.play('garde', { at, prio: 2, rate: 0.7, gain: 0.35, gap: 0.2 });
+    else if (id === 'repas_pouce') voices.play('garde', { at, prio: 2, rate: 1.5, gain: 0.35, gap: 0.2 });
     else if (id === 'voeu_rompu') voices.play('refus', { at, prio: 4, rate: 0.6, gain: 0.8, gap: 0.2 });
     else if (id === 'voeu_garde') voices.play('bourrade', { at, prio: 3, rate: 0.7, gain: 0.6, gap: 0.2 });
     else if (id === 'voeu_esquive' || id === 'voeu_competence') voices.play('garde', { at, prio: 3, rate: 1.4, gain: 0.5, gap: 0.2 });

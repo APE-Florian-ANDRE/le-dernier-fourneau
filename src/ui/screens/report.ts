@@ -14,6 +14,7 @@ import { SERIE_TEXT, SERIES } from '../../game/serie';
 import { BRINK_TEXT, BRINKS } from '../../game/sursaut';
 import { WAIT_TEXT, WAITS } from '../../game/attente';
 import { CONVICTION_TEXT, CONVICTIONS } from '../../game/conviction';
+import { MEAL_TEXT, MEALS } from '../../game/repas';
 import { BREATH_TEXT, BREATHS } from '../../game/souffle';
 import { COUNTER_TEXT } from '../../game/contre';
 import { VOW_TEXT, VOWS } from '../../game/voeu';
@@ -88,6 +89,7 @@ export function reportScreen(env: ScreenEnv, data: unknown): ScreenView {
   if (r.conviction) { const f = CONVICTIONS[r.conviction]; news.unshift([`${CONVICTION_TEXT.title} : ${f.name}.`, ` ${f.from}`, ` ${f.text}`, ` ${f.cost}`, ` ${CONVICTION_TEXT.where}`]); }
   if (r.contre) news.unshift([`${COUNTER_TEXT.title}.`, ` ${COUNTER_TEXT.news}`, ` ${COUNTER_TEXT.where}`]);
   if (r.voeu) { const f = VOWS[r.voeu.what]; news.unshift([`${VOW_TEXT.title} : ${f.name}.`, ` ${VOW_TEXT.news[r.voeu.how]}`, ...(r.voeu.how === 'accompli' ? [` ${f.text}`, ` ${f.cost}`] : []), ` ${VOW_TEXT.where}`]); }
+  if (r.repas) { const f = MEALS[r.repas]; news.unshift([`${MEAL_TEXT.title} : ${f.name}.`, ` ${f.from}`, ` ${f.text}`, ` ${f.cost}`, ` ${MEAL_TEXT.where}`]); }
   if (r.souffle) { const f = BREATHS[r.souffle]; news.unshift([`${BREATH_TEXT.title} : ${f.name}.`, ` ${f.from}`, ` ${f.text}`, ` ${f.cost}`, ` ${BREATH_TEXT.where}`]); }
   if (r.regard) { const f = GAZES[r.regard]; news.unshift([`${GAZE_TEXT.title} : ${f.name}.`, ` ${f.from}`, ` ${f.text}`, ` ${f.cost}`, ` ${GAZE_TEXT.where}`]); }
   if (r.sursaut) { const f = BRINKS[r.sursaut]; news.unshift([`${BRINK_TEXT.title} : ${f.name}.`, ` ${f.from}`, ` ${f.text}`, ` ${f.cost}`, ` ${BRINK_TEXT.where}`]); }

@@ -22,7 +22,7 @@ Le jeu a un combat validé, un village, cinq arènes de nuit reliées à pied, u
 | Village | 6 personnages, quêtes, coffres, équipement, établi | Un village qui change avec les victoires |
 | Arène | 8 champions, Coupe à quatre combats, entraînement, duel par code, serveur hébergé | Classement |
 | Accès | Couleurs contrastées, sang, secousses, balancement, manette, touches au choix, anglais | Relecture de l’anglais |
-| Technique | 2 236 essais, couverture tenue au-dessus de 80 % par GitHub, bancs de mesure, applications | Signature, mises à jour |
+| Technique | 2 243 essais, couverture tenue au-dessus de 80 % par GitHub, bancs de mesure, applications | Signature, mises à jour |
 
 ## Ce qui ne change pas
 
@@ -182,6 +182,7 @@ Règle : un choix ferme une porte et en ouvre une autre. Aucun gain sans prix.
 - **Fait** : le puits pris (`src/game/gel.ts`, joué par `src/game/margelle.ts`). Une seule fois, un matin, après une, deux ou trois nuits tenues : la glace a fermé le puits, et l’on cogne en dessous. Aucun menu : on la rompt à la masse, on la fond avec des braises portées depuis le foyer avant qu’elles meurent, ou l’on écoute et on la laisse tenir jusqu’à midi. Chaque fin donne et prend dans les nuits suivantes, sauf celle où l’on n’a rien fait. Banc sur 288 nuits : 215 à 229 selon la fin, pour 218 sans elle. Le fond du puits, qui montrait des planches, est devenu noir.
 - **Fait** : le contre (`src/game/contre.ts`, joué par `src/player/contre.ts`). Les habitudes d’un héros ne dépendaient jamais de l’adversaire. Le jeu retient maintenant ce qu’il répond à chaque espèce : garder, esquiver, ou frapper pendant qu’elle lève son arme. Ce qui revient assez souvent peut devenir son contre, un seul, contre une seule espèce, et l’on en change au village : dix-huit possibles. Le prix : les coups des autres espèces font un peu plus mal. Le coup d’arrêt ne vaut que contre les quatre espèces qu’un coup ordinaire n’arrête pas. Banc : de 114 à 118 nuits sur 144 pour la garde et l’esquive, contre 111 sans ; 214 et 215 sur 288 pour l’arrêt, contre 218.
 - **Fait** : la cloche qui marche (`src/game/clarine.ts`, jouée par `src/game/porteur.ts`), une quête unique en pleine vague. Un Sourd traverse la place, une cloche sur le dos. Le choix se fait par le rythme des coups : espacés, ils la font sonner et ébranlent les Sourds autour, jusqu’à la fendre ; serrés, ils abattent le porteur avant elle ; ou bien on le laisse sortir. Il faut six coups à tous les héros, sinon les plus forts n’auraient jamais eu le choix. Chaque fin donne et prend dans les nuits suivantes. Banc, sur 288 nuits : 223 entière, 217 fendue, 218 partie, 226 la nuit où elle passe, contre 218 sans.
+- **Fait** : le repas (`src/game/repas.ts`). Une provision rendait la même chose à tout le monde, partout. Le jeu retient maintenant quand chaque héros mange : presque à terre, au milieu des Sourds ou loin d’eux. La façon la plus fréquente s’offre dans la maîtrise, donne plus à son moment et moins aux autres. Il ne tombe que trois ou quatre provisions par nuit, et le robot du banc n’allait pas les chercher : `GOURMAND=1` les lui apporte. Avec elles, sur 288 nuits : 238 pour le pain de la fin, 237 sur le pouce, 236 à table, contre 234 sans.
 - **Fait** : chaque voie ajoute un geste, et ne chiffre plus que son prix. Mesuré par `VOIE=1 npx vitest run tests/nuit.test.ts -t voies`. Séisme et Fauche semblent un peu moins payantes que les autres sous la main du robot, à confirmer avec des joueurs.
 
 ### 1.4 « La Fosse ouverte » : l'arène en société
@@ -238,7 +239,7 @@ Chacune est de taille P et peut se glisser entre deux chantiers.
 | Équilibre | Garder les bancs, mais trancher avec des joueurs | Toujours |
 | Taille du code | Environ 21 600 lignes : pas de nouveau lieu sans partager le code des nuits | 1.2 |
 | Signature | Certificats Apple et Windows, payants, avant toute diffusion large | Avant la page publique |
-| Sauvegarde | **Fait** : soixante-dix-neuf parties écrites par le code de leur époque (`tests/sauvegardes`), relues sans perte à chaque essai. En ajouter une quand la forme change | Chaque version |
+| Sauvegarde | **Fait** : quatre-vingts parties écrites par le code de leur époque (`tests/sauvegardes`), relues sans perte à chaque essai. En ajouter une quand la forme change | Chaque version |
 | Mesures de jeu | Seulement avec accord du joueur, sans identité | 1.1 |
 
 ## Équilibre : ce que l'on sait et ce que l'on ignore
