@@ -4,7 +4,7 @@ import { isChief } from '../core/chief';
 import type { Ctx, Foe, HeroStats, Strikeable } from '../core/types';
 import { clamp } from '../core/math';
 import { blow } from './combo';
-import { ART, EXECUTE, GUARD, LUNGE, TREMPE, type WeaponTuning } from './tuning';
+import { ART, EXECUTE, FRAPPE, GUARD, LUNGE, TREMPE, type WeaponTuning } from './tuning';
 import { bearing } from './guard';
 import { bladeAngle, sweepHits, type Sweep, type SwingMachine, type Target } from './swing';
 
@@ -51,6 +51,7 @@ export class Striker {
     }
   }
 
+  /** Combien ce coup en a touché. */ get reached(): number { return this.touched.length; }
   /** Ce coup a déjà touché ce Sourd. */
   struck(id: number): boolean { return this.touched.includes(id); }
 
@@ -72,13 +73,13 @@ export class Striker {
       if (!sweepHits(s, t)) continue;
       mid.set(f.position.x, f.position.y + f.height * 0.65, f.position.z);
       if (!this.ctx.level().lineOfSight(eye, mid)) continue;
-      this.hit(f, m, w, st, power, eye, yaw, pitch, d);
+      this.hit(f, m, w, st, power, eye, yaw, pitch, d, reach);
     }
     // Au bout du geste seulement : un Sourd touché en chemin prend le coup pour lui.
     if (!this.rang && m.to >= 1 && this.touched.length === 0) this.ring(reach, eye, yaw);
     if (!this.clanged && this.touched.length === 0) this.wall(m, w, reach, eye, yaw, pitch);
   }
-  private hit(f: Foe, m: SwingMachine, w: WeaponTuning, st: HeroStats, power: number, eye: THREE.Vector3, yaw: number, pitch: number, d: number): void {
+  private hit(f: Foe, m: SwingMachine, w: WeaponTuning, st: HeroStats, power: number, eye: THREE.Vector3, yaw: number, pitch: number, d: number, reach: number): void {
     const first = this.touched.length === 0, thrust = m.kind === 'thrust', vertical = m.dir === 'up' || m.dir === 'down';
     this.touched.push(f.id);
     const nx = d > 0.01 ? (f.position.x - eye.x) / d : -Math.sin(yaw), nz = d > 0.01 ? (f.position.z - eye.z) / d : -Math.cos(yaw);
@@ -93,13 +94,20 @@ export class Striker {
     const point = new THREE.Vector3(f.position.x - nx * f.radius * 0.75, clamp(eye.y - 0.2 + Math.tan(pitch) * d, low, high), f.position.z - nz * f.radius * 0.75);
     const finish = f.finishable === true || (f.hp < f.maxHp * EXECUTE.below && this.marked.includes(f.id));
     const cold = chill(this.ctx, f, point);
+    const learnt = near || finish ? 1 : this.learnt(st, thrust, vertical, f, (d - f.radius) / reach, point);
     f.takeHit({
-      amount: daze && !finish ? 0 : blow(f, (near ? near.damage : 1) * st.damage * power * (thrust ? w.thrustFactor : vertical ? w.verticalFactor : 1) * (this.riposte ? GUARD.riposteBonus : 1), finish),
+      amount: daze && !finish ? 0 : blow(f, (near ? near.damage : 1) * learnt * st.damage * power * (thrust ? w.thrustFactor : vertical ? w.verticalFactor : 1) * (this.riposte ? GUARD.riposteBonus : 1), finish),
       dir: m.dir, kind: near ? 'light' : thrust ? 'thrust' : w.heavy ? 'heavy' : 'light', point, push, source: 'hero',
       stagger: hook ? ART.crochet.stagger : daze ? ART.talon : w.stagger > 0 && !thrust ? Math.max(w.stagger, cold ?? 0) : cold, burn: st.flaming ? BURN : undefined, crit: this.riposte,
     });
     if (first) this.shafted = near !== null; if (daze && first) this.ctx.bus.emit('player:art', { id: 'talon', at: point.clone(), radius: 0.5 });
     this.hooks.contact(first, !f.alive, this.riposte, f, finish && !f.alive, point);
+  }
+  /** Frappe apprise : ce que ce coup y gagne, ou y perd. */
+  private learnt(st: HeroStats, thrust: boolean, vertical: boolean, f: Foe, far: number, at: THREE.Vector3): number {
+    const way = thrust ? 'estoc' : vertical ? 'haut' : null; if (!way || st.frappe !== way) return 1;
+    if (!(way === 'estoc' ? far >= FRAPPE.estoc.far : f.hp >= f.maxHp)) return FRAPPE[way].less;
+    this.ctx.bus.emit('player:art', { id: `frappe_${way}`, at: at.clone(), radius: 0.5 }); return FRAPPE[way].more;
   }
   /** Pièce du décor à portée, dans l'axe du regard et en vue : la plus proche. */
   private ring(reach: number, eye: THREE.Vector3, yaw: number): void {

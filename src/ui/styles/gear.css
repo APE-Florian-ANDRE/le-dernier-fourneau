@@ -238,7 +238,7 @@
 .lf .ar-tier h2:has(.ar-twin) .jr-state:empty { display: none; }
 .lf .ar-fold { display: flex; flex-wrap: wrap; align-items: baseline; gap: .1rem .7rem; font-style: normal; }
 .lf .page-h:has(+ .ar-lines) { margin-bottom: 0; }
-.lf .ar-fold[hidden] { display: none; }
+.lf .ar-fold[hidden], .lf .ar-fold.ar-tucked { display: none; }
 .lf .ar-way { flex-basis: 100%; }
 .lf .ar-fold .ink { padding: .05rem .5rem; font-size: .92rem; }
 .lf .ar-twin { padding: .1rem .5rem; font-size: .92rem; font-weight: 400; white-space: nowrap; }
@@ -250,6 +250,9 @@
 .lf .ar-shut h2 { white-space: nowrap; }
 .lf .ar-shut h2 .jr-state { min-width: 0; white-space: normal; text-wrap: balance; text-align: right; line-height: 1.15; }
 .lf .ar-card { display: flex; flex-direction: column; gap: .3rem; min-height: 8rem; padding: .6rem .8rem; border-top: 1px solid var(--rule); text-align: left; }
+/* Une ligne d’acquis rangée au-dessus : les gestes se serrent un peu, et le bouton du bas reste en vue. */
+.lf .ar-lines:has([data-held]:not([hidden])) + .ar-tiers .ar-tier { padding-block: .4rem .3rem; }
+.lf .ar-lines:has([data-held]:not([hidden])) + .ar-tiers .ar-card { min-height: 0; padding-block: .4rem; gap: .2rem; }
 .lf .ar-card:hover, .lf .ar-card[aria-pressed="true"] { background: var(--paper-hi); }
 .lf .ar-card[aria-pressed="true"] { box-shadow: inset .3rem 0 0 var(--oxide); }
 .lf .page .ar-card:focus-visible { outline-offset: -.2rem; }

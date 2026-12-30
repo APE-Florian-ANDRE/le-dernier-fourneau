@@ -419,6 +419,17 @@ describe('arène', () => {
     await open(3); const p = progress.profile, bar = (): El => root.querySelectorAll('[data-botte]').at(-1)!; p.hero = 'brenna'; p.bottes = {}; ui.show('maitrise'); expect(bar().hidden).toBe(true);
     p.bottes = { brenna: 'gaspard' }; ui.show('play'); ui.show('maitrise'); expect(bar().hidden).toBe(false); expect(bar().textContent).toContain('Botte : La seconde trempe'); expect(bar().textContent).toContain('Le souffle revient 4 % moins vite'); p.bottes = {};
   });
+  it('la frappe s’offre, se prend et se rend dans la maîtrise ; le bilan l’annonce', async () => {
+    await open(3); const p = progress.profile, bar = (): El => root.querySelectorAll('[data-frappe]').at(-1)!, again = (): void => { ui.show('play'); ui.show('maitrise'); }; p.hero = 'oric'; again(); expect(bar().hidden).toBe(true);
+    const lv = ctx.level(); ctx.level = () => Object.assign(Object.create(lv) as typeof lv, { id: 'village' }); p.frappes.oric = { n: { haut: 400 } }; again(); expect(bar().textContent).toContain('Vos coups prennent un sens : Le premier coup'); bar().querySelector('button')!.click(); expect(p.frappes.oric.on).toBe('haut'); bar().querySelector('button')!.click(); expect(p.frappes.oric.on).toBeUndefined();
+    ui.show('report', { won: true, night: 2, time: 300, kills: 50, level: 9, gold: 70, record: false, hint: '', frappe: 'estoc' } as never); expect(root.textContent).toContain('Frappe : Le bout de l’arme.');
+  });
+  it('trop d’acquis se rangent dans la maîtrise ; une offre reste en vue, et tout se déplie', async () => {
+    await open(3); const p = progress.profile, lv = ctx.level(), one = (q: string): El => root.querySelectorAll(q).at(-1)!, out = (q: string): boolean => one(q).classes.includes('ar-tucked'), again = (): void => { ui.show('play'); ui.show('maitrise'); }; ctx.level = () => Object.assign(Object.create(lv) as typeof lv, { id: 'village' });
+    p.hero = 'brenna'; p.plis.brenna = { n: { esquive: 40 }, on: 'esquive' }; p.elans.brenna = { n: { sang: 40 }, on: 'sang' }; p.accents.brenna = { n: { foule: 40 }, on: 'foule' }; p.bottes = { brenna: 'come' }; again(); expect(one('[data-held]').hidden).toBe(true); expect(out('[data-elan]')).toBe(false);
+    p.frappes.brenna = { n: { haut: 400 } }; again(); expect(one('[data-held]').textContent).toContain('Tout voir (4)'); expect([out('[data-elan]'), out('[data-botte]'), out('[data-frappe]')]).toEqual([true, true, false]);
+    one('[data-frappe]').querySelector('button')!.click(); expect(out('[data-frappe]')).toBe(false); one('[data-spread]').click(); expect([out('[data-elan]'), out('[data-botte]')]).toEqual([false, false]); expect(one('[data-held]').textContent).toContain('Ranger');
+  });
   it('la revanche : la page de la mise, puis le refus en deux temps', async () => {
     const all = (q: string): HTMLElement[] => [...root.querySelectorAll(q)] as unknown as HTMLElement[];
     again = { who: 'un', stakes: [{ id: 'pli', title: 'Pli', name: 'Pied vif', text: 'Effet.' }, { id: 'elan', title: 'Élan', name: 'Têtu', text: 'Autre.' }], botte: { name: 'Le remous', text: 'Ce que ça fait.', cost: 'Ce que ça coûte.' }, replaces: true };

@@ -8,6 +8,7 @@ import { LOST } from '../../game/dette';
 import { MARKS_LEFT, MEND } from '../../game/cicatrices';
 import { EMBER, NOIRES } from '../../game/noires';
 import { FLOW_TEXT, FLOWS } from '../../game/elan';
+import { STRIKE_TEXT, STRIKES } from '../../game/frappe';
 import { ACCENT_FROM, ACCENT_TEXT, accentCard } from '../../game/accent';
 import { APPUI, APPUIS } from '../../game/appui';
 import { ORDRE } from '../../game/ordre';
@@ -67,6 +68,7 @@ export function reportScreen(env: ScreenEnv, data: unknown): ScreenView {
   if (r.pli) { const f = PLIS[r.pli]; news.unshift([`Pli : ${f.name}.`, ` ${f.from}`, ` ${f.text}`, ` ${f.cost}`, ' On s’en défait dans la maîtrise.']); }
   if (r.accent) { const { hero } = env.progress.profile, a = accentCard(env.progress.profile, hero, r.accent); news.unshift([`${ACCENT_TEXT.title} : ${a.name}.`, ` ${ACCENT_FROM[r.accent]}`, ` ${a.text}`, ` ${a.cost}`, ` ${ACCENT_TEXT.where}`]); }
   if (r.elan) { const f = FLOWS[r.elan]; news.unshift([`${FLOW_TEXT.title} : ${f.name}.`, ` ${f.from}`, ` ${f.text}`, ` ${f.cost}`, ` ${FLOW_TEXT.where}`]); }
+  if (r.frappe) { const f = STRIKES[r.frappe]; news.unshift([`${STRIKE_TEXT.title} : ${f.name}.`, ` ${f.from}`, ` ${f.text}`, ` ${f.cost}`, ` ${STRIKE_TEXT.where}`]); }
   if (r.ordre) news.unshift([`${ORDRE.offer} : ${WEAPONS[r.ordre]}.`, ` ${ORDRE.cost}`, ` ${ORDRE.where}`]);
   if (r.appui) { const f = APPUIS[r.appui]; news.unshift([`${APPUI.title} : ${f.name}.`, ` ${f.from}`, ` ${f.text}`, ` ${f.cost}`, ` ${APPUI.where}`]); }
   if (r.voie) news.unshift([`Voie ouverte : ${r.voie}.`, ' Vous la suivez déjà. Tout se change dans la maîtrise.']);

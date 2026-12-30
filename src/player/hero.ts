@@ -10,7 +10,7 @@ import { clamp } from '../core/math';
 import { modsOf } from '../core/mods';
 import { wary } from '../core/wary';
 import { accented, AnvilStrike, APPEL, FAILLE, FRACAS, SLAM } from './anvil';
-import { Arrows, type ArrowHit } from './arrows';
+import { Arrows, type ArrowHit, type Draw } from './arrows';
 import { BowMachine, arrowDamage, arrowReach, arrowSpeed } from './bow';
 import { CameraRig } from './camerarig';
 import { blow, Momentum } from './combo';
@@ -26,7 +26,7 @@ import { Lungs } from './lungs';
 import { Stamina } from './stamina';
 import { chill, Striker } from './strike';
 import { SwingMachine, type SwingKind } from './swing';
-import { APT, ACCENT, FLOW, APPUI, AIM, ART, GRAVE, PLI, TOUR, TREMPE, FOURCHE, VOIE, BOW, BUFFER, CHASE, COMBO, EXECUTE, GUARD, HAUL, HARD_TARGET, HITSTOP_MAX, LUNGE, MOVE, PERFECT, SHOVE, SKILL, STAMINA, STEADY, WEAPONS, type WeaponTuning } from './tuning';
+import { APT, ACCENT, FLOW, FRAPPE, APPUI, AIM, ART, GRAVE, PLI, TOUR, TREMPE, FOURCHE, VOIE, BOW, BUFFER, CHASE, COMBO, EXECUTE, GUARD, HAUL, HARD_TARGET, HITSTOP_MAX, LUNGE, MOVE, PERFECT, SHOVE, SKILL, STAMINA, STEADY, WEAPONS, type WeaponTuning } from './tuning';
 import { ViewModel, type ViewState } from './viewmodel';
 
 /** Distance au banc, en mètres, après laquelle le héros est tout à fait debout. */
@@ -36,6 +36,8 @@ const aim = new THREE.Vector3(), muzzle = new THREE.Vector3(), probe = new THREE
 const CALM = 14;
 /** Part de l'allure gardée pendant un étourdissement. */
 const REELING = 0.3;
+/** Part de corde à partir de laquelle un trait part plein arc. */
+const FULL = 0.97;
 const ORDERS = ['attack', 'thrust', 'guard', 'space', 'jump', 'use'] as const;
 /** Ce que montre le héros, aux mots de l'arène. Objet réutilisé : à lire, jamais à garder. */
 export interface Posture { anim: DuelAnim; dir: Dir; guard: boolean; draw: number }
@@ -113,6 +115,7 @@ export class Hero implements PlayerSystem {
   private dodgePaid = 0;
   private dodgeDrained = false;
   private mercy = 0;
+  /** Un coup de côté vient de finir : reste à compter ceux qu'il a touchés. */ private counting = false;
   /** Tour de main : attente avant le prochain, course vive, coup qui ne fera rien. */ /** Sourds que l'arme gravée a déjà touchés. */ private readonly known = new Set<number>(); private knackWait = 0; /** Attente avant la prochaine botte. */ private thrustWait = 0; private fleet = 0; private bark = 0; /** Course légère après une esquive juste, attente avant un autre second souffle. */ private airy = 0; private secondIn = 0;
   /** Secondes d'étourdissement restantes ; ne doit rien au souffle. */
   private dazed = 0;
@@ -308,7 +311,7 @@ export class Hero implements PlayerSystem {
     this.advanceSwing(dt, st);
     this.walk(dt, st, active);
     this.settle(dt); this.placeEye();
-    if (this.combat && this.alive) this.striker.update(this.swing, w, st, this.power(), this.eye, this.yaw, this.pitch);
+    if (this.combat && this.alive) { this.striker.update(this.swing, w, st, this.power(), this.eye, this.yaw, this.pitch); if (this.counting) this.tally(w); }
     this.shove.update(dt, this.eye, this.yaw);
     this.anvil.update(dt, this.position, this.yaw, st.damage * this.power());
     this.haul.update(dt, this.position, this.yaw, st.damage * this.power());
@@ -685,11 +688,11 @@ export class Hero implements PlayerSystem {
     }
     const power = this.bow.update(dt, this.input.attack);
     if (power < 0) return;
-    this.spend(BOW.cost);
+    const drawn = power > FULL ? 'plein' : 'vif'; this.spend(BOW.cost * (drawn === 'vif' && st.frappe === 'plein' ? 1 + FRAPPE.plein.extra : 1));
     // Une seule riposte par parade ou esquive parfaite : ce trait l'emporte.
-    this.loose(st, power, 0, this.spendRiposte(), this.prey);
+    this.loose(st, power, 0, this.spendRiposte(), this.prey, 1, this.pitch, drawn);
     this.view.loosed(0.6 + 0.6 * power); this.brieve('loose', BOW.recover); this.shake(0.06 + 0.1 * power);
-    this.ctx.bus.emit('player:swing', { dir: 'up', kind: 'arrow', chain: 0 });
+    this.ctx.bus.emit('player:swing', { dir: 'up', kind: 'arrow', chain: 0, way: drawn });
   }
   /** Retient les Sourds à achever devant elle : le chancellement peut finir avant que le trait n'arrive. */
   private spot(): void {
@@ -700,19 +703,20 @@ export class Hero implements PlayerSystem {
       if (f.finishable && Math.abs(bearing(p.x, p.z, this.yaw, f.position.x, f.position.z)) < Math.PI / 2) this.prey.push(f.id);
     }
   }
-  private loose(st: HeroStats, power: number, spread: number, riposte = false, prey: readonly number[] | null = null, share = 1, pitch = this.pitch): void {
-    const yaw = this.yaw + spread, c = Math.cos(pitch), full = power > 0.97, bounce = full && this.has('ricochet');
+  private loose(st: HeroStats, power: number, spread: number, riposte = false, prey: readonly number[] | null = null, share = 1, pitch = this.pitch, draw: Draw = null): void {
+    const yaw = this.yaw + spread, c = Math.cos(pitch), full = power > FULL, bounce = full && this.has('ricochet');
     aim.set(-Math.sin(yaw) * c, Math.sin(pitch), -Math.cos(yaw) * c);
     // Le trait part de l'arc et rejoint l'axe du regard à une quinzaine de mètres.
     muzzle.copy(this.eye).addScaledVector(aim, 0.3); muzzle.y -= 0.1;
     aim.multiplyScalar(15).add(this.eye).sub(muzzle);
-    this.arrows.shoot(muzzle, aim, arrowSpeed(power) * arrowReach(st.reach), st.damage * this.power() * arrowDamage(power) * share, full && !bounce, riposte, prey, bounce);
+    this.arrows.shoot(muzzle, aim, arrowSpeed(power) * arrowReach(st.reach), st.damage * this.power() * arrowDamage(power) * share, full && !bounce, riposte, prey, bounce, -1, draw);
   }
   private arrowHit(h: ArrowHit): boolean {
     const finish = h.foe.finishable === true || (h.marked && h.foe.hp < h.foe.maxHp * EXECUTE.below);
-    const hit: OutgoingHit = { amount: blow(h.foe, h.damage, finish), dir: h.dir, kind: 'arrow', point: h.point, push: h.push, source: 'hero', crit: h.head || h.riposte, stagger: chill(this.ctx, h.foe, h.point), burn: this.ctx.stats().flaming ? 3 : undefined };
+    const hit: OutgoingHit = { amount: blow(h.foe, h.damage * (finish ? 1 : this.close(h)), finish), dir: h.dir, kind: 'arrow', point: h.point, push: h.push, source: 'hero', crit: h.head || h.riposte, stagger: chill(this.ctx, h.foe, h.point), burn: this.ctx.stats().flaming ? 3 : undefined };
     h.foe.takeHit(hit);
     const killed = !h.foe.alive;
+    if (killed && h.draw === 'plein' && this.ctx.stats().frappe === 'plein') { this.breath.refund(FRAPPE.plein.breath); this.art('frappe_plein', 0.5, h.point); }
     if (h.first) { this.combo.gain(COMBO.hit); if (h.riposte) this.melt(h.foe); }
     if (h.head && this.walks('tireuse')) { this.keen = this.forks('tireuse', 0) ? 2 : 1; if (this.forks('tireuse', 1)) this.breath.refund(FOURCHE.tireuse.breath); this.art('tireuse', 0.5, h.point); }
     if (h.head && !killed && h.foe.kind !== 'enclume' && !isChief(h.foe.kind) && this.has('cloue')) { h.foe.stagger(ART.cloue); this.art('cloue', 0.5, h.point); }
@@ -720,6 +724,17 @@ export class Hero implements PlayerSystem {
     // Plein arc : le trait cloue ; de près, il arrête net.
     if (finish && killed) this.execute(h.foe, h.point, true); else this.ctx.bus.emit('hitstop', { ms: h.head || killed ? 52 : 24 });
     return killed;
+  }
+  /** Corde vive : un trait lâché tôt vaut de près, et perd de loin. */
+  private close(h: ArrowHit): number {
+    if (h.draw !== 'vif' || this.ctx.stats().frappe !== 'vif') return 1;
+    if (Math.hypot(h.foe.position.x - this.position.x, h.foe.position.z - this.position.z) > FRAPPE.vif.near) return FRAPPE.vif.less;
+    this.art('frappe_vif', 0.5, h.point); return FRAPPE.vif.more;
+  }
+  /** Le large : le coup de côté est fini, on compte ceux qu'il a touchés. */
+  private tally(w: WeaponTuning): void {
+    this.counting = false; const n = this.striker.reached; if (!n || this.ctx.stats().frappe !== 'cote') return;
+    if (n >= FRAPPE.cote.many) { this.breath.refund(w.sideCost); this.art('frappe_cote', 0.8); } else this.spend(w.sideCost * FRAPPE.cote.extra);
   }
   /** Un trait plein arc repart vers le Sourd le plus proche de celui qu'il vient de frapper. */
   private bounce(h: ArrowHit): void {
@@ -748,6 +763,7 @@ export class Hero implements PlayerSystem {
       this.crash.begin(FRACAS, (id) => this.striker.struck(id)); this.spend(ART.fracas.cost);
       this.art('fracas', FRACAS.radius, probe.set(this.position.x - Math.sin(this.yaw) * FRACAS.ahead, this.position.y, this.position.z - Math.cos(this.yaw) * FRACAS.ahead));
     }
+    if (before === 'active' && m.phase === 'recover' && !thrust && (m.dir === 'left' || m.dir === 'right')) this.counting = true;
     if (!engaged) return;
     this.lastDir = m.dir;
     const vertical = m.dir === 'up' || m.dir === 'down';
@@ -756,7 +772,7 @@ export class Hero implements PlayerSystem {
     if (round) this.art(mow ? 'faucheuse' : 'ronde', st.reach); if (mow && --this.mows <= 0) this.reap = 0;
     this.reachOut(w, st, thrust);
     this.view.swing(m); this.rig.windup(m.dir, thrust ? 0.4 : w.heavy ? 1.5 : 0.9);
-    this.ctx.bus.emit('player:swing', { dir: m.dir, kind: thrust ? 'thrust' : w.heavy ? 'heavy' : 'light', chain: m.chain });
+    this.ctx.bus.emit('player:swing', { dir: m.dir, kind: thrust ? 'thrust' : w.heavy ? 'heavy' : 'light', chain: m.chain, way: thrust ? 'estoc' : vertical ? 'haut' : 'cote' });
     this.spend(thrust ? w.thrustCost + (this.has('fente') ? ART.fente.cost : 0) : vertical ? w.verticalCost : w.sideCost);
   }
   /** Appel du pied : une cible au centre du regard, juste hors d'allonge, attire le pas. Jamais la vue, ni à reculons, ni à travers un mur.

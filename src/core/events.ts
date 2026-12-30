@@ -6,7 +6,7 @@ export interface GameEvents {
   /** Clavier ou manette : l'appareil en main a changé, ou le nom d'une touche vient d'être appris. */
   'controls:changed': Record<string, never>;
   /* héros */
-  'player:swing': { dir: Dir; kind: AttackKind; chain: number };
+  'player:swing': { dir: Dir; kind: AttackKind; chain: number; way: import('./types').StrikeWay };
   'player:guard': { up: boolean; dir: Dir };
   'player:hurt': { amount: number; from: THREE.Vector3; dir: Dir; result: HitResult; /** Id de l'assaillant. */ source?: number };
   'player:exhausted': Record<string, never>;
@@ -24,7 +24,7 @@ export interface GameEvents {
   'player:shove': { hits: number };
   /** Un geste de maîtrise agit : `at` au sol, `radius` son étendue. */
   /** Halage : la chaîne se tend sur sa première prise. */ 'player:chain': { what: 'prise'; at: THREE.Vector3 };
-  'player:art': { id: import('./types').ArtId | import('./types').VoieId | import('./types').TrempeId | `tour_${import('./types').TourWhat}` | `grave_${import('./types').GraveHow}` | `appui_${import('./types').StepWay}` | `accent_${import('./types').SkillUse}` | `corps_${import('./types').AttrId}` | 'elan_sang' | 'elan_sommet'; at: THREE.Vector3; radius: number };
+  'player:art': { id: import('./types').ArtId | import('./types').VoieId | import('./types').TrempeId | `tour_${import('./types').TourWhat}` | `grave_${import('./types').GraveHow}` | `appui_${import('./types').StepWay}` | `accent_${import('./types').SkillUse}` | `corps_${import('./types').AttrId}` | `frappe_${import('./types').StrikeWay}` | 'elan_sang' | 'elan_sommet'; at: THREE.Vector3; radius: number };
   /** Un palier de maîtrise s'ouvre. */
   'art:open': { hero: import('./types').HeroId; tier: number };
   /** Mise à mort d'un ennemi chancelant ; `heal` : PV rendus. */

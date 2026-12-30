@@ -113,9 +113,9 @@ const at = new THREE.Vector3(1, 1, -2), push = new THREE.Vector3();
 describe('le combat s’entend', () => {
   it('chaque héros a son sifflement d’arme, et l’estoc sonne plus haut que la taille', () => {
     for (const [hero, sound] of [['brenna', 'whoosh_epee'], ['oric', 'whoosh_marteau'], ['sifa', 'whoosh_dague'], ['ilse', 'whoosh_lance']] as const) {
-      const g = game(hero); expect(g.during(() => g.bus.emit('player:swing', { dir: 'left', kind: 'light', chain: 0 }))).toContain(sound);
+      const g = game(hero); expect(g.during(() => g.bus.emit('player:swing', { dir: 'left', kind: 'light', chain: 0, way: 'cote' }))).toContain(sound);
       const slash = g.heard.find((h) => h.n === sound)!.o; expect(slash.pan! * slash.panTo!).toBeLessThan(0);
-      g.run(0.2); g.during(() => g.bus.emit('player:swing', { dir: 'left', kind: 'thrust', chain: 0 })); expect(g.heard.find((h) => h.n === sound)!.o.rate!).toBeGreaterThan(slash.rate!); vi.restoreAllMocks();
+      g.run(0.2); g.during(() => g.bus.emit('player:swing', { dir: 'left', kind: 'thrust', chain: 0, way: 'estoc' })); expect(g.heard.find((h) => h.n === sound)!.o.rate!).toBeGreaterThan(slash.rate!); vi.restoreAllMocks();
     }
   });
   it('parer, garder, esquiver et encaisser ne se confondent pas ; le coup vient de son côté', () => {
@@ -175,7 +175,7 @@ describe('le combat s’entend', () => {
     expect(g.during(() => bus.emit('player:guard', { up: true, dir: 'left' }))).toEqual(['garde']); expect(g.during(() => bus.emit('player:guard', { up: false, dir: 'left' }))).toEqual([]);
     expect(g.during(() => bus.emit('player:shove', { hits: 1 }))).toEqual(['bourrade', 'acier', 'effort']); expect(g.during(() => bus.emit('player:perfect', { at }))).toEqual(['instant']);
     expect(g.during(() => bus.emit('player:execute', { foe, point: at, heal: 5 }))).toEqual(['acheve', 'inspire']); expect(g.during(() => { bus.emit('player:combo', { count: 9, tier: 2, lost: false }); bus.emit('player:combo', { count: 0, tier: 0, lost: false }); })).toEqual(['elan']);
-    expect(g.during(() => { bus.emit('player:draw', { time: 1 }); bus.emit('player:swing', { dir: 'up', kind: 'arrow', chain: 0 }); })).toEqual(['arc_bande', 'arc_lache']); expect(g.heard[0]!.v!.done).toBe(true);
+    expect(g.during(() => { bus.emit('player:draw', { time: 1 }); bus.emit('player:swing', { dir: 'up', kind: 'arrow', chain: 0, way: 'plein' }); })).toEqual(['arc_bande', 'arc_lache']); expect(g.heard[0]!.v!.done).toBe(true);
     expect(g.during(() => { bus.emit('player:step', { surface: 'snow', run: true }); bus.emit('player:refused', {}); bus.emit('player:exhausted', {}); bus.emit('player:dodge', { way: 'cote' }); bus.emit('hero:emote', { what: 'unsheathe' }); bus.emit('hero:emote', { what: 'inspect' }); })).toEqual(expect.arrayContaining(['pas_snow', 'refus', 'expire', 'esquive', 'garde', 'sangle']));
     expect(g.during(() => bus.emit('player:death', { by: null }))).toEqual(['agonie', 'corps_tombe', 'cloche']);
   });

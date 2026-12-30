@@ -11,7 +11,7 @@ export function orderLine(env: ScreenEnv, still: boolean, again: (sel: string) =
   return {
     el,
     paint(hero) {
-      const on = wornOrder(p, hero), offer = still ? null : offeredOrder(p, hero), id = offer ?? on?.id; el.hidden = !id; if (!id) return;
+      const on = wornOrder(p, hero), offer = still ? null : offeredOrder(p, hero), id = offer ?? on?.id; el.hidden = !id; el.dataset['due'] = offer ? '1' : ''; if (!id) return;
       // Offerte, chaque signal s'explique ; commandée, il ne reste que les deux autres, sur la même ligne.
       const button = (s: Signal): HTMLElement => h('button', { class: 'ink', type: 'button', 'data-signal': s, title: SIGNALS[s].text, onclick: () => set(hero, id, s) }, SIGNALS[s].name);
       const signals = offer ? SIGNAL_IDS.map((s) => h('span', { class: 'ar-way' }, button(s), ' ', SIGNALS[s].text)) : SIGNAL_IDS.filter((s) => s !== on?.by).map(button);
