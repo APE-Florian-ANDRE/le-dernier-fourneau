@@ -3,7 +3,7 @@ import { turns } from '../core/weather';
 import { HOURS } from './hours';
 import { stream } from '../core/math';
 import { NEUTRAL } from '../core/mods';
-import type { AlarmWay, BellRule, GrudgeEnd, GrudgeView, OrderId, Signal, StakeId, FlowWay, SkillUse, StrikeWay, EndWay, SerieWay, BrinkWay, WaitWay, FoeKind, NoireId, PliId, Renown, TenantId, TrempeId, ArmId, AttrId, ArtId, FolkId, TaleLine, TourWhat, TourWhen, TraitId, VoieId, Card, ChestLoot, Ctx, DailyPlan, DailyView, Foe, GearSetId, GearState, HeroId, HeroStats, Look, CurioId, Matters, NightMods, NightReport, OathId, OathView, Profile, Progress, QuestView, RecipeView, RunState, ShopItem, VillageEvent, GraveHow, StepWay, WaveSpec, NightPlace } from '../core/types';
+import type { KnockRule, AlarmWay, BellRule, GrudgeEnd, GrudgeView, OrderId, Signal, StakeId, FlowWay, SkillUse, StrikeWay, EndWay, SerieWay, BrinkWay, WaitWay, FoeKind, NoireId, PliId, Renown, TenantId, TrempeId, ArmId, AttrId, ArtId, FolkId, TaleLine, TourWhat, TourWhen, TraitId, VoieId, Card, ChestLoot, Ctx, DailyPlan, DailyView, Foe, GearSetId, GearState, HeroId, HeroStats, Look, CurioId, Matters, NightMods, NightReport, OathId, OathView, Profile, Progress, QuestView, RecipeView, RunState, ShopItem, VillageEvent, GraveHow, StepWay, WaveSpec, NightPlace } from '../core/types';
 import type { Arsenal } from './arsenal';
 import { BANISHES, ELITE_GOLD, GOLD_BY_KIND, HERO_BASE, NIGHT_COUNT, REROLLS, nightBonus, xpToNext } from './balance';
 import { computeMods, isOath, nightShards, oathRank, oathViews, VIGIL, VIGIL_PAYS, vigilGold, vigilShards } from './challenge';
@@ -49,6 +49,7 @@ import { botteOf, botteCost, botteText, BOTTES, grudgeOf, grudgeWord, settleStak
 import { learnTour, tourFree, tourLine, tourOf, tourReady } from './tour';
 import { isChief } from '../core/chief';
 import { KNEEL_SAID } from './genou';
+import { asleep, dreamDue, dreamHour, knockOf, sleeperOf, wakeful, type Sleeper } from './marcheur';
 import { CIRCLE, CIRCLE_SAID, circleFrom, circleWave } from './cercle';
 import { lootOf, RECALL, RECALL_SAID, recallNews, recallNight, recallWave, type RecallEnd, type RecallNow } from './rappel';
 import { avisShard, billDue, forgeFavour, gathered, hostOf, meetHour, pending, STORIES, type Host } from './rendezvous';
@@ -129,6 +130,7 @@ export interface GameProgress extends Progress {
   /** Ouvrages bâtis dans les arènes. */ readonly works: Works; /** Bâtit l'ouvrage `way` de ce lieu, une fois pour toutes ; faux si la nuit n'est pas tenue, si c'est fait, ou si la matière manque. */ raise(place: NightPlace, way: WorkWay): boolean;
   /** Change la mémoire des rencontres, donne un trait s'il y en a un, et sauvegarde. */ retell(change: (t: Tale) => void, trait?: TraitId): void;
   /** La veillée des noms est due à ce héros ; null sinon. */ readonly veillee: Veillee | null; /** Reçoit l'un des deux noms proposés, une fois pour toutes. */ christen(id: NameId): void;
+  /** Quelqu'un s'est levé cette nuit, et l'on ne le sait pas encore. */ readonly stirred: boolean; /** Tobin a quelque chose à dire. */ stir(): void; /** Il l'a dit. */ hearTobin(): void; /** Qui se lève la nuit, tant que rien n'est joué. */ readonly sleeper: Sleeper | null; /** C'est l'heure. */ readonly dreaming: boolean; /** Comment cela finit ; null : personne n'était là. */ awaken(did: 'reveil' | KnockRule | null): void; readonly heeded: KnockRule | null;
   /** Vorgar peut plier le genou, et ce qu'il est devenu. */ readonly kneels: boolean; readonly bell: BellRule | null;
   /** Ce que les Sourds savent du héros, pendant une nuit. */ readonly renown: Renown | null; /** Un mort ne condamne plus les suivants. */ readonly forgiven: boolean; /** Le premier entré attend le coup du héros. */ readonly saluted: boolean; /** Blaise lui a dit quand crier. */ readonly heard: boolean; /** Dans cette vague, l'un d'eux peut le vouloir seul. */ readonly dared: boolean;
   /** Qui habite la maison de l'entrée ; qui en demande la clé, vide si elle est donnée ou s'il est trop tôt. */ readonly tenant: TenantId | null; /** La clé est sur la porte. */ readonly keyed: boolean; readonly askers: readonly TenantId[];
@@ -411,7 +413,7 @@ export class ProgressImpl implements GameProgress {
       const own = v.tale.propre?.[this.hero]; if (own?.step === 'promis' && this.book.reached.includes(OWN_GOAL)) { own.step = 'tenu'; report.signe = OWN[this.hero].title; }
       const { conte } = v.tale; if (conte?.step === 'promis' && v.saison && this.book.reached.includes(CONTE_GOAL)) { conte.step = 'tenu'; report.conte = CONTES[v.saison].title; }
       { const { lien } = v.tale; if (lien?.who) { delete lien.ciel; if (this.counted && !trial) { const t = this.boons.find(isTrempe), w = pickedUp(this.run.weapons); if (lien.who === 'maud') { if (t) lien.trempe = t; else delete lien.trempe; } if (lien.who === 'tobin' && w) lien.arme = w; } } }
-      if (this.counted) { delete v.tale.brasier?.sore; delete v.tale.alarme?.raw; if (!trial) delete v.tale.braises?.warm; this.add(gathered(v.tale.billet, v.lot)); if (pending(v.tale.billet)) v.tale.billet = { turn: v.turn, missed: true }; v.used = []; v.turn++; this.cast(); v.news = report.contract?.done ? 'avis' : kept ? 'tenue' : 'perdue'; } else v.used = v.used.filter((u) => u === 'cadeau');
+      if (this.counted) { delete v.tale.brasier?.sore; delete v.tale.alarme?.raw; if (!trial) delete v.tale.braises?.warm; this.add(gathered(v.tale.billet, v.lot)); this.add(wakeful(v.tale.marcheur, v.lot)); if (asleep(v.tale.marcheur)) v.tale.marcheur!.missed = true; if (pending(v.tale.billet)) v.tale.billet = { turn: v.turn, missed: true }; v.used = []; v.turn++; this.cast(); v.news = report.contract?.done ? 'avis' : kept ? 'tenue' : 'perdue'; } else v.used = v.used.filter((u) => u === 'cadeau');
       if (died && this.counted && !trial && !trip) {
         const mine = this.claim && this.struck === this.holder ? this.claim : null, debt = fell(v.tale.dette?.[this.hero], l.killer, v.turn, mine);
         if (debt) { (v.tale.dette ??= {})[this.hero] = debt; report.dette = mine ? 'gardee' : 'prise'; }
@@ -735,6 +737,13 @@ export class ProgressImpl implements GameProgress {
     if (state === 'tenu' || state === 'trahi' || state === 'refus') { if (state === 'tenu') this.profile.shards += CIRCLE.shards; this.retell((t) => { t.cercle = { did: state }; }); }
     const [title, line] = CIRCLE_SAID[state]; this.ctx.bus.emit('village:note', { title, line, time: state === 'offre' ? 10 : 5 });
   }
+  get stirred(): boolean { return !this.inRun && !this.billed && !this.invited && dreamDue(this.village.tale.marcheur, this.profile.nightsWon, this.village.lot); }
+  stir(): void { if (this.stirred) this.retell((t) => { t.marcheur = { turn: this.village.turn }; }); }
+  hearTobin(): void { if (this.sleeper) this.retell((t) => { t.marcheur!.told = true; }); }
+  get sleeper(): Sleeper | null { return !this.inRun && asleep(this.village.tale.marcheur) ? sleeperOf(this.village.lot) : null; }
+  get dreaming(): boolean { return !!this.sleeper && (!this.ctx.settings.hours || dreamHour(this.village.hour)); }
+  awaken(did: 'reveil' | KnockRule | null): void { if (this.sleeper) this.retell((t) => { Object.assign(t.marcheur!, did ? { did } : { missed: true }); }); }
+  get heeded(): KnockRule | null { return this.inRun && !this.trial && !this.trip ? knockOf(this.village.tale.marcheur) : null; }
   /** Vorgar plie le genou une seule fois, à sa nuit. */ get kneels(): boolean { return this.inRun && !this.trial && !this.trip && !this.village.tale.genou; }
   get bell(): BellRule | null { return this.inRun && !this.trial && !this.trip ? this.village.tale.genou?.did ?? null : null; }
   private knelt(state: keyof typeof KNEEL_SAID): void {

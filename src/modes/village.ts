@@ -4,7 +4,7 @@ import { mouthOf, PASSAGES } from '../core/route';
 import { Assaut } from '../game/assaut';
 import { HOURS, later } from '../game/hours';
 import { VillageTalk } from '../game/village';
-import type { FoeSystem, LevelId } from '../core/types';
+import type { FoeSystem, FolkId, LevelId } from '../core/types';
 import type { GameHost, GameMode, VillageOrder } from './mode';
 
 /** Secondes de jeu avant l'accueil, et patience quand le salon de l'arène se charge. */
@@ -22,6 +22,7 @@ export class VillageMode implements GameMode<VillageOrder> {
   get foes(): FoeSystem | undefined { return this.assault.foes; }
   private readonly assault: Assaut; /** Secondes depuis la chute ; négatif : debout. */ private fallen = -1; /** Secondes de silence après l'alarme, le temps d'en lire la fin. */ private lull = 0;
   private readonly talk: VillageTalk;
+  /** Qui marche en dormant vers le portail. */ get dreamer(): FolkId | null { return this.talk.marche.who; }
   /** Secondes de jeu avant l'accueil ; négatif : déjà fait. */ private due = -1; /** Encore dans la galerie, ou à peine sorti. */ private walkingIn = false;
   /** Heure attendue : la journée file jusque-là. */ private until: number | null = null;
   /** Banc où le héros s'est assis. */ private seat: THREE.Vector3 | null = null;

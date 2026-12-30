@@ -3,12 +3,13 @@ import * as THREE from 'three';
 import { mulberry32 } from '../../core/math';
 import type { Ctx, FolkId, Interactable, ModelInstance, NpcClip } from '../../core/types';
 import { neighbours } from './revival';
-import { meetAt, stopAt, type Stop } from './routine';
+import { GATEWARD, meetAt, stopAt, type Stop } from './routine';
 import { straight, Walker, type Body, type Steer } from './walker';
 
 const LABELS: Record<FolkId, string> = { maud: 'Parler à Maud, l’armurière', anselin: 'Ouvrir les coffres du père Anselin', lise: 'Consulter le tableau de guet de Lise', tobin: 'Écouter Tobin', odile: 'Parler à Odile, la boulangère', bremond: 'Parler au vieux Brémond' };
 /** Loin de leur poste : ils ont toujours leurs clés et leur registre sur eux. */
 const ABROAD: Partial<Record<FolkId, string>> = { anselin: 'Demander un coffre au père Anselin', lise: 'Demander le registre à Lise' };
+const WAKE: Partial<Record<FolkId, string>> = { maud: 'Réveiller Maud', lise: 'Réveiller Lise' };
 /** Vitesse du clip Walk de chacun (tools/blender/models/n_*.py). */
 export const PACES: Readonly<Record<FolkId, number>> = { maud: 1.05, anselin: 0.7, lise: 1.15, tobin: 1.1, odile: 0.95, bremond: 0.7 };
 /** Distances : il remarque le héros, lui parle, retourne à l'ouvrage, l'aura oublié et le saluera de nouveau. */
@@ -40,8 +41,10 @@ export class Villagers {
     // « maud_2 » : la quête porte le nom de qui la donne.
     // À la veillée des noms, la parole ne tourne plus au hasard.
     const told = ctx.bus.on('village:tell', ({ who }) => { this.held = who !== null; const n = this.all.find((k) => k.id === who) ?? null; this.speaker = n?.there && n.stop.fire ? n : null; this.pause = 1.5; if (this.speaker) ctx.bus.emit('village:life', { what: 'murmure', who: this.speaker.id, at: this.speaker.w.at }); });
+    // En dormant, elle tend la main contre le pilier.
+    const tapped = ctx.bus.on('village:knock', (e) => { const n = e.own && this.all.find((k) => k.stop === GATEWARD); if (n) this.once(n, 'Give'); });
     const gave = ctx.bus.on('quest:claimed', (e) => { const n = this.all.find((k) => e.id.startsWith(`${k.id}_`)); if (n) this.once(n, 'Give'); });
-    this.off = () => { told(); gave(); };
+    this.off = () => { told(); gave(); tapped(); };
   }
   /** Où est quelqu'un en ce moment. */
   where(id: FolkId): Walker { return this.all.find((n) => n.id === id)!.w; }
@@ -58,9 +61,9 @@ export class Villagers {
   private rest(n: Npc): NpcClip { return !n.there ? 'Walk' : n.stop.post ? 'Work' : n === this.speaker ? 'Talk' : 'Idle'; }
   /** À sa place, tout de suite. */
   private settle(n: Npc): void { n.w.put(n.stop.at[0], n.stop.at[1], n.stop.yaw); n.there = true; n.late = 0; this.tag(n); }
-  private tag(n: Npc): void { n.spot.position.copy(n.w.at); n.spot.label = (n.there && n.stop.post ? null : ABROAD[n.id]) ?? LABELS[n.id]; }
+  private tag(n: Npc): void { n.spot.position.copy(n.w.at); n.spot.label = (n.there && n.stop.post ? null : ABROAD[n.id]) ?? LABELS[n.id]; if (n.stop === GATEWARD) n.spot.label = WAKE[n.id] ?? n.spot.label; }
   /** Où il doit être : près du feu tant que les Sourds sont là, sauf qui tient la forge. */
-  private due(id: FolkId, h: number): Stop { const a = this.ctx.alarm?.(); return a ? (a !== 'seul' && id === 'maud' ? stopAt(id, NOON) : stopAt(id, SHELTER)) : (this.ctx.meeting?.() === id ? meetAt(id) : null) ?? stopAt(id, h); }
+  private due(id: FolkId, h: number): Stop { if (this.ctx.dreamer?.() === id) return GATEWARD; const a = this.ctx.alarm?.(); return a ? (a !== 'seul' && id === 'maud' ? stopAt(id, NOON) : stopAt(id, SHELTER)) : (this.ctx.meeting?.() === id ? meetAt(id) : null) ?? stopAt(id, h); }
   /** L'heure a tourné : qui doit partir se met en route. */
   private follow(): void {
     const h = this.ctx.hour?.() ?? NOON, d = Math.abs(h - this.hour), jump = Math.min(d, 24 - d) > JUMP; this.hour = h;
@@ -87,15 +90,16 @@ export class Villagers {
   update(dt: number): void {
     this.ctx.camera.getWorldPosition(eye); this.follow(); const alarm = !!this.ctx.alarm?.(); this.chatter(dt);
     for (const n of this.all) {
+      /** Il marche en dormant : rien ne l'arrête, il ne regarde personne. */ const numb = n.stop === GATEWARD;
       const { w } = n, p = w.at, dx = eye.x - p.x, dz = eye.z - p.z, d = Math.hypot(dx, dz), chat = d < (n.clip === 'Talk' && !n.stop.fire ? CHAT + 0.6 : CHAT);
       // Autour du feu, on ne se retourne que si le héros vient vraiment vous parler.
       const social = n.there && !!n.stop.fire; n.near = d < (n.near ? (social ? CHAT + 0.6 : LEAVE) : social ? CHAT : NOTICE); if (d > FORGET) n.met = false;
       if (n.left > 0) n.left -= dt;
-      if (!n.there && n.left <= 0 && (!chat || alarm)) {
+      if (!n.there && n.left <= 0 && (!chat || alarm || numb)) {
         n.late += dt;
-        if (n.late > LOST && d > 14) this.settle(n); else if (w.go(n.stop.at[0], n.stop.at[1], dt, this.bodies, alarm ? HASTE : 1)) n.there = true;
+        if (n.late > LOST && d > 14) this.settle(n); else if (w.go(n.stop.at[0], n.stop.at[1], dt, this.bodies, alarm ? HASTE : numb ? 0.8 : 1)) n.there = true;
         this.loop(n, this.rest(n), 0.25); this.tag(n);
-      } else {
+      } else if (numb) { w.pace = 0; w.face(n.stop.yaw, dt); if (n.left <= 0) this.loop(n, 'Idle'); } else {
         w.pace = 0; w.face(n.near ? Math.atan2(dx, dz) : n.there ? n.stop.yaw : w.yaw, dt);
         if (n.left <= 0 && n.near && !n.met) { n.met = true; if (!social || !this.all.some((k) => k !== n && k.left > 0)) this.once(n, 'Greet'); }
         if (n.left <= 0) this.loop(n, n.near && chat ? 'Talk' : n.near ? 'Idle' : this.rest(n));

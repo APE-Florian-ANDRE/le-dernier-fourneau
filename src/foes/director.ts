@@ -1,10 +1,10 @@
 /** Direction de nuit : vagues, répits, chef, aube. */
 import type * as THREE from 'three';
 import { isChief } from '../core/chief';
-import type { BellRule, Ctx, Foe, FoeKind, GateId, NightDirector, NightSpec, PlaceRule, Renown, WaveSpec } from '../core/types';
+import type { BellRule, Ctx, Foe, FoeKind, GateId, KnockRule, NightDirector, NightSpec, PlaceRule, Renown, WaveSpec } from '../core/types';
 import { stream } from '../core/math';
 import { modsOf } from '../core/mods';
-import { BELL, BOSS, GLAS, sinks, SPECS, YIELD } from './specs';
+import { BELL, BOSS, GLAS, KNOCK, sinks, SPECS, YIELD } from './specs';
 import type { Foes } from './system';
 import type { FoeUnit } from './unit';
 
@@ -137,7 +137,11 @@ export class Director implements NightDirector {
     this.plan = n.next ? n.next(this.wave) : n.waves[this.wave] ?? null;
     this.state = 'respite'; this.t = 0; this.wait = seconds; this.warned = this.hushed = false; this.only = null;
     if (this.plan && this.favour === 'crainte') { const g = this.usable(this.plan.gates); this.only = g[Math.floor(this.ctx.rng() * g.length)] ?? null; }
+    if (this.plan && !this.only && this.knock(n) === 'ramene') { const g = this.usable(this.plan.gates); if (g.length > 1) this.only = g[Math.floor(this.ctx.rng() * g.length)] ?? null; }
   }
+  private knock(n: NightSpec): KnockRule | null { return n.daily ? null : this.ctx.knock?.() ?? null; }
+  /** Les portes d'une vague : la seule qui reste, ou toutes si l'on a répondu au portail. */
+  private doors(n: NightSpec, w: WaveSpec): GateId[] { return this.only ? [this.only] : this.usable(this.knock(n) === 'repondu' ? ALL : w.gates); }
 
   /** Une vague de plus, si le joueur la veut. Faux : le jour se lève. */
   private part(n: NightSpec): boolean {
@@ -160,7 +164,7 @@ export class Director implements NightDirector {
   }
   private announce(): void {
     this.warned = true;
-    const gates = [...this.bright(this.only ? [this.only] : this.usable(this.plan ? this.plan.gates : ['col']))], from: THREE.Vector3[] = [];
+    const gates = [...this.bright(this.plan && this.night ? this.doors(this.night, this.plan) : this.only ? [this.only] : this.usable(['col']))], from: THREE.Vector3[] = [];
     for (const g of gates) { const p = this.ctx.level().gates[g]?.[0]; if (p) from.push(p.clone()); }
     this.ctx.bus.emit('wave:warn', { gates, from, time: PACE.warn });
   }
@@ -168,10 +172,11 @@ export class Director implements NightDirector {
   private launch(n: NightSpec, w: WaveSpec): void {
     const many = modsOf(this.ctx).count;
     this.state = 'wave'; this.t = 0; this.turn = 0; this.head = 0; this.queue.length = 0; this.guest = null;
-    this.gates = this.only ? [this.only] : this.usable(w.gates);
+    this.gates = this.doors(n, w);
     for (const g of ALL) this.gateFree[g] = 0;
     for (const g of w.groups) for (let i = 0, c = isChief(g.kind) ? g.count : Math.max(1, Math.round(g.count * many)); i < c; i++) this.queue.push({ kind: g.kind, at: g.delay + i * 0.35 });
     this.queue.sort((a, b) => a.at - b.at); const bell = this.bell(n); if (bell) this.lead(bell);
+    if (this.knock(n) === 'repondu') this.spare(Math.floor(this.queue.length / KNOCK.less));
     if (this.favour === 'clemence') this.spare(Math.min(YIELD.held, Math.floor(this.queue.length / YIELD.per)));
     if (!n.daily && this.ctx.chosen?.()['glas'] === 1 && sinks(this.wave, n.waves.length, !!n.next)) this.spare(Math.floor(this.queue.length / GLAS.per));
     this.favour = null;

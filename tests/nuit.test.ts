@@ -6,7 +6,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { AssetLibrary } from '../src/core/assets';
 import { EventBus } from '../src/core/events';
 import { mulberry32 } from '../src/core/math';
-import type { BellRule, Foe, FolkId, OrderId, Signal, AttrId, ArmId, Renown, NightPlace, ArtId, Ctx, DailyPlan, FoeKind, FoeSystem, HeroId, NpcId, OathId, PlayerSystem, TourWhat, TourWhen, NoireId, PliId, FlowWay, StrikeWay, EndWay, SerieWay, BrinkWay, WaitWay, SkillUse, StepWay, TraitId, Progress, QuestView, NightSpec, TrempeId, VoieId, GraveHow } from '../src/core/types';
+import type { BellRule, KnockRule, Foe, FolkId, OrderId, Signal, AttrId, ArmId, Renown, NightPlace, ArtId, Ctx, DailyPlan, FoeKind, FoeSystem, HeroId, NpcId, OathId, PlayerSystem, TourWhat, TourWhen, NoireId, PliId, FlowWay, StrikeWay, EndWay, SerieWay, BrinkWay, WaitWay, SkillUse, StepWay, TraitId, Progress, QuestView, NightSpec, TrempeId, VoieId, GraveHow } from '../src/core/types';
 import { Companion, Ring, createDirector, createFoes, NIGHTS, VIGIL_SPEC } from '../src/foes';
 import { Cibles, type Aim } from '../src/game/cibles';
 import { Arsenal } from '../src/game/arsenal';
@@ -147,6 +147,7 @@ function play(hero: HeroId, night: number, seed: number, god: boolean, bought: R
   if (ENV['RAPPEL']) { ctx.recall = (n) => { const wave = recallWave(n); return wave && { wave, title: '', line: '' }; }; let on = false; ctx.bus.on('night:recall', (e) => { if (e.state === 'prise') { on = true; console.log('RAPPEL offre', hero, night); } }); ctx.bus.on('player:death', () => { if (on) console.log('RAPPEL tombe', hero, night); }); }
   if (ENV['BLAISE']) ctx.heard = () => true;
   if (ENV['SALUT']) ctx.saluted = () => true;
+  if (ENV['PORTAIL']) ctx.knock = () => ENV['PORTAIL'] as KnockRule;
   if (ENV['GENOU']) ctx.bell = () => ENV['GENOU'] as BellRule;
   // Le robot ne lit pas : on décide pour lui dès que le cercle se forme.
   const ring = new Ring(ctx); let dared = false; if (ENV['CERCLE']) {

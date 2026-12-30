@@ -62,6 +62,8 @@ export function worldCues(k: Kit): { update(dt: number): void; dispose(): void }
   off.push(bus.on('road:piece', ({ rarity }) => flat(rarity === 'rare' ? 'butin_rare' : 'butin_commun', 0.8, 0.1)));
   off.push(bus.on('gear:craft', ({ rarity }) => { flat('fonte', 0.8); flat('fonte', 0.7, 0.28, 1.06); flat(rarity === 'rare' ? 'butin_rare' : 'butin_commun', 0.8, 0.6); }));
   // Sous la pierre, un choc sourd que l'on peut situer ; le sien est net.
+  // Trois coups contre le pilier, puis la même chose, plus sourd, au fond de la galerie.
+  off.push(bus.on('village:knock', ({ at, own }) => { for (let i = 0; i < 3; i++) voices.play('pierre', { at, reach: own ? 6 : 9, rate: own ? 1 : 0.55, gain: own ? 0.9 : 1.5, prio: 4, delay: i * (own ? 0.42 : 0.6), gap: 0, max: 4, spread: 0, send: own ? 0.25 : 0.8 }); }));
   off.push(bus.on('road:knock', ({ at, own }) => { voices.play('pierre', { at, reach: own ? 6 : 9, rate: own ? 1.15 : 0.62, gain: own ? 1 : 1.5, prio: 4, gap: 0, max: 4, spread: 0, send: own ? 0.3 : 0.6 }); }));
   off.push(bus.on('road:nest', () => { flat('or', 0.9); flat('butin_commun', 0.6, 0.2); }));
   off.push(bus.on('road:loot', ({ shards }) => { flat('or', 0.9); if (shards) flat('butin_commun', 0.6, 0.2); }));

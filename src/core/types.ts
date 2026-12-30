@@ -142,9 +142,12 @@ export interface Ctx {
   /** Abattre celui qui s'est arrêté n'empêche plus les autres de s'arrêter. */ forgiven?: () => boolean;
   /** Le premier entré de chaque vague attend le coup du héros. */ saluted?: () => boolean;
   /** Vorgar peut plier le genou cette nuit. */ kneels?: () => boolean; /** Ce qu'il est devenu, et donc comment les siens montent. */ bell?: () => BellRule | null;
+  /** Qui marche en dormant vers le portail, en ce moment. */ dreamer?: () => FolkId | null; /** Ce que les Sourds ont entendu au portail. */ knock?: () => KnockRule | null;
   /** Vague que l'on peut rappeler au bout de cette nuit ; null presque toujours. */ recall?: (night: number) => { wave: WaveSpec; title: string; line: string } | null;
 }
 
+/** Derrière le portail : on les a laissés recevoir une réponse, ou l'on a ramené qui frappait. */
+export type KnockRule = 'repondu' | 'ramene';
 /** Vorgar à genoux : frappé, laissé libre, ou prié de sonner la relève. */
 export type BellRule = 'abattu' | 'parti' | 'sonne';
 

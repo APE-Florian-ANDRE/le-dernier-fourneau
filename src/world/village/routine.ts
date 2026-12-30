@@ -37,6 +37,9 @@ export const stopAt = (id: FolkId, hour: number): Stop => during(ROUTINE[id], ho
 const MEETS = Object.fromEntries((Object.keys(ROUTINE) as FolkId[]).map((id) => [id, ROUTINE[id].find((s) => !s.post && !s.fire && Math.hypot(s.at[0] - WELL.x, s.at[1] - WELL.z) < 4)])) as Partial<Record<FolkId, Stop>>;
 export const meetAt = (id: FolkId): Stop | null => MEETS[id] ?? null;
 
+/** Contre un pilier du portail, à portée de main : là où va qui marche en dormant. */
+export const GATEWARD: Stop = stop(0, [2.9, -24.9], { x: 3.05, z: PORTAL.z });
+
 /** Grand vent ou forte neige : les bêtes se terrent. */
 export const rough = (air: Readonly<Air>): boolean => air.wind > 1.4 || air.snow > 2;
 /** Le chien suit Tobin tout le jour, dort au feu la nuit, et s'abrite sous le toit de la forge par gros temps. */

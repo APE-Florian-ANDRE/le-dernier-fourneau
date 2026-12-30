@@ -180,6 +180,8 @@ export const KNEEL = { wait: 16, grace: 1.6, span: 90, toll: 3.6, fall: 0.46 } a
 export const BELL: Readonly<Record<BellRule, { pace: number; more: number; first: number; respite: number }>> = {
   abattu: { pace: 1.35, more: 7, first: 0, respite: 1 }, parti: { pace: 1, more: 0, first: 0.5, respite: 0.75 }, sonne: { pace: 0.8, more: 0, first: 0, respite: 1.35 },
 };
+/** Les coups au portail, si l'on a laissé répondre : un Sourd de moins pour tant. */
+export const KNOCK = { less: 6 } as const;
 export const GLAS = { low: 0.3, hold: 2.2, per: 4, vigilEvery: 5 } as const;
 export const sinks = (wave: number, total: number, vigil: boolean): boolean => (vigil ? (wave + 1) % GLAS.vigilEvery === 0 : total > 1 && wave === total - 1);
 

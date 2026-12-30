@@ -22,7 +22,7 @@ Le jeu a un combat validé, un village, cinq arènes de nuit reliées à pied, u
 | Village | 6 personnages, quêtes, coffres, équipement, établi | Un village qui change avec les victoires |
 | Arène | 8 champions, Coupe à quatre combats, entraînement, duel par code, serveur hébergé | Classement |
 | Accès | Couleurs contrastées, sang, secousses, balancement, manette, touches au choix, anglais | Relecture de l’anglais |
-| Technique | 2 014 essais, couverture tenue au-dessus de 80 % par GitHub, bancs de mesure, applications | Signature, mises à jour |
+| Technique | 2 030 essais, couverture tenue au-dessus de 80 % par GitHub, bancs de mesure, applications | Signature, mises à jour |
 
 ## Ce qui ne change pas
 
@@ -161,6 +161,7 @@ Règle : un choix ferme une porte et en ouvre une autre. Aucun gain sans prix.
 - **Fait** : le sursaut (`sursaut.ts`). Quand un coup laisse le héros sous le tiers de sa vie, le jeu retient sa première réaction : frapper, se protéger ou s’écarter. La plus fréquente s’offre au village, une fois par vague en combat : tenir tête (les coups rendent un peu de vie, la garde encaisse deux fois moins bien), dos au mur (la garde ne prend plus de souffle, les coups portent à moitié), prendre le large (les plus proches repoussés, la moitié du souffle y passe). Mesuré avec le robot, sur 144 nuits par réglage : 111 tenues sans, 109, 114 et 109 avec. Le robot n’est presque à terre qu’environ une fois toutes les deux nuits : le seuil de quatre réactions reste à revoir avec de vrais joueurs
 - **Fait** : Vorgar à genoux (`genou.ts`, joué par `foes/unit.ts` et `foes/director.ts`), une quête unique sans un dialogue. La fin de la cinquième nuit était la même pour tous. Le coup qui devait l’abattre le met maintenant à genoux, une seule fois par partie, et les siens s’en vont. On le frappe, et les Sourds montent ensuite plus nombreux et en désordre ; on attend, il redescend à pied, et la moitié de la première vague ne monte plus, contre des répits plus courts ; on l’appelle comme une vague, il sonne la relève et se couche, et les répits s’allongent contre des vagues plus serrées. Brémond le raconte à la veillée. Mesuré avec le robot, sur 144 nuits par réglage : 111 tenues sans, 115, 107 et 103 avec. À voir avec des joueurs : pensent-ils à la touche d’appel ?
 - **Fait** : l’attente (`attente.ts`, jouée par `player/attente.ts`). Le répit ne demandait rien au joueur. Le jeu retient maintenant où la vague trouve le héros, et la façon la plus fréquente s’offre dans la maîtrise : près du feu (les coups brûlent un temps, le souffle revient moins vite), devant la porte d’où elle sort (le premier coup sur chacun fait chanceler, les coups reçus pèsent plus), ou en l’appelant (souffle et compétence rendus, plus d’or pour l’appel). Il faut y être au bon moment : le répit devient un choix de place. Le robot ne se place pas de lui-même, on lui a donc imposé un poste, avec et sans l’habitude, sur 144 nuits par réglage : au feu 97 tenues contre 93, à la porte 111 contre 103, en appelant 116 contre 106. Ces écarts restent dans le bruit de mesure. À voir avec des joueurs : changent-ils de place pendant le répit ?
+- **Fait** : le marcheur (`marcheur.ts`, joué par `marche.ts`). Après deux ou trois nuits, Maud ou Lise, selon la partie, se lève en dormant et va frapper contre le pilier du portail. De près, un pas trop vif réveille ; sans bruit, on arrive avec elle, et quelque chose répond du fond de la galerie. Réveillée, elle travaille la nuit et laisse un peu de fer ou de cuir ; si l’on laisse répondre, les Sourds montent moins nombreux mais par toutes les portes ; si l’on prend sa main, chaque vague n’a plus qu’une porte. Une seule nuit pour le voir. Au banc : 115 nuits tenues sur 144 si l’on répond, 107 si on la ramène, 111 sans rien.
 - **Fait** : chaque voie ajoute un geste, et ne chiffre plus que son prix. Mesuré par `VOIE=1 npx vitest run tests/nuit.test.ts -t voies`. Séisme et Fauche semblent un peu moins payantes que les autres sous la main du robot, à confirmer avec des joueurs.
 
 ### 1.4 « La Fosse ouverte » : l'arène en société
@@ -217,7 +218,7 @@ Chacune est de taille P et peut se glisser entre deux chantiers.
 | Équilibre | Garder les bancs, mais trancher avec des joueurs | Toujours |
 | Taille du code | Environ 21 600 lignes : pas de nouveau lieu sans partager le code des nuits | 1.2 |
 | Signature | Certificats Apple et Windows, payants, avant toute diffusion large | Avant la page publique |
-| Sauvegarde | **Fait** : cinquante-huit parties écrites par le code de leur époque (`tests/sauvegardes`), relues sans perte à chaque essai. En ajouter une quand la forme change | Chaque version |
+| Sauvegarde | **Fait** : cinquante-neuf parties écrites par le code de leur époque (`tests/sauvegardes`), relues sans perte à chaque essai. En ajouter une quand la forme change | Chaque version |
 | Mesures de jeu | Seulement avec accord du joueur, sans identité | 1.1 |
 
 ## Équilibre : ce que l'on sait et ce que l'on ignore
