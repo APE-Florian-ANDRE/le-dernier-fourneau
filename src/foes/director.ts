@@ -28,6 +28,8 @@ export const PACE = {
   /** Suite appelée en pleine vague : délai laissé avant elle, vivants tolérés, et gain à partir duquel l'interface le propose. */
   callLead: 1, callAlive: 2, callWorth: 2.5,
 };
+/** La vague de trop : secondes pour rappeler ceux qui s'en vont, dureté de ceux qui reviennent, et combien d'élites les mènent. */
+export const CALLBACK = { time: 14, hard: 1.4, elites: 2 } as const;
 const ALL: readonly GateId[] = ['col', 'galerie', 'corniche'];
 /** Dureté d'une vague de veille, `wave` partant de 0. Le héros plafonne vers la douzième vague ; la montagne, non : une veille finit toujours. */
 export const vigilHardness = (wave: number): number => 1 + PACE.vigilRamp * wave + PACE.vigilSurge * Math.max(0, wave - PACE.vigilKnee) ** 2;
@@ -50,6 +52,8 @@ export class Director implements NightDirector {
 
   /** Vague où le dernier s'est arrêté ; Infinity : l'un d'eux a été abattu, plus aucun ne s'arrêtera, sauf si leurs morts ont été enterrés. */ private paused = -Infinity;
   /** Ce qu'il fait des siens, à la vague suivante. */ private favour: Renown | null = null; /** Seule porte qu'ils osent encore. */ private only: GateId | null = null;
+
+  /** Ils s'en vont, et l'on peut encore les rappeler. */ parting = false; /** Déjà proposé cette nuit. */ private asked = false;
 
   constructor(private ctx: Ctx) {
     ctx.bus.on('foe:yield', (e) => { if (e.state === 'parti') this.favour = ctx.renown?.() ?? null; });
@@ -78,7 +82,7 @@ export class Director implements NightDirector {
   }
 
   stop(): void {
-    this.state = 'idle'; this.night = null; this.plan = null; this.boss = this.guest = null;
+    this.state = 'idle'; this.parting = this.asked = false; this.night = null; this.plan = null; this.boss = this.guest = null;
     this.queue.length = 0; this.head = 0; this.t = 0;
   }
 
@@ -94,6 +98,7 @@ export class Director implements NightDirector {
 
   /** Ce qu'un appel ferait venir : la vague suivante au répit, le groupe suivant en pleine vague, ou rien. */
   get callable(): 'vague' | 'suite' | null {
+    if (this.parting) return 'vague';
     if (this.state === 'respite') return !this.warned && this.t < this.wait - PACE.warn ? 'vague' : null;
     return this.ahead > 0 ? 'suite' : null;
   }
@@ -111,6 +116,7 @@ export class Director implements NightDirector {
     const what = this.callable;
     if (!what) return false;
     if (what === 'suite') { this.t = this.queue[this.head].at - PACE.callLead; return true; }
+    if (this.parting) { this.parting = false; this.ctx.bus.emit('night:recall', { state: 'prise' }); }
     this.t = this.wait - PACE.warn;
     this.announce();
     return true;
@@ -122,7 +128,18 @@ export class Director implements NightDirector {
     if (this.plan && this.favour === 'crainte') { const g = this.usable(this.plan.gates); this.only = g[Math.floor(this.ctx.rng() * g.length)] ?? null; }
   }
 
+  /** Une vague de plus, si le joueur la veut. Faux : le jour se lève. */
+  private part(n: NightSpec): boolean {
+    if (this.asked || n.next || n.daily || n.leg) return false;
+    const w = this.ctx.recall?.(n.index); if (!w) return false;
+    this.asked = this.parting = this.hushed = true; this.plan = w.wave; this.state = 'respite'; this.t = 0; this.wait = CALLBACK.time; this.warned = false; this.only = null;
+    this.ctx.bus.emit('night:recall', { state: 'offre', title: w.title, line: w.line }); return true;
+  }
+  /** Le héros est tombé dans la vague rappelée : ils repartent, et le jour se lève. */
+  concede(): void { if (this.asked && this.state !== 'dawn' && this.state !== 'done') { this.parting = false; this.queue.length = this.head = 0; this.dawn(); } }
+
   private respite(n: NightSpec): void {
+    if (this.parting) { if (this.t >= this.wait) { this.parting = false; this.ctx.bus.emit('night:recall', { state: 'laisse' }); this.dawn(); } return; }
     const boss = !this.plan, left = this.wait - PACE.warn - this.t;
     if (!this.hushed && left <= (boss ? PACE.hushBoss : PACE.hush)) { this.hushed = true; this.ctx.bus.emit('wave:hush', { time: Math.max(0, left), boss }); }
     if (!this.warned && this.t >= this.wait - PACE.warn) this.announce();
@@ -151,8 +168,9 @@ export class Director implements NightDirector {
       const e = this.queue.find((q, i) => !isChief(q.kind) && i >= this.queue.length / 3);
       if (e) e.elite = true;
     }
+    if (this.asked) for (let i = 0; i < Math.min(CALLBACK.elites, this.queue.length); i++) this.queue[i].elite = true;
     this.rule(n)?.wave?.(this.wave);
-    this.ctx.bus.emit('wave:start', { index: this.wave, total: n.next ? 0 : n.waves.length, title: w.title, line: w.line });
+    this.ctx.bus.emit('wave:start', { index: this.wave, total: n.next ? 0 : Math.max(n.waves.length, this.wave + 1), title: w.title, line: w.line });
   }
 
   /** Les derniers de la file ne montent pas ; le chef, lui, vient toujours. */
@@ -165,7 +183,7 @@ export class Director implements NightDirector {
     while (this.head < this.queue.length && this.queue[this.head].at <= this.t && foes.aliveCount() < cap) {
       const gate = this.door();
       if (!gate) break;
-      const e = this.queue[this.head++], at = this.rule(n)?.entry?.(e.kind, gate, this.ctx.player().position) ?? gate, hard = n.hardness * (n.next ? vigilHardness(this.wave) : 1 + this.wave * PACE.waveRamp);
+      const e = this.queue[this.head++], at = this.rule(n)?.entry?.(e.kind, gate, this.ctx.player().position) ?? gate, hard = n.hardness * (n.next ? vigilHardness(this.wave) : (1 + this.wave * PACE.waveRamp) * (this.asked ? CALLBACK.hard : 1));
       const foe = e.elite ? (foes as Foes).spawn(e.kind, at, hard, true) : foes.spawn(e.kind, at, hard);
       if (this.detour && !isChief(e.kind)) (foe as FoeUnit).hurried = true;
       // Veille : le chef passe au milieu d'une vague, et la nuit continue après lui.
@@ -175,7 +193,7 @@ export class Director implements NightDirector {
     if (this.head < this.queue.length || foes.aliveCount() > 0) return;
     this.ctx.bus.emit('wave:end', { index: this.wave });
     this.wave++;
-    if (n.next || this.wave < n.waves.length || n.boss) this.rest(n, Math.max(PACE.warn, PACE.respite * modsOf(this.ctx).respite)); else this.dawn();
+    if (n.next || this.wave < n.waves.length || n.boss) this.rest(n, Math.max(PACE.warn, PACE.respite * modsOf(this.ctx).respite)); else if (!this.part(n)) this.dawn();
   }
 
   /** Ni à la première vague, ni quand plus aucune ne suit. */

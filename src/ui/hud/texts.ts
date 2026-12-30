@@ -41,6 +41,8 @@ export function promptNote(id: string, all: readonly QuestView[]): string {
 export const callLabel = (paid: boolean): string => (paid ? '{vague} : appeler la vague, +2 or' : '{vague} : appeler la vague');
 /** En pleine vague : le groupe suivant arrive plus tôt, sans or. */
 export const NEXT_LABEL = '{vague} : faire venir la suite';
+/** Nuit tenue, et ceux qui restent s'en vont. */
+export const BACK_LABEL = '{vague} : les rappeler';
 
 /** Un long décompte ne se montre qu’à chaque quart ; un court, à chaque pas. */
 export const milestone = (count: number, goal: number, ready: boolean): boolean =>

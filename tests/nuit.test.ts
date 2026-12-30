@@ -21,6 +21,7 @@ import { createPlayer } from '../src/player';
 import { PACE } from '../src/foes/director';
 import { ARTS } from '../src/game/arts';
 import { Knell } from '../src/game/knell';
+import { recallWave } from '../src/game/rappel';
 import { Mountain } from '../src/game/mountain';
 import type { WeatherId } from '../src/core/weather';
 import { FIRE as CLOCHE_FIRE } from '../src/world/cloche/plan';
@@ -108,6 +109,7 @@ function play(hero: HeroId, night: number, seed: number, god: boolean, bought: R
   if (oaths.length) { progress.profile.nightsWon = 5; for (const [id, n] of oaths) progress.setOath(id, n); }
   player = createPlayer(ctx, new EventTarget() as unknown as HTMLElement); foes = createFoes(ctx);
   const glas = ENV['GLAS'] ? (Number(ENV['GLAS']) as 0 | 1) : undefined; if (glas !== undefined) ctx.chosen = () => ({ glas });
+  if (ENV['RAPPEL']) { ctx.recall = (n) => { const wave = recallWave(n); return wave && { wave, title: '', line: '' }; }; let on = false; ctx.bus.on('night:recall', (e) => { if (e.state === 'prise') { on = true; console.log('RAPPEL offre', hero, night); } }); ctx.bus.on('player:death', () => { if (on) console.log('RAPPEL tombe', hero, night); }); }
   const director = createDirector(ctx), mountain = new Mountain(ctx), knell = new Knell(ctx, () => glas);
   const news: Record<string, number> = {}, mate = new Companion(ctx, (w) => { news[w] = (news[w] ?? 0) + 1; }); const pickups = new Pickups(ctx, (n) => progress.addXp(n));
   ctx.bus.on('wave:end', () => pickups.callAll()); ctx.bus.on('night:dawn', () => pickups.callAll());
@@ -134,7 +136,7 @@ function play(hero: HeroId, night: number, seed: number, god: boolean, bought: R
   while (!seen.won && !seen.dead && t < (night === VIGIL_SPEC.index ? 3600 : trip ? 3000 : 1500)) {
     t += dt; clock += dt;
     if (STRUCK && rule && foes.aliveCount() > 3) level.targets?.find((x) => x.enabled)?.struck();
-    level.update(dt, t); player.update(dt, t); director.update(dt, t); rule?.step(dt, t); mountain.step(dt); if (trip) { if (trip.heat !== undefined) { fire.heat = trip.heat; } fire.step(dt); if (ENV['SOIN']) { const at = level.interactables[0]!.position; if (fire.heat < 0.5) bot.post = at; else if (fire.heat > 0.95) bot.post = null; } } foes.update(dt, t); if (ENV['RENFORT']) mate.step(dt, t); progress.update(dt, t); pickups.update(dt, t); bot.step(dt);
+    level.update(dt, t); player.update(dt, t); director.update(dt, t); if (director.parting) director.hasten(); rule?.step(dt, t); mountain.step(dt); if (trip) { if (trip.heat !== undefined) { fire.heat = trip.heat; } fire.step(dt); if (ENV['SOIN']) { const at = level.interactables[0]!.position; if (fire.heat < 0.5) bot.post = at; else if (fire.heat > 0.95) bot.post = null; } } foes.update(dt, t); if (ENV['RENFORT']) mate.step(dt, t); progress.update(dt, t); pickups.update(dt, t); bot.step(dt);
     const chief = foes.list.find((f) => f.kind === 'sonneur'); if (chief) { fight.hp = chief.hp / chief.maxHp; if ((chief as unknown as { state: string }).state === 'stagger') fight.open += dt; }
     seen.peak = Math.max(seen.peak, foes.aliveCount());
     while (cards < seen.levels) { const c = bot.choose(progress.draw()); if (c) progress.pick(c); cards++; }
@@ -276,6 +278,7 @@ describe('affichage en jeu', () => {
     // Le calme se recompte à chaque fois : pas de clignotement.
     for (let i = 0; i < 5; i++) { hud.callNext(true); go(0.8); expect(line()).toBeNull(); hud.callNext(false); go(0.1); }
     for (const end of [() => bus.emit('player:death', { by: null }), () => bus.emit('night:dawn', {}), () => bus.emit('boss:start', { foe: new FakeFoe(bus, 0, 0), name: 'V' })]) { hud.callNext(true); go(1.1); expect(line()).toBe(suite); end(); expect(line()).toBeNull(); go(2); expect(line()).toBeNull(); hud.callNext(false); }
+    bus.emit('wave:end', { index: 5 }); bus.emit('night:recall', { state: 'offre', title: 'Ils s’en vont', line: 'x' }); go(0.4); expect(line()).toBe('répit : G : les rappeler'); bus.emit('night:dawn', {}); go(0.4); expect(line()).toBeNull();
     bus.emit('wave:end', { index: 0 }); hud.callNext(false); go(0.4); expect(line()).toBe(`répit : G : appeler la vague, +${PACE.callGold} or`);
   });
   it('village : à rendre d’abord, puis les demandes, deux lignes, sans relire les quêtes à chaque image', async () => {

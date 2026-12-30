@@ -288,6 +288,11 @@ describe('pause', () => {
       start(); ui.show('pause'); expect(exit().textContent).toContain('Rentrer à Val-Tison');
     }
   });
+  it('ils s’en vont : la nuit est tenue ; rappelés, partir coûte la moitié de l’or, puis plus rien', async () => {
+    await open(1); start(); const now = (state: 'offre' | 'prise'): string => { ctx.bus.emit('night:recall', { state }); ui.show('pause'); return exit().textContent!; };
+    expect(now('offre')).toBe('Voir le bilanLa nuit est tenue'); expect(now('prise')).toBe('Voir le bilanLa nuit est tenue, mais la moitié de l’or est perdue');
+    ctx.bus.emit('wave:end', { index: 6 }); ui.show('pause'); expect(exit().textContent).toBe('Voir le bilanLa nuit est tenue'); start(); ui.show('pause'); expect(exit().textContent).toContain('Rentrer à Val-Tison');
+  });
   it('Vorgar abattu en veille, ou après la mort du héros, ne tient pas la nuit', async () => {
     await open(5); start('La veille sans fin'); fall(); ui.show('pause'); expect(exit().textContent).toContain('Achever la veille');
     start(); hero.alive = false; fall(); ui.show('pause'); expect(exit().textContent).toContain('Rentrer à Val-Tison');

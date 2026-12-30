@@ -8,7 +8,7 @@ const REAL_NIGHT_KILLS = 10;
 
 export function pauseScreen(env: ScreenEnv): ScreenView {
   // Nuit déjà tenue : la quitter mène au bilan gagné.
-  const { on: inNight, vigil, held } = env.night(), drill = env.drill(), inDuel = env.place() === 'arene', mode = inDuel ? env.actions.arena.state().mode : null, online = mode === 'ligne', run = env.progress.run;
+  const { on: inNight, vigil, held, called } = env.night(), drill = env.drill(), inDuel = env.place() === 'arene', mode = inDuel ? env.actions.arena.state().mode : null, online = mode === 'ligne', run = env.progress.run;
   const resume = gate('Reprendre', 'Touche {pause}', () => env.actions.resume());
   const journal = gate('Journal', 'Quêtes de Val-Tison{, touche J|}', () => env.openJournal()), settings = gate('Réglages', 'Image, son et commandes', () => env.openSettings());
   const foes = gate('Carnet des Sourds', 'Relire ses coups, ou en choisir un autre', () => env.openFoes());
@@ -27,6 +27,7 @@ export function pauseScreen(env: ScreenEnv): ScreenView {
     return b;
   };
   if (inDuel) menu.append(ask('Quitter le duel', 'Retour au salon de l’arène', () => env.goArena(true)));
+  else if (inNight && held && called) menu.append(gate('Voir le bilan', 'La nuit est tenue, mais la moitié de l’or est perdue', () => env.actions.toVillage()));
   else if (inNight && held && !vigil) menu.append(gate('Voir le bilan', 'La nuit est tenue', () => env.actions.toVillage()));
   else if (inNight && vigil) menu.append(ask('Achever la veille', 'Les vagues tenues sont payées dès la troisième', () => env.actions.toVillage()));
   else if (inNight) menu.append(ask('Rentrer à Val-Tison', 'À pied, en abandonnant cette nuit', () => env.actions.walkHome()));

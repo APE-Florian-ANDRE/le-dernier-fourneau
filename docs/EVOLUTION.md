@@ -22,7 +22,7 @@ Le jeu a un combat validé, un village, cinq arènes de nuit reliées à pied, u
 | Village | 6 personnages, quêtes, coffres, équipement, établi | Un village qui change avec les victoires |
 | Arène | 8 champions, Coupe à quatre combats, entraînement, duel par code, serveur hébergé | Classement |
 | Accès | Couleurs contrastées, sang, secousses, balancement, manette, touches au choix, anglais | Relecture de l’anglais |
-| Technique | 1 735 essais, couverture tenue au-dessus de 80 % par GitHub, bancs de mesure, applications | Signature, mises à jour |
+| Technique | 1 745 essais, couverture tenue au-dessus de 80 % par GitHub, bancs de mesure, applications | Signature, mises à jour |
 
 ## Ce qui ne change pas
 
@@ -139,6 +139,7 @@ Règle : un choix ferme une porte et en ouvre une autre. Aucun gain sans prix.
 - **Fait** : le portrait (`portrait.ts`, `ui/screens/portrait.ts`, `ui/portrait.ts`). Douze choses peuvent changer un héros, et aucune page ne les montrait ensemble. Le journal (touche P) dit maintenant ce que chaque héros porte, et ce qui fait venir le reste. Une image à garder réunit le tout avec ses armes : deux joueurs peuvent comparer. À voir avec des joueurs : la liste de ce qui manque donne-t-elle envie, ou gâche-t-elle la surprise ?
 - **Fait** : les choix se voient sur le héros (`player/marques.ts`, `tools/blender/models/m_*.py`). Cinq marques modélisées sous Blender : la bande de la rebouteuse et le bracelet du trait gardé à gauche, le ruban de la voie (une couleur par voie) et la braise noire à droite, la virole gravée sur l’arme. Elles viennent et s’en vont avec le choix, au village comme de nuit ; l’arène reste à armes égales, donc sans marque. Le portrait dit où regarder. À voir avec des joueurs : si chacun reconnaît d’où vient ce qu’il porte.
 - **Fait** : la voie qui se partage (`fourches.ts`). Une voie ouverte n’évoluait plus. Après trente vagues tenues en la suivant, son geste offre deux façons de le jouer, seize en tout, et l’on n’en garde qu’une, pour toujours. Le prix est dans le geste : plus loin mais moins longtemps, un trait plus lourd mais plus rare. Mesuré sur 48 nuits par façon : aucune ne sort de l’écart du hasard. Le robot ne tire pas au visage et ne profite pas des façons de Fauche : Franc-tir et Fauche restent à juger avec des joueurs. À voir aussi avec eux : si trente vagues viennent assez tôt.
+- **Fait** : la vague de trop (`rappel.ts`). Une seule fois par partie, au bout de la deuxième, de la troisième ou de la quatrième nuit selon le tirage, ceux qui restent s’en vont avec un bien du village. La touche d’appel les fait revenir, plus rudes et menés par deux élites ; sans rien faire, le jour se lève. Repris, le bien rapporte six mesures de matière et deux éclats. Si le héros tombe, la nuit tient quand même, mais la moitié de l’or ramassé est perdue. Le journal garde ce que l’on a fait. Mesuré : le robot tombe une fois sur quatre (36 sur 137) ; à la première version, deux fois sur 132, ce n’était pas un choix.
 - **Fait** : chaque voie ajoute un geste, et ne chiffre plus que son prix. Mesuré par `VOIE=1 npx vitest run tests/nuit.test.ts -t voies`. Séisme et Fauche semblent un peu moins payantes que les autres sous la main du robot, à confirmer avec des joueurs.
 
 ### 1.4 « La Fosse ouverte » : l'arène en société
@@ -195,7 +196,7 @@ Chacune est de taille P et peut se glisser entre deux chantiers.
 | Équilibre | Garder les bancs, mais trancher avec des joueurs | Toujours |
 | Taille du code | Environ 21 600 lignes : pas de nouveau lieu sans partager le code des nuits | 1.2 |
 | Signature | Certificats Apple et Windows, payants, avant toute diffusion large | Avant la page publique |
-| Sauvegarde | **Fait** : trente-six parties écrites par le code de leur époque (`tests/sauvegardes`), relues sans perte à chaque essai. En ajouter une quand la forme change | Chaque version |
+| Sauvegarde | **Fait** : trente-sept parties écrites par le code de leur époque (`tests/sauvegardes`), relues sans perte à chaque essai. En ajouter une quand la forme change | Chaque version |
 | Mesures de jeu | Seulement avec accord du joueur, sans identité | 1.1 |
 
 ## Équilibre : ce que l'on sait et ce que l'on ignore

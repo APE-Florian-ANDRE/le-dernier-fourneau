@@ -5,10 +5,12 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vites
 import type { GameActions, Screen, Ui } from '../src/core/types';
 import type { Game } from '../src/game/game';
 import { createUi } from '../src/ui';
-import { PACE } from '../src/foes/director';
-import { vigilGold, vigilShards } from '../src/game/challenge';
+import { CALLBACK, PACE } from '../src/foes/director';
+import { nightShards, vigilGold, vigilShards } from '../src/game/challenge';
 import { NEUTRAL } from '../src/core/mods';
 import { Pickups } from '../src/game/pickups';
+import { nightBonus } from '../src/game/balance';
+import { RECALL, RECALL_SAID, recallNight } from '../src/game/rappel';
 import { TimeWarp } from '../src/game/timewarp';
 import { loadSave } from '../src/game/profile';
 import { FakeFoe, fakeWorld, flatLevel, MemoryStore } from './aide';
@@ -137,6 +139,38 @@ describe('nuit tenue, nuit gagnée', () => {
     game.ctx.bus.on('wave:end', (e) => { if (e.index === NIGHTS[0]!.waves.length - 1) shoot(); });
     await toDawn(); expect(seen).toHaveLength(1); expect(seen[0]!.alive()).toBe(false);
     const p = game.ctx.player(), { hp } = p; run(1); expect([p.hp, p.alive]).toEqual([hp, true]);
+  });
+});
+
+describe('la vague de trop', () => {
+  const lot = (night: number): number => { for (let i = 1; ; i++) if (recallNight(i) === night) return i; };
+  /** Le temps passe ; les cartes proposées sont prises. */
+  const go = (s: number): void => { for (let i = Math.round(s * 60); i > 0; i--) { while (h.screen === 'cards') act().pick((h.data as { cards: Parameters<Game['pick']>[0][] }).cards[0]!); game.advance(1 / 60, false); } };
+  /** Tient la nuit 2 jusqu'à ce qu'ils s'en aillent. */
+  const reach = async (): Promise<number> => {
+    game.progress.profile.nightsWon = 1; (game.progress.village as { lot: number }).lot = lot(2); await game.startNight(2);
+    for (let i = 0; i < 9000 && !game.director.parting; i++) { if (h.screen === 'cards') act().pick((h.data as { cards: Parameters<Game['pick']>[0][] }).cards[0]!); game.advance(1 / 60, false); if (i % 20 === 0) killAll(); }
+    expect(game.director.parting).toBe(true); expect(game.progress.recalled).toBe('offre'); const { time } = game.progress.run; go(2); game.progress.run.gold = 100; return time;
+  };
+  const cleared = (): void => { for (let i = 0; i < 6000 && game.director.state !== 'dawn'; i++) { if (h.screen === 'cards') act().pick((h.data as { cards: Parameters<Game['pick']>[0][] }).cards[0]!); game.advance(1 / 60, false); if (i % 20 === 0) killAll(); } expect(game.director.state).toBe('dawn'); };
+  const matter = (): number => Object.values(game.progress.profile.matter).reduce((a, b) => a + b, 0);
+  it('laissés partir : le jour se lève seul, la nuit est payée entière, et cela ne se représente pas', async () => {
+    await reach(); const had = matter(); go(CALLBACK.time); expect(game.director.state).toBe('dawn'); go(12); expect(h.screen).toBe('report');
+    const r = h.data as { won: boolean; gold: number; rappel: string[] }; expect(r.won).toBe(true); expect(r.gold).toBeGreaterThan(100); expect(r.rappel[0]).toBe(RECALL_SAID.let); expect(matter()).toBe(had);
+    expect(game.progress.village.tale.rappel).toEqual({ did: 'laisse' }); await game.startNight(2); expect(game.progress.recallable(2)).toBeNull();
+  });
+  it('rappelés et abattus : la matière et les éclats, sans or d’appel, et sans allonger le temps de la nuit', async () => {
+    const time = await reach(), had = matter(), { shards } = game.progress.profile, start = vi.fn(); game.ctx.bus.on('wave:start', start); go(3); dispatchKey('KeyG'); expect([game.director.parting, game.progress.recalled, game.progress.run.gold]).toEqual([false, 'prise', 100]);
+    go(PACE.warn + 0.2); expect(start).toHaveBeenCalledWith(expect.objectContaining({ title: 'La vague de trop', index: 6, total: 7 })); cleared(); expect(game.progress.recalled).toBe('repris'); go(12);
+    const r = h.data as { won: boolean; time: number; rappel: string[] }; expect(r).toMatchObject({ won: true, night: 2 }); expect(r.time).toBeCloseTo(time, 1); expect(r.rappel[0]).toBe(RECALL_SAID.won); expect(matter()).toBe(had + RECALL.matter); expect(game.progress.profile.shards).toBe(shards + nightShards(0, 0, 2) + RECALL.shards);
+  });
+  it('tombé : le héros se relève, ils repartent, la nuit tient, la moitié de l’or est perdue', async () => {
+    await reach(); dispatchKey('KeyG'); go(PACE.warn + 2); expect(game.director.state).toBe('wave'); game.progress.run.gold = 100; const had = matter(); hurt(1e5); expect(game.ctx.player().alive).toBe(false); go(6);
+    expect(game.ctx.player().alive).toBe(true); expect(['dawn', 'done']).toContain(game.director.state); expect(h.announce).toHaveBeenCalledWith(RECALL_SAID.fell, RECALL_SAID.fellLine, expect.any(Number)); go(14); expect(h.screen).toBe('report');
+    expect(h.data).toMatchObject({ won: true, night: 2 }); expect((h.data as { gold: number }).gold).toBe(50 + nightBonus(2)); expect(matter()).toBe(had); expect(game.progress.village.tale.rappel).toEqual({ did: 'perdu' }); expect(game.progress.profile.nightsWon).toBe(2);
+  });
+  it('sortir au milieu de la vague rappelée la perd, mais pas la nuit', async () => {
+    await reach(); dispatchKey('KeyG'); go(PACE.warn + 1); act().pause(); act().toVillage(); expect(h.data).toMatchObject({ won: true }); expect(game.progress.village.tale.rappel).toEqual({ did: 'perdu' });
   });
 });
 

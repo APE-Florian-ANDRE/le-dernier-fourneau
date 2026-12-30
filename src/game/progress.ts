@@ -3,7 +3,7 @@ import { turns } from '../core/weather';
 import { HOURS } from './hours';
 import { stream } from '../core/math';
 import { NEUTRAL } from '../core/mods';
-import type { FoeKind, NoireId, PliId, Renown, TenantId, TrempeId, ArmId, ArtId, FolkId, TaleLine, TourWhat, TourWhen, TraitId, VoieId, Card, ChestLoot, Ctx, DailyPlan, DailyView, Foe, GearSetId, GearState, HeroId, HeroStats, Look, CurioId, Matters, NightMods, NightReport, OathId, OathView, Profile, Progress, QuestView, RecipeView, RunState, ShopItem, VillageEvent, GraveHow, StepWay } from '../core/types';
+import type { FoeKind, NoireId, PliId, Renown, TenantId, TrempeId, ArmId, ArtId, FolkId, TaleLine, TourWhat, TourWhen, TraitId, VoieId, Card, ChestLoot, Ctx, DailyPlan, DailyView, Foe, GearSetId, GearState, HeroId, HeroStats, Look, CurioId, Matters, NightMods, NightReport, OathId, OathView, Profile, Progress, QuestView, RecipeView, RunState, ShopItem, VillageEvent, GraveHow, StepWay, WaveSpec } from '../core/types';
 import type { Arsenal } from './arsenal';
 import { BANISHES, ELITE_GOLD, GOLD_BY_KIND, HERO_BASE, NIGHT_COUNT, REROLLS, nightBonus, xpToNext } from './balance';
 import { computeMods, isOath, nightShards, oathRank, oathViews, VIGIL, VIGIL_PAYS, vigilGold, vigilShards } from './challenge';
@@ -27,6 +27,7 @@ import { Lieu, PLACE_LOST } from './lieux';
 import { SAISONS, seasoned, type SaisonId } from './saisons';
 import { cleared, WINTERS, type Keep } from './hivers';
 import { learnTour, tourFree, tourLine, tourOf, tourReady } from './tour';
+import { lootOf, RECALL, RECALL_SAID, recallNews, recallNight, recallWave, type RecallEnd, type RecallNow } from './rappel';
 import { avisShard, billDue, forgeFavour, gathered, hostOf, meetHour, pending, STORIES, type Host } from './rendezvous';
 import { culprit, openCase, payFor, readClue, REFILL, type Suspect } from './enquete';
 import { learn } from './lecons';
@@ -118,6 +119,7 @@ export interface GameProgress extends Progress {
   /** Donne de la matière ; faux s'il en manque. */ spend(need: Partial<Matters>): boolean; /** Verse ce qu'une ronde rapporte. */ reward(got: Partial<Matters>, gold: number): void;
   /** Retient la promesse de Hughes, et sauvegarde ; null : elle est derrière nous. */ vow(v: Vow | null): void;
   readonly inRun: boolean;
+  /** La vague que l'on peut rappeler au bout de cette nuit. */ recallable(night: number): { wave: WaveSpec; title: string; line: string } | null; /** Où en est ce rappel. */ readonly recalled: RecallNow | null;
   addXp(n: number): void;
   addGold(n: number): void;
   endRun(won: boolean, night: number): NightOutcome;
@@ -212,9 +214,10 @@ export class ProgressImpl implements GameProgress {
     this.book = new QuestBook(ctx.bus, this.profile, () => this.inRun);
     this.owed = this.redeem();
     this.off.push(
-      ctx.bus.on('wave:start', (e) => { this.tempt(e.index, e.total); this.welcome(e.index, e.total); this.summon(e.index, e.total); }), ctx.bus.on('foe:spared', (e) => { if (e.foe.claims) this.letBe(); else this.spare(); }), ctx.bus.on('foe:yield', (e) => this.halted(e.state)), ctx.bus.on('wave:end', () => { if (this.cibles) this.rule(this.cibles.end()); else if (this.chance?.place) this.miss(true); else if (this.chance?.sans) this.seize(); else this.miss(); }), ctx.bus.on('foe:escape', () => { if (this.chance?.goal.on === 'thief') this.miss(); }), ctx.bus.on('quest:progress', (e) => { if (e.id === SURPRISE && e.ready) this.seize(); }),
+      ctx.bus.on('wave:start', (e) => { if (this.recalled) return; this.tempt(e.index, e.total); this.welcome(e.index, e.total); this.summon(e.index, e.total); }), ctx.bus.on('foe:spared', (e) => { if (e.foe.claims) this.letBe(); else this.spare(); }), ctx.bus.on('foe:yield', (e) => this.halted(e.state)), ctx.bus.on('wave:end', () => { if (this.cibles) this.rule(this.cibles.end()); else if (this.chance?.place) this.miss(true); else if (this.chance?.sans) this.seize(); else this.miss(); }), ctx.bus.on('foe:escape', () => { if (this.chance?.goal.on === 'thief') this.miss(); }), ctx.bus.on('quest:progress', (e) => { if (e.id === SURPRISE && e.ready) this.seize(); }),
       ctx.bus.on('wave:start', (e) => { if (this.inRun && e.total <= 0) this.vigilId ||= Date.now(); }),
-      ctx.bus.on('wave:end', () => { this.noteVigil(); this.train(); }),
+      ctx.bus.on('wave:end', () => { this.noteVigil(); this.train(); if (this.recalled === 'prise') { this.recalled = 'repris'; this.tell(RECALL_SAID.won, lootOf(this.village.lot).back); } }),
+      ctx.bus.on('night:recall', (e) => { if (e.state === 'offre') { this.recalled = 'offre'; this.dawnAt = this.run.time; } else if (e.state === 'prise') this.recalled = 'prise'; }),
       ctx.bus.on('foe:death', (e) => this.onKill(e.foe)),
       ctx.bus.on('foe:spawn', (e) => { if (this.inRun) pen(this.profile, e.foe.kind); }),
       ctx.bus.on('player:hurt', (e) => { if (e.amount > 0) this.struck = e.source ?? -1; }),
@@ -254,7 +257,13 @@ export class ProgressImpl implements GameProgress {
   }
   study(): void { if (this.trip) this.trip.study = true; }
   scavenge(got: Partial<Matters>): void { this.add(got); this.save(); }
+  recalled: RecallNow | null = null; /** Temps de la nuit quand sa dernière vague est tombée. */ private dawnAt = 0;
+  recallable(night: number): ReturnType<GameProgress['recallable']> {
+    const { tale, lot } = this.village, wave = this.inRun && !this.trial && !this.trip && !tale.rappel && night === recallNight(lot) ? recallWave(night) : null;
+    return wave && { wave, title: RECALL_SAID.title, line: `${lootOf(lot).line} ${RECALL_SAID.ask}` };
+  }
   startRun(hero: HeroId, daily?: DailyPlan, trip = false): void {
+    this.recalled = null;
     this.closeTrip(); this.trip = trip ? { held: 0, gold: 0, shards: 0, study: false, heat: 1 } : null;
     this.trial = daily ?? null; this.draws = 0;
     this.hero = hero; this.profile.hero = hero;
@@ -290,6 +299,9 @@ export class ProgressImpl implements GameProgress {
   endRun(won: boolean, night: number): NightOutcome {
     const r = this.run, p = this.profile, l = this.watch.log, heat = this.rules.heat, vigil = night === VIGIL, { trip } = this;
     if (vigil) won = false;
+    // La nuit a fini avec sa dernière vague : le rappel ne compte pas dans son temps.
+    const end: RecallEnd | null = won && this.inRun && this.recalled ? (this.recalled === 'repris' ? 'repris' : this.recalled === 'prise' ? 'perdu' : 'laisse') : null; this.recalled = null;
+    if (end) { r.time = this.dawnAt; if (end === 'perdu') r.gold = Math.ceil(r.gold * (1 - RECALL.loss)); }
     // La ferveur se paie à l'arrivée : quitter une nuit difficile à peine entamée ne rapporte pas plus qu'une nuit simple.
     const paid = won || (vigil && l.waves >= VIGIL_PAYS), kept = paid || (trip !== null && trip.held > 0);
     if (this.inRun && paid) {
@@ -321,6 +333,7 @@ export class ProgressImpl implements GameProgress {
       }
       if (shards > 0) p.shards += shards;
       if (shards + (trip?.shards ?? 0) > 0) report.shards = shards + (trip?.shards ?? 0);
+      if (end) { this.village.tale.rappel = { did: end }; report.rappel = recallNews(end, this.village.lot); if (end === 'repris') { this.add(lootOf(this.village.lot).got); p.shards += RECALL.shards; report.shards = (report.shards ?? 0) + RECALL.shards; } }
       p.gold += r.gold;
       if (won && record && !trial && !trip) p.best[night] = r.time;
       if (won && !trial && !trip) p.nightsWon = Math.min(NIGHT_COUNT, Math.max(p.nightsWon, night));

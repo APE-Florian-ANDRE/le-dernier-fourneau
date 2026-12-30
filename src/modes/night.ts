@@ -10,6 +10,7 @@ import { TRIP } from '../game/expedition';
 import { Fireside } from '../game/fireside';
 import { Knell } from '../game/knell';
 import { Mountain } from '../game/mountain';
+import { RECALL_SAID } from '../game/rappel';
 import type { GameHost, GameMode, Mood, NightOrder } from './mode';
 
 /** Le numéro sous lequel la nuit se solde. */
@@ -126,6 +127,8 @@ export class NightMode implements GameMode<NightOrder> {
       warp.slow(FLOW.bossSlow, FLOW.bossHold, FLOW.bossEase);
     });
     b.on('player:death', () => this.onDeath());
+    // La nuit est déjà gagnée quand ils s'en vont : quoi qu'il arrive ensuite, elle passe par son bilan.
+    b.on('night:recall', (e) => { if (e.state === 'offre') this.held = true; });
     b.on('wave:end', () => { this.band.pickups?.callAll(); const n = this.rule?.kept?.() ?? 0; if (n) host.progress.addGold(n * PACE.lampGold); });
     b.on('night:dawn', () => {
       this.settled = true; this.held ||= host.phase === 'night' && (ctx.player().alive || this.rising);
@@ -142,8 +145,8 @@ export class NightMode implements GameMode<NightOrder> {
   key(code: string): void {
     const { host, director } = this;
     if (code !== 'KeyG' || host.phase !== 'night' || host.ui.screen !== 'play' || !host.lock.ready || !host.ctx.player().alive) return;
-    const what = director.callable;
-    if (director.hasten() && what === 'vague' && director.wave > 0) host.progress.addGold(PACE.callGold);
+    const what = director.callable, back = director.parting;
+    if (director.hasten() && what === 'vague' && director.wave > 0 && !back) host.progress.addGold(PACE.callGold);
   }
   /** Prévient l'interface quand la suite de la vague devient appelable ou cesse de l'être ; rien le reste du temps.
    * Un gain trop court n'est pas proposé : la ligne ne ferait que passer. */
@@ -156,7 +159,7 @@ export class NightMode implements GameMode<NightOrder> {
   private onDeath(): void {
     const { warp, timers, phase } = this.host;
     if (phase !== 'night' || this.settled) return;
-    if (this.rescue) {
+    if (this.rescue || this.host.progress.recalled === 'prise') {
       this.rescue = false; this.rising = true;
       warp.slow(0.3, FLOW.reviveAfter, 0.5);
       timers.after(FLOW.reviveAfter, () => this.standUp());
@@ -180,6 +183,7 @@ export class NightMode implements GameMode<NightOrder> {
       if (push.lengthSq() < 1e-4) push.set(1, 0, 0);
       f.takeHit({ amount: 4, dir: 'up', kind: 'area', source: 'arsenal', point: f.position.clone().setY(f.position.y + f.height * 0.6), push: push.setLength(9), fear: 2.6 });
     }
+    if (progress.recalled === 'prise') { this.director.concede(); overlay.announce(RECALL_SAID.fell, RECALL_SAID.fellLine, 4); return; }
     overlay.announce('Encore debout', 'Le feu vous relève une fois, pas deux.', 3);
   }
 

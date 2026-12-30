@@ -79,7 +79,7 @@ const HAND: readonly Card[] = (['weapon', 'gift', 'unique', 'noire'] as const).m
 export function createUi(root: HTMLElement, ctx: Ctx, progress: Progress, asked: GameActions): GameUi {
   let screen: Screen = 'title', from: Screen = 'title', view: ScreenView | null = null, lastData: unknown;
   /** La veille ne se quitte pas comme une nuit écrite, ni une nuit déjà tenue comme une nuit en cours. */
-  let vigil = false, held = false, road = false, drill: ReturnType<ScreenEnv['drill']> = null;
+  let vigil = false, held = false, called = false, road = false, drill: ReturnType<ScreenEnv['drill']> = null;
   let trail: { screen: Screen; data: unknown; over: Screen }[] = [];
   /** Lancement : pas encore montré, à l'écran, ou passé. `loaded` : plus rien à attendre du jeu. */
   let launch: 'avant' | 'pendant' | 'fini' = 'avant', loaded = true, part = 0;
@@ -122,7 +122,7 @@ export function createUi(root: HTMLElement, ctx: Ctx, progress: Progress, asked:
   };
   const env: ScreenEnv = {
     ctx, progress, say, actions, from: () => from, cardsNote: () => hud.guide.cardsNote(),
-    night: () => ({ on: isNight(levelId()) && !drill && !road, vigil, held: held && ctx.player().alive }),
+    night: () => ({ on: isNight(levelId()) && !drill && !road, vigil, held: held && ctx.player().alive, called }),
     openSettings: () => ui.show('settings'),
     openGear: (slot) => ui.show('gear', slot && { slot }),
     openBench: () => ui.show('etabli'), openJournal: () => ui.show('journal'), openCredits: () => ui.show('credits'), openFeedback: () => ui.show('avis'), openFeats: () => ui.show('faits'), openArts: () => ui.show('maitrise'), openFoes: (kind) => ui.show('carnet', kind && { kind }),
@@ -266,7 +266,9 @@ export function createUi(root: HTMLElement, ctx: Ctx, progress: Progress, asked:
   ctx.bus.on('settings:changed', paintSettings); ctx.bus.on('controls:changed', () => repaint(root));
   ctx.bus.on('interact:use', (e) => { used = e.id; });
   ctx.bus.on('practice:start', (e) => { drill = { kind: e.kind, night: e.night }; });
-  ctx.bus.on('night:start', (e) => { drill = null; vigil = e.name === VIGIL.name; held = false; });
+  ctx.bus.on('night:start', (e) => { drill = null; vigil = e.name === VIGIL.name; held = called = false; });
+  // La dernière vague est tombée : la nuit est tenue, même si l'on en rappelle une.
+  ctx.bus.on('night:recall', (e) => { held = true; called = e.state === 'prise'; }); ctx.bus.on('wave:end', () => { called = false; });
   // Relu à l'ouverture de la pause : à l'aube, le héros peut être à terre et se relever (« Encore debout »).
   ctx.bus.on('night:dawn', () => { held = true; });
   // Vorgar à terre, la nuit est gagnée avant même l'aube.

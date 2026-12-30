@@ -47,7 +47,7 @@ export interface ScreenEnv {
   /** Écran affiché juste avant celui-ci. */
   from(): Screen;
   /** Nuit en cours : veille sans fin, ou nuit déjà tenue. */
-  night(): { on: boolean; vigil: boolean; held: boolean };
+  night(): { on: boolean; vigil: boolean; held: boolean; /** Une vague rappelée est en cours : partir la perd. */ called?: boolean };
   /** À pied, hors du village et hors d'une nuit. */
   road(): boolean;
   /** Exercice en cours : le Sourd, et la nuit perdue d'où l'on vient. */

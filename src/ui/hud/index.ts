@@ -126,6 +126,8 @@ export class Hud {
     b.on('quest:claimed', (e) => this.news.push(1, 'Quête accomplie', e.reward ? `${e.title}. ${e.reward}` : e.title, 3.4, true));
     b.on('unique:forged', (e) => this.news.push(3, e.name, 'Pièce unique forgée.', 3));
     b.on('village:note', (e) => { if (!isNight(this.place)) this.news.clear(); this.news.push(1, e.title, e.line, e.time ?? 3.2); });
+    // Il ne reste que quelques secondes pour choisir : l'annonce passe devant « Répit ».
+    b.on('night:recall', (e) => { if (e.state === 'offre' && e.title) { this.news.clear(); this.news.push(3, e.title, e.line ?? '', 11); } else if (e.state === 'prise') this.news.clear(); });
     b.on('place:wait', (e) => { if (e.on) this.news.push(1, 'La herse est baissée', e.failed ? 'La herse ne répond pas. Reculez, puis revenez.' : 'La herse est prise par le gel. Encore un instant.', 4); });
     b.on('road:nest', (e) => this.news.push(2, 'Le nid de la corneille', `+${e.gold} or, +${e.shards} éclats de fonte`, 3));
     b.on('road:loot', (e) => { if (e.gold || e.shards) this.news.push(1, e.shards ? 'Un jeton de descente' : 'Une bourse perdue', e.shards ? `+${e.shards} éclat${e.shards > 1 ? 's' : ''} de fonte` : `+${e.gold} or`, 3); });

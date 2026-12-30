@@ -4,7 +4,7 @@ import type { Ctx } from '../../core/types';
 import { FlagCell, h, live, markup, TextCell } from '../dom';
 import { GATES } from '../names';
 import type { Projector } from './project';
-import { callLabel, NEXT_LABEL } from './texts';
+import { BACK_LABEL, callLabel, NEXT_LABEL } from './texts';
 
 const MAX = 6;
 /** Deux points d'arrivée plus proches que cela partagent une flèche. */
@@ -65,7 +65,7 @@ export class CallHint {
   private open: 'vague' | 'suite' | null = null; private age = 0;
   constructor(ctx: Ctx) {
     const b = ctx.bus, off = (): void => this.clear();
-    b.on('wave:end', () => this.offer(true));
+    b.on('wave:end', () => this.offer(true)); b.on('night:recall', (e) => { if (e.state === 'offre') this.show('vague', BACK_LABEL); });
     b.on('wave:warn', off); b.on('wave:start', off); b.on('boss:start', off); b.on('night:dawn', off); b.on('player:death', off);
   }
   /** `paid` : faux pendant la mise en place d'ouverture. Appelé par le HUD au départ de la nuit, après sa remise à zéro. */
