@@ -6,7 +6,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { AssetLibrary } from '../src/core/assets';
 import { EventBus } from '../src/core/events';
 import { mulberry32 } from '../src/core/math';
-import type { BellRule, GiftId, KnotId, RenonceId, KnockRule, Foe, FolkId, OrderId, Signal, AttrId, ArmId, Renown, NightPlace, ArtId, Ctx, DailyPlan, FoeKind, FoeSystem, HeroId, NpcId, OathId, PlayerSystem, TourWhat, TourWhen, NoireId, PliId, FlowWay, StrikeWay, EndWay, SerieWay, BrinkWay, WaitWay, GazeWay, BreathWay, AlloyPart, VowId, ConvictionId, SkillUse, StepWay, TraitId, Progress, QuestView, NightSpec, TrempeId, VoieId, GraveHow } from '../src/core/types';
+import type { BellRule, GiftId, KnotId, RenonceId, KnockRule, Foe, FolkId, OrderId, Signal, AttrId, ArmId, Renown, NightPlace, ArtId, Ctx, DailyPlan, FoeKind, FoeSystem, HeroId, NpcId, OathId, PlayerSystem, TourWhat, TourWhen, NoireId, PliId, FlowWay, StrikeWay, EndWay, SerieWay, BrinkWay, WaitWay, GazeWay, BreathWay, AlloyPart, CounterId, VowId, ConvictionId, SkillUse, StepWay, TraitId, Progress, QuestView, NightSpec, TrempeId, VoieId, GraveHow } from '../src/core/types';
 import { Companion, Ring, createDirector, createFoes, NIGHTS, VIGIL_SPEC } from '../src/foes';
 import { Cibles, type Aim } from '../src/game/cibles';
 import { Arsenal } from '../src/game/arsenal';
@@ -156,6 +156,7 @@ function play(hero: HeroId, night: number, seed: number, god: boolean, bought: R
   if (ENV['PAS']) progress.village.tale.petits = { did: ENV['PAS'] as StrayEnd, turn: 0 };
   // « 01 » : premier geste du premier palier, second du suivant, noués ; « n01 » : portés sans nœud.
   if (ENV['SOUFFLE']) { progress.profile.souffles[hero] = { n: { [ENV['SOUFFLE']]: 20 }, on: ENV['SOUFFLE'] as BreathWay }; progress.setHero(hero); }
+  if (ENV['CONTRE']) { const id = ENV['CONTRE'].replace('.', ':') as CounterId; progress.profile.contres[hero] = { n: { [id]: 60 }, on: id }; progress.setHero(hero); }
   if (ENV['VOEU'] || ENV['FRUIT']) { const f = ENV['FRUIT'] as VowId | undefined; progress.profile.voeux[hero] = { ...(ENV['VOEU'] && { on: ENV['VOEU'] as VowId }), ...(f && { done: [f], fruit: f }) }; progress.setHero(hero); }
   if (ENV['ALLIAGE']) { const [a, b] = ENV['ALLIAGE'].split(':') as [AlloyPart, AlloyPart]; progress.profile.alliages[hero] = { a, b }; progress.setHero(hero); }
   if (ENV['CONVICTION']) { progress.profile.convictions[hero] = ENV['CONVICTION'] as ConvictionId; progress.setHero(hero); }

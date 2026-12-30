@@ -14,6 +14,7 @@ import { ALLOY_TEXT, alloyCard, wornAlloy } from './alliage';
 import { BORN, wornBorn } from './inne';
 import { knotCard, wornKnot } from './noeud';
 import { renonceOf, RENONCES } from './renonce';
+import { COUNTER_TEXT, COUNTER_WAYS, foeName, readCounter, wornCounter } from './contre';
 import { VOW_TEXT, VOWS, wornFruit, wornVow } from './voeu';
 import { temperOf, TEMPERS } from './temperament';
 import { APPUIS, wornAppui } from './appui';
@@ -57,6 +58,7 @@ const PARTS: readonly Part[] = [
   { what: 'Nœud', how: 'Deux gestes que vous portez longtemps ensemble finissent par se répondre.', read: (p, h) => { const id = wornKnot(p, h); return [id && knotCard(id).name]; } },
   { what: 'Don de naissance', how: 'Le don que vous prenez le plus finit par partir avec vous.', read: (p, h) => { const id = wornBorn(p, h); return [id && BORN[id].name]; } },
   { what: 'Tempérament', how: 'Les gestes que vous prenez finissent par aller dans le même sens.', read: (p, h) => { const t = temperOf(p, h); return [t && `${TEMPERS[t.id].name} : ${t.way.name}`]; } },
+  { what: 'Contre', how: COUNTER_TEXT.how, read: (p, h) => { const c = readCounter(wornCounter(p, h)); return [c && `${foeName(c.kind)} · ${COUNTER_WAYS[c.way].name}`]; } },
   { what: 'Vœu', how: VOW_TEXT.how, read: (p, h) => { const on = wornVow(p, h), f = wornFruit(p, h); return [on && VOWS[on].name, f && VOWS[f].fruit]; } },
   { what: 'Renoncement', how: 'Un héros qui a tenu bien des vagues peut abandonner un geste pour un autre.', read: (p, h) => { const id = renonceOf(p, h); return [id && RENONCES[id].name]; } },
   { what: 'Sursaut', how: 'Ce que vous faites quand un coup vous laisse presque à terre finit par vous relever.', read: (p, h) => { const id = wornBrink(p, h); return [id && BRINKS[id].name]; } },

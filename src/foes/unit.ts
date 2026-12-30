@@ -22,7 +22,7 @@ export class FoeUnit implements Foe {
   readonly radius: number; readonly height: number; maxHp: number;
   hp: number; alive = true;
 
-  state: State = 'move';
+  state: State = 'move'; get arming(): boolean { return this.state === 'windup'; }
   /** Temps passé dans l'état et durée prévue. */
   t = 0; span = 0;
   /** Cap : avant = (sin, 0, cos). */

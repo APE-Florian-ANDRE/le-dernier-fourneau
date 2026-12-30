@@ -127,6 +127,8 @@ export const TEMPER = {
 } as const;
 /** Nœuds (`game/noeud.ts` en dit le texte). `time` : secondes où il reste tendu, `wait` : avant le suivant ; `toll` : part de souffle d'un coup qui aurait pu le défaire. Puis ce qu'y gagne chaque second geste. */
 export const NOEUD = { time: 3.5, wait: 6, toll: 1.1, fracas: 1.6, crochet: 2.4, cloue: 1.1, ricochet: 1.4, repli: 18 } as const;
+/** Contre (`game/contre.ts` dit d'où il vient). `garde` : chancellement d'une parade, et souffle rendu ; `arret` : secondes de chancellement, et avant de recommencer ; `others` : ce que valent les coups des autres espèces. */
+export const CONTRE = { garde: { stagger: 1.7, breath: 18 }, arret: { stagger: 0.9, wait: 5 }, others: 1.06 } as const;
 /** Vœu (`game/voeu.ts` dit les règles). selon ce que coûte le geste, `first`, `each`, `most` : ce que le vœu ajoute aux coups d'emblée, à chaque vague tenue, et au plus ; `heal` : part de vie que rend une vague tenue ; `broken` : rompu ; `long` : secondes sans le geste pour que le fruit soit mûr ; `garde`, `breath`, `edge` : ce que donnent la garde, l'esquive, la compétence. */
 export const VOEU = { first: { garde: 0.08, esquive: 0, competence: 0.12 }, each: { garde: 0.04, esquive: 0.02, competence: 0.04 }, most: { garde: 0.2, esquive: 0.08, competence: 0.24 }, heal: { garde: 0.12, esquive: 0.04, competence: 0.15 }, broken: 0.94, long: 12, garde: { radius: 3.2, stagger: 0.8, push: 0 }, breath: 25, edge: { keep: 8, more: 1.8 } } as const;
 /** Alliage (`game/alliage.ts` dit le prix). `metal` : de quoi est faite chaque habitude. `window` : secondes entre la première et la seconde ; `rest` : avant qu'il réponde encore ; `souffle` : ce qu'il rend ; `keep`, `more` : le coup suivant. */

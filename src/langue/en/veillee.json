@@ -2159,5 +2159,22 @@
  "Prendre des braises": "Take some embers",
  "Coller l’oreille à la glace": "Put your ear to the ice",
  "Frapper la glace": "Strike the ice",
- "Verser les braises sur la glace": "Pour the embers on the ice"
+ "Verser les braises sur la glace": "Pour the embers on the ice",
+ "La garde sue": "The learned guard",
+ "Vous tenez votre garde contre lui.": "You hold your guard against him.",
+ "Parer son coup vous rend du souffle, et il chancelle bien plus longtemps.": "Parrying his blow gives you back stamina, and he staggers far longer.",
+ "Le pas su": "The learned step",
+ "Vous passez à côté de ses coups.": "You slip past his blows.",
+ "Esquiver son coup ouvre une riposte, même sans le faire au dernier instant.": "Dodging his blow opens a riposte, even when not done at the last instant.",
+ "Le coup d’arrêt": "The stop hit",
+ "Vous le frappez pendant qu’il lève son arme.": "You strike him while he raises his weapon.",
+ "Le toucher pendant qu’il lève son arme arrête son geste, ce qu’un coup ordinaire ne fait pas. Il faut ensuite un moment avant de recommencer.": "Hitting him while he raises his weapon stops his move, which an ordinary blow does not do. It then takes a moment before you can do it again.",
+ "Contre": "Counter",
+ "Vous savez répondre à certains Sourds": "You know how to answer some of the Tolled",
+ "Gardez une seule réponse, contre une seule espèce. Vous pourrez en changer ici.": "Keep a single answer, against a single kind. You can change it here.",
+ "À force de guetter celui-là, les coups de tous les autres vous font un peu plus mal.": "From watching for that one, the blows of all the others hurt you a little more.",
+ "Choisir un contre": "Choose a counter",
+ "Une de vos réponses peut devenir un contre.": "One of your answers can become a counter.",
+ "On le choisit, ou non, dans la maîtrise.": "You choose it, or not, in Mastery.",
+ "Répondez longtemps de la même façon à la même espèce de Sourds.": "Answer the same kind of Tolled the same way for a long time."
 }
