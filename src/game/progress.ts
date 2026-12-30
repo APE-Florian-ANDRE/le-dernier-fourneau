@@ -36,6 +36,7 @@ import { CONTE_GOAL, conteLine, CONTES, finOf } from './contes';
 import { emberWord } from './braises';
 import { COUNCIL, councilOpen, councilWord, follows, leanOf, pebbles, wooded, woodDear, woodOf, type Wood } from './conseil';
 import { slideWord } from './eboulis';
+import { gloomDue, gloomed, gloomWord, type GloomEnd } from './eteint';
 import { PACK_GOT, PACK_SAID, packDue, packWord } from './sac';
 import { burnt, CLEAN, cleanHands, keptNoire, NOIRE, noireCard, noireDue, noireLine, omen, settle } from './noires';
 import { engrave, graveLine, graveOf, tally } from './gravure';
@@ -109,7 +110,7 @@ export interface GameProgress extends Progress {
   /** Un feu tient : l'or est versé, la partie attend le suivant. */ holdLeg(): void; /** Ce qu'il reste du feu, avant de solder l'étape. */ embers(heat: number): void;
   /** Le feu d'expédition sur le héros : -1 il est mort, 1 il réchauffe. */ warmth(k: -1 | 0 | 1): void;
   /** Reprend la partie au feu suivant ; false s'il n'y a rien à reprendre. */ resumeRun(): boolean;
-  /** Halte : des cartes de plus au prochain feu ; ou de la matière. */ study(): void; scavenge(got: Partial<Matters>): void; /** Une besace peut paraître cette nuit-là. */ packed(night: number): boolean; /** Elle est sur le dos du héros. */ burden(on: boolean): void; /** Ouverte au feu. */ unseal(): void; /** Laissée. */ forsake(): void; /** Sa lampe est au feu de veille. */ readonly lamplit: boolean; /** Ce qu'une arène peut avoir à montrer. */ readonly watchman: 'besace' | 'lampe' | null;
+  /** Halte : des cartes de plus au prochain feu ; ou de la matière. */ study(): void; scavenge(got: Partial<Matters>): void; /** Une besace peut paraître cette nuit-là. */ packed(night: number): boolean; /** Elle est sur le dos du héros. */ burden(on: boolean): void; /** Ouverte au feu. */ unseal(): void; /** Laissée. */ forsake(): void; /** Le feu de veille peut tomber cette nuit-là ; comment cela a fini ; ce qu'il en reste. */ fades(night: number): boolean; settleFire(did: GloomEnd): void; readonly watchfire: GloomEnd | null; /** Sa lampe est au feu de veille. */ readonly lamplit: boolean; /** Ce qu'une arène peut avoir à montrer. */ readonly watchman: 'besace' | 'lampe' | null;
   /** Oublie cartes et butin de la dernière nuit : le héros tel qu'il part. Sans effet pendant une nuit. */
   bare(): void;
   readonly village: Readonly<VillageMemory>;
@@ -286,6 +287,10 @@ export class ProgressImpl implements GameProgress {
   packed(night: number): boolean { return this.inRun && !this.trial && !this.trip && packDue(this.village.tale.sac, this.village.lot, night); }
   burden(on: boolean): void { if (!!this.surge.load === on) return; this.surge.load = on; this.recompute(); }
   unseal(): void { this.add(PACK_GOT); this.retell((t) => { t.sac ??= { did: 'ouvert', turn: this.village.turn }; }); }
+  /** Jamais la nuit où une besace peut encore paraître : elle s'ouvre au feu. */
+  fades(night: number): boolean { const { tale, lot } = this.village; return this.inRun && !this.trial && !this.trip && !packDue(tale.sac, lot, night) && gloomDue(tale.feu, lot, night); }
+  settleFire(did: GloomEnd): void { this.retell((t) => { t.feu ??= { did, turn: this.village.turn }; }); }
+  get watchfire(): GloomEnd | null { return this.trial || this.trip ? null : this.village.tale.feu?.did ?? null; }
   forsake(): void { this.retell((t) => { t.sac ??= { did: 'laisse', turn: this.village.turn }; }); }
   get lamplit(): boolean { return !this.trial && this.village.tale.sac?.did === 'rendu'; }
   get watchman(): 'besace' | 'lampe' | null { const { tale, lot } = this.village; return tale.sac ? (tale.sac.did === 'rendu' ? 'lampe' : null) : packDue(undefined, lot, Math.min(5, this.profile.nightsWon + 2)) ? 'besace' : null; }
@@ -332,7 +337,7 @@ export class ProgressImpl implements GameProgress {
     this.village.used = this.village.used.filter((u) => u === 'cadeau');
     this.watch.reset(); this.feats.reset(); this.look = 0; this.calm();
     this.rules = daily ? { ...computeMods(daily.oaths), seed: daily.seed } : seasoned(computeMods(this.unlocked('serments') ? this.profile.oaths : {}), this.village.saison, finOf(this.village.saison, this.village.tale.conte)); if (trip) this.rules = { ...this.rules, food: this.rules.food * TRIP.food };
-    if (!daily) { this.rules = wooded(this.rules, woodOf(this.village.tale.conseil)); this.keepWord(); }
+    if (!daily) { this.rules = wooded(this.rules, woodOf(this.village.tale.conseil)); if (!trip) this.rules = gloomed(this.rules, this.village.tale.feu); this.keepWord(); }
     this.loaf = !daily && this.bond.who === 'odile' ? Math.min(1, this.rules.food) * LIEN.bread : 0; if (this.loaf) this.rules = { ...this.rules, food: 0 };
     this.inRun = true;
     this.claim = null; this.holder = this.struck = -1;
@@ -656,7 +661,7 @@ export class ProgressImpl implements GameProgress {
   legend(): { name: string; told: string; voices: Voice[] } | null { const id = this.village.tale.noms?.[this.hero]; return id ? { name: NAMES[id].name, told: NAMES[id].told, voices: voicesOf(this.memory) } : null; }
   tale(): TaleLine[] { const w = woundLine(this.profile, this.hero), l = taleLines(this.village.tale, this.village.road.turn, this.hero, this.village.lot); const g = glasLine(this.village.chosen.glas), t = tourLine(this.profile, this.hero), m = graveLine(this.profile, this.hero), r = refonteLine(this.profile, this.hero), n = pactLine(this.before, this.village.chosen, this.village.tale.pacte); const c = conteLine(this.village.saison, this.village.tale.conte); const e = noireLine(this.profile, this.hero), b = bondLine(this.village.tale.lien, this.suitor); return [...(b ? [b] : []), ...(c ? [c] : []), ...(e ? [e] : []), ...(n ? [n] : []), ...(w ? [w] : []), ...(t ? [t] : []), ...(m ? [m] : []), ...(r ? [r] : []), ...l, ...(g ? [g] : [])]; }
   word(who: FolkId): string | null {
-    const own = this.village.tale.propre?.[this.hero], d = OWN[this.hero]; if (own?.step !== 'dit' || own.said || d.who !== who) { const w = pileWord(this.village.tale.restes, who) ?? raidWord(this.village.tale.pillards, who) ?? watchWord(this.village.tale.guetteur, who) ?? grudgeWord(this.village.tale.revanche, who) ?? alarmWord(this.village.tale.alarme, who) ?? blazeWord(this.village.tale.brasier, who) ?? emberWord(this.village.tale.braises, who) ?? slideWord(this.village.tale.eboulis, who) ?? packWord(this.village.tale.sac, who) ?? councilWord(this.village.tale.conseil, who); if (w) this.save(); return w; }
+    const own = this.village.tale.propre?.[this.hero], d = OWN[this.hero]; if (own?.step !== 'dit' || own.said || d.who !== who) { const w = pileWord(this.village.tale.restes, who) ?? raidWord(this.village.tale.pillards, who) ?? watchWord(this.village.tale.guetteur, who) ?? grudgeWord(this.village.tale.revanche, who) ?? alarmWord(this.village.tale.alarme, who) ?? blazeWord(this.village.tale.brasier, who) ?? emberWord(this.village.tale.braises, who) ?? slideWord(this.village.tale.eboulis, who) ?? packWord(this.village.tale.sac, who) ?? gloomWord(this.village.tale.feu, who) ?? councilWord(this.village.tale.conseil, who); if (w) this.save(); return w; }
     own.said = true; this.save(); return d.answers[own.did ?? 0].word;
   }
   post(who: FolkId): { text: string; gold: number } | null {
