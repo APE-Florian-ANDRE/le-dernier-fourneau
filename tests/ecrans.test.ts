@@ -60,6 +60,14 @@ describe('le corps', () => {
     expect(bar().querySelector('[data-attr="pied"]')).toBeNull(); press1('bras'); expect(bar().textContent).toContain('Il s’ouvre une aptitude.'); press1('garde'); press1('garder'); expect(bar().textContent).toContain('Bras +2'); expect(bar().textContent).toContain('Geste qui pèse'); expect(bar().querySelector('button')).toBeNull();
   });
 });
+describe('élan qui change', () => {
+  it('s’offre au village, se prend, se rend, et le bilan l’annonce', async () => {
+    await open(3); const p = progress.profile, bar = (): El => root.querySelectorAll('[data-elan]').at(-1)!, again = (): void => { ui.show('play'); ui.show('maitrise'); }; p.hero = 'oric'; again(); expect(bar().hidden).toBe(true);
+    const lv = ctx.level(); ctx.level = () => Object.assign(Object.create(lv) as typeof lv, { id: 'village' }); p.elans.oric = { n: { sang: 30 } }; again(); expect(bar().textContent).toContain('Votre élan prend un tour : L’élan têtu'); bar().querySelector('button')!.click(); expect(p.elans.oric!.on).toBe('sang'); expect(bar().querySelector('button')!.textContent).toBe('Revenir à l’élan ordinaire');
+    p.elans.oric!.n = { sommet: 30 }; again(); expect(bar().textContent).toContain('Il remplacerait celui que vous avez.'); bar().querySelector('button')!.click(); expect(p.elans.oric!.on).toBe('sommet'); bar().querySelector('button')!.click(); expect(p.elans.oric!.on).toBeUndefined();
+    ui.show('report', { won: true, night: 2, time: 300, kills: 50, level: 9, gold: 70, record: false, hint: '', elan: 'attente' } as never); expect(root.textContent).toContain('Élan : L’élan patient.');
+  });
+});
 describe('accent de la compétence', () => {
   it('offert dans la maîtrise, pris, remplacé, rendu ; rien pendant une nuit ; le bilan le nomme', async () => {
     await open(3); const p = progress.profile, bar = (): El => root.querySelectorAll('[data-accent]').at(-1)!, press1 = (): void => bar().querySelector('button')!.click(); p.hero = 'oric'; ui.show('maitrise'); expect(bar().hidden).toBe(true);

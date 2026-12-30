@@ -124,6 +124,8 @@ export class Impacts {
     else if (e.id === 'tour_ecart') { this.slam(e.at, e.radius, false); this.puff(e.at, s, 10, 1.4); }
     else if (e.id === 'appui_avant' || e.id === 'appui_cote' || e.id === 'appui_arriere') this.puff(e.at, s, 8, 1.2);
     else if (e.id === 'accent_foule') { this.slam(e.at, e.radius, false); this.puff(e.at, s, 10, 1.4); }
+    else if (e.id === 'elan_sommet') { this.slam(e.at, e.radius); this.motes(e.at, 18, 1.1, M.ember); }
+    else if (e.id === 'elan_sang') this.motes(e.at, 8, 0.7, M.ember);
     else if (e.id === 'corps_bras') { this.slam(e.at, e.radius, false); this.puff(e.at, s, 10, 1.4); }
     else if (e.id === 'corps_coffre') this.motes(e.at, 14, 0.8, M.ember);
     else if (e.id === 'corps_souffle') this.motes(e.at, 12, 0.7);

@@ -271,7 +271,7 @@ export interface HeroStats {
   /** Gestes de maîtrise portés, de nuit et à l'exercice. Absent en arène : les duels restent à armes égales. */ arts?: readonly ArtId[];
   /** Voie portée, avec le geste qu'elle ajoute. Absente en arène. */ voie?: VoieId; /** Façon gardée de la suivre, une fois partagée. */ fork?: 0 | 1;
   /** Arme trouvée en route, maniée cette nuit : elle change la silhouette de l'arme en main. */ arm?: ArmId;
-  /** Pli pris à force de se battre d'une même façon. Absent en arène. */ pli?: PliId; /** Appui : l'esquive apprise dans un sens. Absent en arène. */ appui?: StepWay; /** Accent de la compétence, selon le moment où on la lance. Absent en arène. */ accent?: SkillUse;
+  /** Pli pris à force de se battre d'une même façon. Absent en arène. */ pli?: PliId; /** Appui : l'esquive apprise dans un sens. Absent en arène. */ appui?: StepWay; /** Accent de la compétence, selon le moment où on la lance. Absent en arène. */ accent?: SkillUse; /** Élan changé, selon ce qui l'arrêtait. Absent en arène. */ elan?: FlowWay;
   /** Aptitudes ouvertes par les attributs renforcés deux fois. Absentes en arène. */ apts?: readonly AttrId[];
   /** Cicatrice : ce que cette sorte de Sourds inflige et encaisse, en multiplicateurs. Absente en arène. */ scar?: { readonly kind: FoeKind; readonly hurts: number; readonly deals: number };
   /** Tour de main composé par le joueur. Absent en arène. */ tour?: Tour;
@@ -297,6 +297,8 @@ export type VoieId = 'rempart' | 'fer_de_lance' | 'seisme' | 'enclume' | 'tireus
 export type StepWay = 'avant' | 'cote' | 'arriere';
 /** Moment où l'on lance sa compétence : entouré, blessé, ou avant d'être en peine. */
 export type SkillUse = 'foule' | 'peine' | 'entree';
+/** Ce qui arrête l'élan : un coup reçu, l'attente, ou son dernier palier. */
+export type FlowWay = 'sang' | 'attente' | 'sommet';
 /** Attributs d'un héros, que l'on renforce ou que l'on cède. */
 export type AttrId = 'coffre' | 'souffle' | 'bras' | 'pied' | 'garde';
 export type PliId = 'parade' | 'esquive' | 'visage' | 'bourrade' | 'coup';
@@ -421,6 +423,7 @@ export interface Progress {
   /** Prend l'appui offert à ce héros, ou rend l'esquive ordinaire ; faux si rien ne change, ou pendant une nuit. */ setAppui(h: HeroId, way: StepWay | null): boolean;
   /** Renforce un attribut de ce héros et en cède un autre, pour toujours ; faux s'il n'y a rien à changer. */ setCorps(h: HeroId, up: AttrId, down: AttrId): boolean;
   /** Prend l'accent offert à la compétence de ce héros, ou s'en défait ; mêmes règles. */ setAccent(h: HeroId, use: SkillUse | null): boolean;
+  /** Prend l'élan qui s'offre à ce héros, ou s'en défait ; mêmes règles. */ setFlow(h: HeroId, way: FlowWay | null): boolean;
   /** Donne un signal à l'arme qui s'offre, en change, ou la laisse agir seule ; mêmes règles. */ setOrder(h: HeroId, id: OrderId | null, by?: Signal): boolean;
   /** Se défait du pli de ce héros ; faux s'il n'en a pas, ou pendant une nuit. */ unfold(h: HeroId): boolean;
   /** Accepte l'épreuve d'une voie, la porte ou la quitte ; jamais pendant une nuit. */ setVoie(h: HeroId, id: VoieId): boolean;
@@ -452,6 +455,7 @@ export interface Profile { version: 1; gold: number; hero: HeroId; nightsWon: nu
   /** Gestes retenus par le corps de chaque héros, et le pli qu'ils ont marqué. À lire par `wornPli`. */ plis: Partial<Record<HeroId, { n: Partial<Record<PliId, number>>; on?: PliId }>>;
   /** Esquives de chaque héros, par sens, et l'appui qu'il a pris. À lire par `wornAppui` et `offeredAppui`. */ appuis: Partial<Record<HeroId, { n: Partial<Record<StepWay, number>>; on?: StepWay }>>;
   /** Armes de l'arsenal nourries par chaque héros, et celle qu'il commande. À lire par `wornOrder` et `offeredOrder`. */ ordres: Partial<Record<HeroId, { n: Partial<Record<OrderId, number>>; on?: OrderId; by?: Signal }>>;
+  /** Ce qui arrête l'élan de chaque héros, et celui qu'il a pris. À lire par `wornFlow` et `offeredFlow`. */ elans: Partial<Record<HeroId, { n: Partial<Record<FlowWay, number>>; on?: FlowWay }>>;
   /** Attributs renforcés puis cédés, dans l'ordre. */ corps: Partial<Record<HeroId, (readonly [AttrId, AttrId])[]>>;
   /** Moments où chaque héros lance sa compétence, et l'accent qu'il lui a donné. À lire par `wornAccent` et `offeredAccent`. */ accents: Partial<Record<HeroId, { n: Partial<Record<SkillUse, number>>; on?: SkillUse }>>;
   /** Tour de main de chaque héros. */ tours: Partial<Record<HeroId, Tour>>;
@@ -470,7 +474,7 @@ export interface Profile { version: 1; gold: number; hero: HeroId; nightsWon: nu
 export interface ShopItem { id: string; name: string; text: string; price: number; level: number; max: number }
 export interface ChestLoot { id: string; name: string; text: string; rarity: 'commun' | 'rare' | 'précieux'; slot?: GearSlot; /** Éclats rendus par un doublon. */ shards?: number }
 export interface VillageEvent { id: VillageEventId; speaker: string; text: string; choices: string[] }
-export interface NightReport { won: boolean; night: number; time: number; kills: number; level: number; gold: number; record: boolean; /** Voie que cette nuit vient d'ouvrir. */ voie?: string; /** Accent qui vient de s'offrir. */ accent?: SkillUse; /** Arme qui vient de s'offrir à l'ordre. */ ordre?: OrderId; /** Ce que la vague de trop a donné. */ rappel?: readonly [string, string]; /** Pli que cette nuit vient de marquer. */ pli?: PliId; /** Appui que cette nuit vient d'offrir. */ appui?: StepWay; /** Celui qui vient de faire tomber le héros a pris son arme, ou l'a gardée. */ dette?: 'prise' | 'gardee'; /** Quête propre au héros dont la nuit est faite : son titre. */ signe?: string; /** Quête de l'hiver faite cette nuit : son titre. */ conte?: string; /** Braise noire portée cette nuit ; `lit` : elle ne s'est pas éteinte. */ noire?: { id: NoireId; lit: boolean }; hint?: string;
+export interface NightReport { won: boolean; night: number; time: number; kills: number; level: number; gold: number; record: boolean; /** Voie que cette nuit vient d'ouvrir. */ voie?: string; /** Accent qui vient de s'offrir. */ accent?: SkillUse; /** Élan qui vient de s'offrir. */ elan?: FlowWay; /** Arme qui vient de s'offrir à l'ordre. */ ordre?: OrderId; /** Ce que la vague de trop a donné. */ rappel?: readonly [string, string]; /** Pli que cette nuit vient de marquer. */ pli?: PliId; /** Appui que cette nuit vient d'offrir. */ appui?: StepWay; /** Celui qui vient de faire tomber le héros a pris son arme, ou l'a gardée. */ dette?: 'prise' | 'gardee'; /** Quête propre au héros dont la nuit est faite : son titre. */ signe?: string; /** Quête de l'hiver faite cette nuit : son titre. */ conte?: string; /** Braise noire portée cette nuit ; `lit` : elle ne s'est pas éteinte. */ noire?: { id: NoireId; lit: boolean }; hint?: string;
   /** Avis du tableau accepté avant la nuit. */ contract?: { text: string; done: boolean; gold: number };
   /** Ferveur de la nuit et première fois qu'elle est tenue. */ heat?: number; heatRecord?: boolean;
   /** Éclats gagnés. */ shards?: number; /** Veille sans fin : vagues tenues. */ vigil?: number; /** Expédition : feux tenus. */ trip?: { held: number; of: number }; daily?: NightOutcomeDaily;

@@ -1,8 +1,9 @@
 /** Maîtrise : trois paliers de deux gestes, puis la voie où ils mènent, et les traits rapportés du chemin. Se choisit au calme, se change quand on veut ; se lit pendant la nuit. */
-import type { ArtId, HeroId, SkillUse, StepWay, TraitId, VoieId } from '../../core/types';
+import type { ArtId, HeroId, FlowWay, SkillUse, StepWay, TraitId, VoieId } from '../../core/types';
 import { ART_WAVES, ARTS, canTwin, openTiers, TWIN_WAVES, twinOf, wornArts } from '../../game/arts';
 import { FROM, left as lost, lessonOf } from '../../game/lecons';
 import { MARKS_LEFT, scarOf, woundOf } from '../../game/cicatrices';
+import { FLOW_TEXT, FLOWS, offeredFlow, wornFlow } from '../../game/elan';
 import { ACCENT_FROM, ACCENT_TEXT, accentCard, offeredAccent, wornAccent } from '../../game/accent';
 import { APPUI, APPUIS, offeredAppui, wornAppui } from '../../game/appui';
 import { PLIS, wornPli } from '../../game/pli';
@@ -30,7 +31,7 @@ const PATH: Record<VoieState, string> = { scellee: 'Scellée', gestes: '', libre
 export function artsScreen(env: ScreenEnv): ScreenView {
   const p = env.progress.profile, still = env.night().on;
   let hero: HeroId = p.hero, cards: HTMLElement[] = [], sure = false; /** Façon de suivre sa voie que l'on s'apprête à garder. */ let split: 0 | 1 | null = null;
-  const body = h('div', { class: 'ar-tiers' }), sub = h('p', null), fork = h('p', { class: 'ar-fold', 'data-fork': '' }), fold = h('p', { class: 'ar-fold' }), step = h('p', { class: 'ar-fold', 'data-appui': '' }), tone = h('p', { class: 'ar-fold', 'data-accent': '' }), scar = h('p', { class: 'ar-fold', 'data-scar': '' }), grave = h('p', { class: 'ar-fold', 'data-grave': '' }), forme = h('p', { class: 'ar-fold', 'data-forme': '' }), knack = h('p', { class: 'ar-fold', 'data-tour': '' }), pass = h('p', { class: 'ar-fold', 'data-pass': '' }), ember = h('p', { class: 'ar-fold', 'data-noire': '' }), marks = h('div', { class: 'ar-marks' });
+  const body = h('div', { class: 'ar-tiers' }), sub = h('p', null), fork = h('p', { class: 'ar-fold', 'data-fork': '' }), fold = h('p', { class: 'ar-fold' }), step = h('p', { class: 'ar-fold', 'data-appui': '' }), tone = h('p', { class: 'ar-fold', 'data-accent': '' }), surge = h('p', { class: 'ar-fold', 'data-elan': '' }), scar = h('p', { class: 'ar-fold', 'data-scar': '' }), grave = h('p', { class: 'ar-fold', 'data-grave': '' }), forme = h('p', { class: 'ar-fold', 'data-forme': '' }), knack = h('p', { class: 'ar-fold', 'data-tour': '' }), pass = h('p', { class: 'ar-fold', 'data-pass': '' }), ember = h('p', { class: 'ar-fold', 'data-noire': '' }), marks = h('div', { class: 'ar-marks' });
   const first = (id: HeroId): string => heroOf(id).name.split(' ')[0]!;
   const tabs = HEROES.map((x) => h('button', { class: 'ink', type: 'button', 'data-hero': x.id, onclick: () => { hero = x.id; sure = false; split = null; corps.clear(); paint(); } }, first(x.id)));
   const pick = (id: ArtId): void => { if (!still && env.progress.setArt(hero, id)) { paint(); body.querySelector<HTMLElement>(`[data-art="${id}"]`)?.focus(); } };
@@ -38,6 +39,7 @@ export function artsScreen(env: ScreenEnv): ScreenView {
   const unfold = (): void => { if (!still && env.progress.unfold(hero)) again(`[data-hero="${hero}"]`); };
   const tread = (way: StepWay | null): void => { if (!still && env.progress.setAppui(hero, way)) again('[data-appui] button'); };
   const speak = (use: SkillUse | null): void => { if (!still && env.progress.setAccent(hero, use)) again('[data-accent] button'); };
+  const pour = (way: FlowWay | null): void => { if (!still && env.progress.setFlow(hero, way)) again('[data-elan] button'); };
   const turn = (): void => { if (!still && env.progress.flipPass(hero)) again('[data-pass-flip]'); };
   const again = (sel: string): void => { paint(); el.querySelector<HTMLElement>(sel)?.focus(); };
   const corps = corpsLine(env, still, (sel) => again(sel.startsWith('[data-attr') ? `[data-corps] ${sel}` : sel));
@@ -76,6 +78,11 @@ export function artsScreen(env: ScreenEnv): ScreenView {
     }));
     if (!mine.length) foot.append(quit);
   }
+  /** Une habitude : offerte, prise, ou rendue. Une offre passe devant celle que l'on porte. */
+  function habitLine<W extends string>(line: HTMLElement, say: Record<'title' | 'offer' | 'take' | 'swap' | 'leave' | 'now', string>, on: W | null, offer: W | null, card: (w: W) => { name: string; from: string; text: string; cost: string }, act: (w: W | null) => void): void {
+    const way = offer ?? on; line.hidden = !way; if (!way) return; const a = card(way);
+    line.replaceChildren(h('strong', null, `${offer ? say.offer : say.title} : ${a.name}`), h('span', { title: a.from }, a.text), h('span', { class: 'ar-cost' }, a.cost), offer && on ? h('span', null, say.now) : '', still ? '' : h('button', { class: 'ink', type: 'button', onclick: () => act(offer) }, offer ? (on ? say.swap : say.take) : say.leave));
+  }
   function paint(): void {
     const held = p.held[hero] ?? 0, open = openTiers(p, hero), worn = wornArts(p, hero), twin = twinOf(p, hero), able = canTwin(p, hero), got = lessonOf(p, hero);
     tabs.forEach((t) => t.setAttribute('aria-pressed', String(t.dataset['hero'] === hero)));
@@ -84,10 +91,9 @@ export function artsScreen(env: ScreenEnv): ScreenView {
     const lent = hero === p.hero ? env.progress.borrowed : null, id = lent ?? wornPli(p, hero), pli = id && PLIS[id]; fold.hidden = !pli; sub.hidden = !!pli && open > 0;
     if (pli) fold.replaceChildren(h('strong', null, `Pli : ${pli.name}`), h('span', { title: pli.from }, pli.text), h('span', { class: 'ar-cost' }, pli.cost), lent ? h('span', null, 'Jusqu’à votre retour au village.') : still ? '' : h('button', { class: 'ink', type: 'button', 'data-unfold': '', onclick: unfold }, 'S’en défaire'));
     // L'esquive que les pieds préfèrent : offerte, prise, ou rendue. Une offre passe devant celle que l'on porte.
-    const on = wornAppui(p, hero), offer = still ? null : offeredAppui(p, hero), way = offer ?? on; step.hidden = !way;
-    if (way) { const a = APPUIS[way]; step.replaceChildren(h('strong', null, `${offer ? APPUI.offer : APPUI.title} : ${a.name}`), h('span', { title: a.from }, a.text), h('span', { class: 'ar-cost' }, a.cost), offer && on ? h('span', null, APPUI.now) : '', still ? '' : h('button', { class: 'ink', type: 'button', onclick: () => tread(offer) }, offer ? (on ? APPUI.swap : APPUI.take) : APPUI.leave)); }
-    const has = wornAccent(p, hero), fresh = still ? null : offeredAccent(p, hero), use = fresh ?? has; tone.hidden = !use;
-    if (use) { const a = accentCard(p, hero, use); tone.replaceChildren(h('strong', null, `${fresh ? ACCENT_TEXT.offer : ACCENT_TEXT.title} : ${a.name}`), h('span', { title: ACCENT_FROM[use] }, a.text), h('span', { class: 'ar-cost' }, a.cost), fresh && has ? h('span', null, ACCENT_TEXT.now) : '', still ? '' : h('button', { class: 'ink', type: 'button', onclick: () => speak(fresh) }, fresh ? (has ? ACCENT_TEXT.swap : ACCENT_TEXT.take) : ACCENT_TEXT.leave)); }
+    habitLine(step, APPUI, wornAppui(p, hero), still ? null : offeredAppui(p, hero), (w) => APPUIS[w], tread);
+    habitLine(tone, ACCENT_TEXT, wornAccent(p, hero), still ? null : offeredAccent(p, hero), (w) => ({ ...accentCard(p, hero, w), from: ACCENT_FROM[w] }), speak);
+    habitLine(surge, FLOW_TEXT, wornFlow(p, hero), still ? null : offeredFlow(p, hero), (w) => FLOWS[w], pour);
     corps.paint(hero); order.paint(hero);
     const due = still ? null : forkDue(p, hero); fork.hidden = !due;
     if (due) fork.replaceChildren(h('strong', null, FORK.title), h('span', null, FORK.once), ...FORKS[due].map((f, i) => h('span', { class: 'ar-way' }, h('button', { class: 'ink', type: 'button', 'data-side': String(i), onclick: () => part(i as 0 | 1) }, split === i ? FORK.sure : f.name), ' ', f.text, ' ', h('span', { class: 'ar-cost' }, f.cost))));
@@ -134,7 +140,7 @@ export function artsScreen(env: ScreenEnv): ScreenView {
   const el = h('section', { class: 'scr ledger', 'aria-label': 'Maîtrise' },
     h('div', { class: 'page wide' },
       h('header', { class: 'page-h split' }, h('div', null, h('h1', null, 'Maîtrise'), sub), h('div', { class: 'ar-heroes', role: 'group', 'aria-label': 'Héros' }, ...tabs)),
-      h('div', { class: 'page-h ar-lines' }, corps.el, fork, fold, order.el, step, pass, tone, forme, grave, knack, ember, scar),
+      h('div', { class: 'page-h ar-lines' }, corps.el, fork, fold, order.el, step, pass, tone, surge, forme, grave, knack, ember, scar),
       body, marks, foot));
   paint();
   return {

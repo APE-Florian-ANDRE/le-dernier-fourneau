@@ -67,6 +67,8 @@ export function heroCues(k: Kit): { update(dt: number): void; dispose(): void } 
     else if (id === 'tour_ecart') voices.play('bourrade', { at, prio: 3, rate: 0.75, gain: 0.9, send: 0.25 });
     else if (id === 'appui_avant') voices.play('bourrade', { at, prio: 3, rate: 1.1, gain: 0.8 });
     else if (id === 'accent_foule') voices.play('bourrade', { at, prio: 3, rate: 0.7, gain: 1, send: 0.3 });
+    else if (id === 'elan_sommet') voices.play('bourrade', { at, prio: 3, rate: 0.55, gain: 1.1, send: 0.35 });
+    else if (id === 'elan_sang') voices.play('soufflet', { prio: 2, gap: 0.2, rate: 1.4, gain: 0.35 });
     else if (id === 'corps_bras') voices.play('bourrade', { at, prio: 3, rate: 0.7, gain: 0.9, send: 0.25 });
     else if (id === 'corps_coffre') voices.play('soufflet', { prio: 2, gap: 0.2, rate: 0.9, gain: 0.45 });
     else if (id === 'corps_souffle') say('inspire', 1.6);

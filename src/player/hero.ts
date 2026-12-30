@@ -25,7 +25,7 @@ import { Lungs } from './lungs';
 import { Stamina } from './stamina';
 import { chill, Striker } from './strike';
 import { SwingMachine, type SwingKind } from './swing';
-import { APT, ACCENT, APPUI, AIM, ART, GRAVE, PLI, TOUR, TREMPE, FOURCHE, VOIE, BOW, BUFFER, CHASE, COMBO, EXECUTE, GUARD, HAUL, HARD_TARGET, HITSTOP_MAX, LUNGE, MOVE, PERFECT, SHOVE, SKILL, STAMINA, STEADY, WEAPONS, type WeaponTuning } from './tuning';
+import { APT, ACCENT, FLOW, APPUI, AIM, ART, GRAVE, PLI, TOUR, TREMPE, FOURCHE, VOIE, BOW, BUFFER, CHASE, COMBO, EXECUTE, GUARD, HAUL, HARD_TARGET, HITSTOP_MAX, LUNGE, MOVE, PERFECT, SHOVE, SKILL, STAMINA, STEADY, WEAPONS, type WeaponTuning } from './tuning';
 import { ViewModel, type ViewState } from './viewmodel';
 
 /** Distance au banc, en mètres, après laquelle le héros est tout à fait debout. */
@@ -51,7 +51,7 @@ export class Hero implements PlayerSystem {
   /** `since` : horloge de jeu à laquelle la garde a été levée. */
   readonly guard = { up: false, dir: 'left' as Dir, since: 0 };
   readonly skill = { cooldown: 0, active: 0 };
-  readonly combo = new Momentum((lost) => this.ctx.bus.emit('player:combo', { count: this.combo.count, tier: this.combo.tier, lost }));
+  readonly combo = new Momentum((lost, why) => this.ctx.bus.emit('player:combo', { count: this.combo.count, tier: this.combo.tier, lost, ...(why && { why }) }), () => this.ctx.stats().elan);
 
   private id: HeroId | null = null;
   private control = true;
@@ -428,7 +428,7 @@ export class Hero implements PlayerSystem {
     if (d.result === 'parried') this.parry(hit);
     else {
       this.hp -= d.damage;
-      if (d.damage > 0) { this.mercy = GUARD.mercy; this.combo.wound(); }
+      if (d.damage > 0) { this.mercy = GUARD.mercy; if (this.combo.wound()) this.art('elan_sang', 0.7); }
       const px = this.position.x - hit.from.x, pz = this.position.z - hit.from.z, l = Math.max(0.1, Math.hypot(px, pz));
       const push = (d.result === 'blocked' ? 2.2 : 3.4) * heavy;
       if (d.result === 'blocked' && d.sameSide && hit.kind !== 'arrow' && this.walks('enclume')) this.stand(hit.sourceId); else this.move.shove(px / l * push, pz / l * push);
@@ -473,7 +473,7 @@ export class Hero implements PlayerSystem {
     this.art('enclume', 0.6);
   }
   /** Tout ce qui se tient près de ce point, et en vue, chancelle, sauf le chef. */
-  private jolt(id: 'defi' | 'rempart' | 'seisme' | 'enclume' | 'haleuse' | 'grave_deroute' | 'accent_foule' | 'corps_bras', at: THREE.Vector3, { radius, stagger, push }: Jolt, skip = -1): void {
+  private jolt(id: 'defi' | 'rempart' | 'seisme' | 'enclume' | 'haleuse' | 'grave_deroute' | 'accent_foule' | 'corps_bras' | 'elan_sommet', at: THREE.Vector3, { radius, stagger, push }: Jolt, skip = -1): void {
     const list = this.ctx.foes().list;
     for (let n = 0; n < list.length; n++) {
       const f = list[n];
@@ -807,6 +807,7 @@ export class Hero implements PlayerSystem {
     this.reap = this.forks('faucheuse', 0) ? FOURCHE.faucheuse.long : this.forks('faucheuse', 1) ? FOURCHE.faucheuse.twice : VOIE.faucheuse; this.mows = this.forks('faucheuse', 1) ? 2 : 1; if (this.walks('seisme')) this.jolt('seisme', foe.position, this.fork<Jolt>('seisme', FOURCHE.seisme, VOIE.seisme));
     if (this.tempered('trempe_braise')) this.kindle(foe);
     if (this.apt('bras')) this.jolt('corps_bras', foe.position, APT.bras, foe.id);
+    if (this.combo.full && this.ctx.stats().elan === 'sommet') { this.combo.pour(); this.breath.exhausted = false; this.breath.refund(this.breath.max); this.jolt('elan_sommet', this.position, FLOW.sommet, foe.id); }
     this.ctx.bus.emit('hitstop', { ms: HITSTOP_MAX });
     this.ctx.bus.emit('player:execute', { foe, point, heal: this.hp - hp });
   }

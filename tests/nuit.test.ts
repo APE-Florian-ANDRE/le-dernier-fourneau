@@ -6,7 +6,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { AssetLibrary } from '../src/core/assets';
 import { EventBus } from '../src/core/events';
 import { mulberry32 } from '../src/core/math';
-import type { OrderId, Signal, AttrId, ArmId, Renown, NightPlace, ArtId, Ctx, DailyPlan, FoeKind, FoeSystem, HeroId, NpcId, OathId, PlayerSystem, TourWhat, TourWhen, NoireId, PliId, SkillUse, StepWay, TraitId, Progress, QuestView, NightSpec, TrempeId, VoieId, GraveHow } from '../src/core/types';
+import type { OrderId, Signal, AttrId, ArmId, Renown, NightPlace, ArtId, Ctx, DailyPlan, FoeKind, FoeSystem, HeroId, NpcId, OathId, PlayerSystem, TourWhat, TourWhen, NoireId, PliId, FlowWay, SkillUse, StepWay, TraitId, Progress, QuestView, NightSpec, TrempeId, VoieId, GraveHow } from '../src/core/types';
 import { Companion, createDirector, createFoes, NIGHTS, VIGIL_SPEC } from '../src/foes';
 import { Cibles, type Aim } from '../src/game/cibles';
 import { Arsenal } from '../src/game/arsenal';
@@ -52,6 +52,7 @@ class Mouse extends Event { button: number; movementX: number; movementY: number
  * AVOINE=1 : l'écuelle d'avoine sauvée du feu ; AVOINE=2, avec les mains brûlées de la première nuit.
  * BOCAL=1 : le remède de la rebouteuse, au premier répit.
  * CORPS=bras:pied,bras:coffre : attributs renforcés, puis cédés.
+ * ELAN=sang : l'élan pris, sang, attente ou sommet.
  * ACCENT=foule : l'accent de la compétence, foule, peine ou entree.
  * APPUI=avant : l'appui pris, avant, cote ou arriere.
  * TOUR=parade:ecart : le tour de main, moment puis effet.
@@ -106,6 +107,7 @@ function play(hero: HeroId, night: number, seed: number, god: boolean, bought: R
   if (ENV['AVOINE']) { progress.village.tale.brasier = { turn: 0, tonneaux: 0, ...(ENV['AVOINE'] === '2' ? { sore: true as const } : {}) }; progress.setHero(hero); }
   if (ENV['BRAISES']) progress.village.tale.braises = { did: 0, turn: 0, warm: true };
   if (ENV['BOCAL']) progress.village.tale.pillards = { turn: 0, simples: 0 };
+  if (ENV['ELAN']) { progress.profile.elans[hero] = { n: { [ENV['ELAN']]: 20 }, on: ENV['ELAN'] as FlowWay }; progress.setHero(hero); }
   if (ENV['ACCENT']) { progress.profile.accents[hero] = { n: { [ENV['ACCENT']]: 20 }, on: ENV['ACCENT'] as SkillUse }; progress.setHero(hero); }
   if (ENV['APPUI']) { progress.profile.appuis[hero] = { n: { [ENV['APPUI']]: 40 }, on: ENV['APPUI'] as StepWay }; progress.setHero(hero); }
   if (ENV['SAISON']) { const [id, did] = ENV['SAISON'].split(':'), v = progress.village as VillageMemory; v.saison = id as SaisonId; if (did) v.tale.conte = did === 'q' ? { step: 'promis' } : { step: 'dit', did: Number(did) as 0 | 1 }; }

@@ -113,6 +113,8 @@ export const HAUL = {
   sweep: { half: 0.8, range: 5.2, time: 0.24, most: 6 }, winch: { speed: 8.2, near: 2.1 },
   /** En duel : élan donné à celui qui est pris, et temps d'armement en plus d'un champion, pour qu'on ait celui de s'écarter. */ duel: 15, warn: 0.28,
 };
+/** Élans (`game/elan.ts` dit le prix) : part du temps avant de le perdre, et ce que fait l'élan versé. */
+export const FLOW = { hold: { sang: 0.6, attente: 2, sommet: 1 }, sommet: { radius: 5, stagger: 1.2, push: 4 } } as const;
 /** Accents de la compétence (`game/accent.ts` dit le prix). `near`, `many`, `low` : ce qui fait dire « entouré » et « blessé ». */
 export const ACCENT = {
   near: 5.5, many: 3, low: 0.4,
