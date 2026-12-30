@@ -11,6 +11,7 @@ import { FLOW_TEXT, FLOWS } from '../../game/elan';
 import { END_TEXT, ENDS } from '../../game/fin';
 import { STRIKE_TEXT, STRIKES } from '../../game/frappe';
 import { SERIE_TEXT, SERIES } from '../../game/serie';
+import { BRINK_TEXT, BRINKS } from '../../game/sursaut';
 import { ACCENT_FROM, ACCENT_TEXT, accentCard } from '../../game/accent';
 import { APPUI, APPUIS } from '../../game/appui';
 import { ORDRE } from '../../game/ordre';
@@ -72,6 +73,7 @@ export function reportScreen(env: ScreenEnv, data: unknown): ScreenView {
   if (r.elan) { const f = FLOWS[r.elan]; news.unshift([`${FLOW_TEXT.title} : ${f.name}.`, ` ${f.from}`, ` ${f.text}`, ` ${f.cost}`, ` ${FLOW_TEXT.where}`]); }
   if (r.frappe) { const f = STRIKES[r.frappe]; news.unshift([`${STRIKE_TEXT.title} : ${f.name}.`, ` ${f.from}`, ` ${f.text}`, ` ${f.cost}`, ` ${STRIKE_TEXT.where}`]); }
   if (r.fin) { const f = ENDS[r.fin]; news.unshift([`${END_TEXT.title} : ${f.name}.`, ` ${f.from}`, ` ${f.text}`, ` ${f.cost}`, ` ${END_TEXT.where}`]); }
+  if (r.sursaut) { const f = BRINKS[r.sursaut]; news.unshift([`${BRINK_TEXT.title} : ${f.name}.`, ` ${f.from}`, ` ${f.text}`, ` ${f.cost}`, ` ${BRINK_TEXT.where}`]); }
   if (r.serie) { const f = SERIES[r.serie]; news.unshift([`${SERIE_TEXT.title} : ${f.name}.`, ` ${f.from}`, ` ${f.text}`, ` ${f.cost}`, ` ${SERIE_TEXT.where}`]); }
   if (r.ordre) news.unshift([`${ORDRE.offer} : ${WEAPONS[r.ordre]}.`, ` ${ORDRE.cost}`, ` ${ORDRE.where}`]);
   if (r.appui) { const f = APPUIS[r.appui]; news.unshift([`${APPUI.title} : ${f.name}.`, ` ${f.from}`, ` ${f.text}`, ` ${f.cost}`, ` ${APPUI.where}`]); }

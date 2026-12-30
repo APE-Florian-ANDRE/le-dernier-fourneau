@@ -439,6 +439,11 @@ describe('arène', () => {
     const lv = ctx.level(); ctx.level = () => Object.assign(Object.create(lv) as typeof lv, { id: 'village' }); p.series.oric = { n: { croix: 200 } }; again(); expect(bar().textContent).toContain('Deux coups se répondent : La croix'); bar().querySelector('button')!.click(); expect(p.series.oric.on).toBe('croix'); bar().querySelector('button')!.click(); expect(p.series.oric.on).toBeUndefined();
     ui.show('report', { won: true, night: 2, time: 300, kills: 50, level: 9, gold: 70, record: false, hint: '', serie: 'va' } as never); expect(root.textContent).toContain('Enchaînement : Le va-et-vient.');
   });
+  it('le sursaut s’offre, se prend et se rend dans la maîtrise ; le bilan l’annonce', async () => {
+    await open(3); const p = progress.profile, bar = (): El => root.querySelectorAll('[data-sursaut]').at(-1)!, again = (): void => { ui.show('play'); ui.show('maitrise'); }; p.hero = 'oric'; again(); expect(bar().hidden).toBe(true);
+    const lv = ctx.level(); ctx.level = () => Object.assign(Object.create(lv) as typeof lv, { id: 'village' }); p.sursauts.oric = { n: { mur: 20 } }; again(); expect(bar().textContent).toContain('Vous ne tombez pas comme les autres : Dos au mur'); bar().querySelector('button')!.click(); expect(p.sursauts.oric.on).toBe('mur'); bar().querySelector('button')!.click(); expect(p.sursauts.oric.on).toBeUndefined();
+    ui.show('report', { won: true, night: 2, time: 300, kills: 50, level: 9, gold: 70, record: false, hint: '', sursaut: 'large' } as never); expect(root.textContent).toContain('Sursaut : Prendre le large.');
+  });
   it('trop d’acquis se rangent dans la maîtrise ; une offre reste en vue, et tout se déplie', async () => {
     await open(3); const p = progress.profile, lv = ctx.level(), one = (q: string): El => root.querySelectorAll(q).at(-1)!, out = (q: string): boolean => one(q).classes.includes('ar-tucked'), again = (): void => { ui.show('play'); ui.show('maitrise'); }; ctx.level = () => Object.assign(Object.create(lv) as typeof lv, { id: 'village' });
     p.hero = 'brenna'; p.plis.brenna = { n: { esquive: 40 }, on: 'esquive' }; p.elans.brenna = { n: { sang: 40 }, on: 'sang' }; p.accents.brenna = { n: { foule: 40 }, on: 'foule' }; p.bottes = { brenna: 'come' }; again(); expect(one('[data-held]').hidden).toBe(true); expect(out('[data-elan]')).toBe(false);
