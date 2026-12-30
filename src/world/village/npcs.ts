@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { mulberry32 } from '../../core/math';
 import type { Ctx, FolkId, Interactable, ModelInstance, NpcClip } from '../../core/types';
 import { neighbours } from './revival';
-import { GATEWARD, meetAt, stopAt, type Stop } from './routine';
+import { GATEWARD, HIDDEN, meetAt, stopAt, type Stop } from './routine';
 import { straight, Walker, type Body, type Steer } from './walker';
 
 const LABELS: Record<FolkId, string> = { maud: 'Parler à Maud, l’armurière', anselin: 'Ouvrir les coffres du père Anselin', lise: 'Consulter le tableau de guet de Lise', tobin: 'Écouter Tobin', odile: 'Parler à Odile, la boulangère', bremond: 'Parler au vieux Brémond' };
@@ -33,7 +33,7 @@ export class Villagers {
   constructor(private ctx: Ctx, steer: Steer = straight) {
     this.group.userData.shared = true; this.hour = ctx.hour?.() ?? NOON;
     for (const id of ['maud', 'anselin', 'lise', 'tobin', ...neighbours(ctx.won?.() ?? 5)] as const) {
-      const m = ctx.assets.spawn(`n_${id}`), stop = (ctx.meeting?.() === id ? meetAt(id) : null) ?? stopAt(id, this.hour), w = new Walker(m.root, PACES[id], 0.36, steer);
+      const m = ctx.assets.spawn(`n_${id}`), stop = this.astray(id) ?? (ctx.meeting?.() === id ? meetAt(id) : null) ?? stopAt(id, this.hour), w = new Walker(m.root, PACES[id], 0.36, steer);
       const spot: Interactable = { id, label: LABELS[id], position: new THREE.Vector3(), radius: id === 'tobin' ? 2.2 : 2.6 };
       const n: Npc = { id, m, w, clip: 'Talk', near: false, met: false, left: 0, said: 0, stop, there: true, late: 0, spot }; this.settle(n);
       this.loop(n, this.rest(n), 0); m.mixer.update(this.all.length * 0.9); this.group.add(m.root); this.all.push(n); this.bodies.push(w); this.interactables.push(spot);
@@ -61,16 +61,18 @@ export class Villagers {
   private rest(n: Npc): NpcClip { return !n.there ? 'Walk' : n.stop.post ? 'Work' : n === this.speaker ? 'Talk' : 'Idle'; }
   /** À sa place, tout de suite. */
   private settle(n: Npc): void { n.w.put(n.stop.at[0], n.stop.at[1], n.stop.yaw); n.there = true; n.late = 0; this.tag(n); }
-  private tag(n: Npc): void { n.spot.position.copy(n.w.at); n.spot.label = (n.there && n.stop.post ? null : ABROAD[n.id]) ?? LABELS[n.id]; if (n.stop === GATEWARD) n.spot.label = WAKE[n.id] ?? n.spot.label; }
+  private tag(n: Npc): void { n.spot.position.copy(n.w.at); n.spot.label = (n.there && n.stop.post ? null : ABROAD[n.id]) ?? LABELS[n.id]; if (n.stop === GATEWARD) n.spot.label = WAKE[n.id] ?? n.spot.label; if (HIDDEN.includes(n.stop)) n.spot.label = 'Appeler Tobin tout bas'; }
   /** Où il doit être : près du feu tant que les Sourds sont là, sauf qui tient la forge. */
-  private due(id: FolkId, h: number): Stop { if (this.ctx.dreamer?.() === id) return GATEWARD; const a = this.ctx.alarm?.(); return a ? (a !== 'seul' && id === 'maud' ? stopAt(id, NOON) : stopAt(id, SHELTER)) : (this.ctx.meeting?.() === id ? meetAt(id) : null) ?? stopAt(id, h); }
+  private astray(id: FolkId): Stop | null { const way = id === 'tobin' ? this.ctx.strayed?.() : null; return way != null ? HIDDEN[way] : null; }
+  private due(id: FolkId, h: number): Stop { const gone = this.astray(id); if (gone) return gone; if (this.ctx.dreamer?.() === id) return GATEWARD; const a = this.ctx.alarm?.(); return a ? (a !== 'seul' && id === 'maud' ? stopAt(id, NOON) : stopAt(id, SHELTER)) : (this.ctx.meeting?.() === id ? meetAt(id) : null) ?? stopAt(id, h); }
   /** L'heure a tourné : qui doit partir se met en route. */
   private follow(): void {
     const h = this.ctx.hour?.() ?? NOON, d = Math.abs(h - this.hour), jump = Math.min(d, 24 - d) > JUMP; this.hour = h;
     for (const n of this.all) {
       const s = this.due(n.id, h); if (s === n.stop && !(jump && !n.there)) continue;
       n.stop = s; n.there = false; n.late = 0; if (n === this.speaker) this.speaker = null;
-      if (jump) this.settle(n); else this.tag(n);
+      // Il est parti avant l'aube : on ne le voit pas s'en aller.
+      if (jump || HIDDEN.includes(s)) this.settle(n); else this.tag(n);
     }
   }
   /** À la veillée, chacun parle à son tour ; seul en chemin, Tobin fredonne. */
@@ -84,7 +86,7 @@ export class Villagers {
       if (this.speaker) ctx.bus.emit('village:life', { what: was && rnd() < 0.18 ? 'rire' : 'murmure', who: this.speaker.id, at: this.speaker.w.at });
     }
     if ((this.hum -= dt) <= 0) {
-      this.hum = 24 + rnd() * 30; const n = this.all[3]!; if (!n.stop.fire && !n.near) ctx.bus.emit('village:life', { what: 'fredon', who: n.id, at: n.w.at });
+      this.hum = 24 + rnd() * 30; const n = this.all[3]!; if (!n.stop.fire && !n.near && !HIDDEN.includes(n.stop)) ctx.bus.emit('village:life', { what: 'fredon', who: n.id, at: n.w.at });
     }
   }
   update(dt: number): void {

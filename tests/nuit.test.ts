@@ -21,6 +21,7 @@ import { createPlayer } from '../src/player';
 import { PACE } from '../src/foes/director';
 import { ARTS } from '../src/game/arts';
 import { Knell } from '../src/game/knell';
+import type { StrayEnd } from '../src/game/petits';
 import { type GloomEnd } from '../src/game/eteint';
 import { Penombre } from '../src/game/penombre';
 import { Besace } from '../src/game/besace';
@@ -137,6 +138,7 @@ function play(hero: HeroId, night: number, seed: number, god: boolean, bought: R
   if (ENV['APPUI']) { progress.profile.appuis[hero] = { n: { [ENV['APPUI']]: 40 }, on: ENV['APPUI'] as StepWay }; progress.setHero(hero); }
   if (ENV['SAISON']) { const [id, did] = ENV['SAISON'].split(':'), v = progress.village as VillageMemory; v.saison = id as SaisonId; if (did) v.tale.conte = did === 'q' ? { step: 'promis' } : { step: 'dit', did: Number(did) as 0 | 1 }; }
   if (ENV['FEU'] && ENV['FEU'] !== 'tombe') progress.village.tale.feu = { did: ENV['FEU'] as GloomEnd, turn: 0 };
+  if (ENV['PAS']) progress.village.tale.petits = { did: ENV['PAS'] as StrayEnd, turn: 0 };
   if (ENV['INNE']) progress.profile.innes[hero] = { n: { [ENV['INNE']]: 30 }, on: ENV['INNE'] as GiftId };
   if (ENV['BOIS']) { const w = Number(ENV['BOIS']) as 0 | 1; progress.village.tale.conseil = { turn: 0, vote: w, out: w }; }
   if (ENV['BOTTE']) { progress.profile.bottes[hero] = ENV['BOTTE']; progress.setHero(hero); }

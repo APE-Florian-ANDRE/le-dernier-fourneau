@@ -5,7 +5,7 @@ import type { Ctx, Interactable, ModelInstance } from '../../core/types';
 import { WEATHER, type Air } from '../../core/weather';
 import { NOON } from './npcs';
 import { heightAt } from './plan';
-import { crowsOut, dogAt, PERCHES } from './routine';
+import { crowsOut, dogAt, LEFT_AT, PERCHES } from './routine';
 import { straight, Walker, type Body, type Steer } from './walker';
 
 const eye = new THREE.Vector3();
@@ -20,8 +20,8 @@ class Dog {
     this.spot = { id: 'chien', label: 'Caresser Suie', position: this.w.at, radius: PAT };
   }
   private play(c: DogClip, fade = 0.4): void { if (c !== this.clip) { this.clip = c; this.m.play(c, { fade }); } }
-  update(dt: number, hour: number, air: Readonly<Air>, bodies: readonly Body[]): void {
-    const { w, master } = this, den = dogAt(hour, air), p = w.at, jump = !(Math.abs(hour - this.hour) < 0.4); this.hour = hour;
+  update(dt: number, hour: number, air: Readonly<Air>, bodies: readonly Body[], lost: 0 | 1 | null = null): void {
+    const { w, master } = this, den = lost !== null ? LEFT_AT[lost]! : dogAt(hour, air), p = w.at, jump = !(Math.abs(hour - this.hour) < 0.4); this.hour = hour;
     // Au pied de Tobin, du côté où il se trouve déjà : il ne lui passe pas dans les jambes.
     let gx = den ? den.at[0] : p.x, gz = den ? den.at[1] : p.z; const far = Math.hypot(master.at.x - p.x, master.at.z - p.z);
     if (!den && (jump || far > (this.going ? 1.25 : 2.6))) { gx = master.at.x; gz = master.at.z; }
@@ -87,7 +87,7 @@ export class Beasts {
   update(dt: number, folk: readonly Body[]): void {
     const { ctx, crows } = this; ctx.camera.getWorldPosition(eye);
     const hour = ctx.hour?.() ?? NOON, air = WEATHER[ctx.weather?.() ?? 'calme'], out = crowsOut(hour, air), jump = !(Math.abs(hour - this.hour) < 0.4); this.hour = hour;
-    this.dog.update(dt, hour, air, folk);
+    this.dog.update(dt, hour, air, folk, this.ctx.strayed?.() ?? null);
     if (jump) for (const c of crows) c.put(out && Math.hypot(eye.x - c.at.x, eye.z - c.at.z) > SCARE);
     for (const c of crows) if (c.startled && !this.startle.some((s) => s.c === c)) {
       // L'un part, ses voisins le suivent aussitôt.

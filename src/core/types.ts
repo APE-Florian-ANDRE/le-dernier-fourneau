@@ -142,7 +142,7 @@ export interface Ctx {
   /** Abattre celui qui s'est arrêté n'empêche plus les autres de s'arrêter. */ forgiven?: () => boolean;
   /** Le premier entré de chaque vague attend le coup du héros. */ saluted?: () => boolean;
   /** Vorgar peut plier le genou cette nuit. */ kneels?: () => boolean; /** Ce qu'il est devenu, et donc comment les siens montent. */ bell?: () => BellRule | null;
-  /** Qui marche en dormant vers le portail, en ce moment. */ dreamer?: () => FolkId | null; /** Ce que les Sourds ont entendu au portail. */ knock?: () => KnockRule | null;
+  /** Tobin s'est caché au bout d'une piste : de quel côté. */ strayed?: () => 0 | 1 | null; /** Qui marche en dormant vers le portail, en ce moment. */ dreamer?: () => FolkId | null; /** Ce que les Sourds ont entendu au portail. */ knock?: () => KnockRule | null;
   /** Vague que l'on peut rappeler au bout de cette nuit ; null presque toujours. */ recall?: (night: number) => { wave: WaveSpec; title: string; line: string } | null;
 }
 
@@ -270,10 +270,10 @@ export interface RoadDog {
 /** Choses de la route et des arènes avec lesquelles on interagit. */
 export type RoadSpot = 'feu' | 'ouvrage' | 'veilleur:cachet' | `passant:${WayfarerId}` | `butin:${string}`;
 /** Choses du village avec lesquelles on interagit ; les suffixes numérotent les maisons, bancs et billes du plan. */
-export type VillageSpot = 'portail' | 'puits' | 'foyer' | 'tableau' | 'enclume' | 'mannequin' | 'arene' | 'etal' | 'chien' | 'logis' | 'conseil' | `banc:${number}` | `porte:${number}` | `bille:${number}` | `oeuvre:${string}` | `indice:${number}` | `brasier:${number}`;
+export type VillageSpot = 'portail' | 'puits' | 'foyer' | 'tableau' | 'enclume' | 'mannequin' | 'arene' | 'etal' | 'chien' | 'logis' | 'conseil' | 'lampe' | `banc:${number}` | `porte:${number}` | `bille:${number}` | `oeuvre:${string}` | `indice:${number}` | `brasier:${number}`;
 /** `prop` : objet à cacher une fois ramassé. */
 /** Un pas marqué d'avance dans la neige : où, vers où, quel pied, et s'il traîne. */
-export interface TrailStep { readonly x: number; readonly z: number; readonly dx: number; readonly dz: number; readonly left: boolean; readonly drag: boolean }
+export interface TrailStep { readonly x: number; readonly z: number; readonly dx: number; readonly dz: number; readonly left: boolean; readonly drag: boolean; /** Taille du pied, 1 : une botte. */ readonly size?: number; /** Secondes avant que la neige le couvre ; absent, il tient. */ readonly life?: number }
 export interface Interactable { id: FolkId | VillageSpot | RoadSpot; label: string; position: THREE.Vector3; radius: number; /** Absent pour l'instant : ni invite ni touche. */ hidden?: boolean; /** Passe avant ses voisins. */ urgent?: boolean; /** Se prend aussi pendant une nuit, quand aucun Sourd n'est debout. */ repos?: boolean; prop?: THREE.Object3D; /** Place assise, ou pied de l'escalier d'où l'on ressort : où se poser et vers où regarder. */ seat?: { at: THREE.Vector3; yaw: number } }
 
 /** Valeurs finales du héros, recalculées par la progression ; lues par le joueur. */

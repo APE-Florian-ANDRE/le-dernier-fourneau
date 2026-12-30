@@ -91,7 +91,7 @@ export class Game implements GameHost {
       stats: () => this.mode?.stats?.() ?? this.progress.stats(),
       rng: () => this.random(),
       mods: () => this.progress.mods(), won: () => this.progress.profile.nightsWon, chosen: () => (this.progress.village.winters.length ? { ...this.progress.village.chosen, hivers: 0 } : this.progress.village.chosen), spied: () => this.progress.spied, guest: () => this.progress.guest || this.progress.maybeBeside, relay: () => this.progress.pair, works: () => (this.trek.goal?.daily ? null : this.progress.works), tenant: () => this.progress.tenant, keyed: () => this.progress.keyed, inquiry: () => this.progress.theft, council: () => this.progress.table, ashes: () => this.progress.ashes, alarm: () => this.progress.alarm, broken: () => this.progress.broken, lot: () => 1 + Math.floor(Math.random() * LOTS), renown: () => this.progress.renown, forgiven: () => this.progress.forgiven, saluted: () => this.progress.saluted, kneels: () => this.progress.kneels, bell: () => this.progress.bell, heard: () => this.progress.heard,
-      meeting: () => this.progress.meeting, knock: () => this.progress.heeded, watchman: () => this.progress.watchman, dreamer: () => this.modes.village?.dreamer ?? null, recall: (n) => this.progress.recallable(n),
+      meeting: () => this.progress.meeting, knock: () => this.progress.heeded, watchman: () => this.progress.watchman, strayed: () => this.progress.strayWay, dreamer: () => this.modes.village?.dreamer ?? null, recall: (n) => this.progress.recallable(n),
       hour: () => (this.ctx.settings.hours ? this.progress.village.hour : HOURS.still),
       weather: () => this.sky(),
     };

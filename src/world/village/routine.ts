@@ -1,5 +1,6 @@
 /** La journée de chacun à Val-Tison : où il se tient selon l'heure, et vers quoi il regarde. Pur : ni modèle, ni horloge. */
 import type { FolkId } from '../../core/types';
+import { hideOf, SENTES } from './sentes';
 import { WEATHER, type Air } from '../../core/weather';
 import { BOARD, CHEST, HEARTH, local, NPC_AT, PORCH, PORTAL, SMITHY, STALL, WAGON, WELL } from './plan';
 
@@ -40,6 +41,10 @@ export const meetAt = (id: FolkId): Stop | null => MEETS[id] ?? null;
 /** Contre un pilier du portail, à portée de main : là où va qui marche en dormant. */
 export const GATEWARD: Stop = stop(0, [2.9, -24.9], { x: 3.05, z: PORTAL.z });
 
+/** Accroupi derrière une maison, tourné vers le bout des grands pas : là où Tobin s'est caché. */
+export const HIDDEN: readonly [Stop, Stop] = [stop(0, hideOf(SENTES[0]), { x: -18.5, z: -8.5 }), stop(0, hideOf(SENTES[1]), { x: 20.5, z: 5 })];
+/** Son chien ne l'a pas suivi : couché au départ des pas, il regarde de quel côté ils vont. */
+export const LEFT_AT = SENTES.map((s): { at: Point; yaw: number } => ({ at: [s.start[0] * 0.55, s.start[1] + 1.4], yaw: look(s.start, { x: s.way[1]![0], z: s.way[1]![1] }) }));
 /** Grand vent ou forte neige : les bêtes se terrent. */
 export const rough = (air: Readonly<Air>): boolean => air.wind > 1.4 || air.snow > 2;
 /** Le chien suit Tobin tout le jour, dort au feu la nuit, et s'abrite sous le toit de la forge par gros temps. */

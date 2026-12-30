@@ -6,7 +6,7 @@ import type { FxKit } from './kit';
 /** Traces gardées selon la qualité, nombre de places qui s'effacent d'avance, secondes avant que la neige les comble, et durée de ce comblement. */
 const KEEP: Record<Settings['quality'], number> = { low: 90, medium: 200, high: 320 }, AHEAD = 40;
 /** Places à part, au début de la nappe, pour une piste qui attend d'être suivie : elle ne se comble pas. Un pied qui traîne creuse un sillon. */
-export const FIXED = 40; const DRAG = 2.6, STAYS = 1e9;
+export const FIXED = 112; const DRAG = 2.6, STAYS = 1e9;
 export const TRACK = { life: 75, fade: 14, far: 45, side: 0.12, long: 0.36, wide: 0.17 } as const;
 
 const VERT_HEAD = /* glsl */`
@@ -71,7 +71,7 @@ export class Tracks {
   /** La piste du tour, posée d'un coup ; elle remplace la précédente. */
   trail(steps: readonly TrailStep[]): void {
     this.mesh.instanceMatrix.array.fill(0, 0, FIXED * 16); this.laid = 0; this.dirty = true;
-    for (const s of steps) if (this.laid < FIXED && this.stamp(this.laid, s.x, s.z, s.dx, s.dz, s.left, 1.05, s.drag ? DRAG : 1, STAYS)) this.laid++;
+    for (const s of steps) if (this.laid < FIXED && this.stamp(this.laid, s.x, s.z, s.dx, s.dz, s.left, 1.05 * (s.size ?? 1), s.drag ? DRAG : 1, s.life ?? STAYS)) this.laid++;
   }
   private press(x: number, z: number, fx: number, fz: number, left: boolean, size: number): void {
     const limit = KEEP[this.kit.ctx.settings.quality], i = this.head % limit; if (!this.stamp(FIXED + i, x, z, fx, fz, left, size, 1, TRACK.life)) return;
