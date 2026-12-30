@@ -14,6 +14,7 @@ import { shove } from './walker';
 import { deedsOf, groundOf, obstacles, RIDGE, type DeedSpot } from './deeds';
 import { GOODS, notice, Resident } from './logis';
 import { COUNCIL_AT, COUNCIL_LABEL, councilSolids, councilTable, Pebbles } from './conseil';
+import { wellIce } from './glace';
 import { lampOf, SENTES } from './sentes';
 import { CLUE_LABELS, TRACES } from './indices';
 import { DAY, GOLDEN, momentsAt } from './hours';
@@ -33,7 +34,7 @@ export function porchPatch(height: (x: number, z: number) => number, mat: THREE.
 }
 
 export async function createVillage(ctx: Ctx, o: BuildOptions = {}): Promise<Level> {
-  const won = ctx.won?.() ?? 5, who = ctx.tenant?.() ?? null, goods = who ? GOODS[who] : [], traces = ctx.inquiry?.() ? TRACES : [], vote = !!ctx.council?.(), stray = ctx.strayed?.() ?? null, lampAt = stray === null ? null : lampOf(SENTES[stray]), now = revival(won, !!who), told = JSON.stringify(ctx.chosen?.() ?? {}), deeds = deedsOf(ctx.chosen?.() ?? {}), beacon = deeds.some((d) => d.deed.beacon);
+  const won = ctx.won?.() ?? 5, who = ctx.tenant?.() ?? null, goods = who ? GOODS[who] : [], traces = ctx.inquiry?.() ? TRACES : [], vote = !!ctx.council?.(), iced = !!ctx.iced?.(), stray = ctx.strayed?.() ?? null, lampAt = stray === null ? null : lampOf(SENTES[stray]), now = revival(won, !!who), told = JSON.stringify(ctx.chosen?.() ?? {}), deeds = deedsOf(ctx.chosen?.() ?? {}), beacon = deeds.some((d) => d.deed.beacon);
   const [fx, fz] = local(SMITHY, 1.7, -1.3), py = heightAt(PORTAL.x, PORTAL.z) + 5.75, [hx, hz] = local(PORCH, 0, 0.7), [gx, gz] = local(PORCH, 0, -2.4), arena = local(PORCH, FOOT.x, FOOT.z);
   const st = await Stage.open(ctx, {
     id: 'village', half: HALF, reach: REACH, passages: passagesOf('village'), surfaces: ['roche', 'neige', 'paves', 'dalles', 'moellons', 'bois', 'rondins', 'fer', 'terre', 'crepi', 'tavaillons'],
@@ -90,6 +91,7 @@ export async function createVillage(ctx: Ctx, o: BuildOptions = {}): Promise<Lev
   for (const id of new Set(goods.map((g) => g.prop))) st.props.put(id, goods.filter((g) => g.prop === id).map((g) => ({ x: g.x, y: heightAt(g.x, g.z), z: g.z, ry: g.ry, scale: g.scale })));
   for (const t of traces) st.props.put(t.prop, [{ x: t.x, y: heightAt(t.x, t.z) - (t.sink ?? 0), z: t.z, ry: t.ry }]);
   if (lampAt) { const lamp = st.props.put('p_lampe_mine', [{ x: lampAt[0], y: heightAt(...lampAt) - 0.05, z: lampAt[1], ry: 0.6 }]); st.ticks.push(() => { for (const o of lamp) o.root.visible = ctx.strayed!() != null; }); }
+  const ice = iced ? wellIce(m.get('glace')) : null; if (ice) { const lid = new THREE.Group(); lid.add(ice.group); st.group.add(lid); st.ticks.push(() => { lid.visible = ctx.iced!(); }); }
   if (vote) { st.props.put('p_conseil', [councilTable()]); const p = new Pebbles(ctx); st.props.group.add(p.group); st.ticks.push((dt) => p.update(dt)); }
   if (now.stall) st.props.put('p_etal', [{ x: STALL.x, y: heightAt(STALL.x, STALL.z), z: STALL.z, ry: STALL.ry }]);
   await st.pace.rest();
@@ -116,11 +118,13 @@ export async function createVillage(ctx: Ctx, o: BuildOptions = {}): Promise<Lev
   // Une fois l'affaire close, les traces restent jusqu'au retour suivant, sans plus rien proposer.
   const clues = traces.map((t, i) => spot(`indice:${i}`, CLUE_LABELS[i]!, [t.x, t.z], t.radius)); if (clues.length) st.ticks.push(() => { for (const c of clues) c.hidden = !ctx.inquiry!(); });
   const left = lampAt ? [spot('lampe', 'Prendre la lampe', lampAt, 1.7)] : []; if (left.length) st.ticks.push(() => { for (const l of left) l.hidden = ctx.strayed!() == null; });
-  const level = await st.finish({}, [...left, ...(vote ? [spot('conseil', COUNCIL_LABEL, [COUNCIL_AT.x, COUNCIL_AT.z], COUNCIL_AT.radius)] : []), ...clues, ...fires, ...folk.interactables, ...beasts.interactables, ...(guest ? [guest.spot] : []), ...spots, { ...spot('arene', 'Entrer dans la Fosse aux étincelles', arena, PORCH.reach), position: new THREE.Vector3(arena[0], walkAt(arena[0], arena[1]), arena[1]), seat: { at: new THREE.Vector3(arena[0], walkAt(arena[0], arena[1]), arena[1]), yaw: PORCH.ry + Math.PI } }, { id: 'portail', label: 'Prendre le chemin de la montagne', position: new THREE.Vector3(PORTAL.x, heightAt(0, PORTAL.z + 1.4), PORTAL.z + 1.4), radius: 3 }], { noCast: ['lampe', 'fenetre', 'braise', 'glace', 'galerie_lampe'] });
+  const chill = iced ? [hot(0, 'Prendre des braises', [HEARTH.x, HEARTH.z], 3.35), hot(1, 'Coller l’oreille à la glace', [WELL.x, WELL.z], 2.5), hot(2, 'Frapper la glace', [WELL.x, WELL.z], 2.5), hot(3, 'Verser les braises sur la glace', [WELL.x, WELL.z], 2.5)].map((h, i): Interactable => ({ ...h, id: `gel:${i}` })) : [];
+  const level = await st.finish({}, [...left, ...chill, ...(vote ? [spot('conseil', COUNCIL_LABEL, [COUNCIL_AT.x, COUNCIL_AT.z], COUNCIL_AT.radius)] : []), ...clues, ...fires, ...folk.interactables, ...beasts.interactables, ...(guest ? [guest.spot] : []), ...spots, { ...spot('arene', 'Entrer dans la Fosse aux étincelles', arena, PORCH.reach), position: new THREE.Vector3(arena[0], walkAt(arena[0], arena[1]), arena[1]), seat: { at: new THREE.Vector3(arena[0], walkAt(arena[0], arena[1]), arena[1]), yaw: PORCH.ry + Math.PI } }, { id: 'portail', label: 'Prendre le chemin de la montagne', position: new THREE.Vector3(PORTAL.x, heightAt(0, PORTAL.z + 1.4), PORTAL.z + 1.4), radius: 3 }], { noCast: ['lampe', 'fenetre', 'braise', 'glace', 'galerie_lampe'] });
   // Les habitants bougent : ils ne sont pas dans les murs, mais on ne leur passe pas au travers.
   const walls = level.resolve; level.resolve = (pos, radius) => { walls(pos, radius); if (shove(bodies, pos, radius)) walls(pos, radius); };
   const base = level.dispose; level.dispose = () => { guest?.dispose(); folk.dispose(); beasts.dispose(); base(); };
   const lit: { at: [THREE.Vector3, THREE.Vector3]; ends: [0 | 1 | null, 0 | 1 | null] } = { at: [new THREE.Vector3(WAGON.x, 1.35, WAGON.z), new THREE.Vector3(oats[0], heightAt(...oats) + 0.95, oats[1])], ends: [null, null] };
+  if (ice) level.ice = ice;
   level.blaze = { at: lit.at, done: (i, how) => { lit.ends[i] = how; ashes = JSON.stringify(lit.ends); after(i, how); } };
   const on = (x: number, z: number, y = 0): THREE.Vector3 => new THREE.Vector3(x, walkAt(x, z) + y, z), by = (o: { x: number; z: number; ry: number }, list: readonly (readonly [number, number])[]): THREE.Vector3[] => list.map(([a, b]) => on(...local(o, a, b)));
   // Ils attendent derrière le tournant de la galerie : du village, on ne les voit pas encore.
@@ -129,6 +133,6 @@ export async function createVillage(ctx: Ctx, o: BuildOptions = {}): Promise<Lev
     stands: [by(SMITHY, [[2.3, 1.4], [0.7, 3], [1.95, 3.25]]), by(CHEST, [[-0.55, 1.1], [0.6, 1.15], [-1.3, 0.1]])],
     fell: (i) => { const d = JSON.parse(torn) as boolean[]; if (d[i]) return; d[i] = true; torn = JSON.stringify(d); topple(i); },
   };
-  level.stale = () => JSON.stringify(ctx.broken?.() ?? [false, false]) !== torn ||  JSON.stringify(ctx.ashes?.() ?? null) !== ashes || (ctx.won?.() ?? 5) !== won || (ctx.tenant?.() ?? null) !== who || (ctx.inquiry?.() ?? false) !== (traces.length > 0) || !!ctx.council?.() !== vote || ((ctx.strayed?.() ?? null) !== null && stray === null) || JSON.stringify(ctx.chosen?.() ?? {}) !== told;
+  level.stale = () => JSON.stringify(ctx.broken?.() ?? [false, false]) !== torn ||  JSON.stringify(ctx.ashes?.() ?? null) !== ashes || (ctx.won?.() ?? 5) !== won || (ctx.tenant?.() ?? null) !== who || (ctx.inquiry?.() ?? false) !== (traces.length > 0) || !!ctx.council?.() !== vote || (!!ctx.iced?.() && !iced) || ((ctx.strayed?.() ?? null) !== null && stray === null) || JSON.stringify(ctx.chosen?.() ?? {}) !== told;
   return level;
 }

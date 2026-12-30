@@ -28,6 +28,7 @@ import { Incendie } from './incendie';
 import { BILL, MEET, STORIES } from './rendezvous';
 import { DREAM, DREAMS, MARCHE } from './marcheur';
 import { Marche } from './marche';
+import { Margelle } from './margelle';
 import { SenteScene } from './sente';
 import { atFire, EVENING, VEILLEE_FROM } from './veillee';
 import { questGear, questTitle } from './quests';
@@ -50,10 +51,10 @@ export class VillageTalk {
   /** Le feu de ce retour. */ private readonly fire: Incendie;
   /** On a laissé filer la journée jusqu'au rendez-vous. */ private awaited = false;
   private turn = -1; /** Retour où la veillée a été annoncée. */ private called = -1; /** Durée restante de la dernière annonce. */ private quiet = 0; /** On a laissé filer la journée : on prévient quand le rond est fait. */ private waiting = false;
-  constructor(private readonly ctx: Ctx, private readonly progress: GameProgress, private readonly ui: Ui, private readonly freeMouse: () => void, private readonly seat: (at: THREE.Vector3, yaw: number) => void, private readonly arena: () => void = () => undefined, /** Laisse filer la journée jusqu'à cette heure. */ private readonly wait: (hour: number) => void = () => undefined, /** Les Sourds entrent au village ; faux si ce n'est pas l'heure. */ private readonly alarm: () => boolean = () => false) { this.fire = new Incendie(ctx, progress, (t, l, s) => this.note(t, l, s), (n, t, c) => this.menuAs(n, t, c)); const say = (t: string, l: string, s?: number): void => this.note(t, l, s), ask = (n: string, t: string, c: Reply[]): void => this.menuAs(n in NAMES ? NAMES[n as FolkId] : n, t, c); this.marche = new Marche(ctx, progress, say, ask); this.sente = new SenteScene(ctx, progress, say, ask); }
-  /** Qui marche en dormant. */ readonly marche: Marche; /** Les pas dans la neige. */ private readonly sente: SenteScene;
+  constructor(private readonly ctx: Ctx, private readonly progress: GameProgress, private readonly ui: Ui, private readonly freeMouse: () => void, private readonly seat: (at: THREE.Vector3, yaw: number) => void, private readonly arena: () => void = () => undefined, /** Laisse filer la journée jusqu'à cette heure. */ private readonly wait: (hour: number) => void = () => undefined, /** Les Sourds entrent au village ; faux si ce n'est pas l'heure. */ private readonly alarm: () => boolean = () => false) { this.fire = new Incendie(ctx, progress, (t, l, s) => this.note(t, l, s), (n, t, c) => this.menuAs(n, t, c)); const say = (t: string, l: string, s?: number): void => this.note(t, l, s), ask = (n: string, t: string, c: Reply[]): void => this.menuAs(n in NAMES ? NAMES[n as FolkId] : n, t, c); this.marche = new Marche(ctx, progress, say, ask); this.sente = new SenteScene(ctx, progress, say, ask); this.well = new Margelle(ctx, progress, say); }
+  /** Qui marche en dormant. */ readonly marche: Marche; /** Les pas dans la neige. */ private readonly sente: SenteScene; /** La glace du puits. */ private readonly well: Margelle;
   /** On quitte le village : le feu, lui, n'attend pas. */
-  leave(): void { this.fire.leave(); this.marche.leave(); this.sente.leave(); this.verdict = null; }
+  leave(): void { this.fire.leave(); this.marche.leave(); this.sente.leave(); this.well.leave(); this.verdict = null; }
 
   /** À chaque arrivée : les billes déjà ramassées ne reparaissent pas, la nuit perdue ne se retente plus d'ici. */
   tidy(): void {
@@ -107,14 +108,14 @@ export class VillageTalk {
   }
   /** Une nuit tenue de plus : on dit ce que le village y a gagné, dès que rien d'autre ne parle. */
   rise(dt = 0): void {
-    this.quiet -= dt; if (this.fire.burning) { this.fire.step(dt); return; } if (this.marche.walking) { this.marche.step(dt); return; } if (this.sente.on) { this.sente.step(dt); return; }
+    this.quiet -= dt; if (this.fire.burning) { this.fire.step(dt); return; } if (this.marche.walking) { this.marche.step(dt); return; } if (this.sente.on) { this.sente.step(dt); return; } if (this.well.on) { this.well.step(dt); return; }
     if (this.verdict) { this.verdict.left -= dt; if (this.verdict.left > 0) return; const { say } = this.verdict; this.verdict = null; say(); return; }
     const n = this.progress.takeRisen();
     if (n) { this.note('Val-Tison se relève', n >= RISEN_LINES.length && this.progress.tenant ? RISEN_LAST : RISEN_LINES[Math.min(n, RISEN_LINES.length) - 1]!, 6); return; }
     if (this.waiting && atFire(this.ctx.hour?.() ?? 0) && this.gathered()) { this.waiting = false; this.note('Au foyer', 'Le rond est fait. Il reste une place.', 5); return; }
     // Une fois par retour, quand plus rien d'autre ne s'affiche.
     if (this.quiet > 0) return;
-    if (this.fire.start() || this.alarm() || this.marche.start() || this.sente.start()) return;
+    if (this.fire.start() || this.alarm() || this.marche.start() || this.sente.start() || this.well.start()) return;
     if (this.called !== this.progress.village.turn && this.progress.profile.nightsWon >= VEILLEE_FROM && this.progress.veillee) { this.called = this.progress.village.turn; this.note('Ce soir, au foyer', 'Tout Val-Tison veille pour vous. Allez au feu quand vous voudrez.', 6); return; }
     if (!this.robbed && this.progress.theft && !this.progress.village.tale.enquete) { this.robbed = true; this.note(CASE.title, CASE.news, 6); return; }
     if (this.progress.voting && !this.progress.village.tale.conseil) { this.progress.convene(); this.note(VOTE.title, VOTE.news, 7); return; }
@@ -142,7 +143,7 @@ export class VillageTalk {
 
   use(id: string): void {
     const { profile, village } = this.progress;
-    this.freshen(); if (this.fire.use(id) || this.marche.use(id) || this.sente.use(id)) return; if ((id === 'puits' || id === this.progress.meeting) && this.rendezvous()) return;
+    this.freshen(); if (this.fire.use(id) || this.marche.use(id) || this.sente.use(id) || this.well.use(id)) return; if ((id === 'puits' || id === this.progress.meeting) && this.rendezvous()) return;
     switch (id) {
       // Un rabais ou un coffre offert s'annoncent d'abord : la nouvelle attend la visite suivante.
       case 'maud': this.trade('maud', (village.discount ? null : this.news('maud')) ?? maudLine(profile.nightsWon, village.discount)); break;

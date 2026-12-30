@@ -27,6 +27,7 @@ import { Penombre } from '../src/game/penombre';
 import { Miroir } from '../src/game/miroir';
 import { Oreille } from '../src/game/oreille';
 import type { HarkEnd } from '../src/game/ecoute';
+import type { IceEnd } from '../src/game/gel';
 import type { PupilEnd } from '../src/game/apprenti';
 import { Rapt } from '../src/game/rapt';
 import type { CaptiveEnd } from '../src/game/captif';
@@ -145,6 +146,7 @@ function play(hero: HeroId, night: number, seed: number, god: boolean, bought: R
   if (ENV['ACCENT']) { progress.profile.accents[hero] = { n: { [ENV['ACCENT']]: 20 }, on: ENV['ACCENT'] as SkillUse }; progress.setHero(hero); }
   if (ENV['APPUI']) { progress.profile.appuis[hero] = { n: { [ENV['APPUI']]: 40 }, on: ENV['APPUI'] as StepWay }; progress.setHero(hero); }
   if (ENV['SAISON']) { const [id, did] = ENV['SAISON'].split(':'), v = progress.village as VillageMemory; v.saison = id as SaisonId; if (did) v.tale.conte = did === 'q' ? { step: 'promis' } : { step: 'dit', did: Number(did) as 0 | 1 }; }
+  if (ENV['GEL']) progress.village.tale.gel = { did: ENV['GEL'] as IceEnd, turn: 0 };
   if (ENV['ECOUTE'] && ENV['ECOUTE'] !== 'passe') progress.village.tale.ecoute = { did: ENV['ECOUTE'] as HarkEnd, turn: 0 };
   if (ENV['TOURMENTE']) progress.village.tale.tourmente = { did: ENV['TOURMENTE'] as StormEnd, turn: 0 };
   if (ENV['SUIVI']) progress.village.tale.suivi = { did: ENV['SUIVI'] as FollowEnd, turn: 0, at: [0, 0] };

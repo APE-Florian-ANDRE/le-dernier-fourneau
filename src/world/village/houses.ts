@@ -93,7 +93,7 @@ function square(k: Kit, r: Revival): void {
   for (let i = 0; i < 3; i++) { const a = (i / 3) * Math.PI * 2 + 0.5; k.beam('fer', [x + Math.cos(a) * 2.3, 0, z + Math.sin(a) * 2.3], [x, 4.4, z], 0.11); } k.chain('fer', x, 4.3, 2.9, z, 0.13); k.add('fer', new THREE.SphereGeometry(0.42, 18, 10, 0, 6.283, Math.PI * 0.42), place(x, 2.75, z)).add('fer', new THREE.TorusGeometry(0.41, 0.03, 6, 18), place(x, 2.85, z, 0, Math.PI / 2));
   for (const [bx, bz] of BENCHES) { k.from(place(bx, 0, bz, benchTurn(bx, bz))); k.box('bois', 1.8, 0.09, 0.42, 0, 0.46, 0).box('rondins', 0.14, 0.42, 0.36, -0.7, 0.21, 0).box('rondins', 0.14, 0.42, 0.36, 0.7, 0.21, 0).from(null); }
   // Puits
-  k.add('moellons', cylGeo(1.12, 1.05, 0.95, 18, 0.04), place(WELL.x, 0.47, WELL.z)).add('noir', new THREE.CircleGeometry(0.8, 18), place(WELL.x, 0.96, WELL.z, 0, -Math.PI / 2));
+  k.add('moellons', cylGeo(1.12, 1.05, 0.95, 18, 0.04), place(WELL.x, 0.47, WELL.z)).add('ombre', new THREE.CircleGeometry(0.8, 18), place(WELL.x, 0.96, WELL.z, 0, -Math.PI / 2));
   for (const s of [-1, 1]) k.beam('rondins', [WELL.x + s * 0.95, 0.4, WELL.z], [WELL.x + s * 0.95, 2.6, WELL.z], 0.15); k.beam('rondins', [WELL.x - 1.05, 2, WELL.z], [WELL.x + 1.05, 2, WELL.z], 0.13, 0.13, true).beam('rondins', [WELL.x, 2, WELL.z], [WELL.x, 1.25, WELL.z], 0.03);
   k.cyl('bois', 0.14, 0.17, 0.28, WELL.x, 1.15, WELL.z, 12); k.from(place(WELL.x, 0, WELL.z)); for (const s of [-1, 1]) k.box('tavaillons', 2.5, 0.07, 1, 0, 2.75, s * 0.38, 0, 0, s * 0.7).box('neige', 2.5, 0.15, 0.95, 0, 2.88, s * 0.38, 0, 0.03, s * 0.7); k.from(null);
   // Fanions tendus au-dessus de la place

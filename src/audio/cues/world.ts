@@ -64,6 +64,8 @@ export function worldCues(k: Kit): { update(dt: number): void; dispose(): void }
   // Sous la pierre, un choc sourd que l'on peut situer ; le sien est net.
   // Trois coups contre le pilier, puis la même chose, plus sourd, au fond de la galerie.
   off.push(bus.on('road:tap', ({ at }) => { for (let i = 0; i < 3; i++) voices.play('pierre', { at, reach: 16, rate: 0.8, gain: 1.5, prio: 4, delay: i * 0.5, gap: 0, max: 4, spread: 0, send: 0.35 }); }));
+  // La glace : un coup sec, puis l'eau dessous.
+  off.push(bus.on('village:ice', ({ at, warm, open }) => { if (warm) voices.play('chuintement', { at, gain: 1.5, reach: 8, prio: 3, gap: 0, send: 0.4 }); else voices.play('pierre', { at, reach: 9, rate: open ? 1.1 : 1.5, gain: 1.3, prio: 4, gap: 0, spread: 0.05, send: 0.4 }); if (open) voices.play('grelot', { at, reach: 7, rate: 0.8, gain: 0.6, prio: 2, gap: 0, delay: 0.12, send: 0.5 }); }));
   off.push(bus.on('village:knock', ({ at, own }) => { for (let i = 0; i < 3; i++) voices.play('pierre', { at, reach: own ? 6 : 9, rate: own ? 1 : 0.55, gain: own ? 0.9 : 1.5, prio: 4, delay: i * (own ? 0.42 : 0.6), gap: 0, max: 4, spread: 0, send: own ? 0.25 : 0.8 }); }));
   off.push(bus.on('road:knock', ({ at, own }) => { voices.play('pierre', { at, reach: own ? 6 : 9, rate: own ? 1.15 : 0.62, gain: own ? 1 : 1.5, prio: 4, gap: 0, max: 4, spread: 0, send: own ? 0.3 : 0.6 }); }));
   off.push(bus.on('road:nest', () => { flat('or', 0.9); flat('butin_commun', 0.6, 0.2); }));

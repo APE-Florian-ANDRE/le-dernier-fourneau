@@ -170,6 +170,7 @@ export interface GameEvents {
   /** Des pas déjà là quand on arrive, en coordonnées du monde ; une liste vide les efface. */ 'road:trail': { steps: readonly import('./types').TrailStep[] };
   /** La neige se referme sur le chemin, ou se lève. */ 'road:storm': { on: boolean };
   /** Trois coups sur une échelle, dans la neige. */ 'road:tap': { at: import('three').Vector3 };
+  /** La glace du puits reçoit un coup, ou des braises (`warm`) ; `open` : elle a cédé. */ 'village:ice': { at: import('three').Vector3; warm: boolean; open: boolean };
   /** Trois coups contre le pilier du portail ; `own` : ceux du dormeur, sinon la réponse, au fond de la galerie. */ 'village:knock': { at: import('three').Vector3; own: boolean };
   /** Un coup sous des pierres ; `own` : celui du héros. */ 'road:knock': { at: import('three').Vector3; own: boolean };
   /** On vient de se baisser pour prendre quelque chose, là. */ 'road:take': { at: import('three').Vector3; rare: boolean };

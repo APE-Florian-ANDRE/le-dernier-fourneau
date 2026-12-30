@@ -47,6 +47,11 @@ export class Impacts {
     }
   }
 
+  /** La glace vole en éclats, sans une étincelle. */
+  ice(at: THREE.Vector3, open: boolean): void {
+    const k = this.kit; this.puff(at, 'snow', open ? 6 : 3, 0.9);
+    for (let i = k.n(open ? 40 : 18); i > 0; i--) k.matter.emit(M.flake, at.x + k.r(-0.5, 0.5), at.y, at.z + k.r(-0.5, 0.5), k.r(-1.8, 1.8), k.r(1.2, 3.6), k.r(-1.8, 1.8), k.r(0.8, 1.8), k.r(0.6, 1.1));
+  }
   clang(e: GameEvents['world:clang']): void {
     const k = this.kit, q = e.point;
     n.set(k.eye.x - q.x, 0.6, k.eye.z - q.z).normalize();

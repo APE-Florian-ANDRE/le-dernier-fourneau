@@ -142,6 +142,7 @@ export interface Ctx {
   /** Abattre celui qui s'est arrêté n'empêche plus les autres de s'arrêter. */ forgiven?: () => boolean;
   /** Le premier entré de chaque vague attend le coup du héros. */ saluted?: () => boolean;
   /** Vorgar peut plier le genou cette nuit. */ kneels?: () => boolean; /** Ce qu'il est devenu, et donc comment les siens montent. */ bell?: () => BellRule | null;
+  /** La glace a fermé le puits, ce matin. */ iced?: () => boolean;
   /** Tobin s'est caché au bout d'une piste : de quel côté. */ strayed?: () => 0 | 1 | null; /** Qui marche en dormant vers le portail, en ce moment. */ dreamer?: () => FolkId | null; /** Ce que les Sourds ont entendu au portail. */ knock?: () => KnockRule | null;
   /** Vague que l'on peut rappeler au bout de cette nuit ; null presque toujours. */ recall?: (night: number) => { wave: WaveSpec; title: string; line: string } | null;
 }
@@ -241,6 +242,7 @@ export interface Level {
   setDawn(k: number): void;
   /** Avancée de la nuit avant l'aube, de 0 à 1 : la lune baisse et le ciel pâlit. */
   setWatch?(k: number): void;
+  /** Village : la glace du puits. `melted` : part fondue ; `blows` : coups reçus. */ ice?: { readonly at: THREE.Vector3; show(melted: number, blows: number): void };
   /** Village : la charrette et les tonneaux, où le feu peut prendre. 0 noyé, 1 étouffé à mains nues, null perdu. */ blaze?: { readonly at: readonly [THREE.Vector3, THREE.Vector3]; done(i: 0 | 1, how: 0 | 1 | null): void };
   /** Village : par où entrent les Sourds, ce qu'ils viennent casser (0 la forge, 1 les coffres) et d'où ils frappent. `fell` : c'est à terre. */ siege?: { readonly from: readonly THREE.Vector3[]; readonly goals: readonly [THREE.Vector3, THREE.Vector3]; readonly stands: readonly [readonly THREE.Vector3[], readonly THREE.Vector3[]]; readonly anvil: THREE.Vector3; fell(i: 0 | 1): void };
   /** Force du feu de veille, de 0 (des braises) à 1. */
@@ -270,7 +272,7 @@ export interface RoadDog {
 /** Choses de la route et des arènes avec lesquelles on interagit. */
 export type RoadSpot = 'feu' | 'ouvrage' | 'veilleur:cachet' | `passant:${WayfarerId}` | `butin:${string}`;
 /** Choses du village avec lesquelles on interagit ; les suffixes numérotent les maisons, bancs et billes du plan. */
-export type VillageSpot = 'portail' | 'puits' | 'foyer' | 'tableau' | 'enclume' | 'mannequin' | 'arene' | 'etal' | 'chien' | 'logis' | 'conseil' | 'lampe' | `banc:${number}` | `porte:${number}` | `bille:${number}` | `oeuvre:${string}` | `indice:${number}` | `brasier:${number}`;
+export type VillageSpot = 'portail' | 'puits' | 'foyer' | 'tableau' | 'enclume' | 'mannequin' | 'arene' | 'etal' | 'chien' | 'logis' | 'conseil' | 'lampe' | `banc:${number}` | `porte:${number}` | `bille:${number}` | `oeuvre:${string}` | `indice:${number}` | `brasier:${number}` | `gel:${number}`;
 /** `prop` : objet à cacher une fois ramassé. */
 /** Un pas marqué d'avance dans la neige : où, vers où, quel pied, et s'il traîne. */
 export interface TrailStep { readonly x: number; readonly z: number; readonly dx: number; readonly dz: number; readonly left: boolean; readonly drag: boolean; /** Taille du pied, 1 : une botte. */ readonly size?: number; /** Secondes avant que la neige le couvre ; absent, il tient. */ readonly life?: number }
