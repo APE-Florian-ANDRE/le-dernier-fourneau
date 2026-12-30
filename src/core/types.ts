@@ -52,6 +52,8 @@ export type ModelId =
   | 'a_chien' | 'a_corbeau' | 'a_corbeau_vol'
   /** Attributs d'élite, attachés à l'os « chest » (repère de l'os, mètres). */
   | 'e_plaque' | 'e_fers' | 'e_hotte' | 'e_fanion'
+  /** Marques des choix du héros, nouées à ses bras ou serrées sur son arme. */
+  | 'm_bande' | 'm_ruban' | 'm_bracelet' | 'm_braise' | 'm_virole'
   | 'p_mannequin' | 'p_enclume' | 'p_coffre' | 'p_brasero' | 'p_soufflet' | 'p_tonneau' | 'p_charrette' | 'p_ratelier' | 'p_etal'
   /** Ouvrages laissés au village par les réponses du héros. */
   | 'p_aieule' | 'p_poche' | 'p_memorial' | 'p_cairn' | 'p_lanterne' | 'p_ruban' | 'p_wagonnet' | 'p_glas' | 'p_traineau' | 'p_seau' | 'p_moule' | 'p_tambour' | 'p_jalon' | 'p_nid'
@@ -272,6 +274,7 @@ export interface HeroStats {
   /** Arme gravée. Absente en arène. */ grave?: Grave;
   /** Trempe choisie à l'enclume, avec le geste qu'elle donne à l'arme cette nuit. Absente en arène. */ trempe?: TrempeId;
   /** Pièce d'équipement portée aux mains : elle se voit sur les bras. Absente en arène. */ hands?: string;
+  /** Trait gardé pour toujours, et braise noire de la nuit ou gardée : ils se voient aux poignets. Absents en arène. */ kept?: TraitId; noire?: NoireId;
 }
 /** Trempes de l'enclume : un geste, un prix, une nuit. */
 export type TrempeId = 'trempe_eau' | 'trempe_huile' | 'trempe_braise' | 'trempe_fonte';

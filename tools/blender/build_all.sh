@@ -21,7 +21,8 @@ if (( ! ${#ids} )); then
        p_boussole p_cle p_cheval p_medaille p_poincon p_rouleau p_masque
        p_role p_fer p_fleche p_croc p_lettre p_pioche p_visage p_lampe_mine p_lampe_guet p_tronc p_pas p_chiffon
        a_chien a_corbeau a_corbeau_vol
-       e_plaque e_fers e_hotte e_fanion)
+       e_plaque e_fers e_hotte e_fanion
+       m_bande m_ruban m_bracelet m_braise m_virole)
 fi
 for m in "${ids[@]}"; do
   # Modèle annoncé mais pas encore écrit : le jeu en montre une forme de remplacement.

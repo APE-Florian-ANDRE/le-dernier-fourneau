@@ -22,6 +22,7 @@ export function computeStats(out: HeroStats, i: StatsInput): HeroStats {
   Object.assign(out, HERO_BASE[i.hero]);
   if (i.arts?.length) out.arts = i.arts; else delete out.arts; if (i.voie) out.voie = i.voie; else delete out.voie; if (i.pli) out.pli = i.pli; else delete out.pli; if (i.appui) out.appui = i.appui; else delete out.appui; if (i.scar) out.scar = i.scar; else delete out.scar; if (i.tour) out.tour = i.tour; else delete out.tour; if (i.skill) { out.skill = i.skill; out.skillCooldown = HERO_BASE[i.skill].skillCooldown; } else delete out.skill; if (i.grave) out.grave = i.grave; else delete out.grave; delete out.arm; delete out.trempe;
   if (i.equipped.mains) out.hands = i.equipped.mains; else delete out.hands;
+  if (i.kept) out.kept = i.kept; else delete out.kept; if (i.noire) out.noire = i.noire; else delete out.noire;
   const b = sumBonus(i.upgrades, i.equipped, i.gearLevels);
   const g = (id: Parameters<typeof giftLevel>[1]) => giftLevel(i.run, id);
   const s = i.surge, on = (id: Parameters<typeof setCount>[1]) => setCount(i.equipped, id) >= 3;

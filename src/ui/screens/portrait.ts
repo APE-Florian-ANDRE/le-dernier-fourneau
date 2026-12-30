@@ -26,7 +26,7 @@ export function portraitPanel(env: ScreenEnv, box: HTMLElement, back: () => void
   box.replaceChildren(
     h('div', { class: 'ar-heroes', role: 'group', 'aria-label': 'Héros' }, ...HEROES.map((x) => h('button', { class: 'ink', type: 'button', 'data-face': x.id, 'aria-pressed': String(x.id === hero), onclick: () => { portraitPanel(env, box, back, site, x.id); box.querySelector<HTMLElement>(`[data-face="${x.id}"]`)?.focus({ preventScroll: true }); } }, first(x.name)))),
     h('div', { class: 'po-head' }, h('div', null, h('h2', null, legend ? legend.name : who.name), h('p', { class: 'jr-step po-who' }, legend ? who.name : who.role), legend ? h('p', { class: 'jr-who po-told' }, legend.told) : '', h('p', { class: 'jr-hint po-count' }, got.length === 0 ? PORTRAIT.none : got.length === MARKS ? PORTRAIT.full : got.length === 1 ? PORTRAIT.one : `${got.length} traces sur ${MARKS}`)), img),
-    ...got.map((m) => h('p', { class: 'jr-goal', 'data-mark': '' }, h('b', null, m.what), h('span', null, ...m.names.map((n) => h('i', null, n))))),
+    ...got.map((m) => h('p', { class: 'jr-goal', 'data-mark': '' }, h('b', null, m.what), h('span', null, ...m.names.map((n) => h('i', null, n)), m.seen ? h('small', null, m.seen) : ''))),
     h('button', { class: 'ink jr-copy', type: 'button', 'data-save': '', onclick: () => { void save(); } }, PORTRAIT.save), say,
     ...(rest.length ? [h('p', { class: 'jr-from' }, PORTRAIT.more), ...rest.map((m) => h('p', { class: 'jr-goal' }, h('b', null, m.what), h('span', null, m.how)))] : []),
     h('button', { class: 'ink jr-copy', type: 'button', 'data-back': '', onclick: back }, PORTRAIT.back));

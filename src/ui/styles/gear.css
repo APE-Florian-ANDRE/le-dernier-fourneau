@@ -156,6 +156,7 @@
 .lf .po-head { display: grid; grid-template-columns: 1fr 9rem; gap: 1rem; align-items: center; margin-top: .6rem; }
 .lf .po-arms { width: 9rem; height: 9rem; object-fit: contain; }
 .lf .jr-goal i { font-style: normal; }
+.lf .jr-goal small { display: block; margin-top: .15rem; font-size: .88rem; color: var(--ink-2); }
 .lf .jr-goal i + i::before { content: " · "; }
 .lf .jr-done + .ink { margin-top: .9rem; }
 .lf .jr-from { margin-top: 1rem; font-weight: 600; }

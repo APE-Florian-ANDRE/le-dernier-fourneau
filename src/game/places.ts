@@ -15,7 +15,8 @@ import { OUT } from '../world/village/revival';
 import { LOAF_MODEL, SLAG_MODEL } from './balance';
 
 /** Le héros et ses armes, gardés d'un lieu à l'autre. */
-const HERO: readonly ModelId[] = ['fps_arms', 'w_epee', 'w_bouclier', 'w_marteau', 'w_arc', 'w_fleche', 'w_dague', 'w_lance', 'w_grappin', 'w_maillon'];
+const HERO: readonly ModelId[] = ['fps_arms', 'w_epee', 'w_bouclier', 'w_marteau', 'w_arc', 'w_fleche', 'w_dague', 'w_lance', 'w_grappin', 'w_maillon',
+  'm_bande', 'm_ruban', 'm_bracelet', 'm_braise', 'm_virole'];
 /** Sourds qui barrent la route : ils arrivent avec le chemin, pour être à leur place avant qu'on les voie, quel que soit le côté où l'on court. */
 export const ROAD_FOES: readonly FoeKind[] = ['rodeur', 'piocheur'];
 /** Décor de chaque lieu : chargé en y allant, libéré en le quittant. Un modèle oublié ici s'affiche en volume de remplacement. */

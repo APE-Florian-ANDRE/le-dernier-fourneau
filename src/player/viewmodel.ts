@@ -9,6 +9,7 @@ import { BladeTrail } from './trail';
 import { bowFlex, NOCK, REST } from './bowflex';
 import { FallbackArms } from './fallbackArms';
 import { ArmHold } from './hold';
+import { Marques } from './marques';
 import { Spring3 } from './spring';
 import { SPEAR_CUTS, SPEAR_GUARDS, SPEAR_PLANTED, SPEAR_THRUST, THROW, THROW_BACK, frontArm, frontGrip } from './spear';
 import { BOW } from './tuning';
@@ -71,6 +72,8 @@ export class ViewModel {
   private skill = 0;
   private skillFor = 0; /** De qui vient la compétence en cours. */ private cast: HeroId = 'brenna';
   private hold = 0;
+  /** Ce que ses choix ont laissé sur lui. */
+  private readonly marks: Marques;
   private armL: ArmHold | null = null;
   private armR: ArmHold | null = null;
   /** Part de la main droite tenue par la corde ou le poing nu, face au clip. */
@@ -107,7 +110,7 @@ export class ViewModel {
   private fresh = false;
 
   constructor(private readonly ctx: Ctx) {
-    this.rig.name = 'hero_view';
+    this.rig.name = 'hero_view'; this.marks = new Marques(ctx.assets);
     ctx.camera.add(this.rig, this.held, this.trail.mesh);
   }
 
@@ -132,7 +135,7 @@ export class ViewModel {
       this.held.add(this.off.root);
     }
     // L'arme qui compte : l'arc pour Sifa, la main droite pour les autres. La flèche et les mains n'en sont pas.
-    const body = id === 'sifa' ? this.off!.root : this.weapon.root; this.gauge.clear(); this.gauge.scale.set(1, 1, 1); this.arm = undefined; this.gauge.add(...body.children); body.add(this.gauge);
+    const body = id === 'sifa' ? this.off!.root : this.weapon.root; this.gauge.clear(); this.gauge.scale.set(1, 1, 1); this.arm = undefined; this.gauge.add(...body.children); body.add(this.gauge); this.marks.attach(id, arms, this.gauge);
     if (id === 'sifa') { this.nocked = assets.spawn('w_fleche'); this.nocked.root.visible = false;
       // L'arc seul, avant d'y poser la flèche : sa géométrie est partagée avec celles qui volent.
       this.flex = bowFlex(this.off!.root); this.off!.root.add(this.nocked.root, this.nock); }
@@ -301,7 +304,7 @@ export class ViewModel {
   update(dt: number, s: ViewState): void {
     const arms = this.arms, weapon = this.weapon;
     if (!arms || !weapon || !this.boneR || !this.boneL) return;
-    this.shape(this.ctx.stats().arm);
+    const st = this.ctx.stats(); this.shape(st.arm); this.marks.show(st);
     const leaving = this.gesturing(dt, s), beaten = this.emotes.what === 'defeat';
     this.bare = s.bare && !this.armed;
     this.lower = damp(this.lower, s.lowered || leaving ? 1 : 0, leaving ? 16 : beaten ? 2.4 : 7, dt);
@@ -550,6 +553,7 @@ export class ViewModel {
   }
 
   private unload(): void {
+    this.marks.clear();
     // Géométries et matériaux des modèles appartiennent à la bibliothèque : on ne libère que nos clones.
     for (const m of [this.nocked, this.weapon, this.off, this.tool, this.arms]) {
       if (!m) continue;
