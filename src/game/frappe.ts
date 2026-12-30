@@ -17,7 +17,7 @@ export const STRIKE_RULE = { keep: 600, from: 200, share: 0.45 } as const;
 const WEIGHT: Readonly<Record<StrikeWay, number>> = { cote: 1, haut: 2, estoc: 3, plein: 1, vif: 1 };
 const LANCE: Readonly<Record<StrikeWay, number>> = { ...WEIGHT, cote: 2, estoc: 1 };
 export const STRIKE_TEXT = {
-  title: 'Frappe', offer: 'Vos coups prennent un sens', take: 'Prendre cette frappe', swap: 'La prendre à la place', leave: 'Revenir à la frappe ordinaire',
+  title: 'Frappe', offer: 'Vos coups prennent un sens', take: 'Prendre cette frappe', swap: 'La prendre à la place',
   now: 'Elle remplacerait celle que vous avez.', where: 'On la prend, ou non, dans la maîtrise.',
 } as const;
 type Book = Pick<Profile, 'frappes'>;

@@ -2,6 +2,7 @@
 import type { HeroId, Profile } from '../core/types';
 import { accentCard, wornAccent } from './accent';
 import { FLOWS, wornFlow } from './elan';
+import { ENDS, wornEnd } from './fin';
 import { STRIKES, wornStrike } from './frappe';
 import { APPUIS, wornAppui } from './appui';
 import { APT_FROM, ATTR_IDS, ATTRS, rankOf } from './corps';
@@ -34,6 +35,7 @@ const PARTS: readonly Part[] = [
   { what: 'Accent', how: 'Le moment où vous lancez votre compétence finit par la changer.', read: (p, h) => { const id = wornAccent(p, h); return [id && accentCard(p, h, id).name]; } },
   { what: 'Élan', how: 'Ce qui arrête votre élan finit par le changer.', read: (p, h) => { const id = wornFlow(p, h); return [id && FLOWS[id].name]; } },
   { what: 'Frappe', how: 'Vos coups disent comment vous aimez frapper.', read: (p, h) => { const id = wornStrike(p, h); return [id && STRIKES[id].name]; } },
+  { what: 'Coup de grâce', how: 'Achevez des Sourds : la situation où vous le faites finit par compter.', read: (p, h) => { const id = wornEnd(p, h); return [id && ENDS[id].name]; } },
   { what: 'Arme à l’ordre', how: 'L’arme de l’arsenal que vous nourrissez le plus finit par vous obéir.', read: (p, h) => { const o = wornOrder(p, h); return [o && WEAPON_NAME[o.id], o && SIGNALS[o.by].name]; } },
   { what: 'Traits', seen: 'Un bracelet tressé au poignet gauche, pour celui que vous gardez.', how: 'Ils se gagnent sur le chemin, selon ce que vous y faites.', read: (p, h) => [...new Set([rootOf(p, h), wornTrait(p, h)])].map((id) => id && TRAITS[id].name) },
   { what: 'Tour de main', how: 'Brémond en montre un à qui a tenu assez de vagues.', read: (p, h) => { const t = tourOf(p, h); return [t && `${WHENS[t.on].text} : ${WHATS[t.what].text}`]; } },

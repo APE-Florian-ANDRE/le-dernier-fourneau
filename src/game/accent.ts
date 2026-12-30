@@ -34,7 +34,7 @@ export const ACCENTS: Readonly<Record<HeroId, Record<SkillUse, AccentCard>>> = {
 };
 export const ACCENT_RULE = { keep: 45, from: 15, share: 0.45 } as const;
 export const ACCENT_TEXT = {
-  title: 'Accent', offer: 'Votre compétence prend un accent', take: 'Prendre cet accent', swap: 'Le prendre à la place', leave: 'Revenir à la compétence ordinaire',
+  title: 'Accent', offer: 'Votre compétence prend un accent', take: 'Prendre cet accent', swap: 'Le prendre à la place',
   now: 'Il remplacerait celui que vous avez.', where: 'On le prend, ou non, dans la maîtrise.',
 } as const;
 type Book = Pick<Profile, 'accents'>;

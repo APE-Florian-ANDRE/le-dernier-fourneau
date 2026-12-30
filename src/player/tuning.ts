@@ -117,6 +117,11 @@ export const HAUL = {
 export const FLOW = { hold: { sang: 0.6, attente: 2, sommet: 1 }, sommet: { radius: 5, stagger: 1.2, push: 4 } } as const;
 /** Frappes (`game/frappe.ts` dit le prix). `more` et `less` : dégâts dans le bon cas et dans l'autre. `extra` : souffle en plus, en part du coût. `far` : part de l'allonge d'où un estoc part de loin. `near` : mètres. */
 export const FRAPPE = { cote: { many: 2, extra: 0.33 }, haut: { more: 1.35, less: 0.9 }, estoc: { far: 0.6, more: 1.3, less: 0.85 }, plein: { breath: 8, extra: 0.5 }, vif: { near: 7, more: 1.25, less: 0.8 } } as const;
+/** Coups de grâce (`game/fin.ts` dit le prix). `near` : mètres où l'on compte les autres ; `many`, `alone` : il en faut tant, ou pas plus ; `low` : part de vie ; `within` : secondes entre deux. */
+export const FIN = {
+  near: 5, many: 2, alone: 0, low: 0.5, within: 6,
+  foule: { radius: 4.5, stagger: 1.2, push: 2 }, ecart: 5, peine: 4, suite: 3,
+} as const;
 /** Accents de la compétence (`game/accent.ts` dit le prix). `near`, `many`, `low` : ce qui fait dire « entouré » et « blessé ». */
 export const ACCENT = {
   near: 5.5, many: 3, low: 0.4,

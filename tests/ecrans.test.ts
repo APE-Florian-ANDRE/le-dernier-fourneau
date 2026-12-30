@@ -63,7 +63,7 @@ describe('le corps', () => {
 describe('élan qui change', () => {
   it('s’offre au village, se prend, se rend, et le bilan l’annonce', async () => {
     await open(3); const p = progress.profile, bar = (): El => root.querySelectorAll('[data-elan]').at(-1)!, again = (): void => { ui.show('play'); ui.show('maitrise'); }; p.hero = 'oric'; again(); expect(bar().hidden).toBe(true);
-    const lv = ctx.level(); ctx.level = () => Object.assign(Object.create(lv) as typeof lv, { id: 'village' }); p.elans.oric = { n: { sang: 30 } }; again(); expect(bar().textContent).toContain('Votre élan prend un tour : L’élan têtu'); bar().querySelector('button')!.click(); expect(p.elans.oric!.on).toBe('sang'); expect(bar().querySelector('button')!.textContent).toBe('Revenir à l’élan ordinaire');
+    const lv = ctx.level(); ctx.level = () => Object.assign(Object.create(lv) as typeof lv, { id: 'village' }); p.elans.oric = { n: { sang: 30 } }; again(); expect(bar().textContent).toContain('Votre élan prend un tour : L’élan têtu'); bar().querySelector('button')!.click(); expect(p.elans.oric!.on).toBe('sang'); expect(bar().querySelector('button')!.textContent).toBe('S’en défaire');
     p.elans.oric!.n = { sommet: 30 }; again(); expect(bar().textContent).toContain('Il remplacerait celui que vous avez.'); bar().querySelector('button')!.click(); expect(p.elans.oric!.on).toBe('sommet'); bar().querySelector('button')!.click(); expect(p.elans.oric!.on).toBeUndefined();
     ui.show('report', { won: true, night: 2, time: 300, kills: 50, level: 9, gold: 70, record: false, hint: '', elan: 'attente' } as never); expect(root.textContent).toContain('Élan : L’élan patient.');
   });
@@ -71,7 +71,7 @@ describe('élan qui change', () => {
 describe('accent de la compétence', () => {
   it('offert dans la maîtrise, pris, remplacé, rendu ; rien pendant une nuit ; le bilan le nomme', async () => {
     await open(3); const p = progress.profile, bar = (): El => root.querySelectorAll('[data-accent]').at(-1)!, press1 = (): void => bar().querySelector('button')!.click(); p.hero = 'oric'; ui.show('maitrise'); expect(bar().hidden).toBe(true);
-    p.accents.oric = { n: { foule: 20 } }; ui.show('play'); ui.show('maitrise'); expect(bar().hidden).toBe(true); const lv = ctx.level(); ctx.level = () => Object.assign(Object.create(lv) as typeof lv, { id: 'village' }); ui.show('play'); ui.show('maitrise'); expect(bar().textContent).toContain('Votre compétence prend un accent : L’onde large'); press1(); expect(p.accents.oric!.on).toBe('foule'); expect(bar().querySelector('button')!.textContent).toBe('Revenir à la compétence ordinaire');
+    p.accents.oric = { n: { foule: 20 } }; ui.show('play'); ui.show('maitrise'); expect(bar().hidden).toBe(true); const lv = ctx.level(); ctx.level = () => Object.assign(Object.create(lv) as typeof lv, { id: 'village' }); ui.show('play'); ui.show('maitrise'); expect(bar().textContent).toContain('Votre compétence prend un accent : L’onde large'); press1(); expect(p.accents.oric!.on).toBe('foule'); expect(bar().querySelector('button')!.textContent).toBe('S’en défaire');
     p.accents.oric!.n = { peine: 40 }; ui.show('play'); ui.show('maitrise'); expect(bar().textContent).toContain('Il remplacerait celui que vous avez.'); press1(); expect(p.accents.oric!.on).toBe('peine'); press1(); expect(p.accents.oric!.on).toBeUndefined();
     ui.show('report', { won: true, night: 2, time: 300, kills: 50, level: 9, gold: 70, record: false, hint: '', accent: 'entree' } as never); expect(root.textContent).toContain('Accent : L’onde lourde.');
   });
@@ -428,6 +428,11 @@ describe('arène', () => {
     await open(3); const p = progress.profile, bar = (): El => root.querySelectorAll('[data-frappe]').at(-1)!, again = (): void => { ui.show('play'); ui.show('maitrise'); }; p.hero = 'oric'; again(); expect(bar().hidden).toBe(true);
     const lv = ctx.level(); ctx.level = () => Object.assign(Object.create(lv) as typeof lv, { id: 'village' }); p.frappes.oric = { n: { haut: 400 } }; again(); expect(bar().textContent).toContain('Vos coups prennent un sens : Le premier coup'); bar().querySelector('button')!.click(); expect(p.frappes.oric.on).toBe('haut'); bar().querySelector('button')!.click(); expect(p.frappes.oric.on).toBeUndefined();
     ui.show('report', { won: true, night: 2, time: 300, kills: 50, level: 9, gold: 70, record: false, hint: '', frappe: 'estoc' } as never); expect(root.textContent).toContain('Frappe : Le bout de l’arme.');
+  });
+  it('le coup de grâce s’offre, se prend et se rend dans la maîtrise ; le bilan l’annonce', async () => {
+    await open(3); const p = progress.profile, bar = (): El => root.querySelectorAll('[data-fin]').at(-1)!, again = (): void => { ui.show('play'); ui.show('maitrise'); }; p.hero = 'oric'; again(); expect(bar().hidden).toBe(true);
+    const lv = ctx.level(); ctx.level = () => Object.assign(Object.create(lv) as typeof lv, { id: 'village' }); p.fins.oric = { n: { foule: 90 } }; again(); expect(bar().textContent).toContain('Vous avez votre façon d’en finir : L’exemple'); bar().querySelector('button')!.click(); expect(p.fins.oric.on).toBe('foule'); bar().querySelector('button')!.click(); expect(p.fins.oric.on).toBeUndefined();
+    ui.show('report', { won: true, night: 2, time: 300, kills: 50, level: 9, gold: 70, record: false, hint: '', fin: 'peine' } as never); expect(root.textContent).toContain('Coup de grâce : Le sursis.');
   });
   it('trop d’acquis se rangent dans la maîtrise ; une offre reste en vue, et tout se déplie', async () => {
     await open(3); const p = progress.profile, lv = ctx.level(), one = (q: string): El => root.querySelectorAll(q).at(-1)!, out = (q: string): boolean => one(q).classes.includes('ar-tucked'), again = (): void => { ui.show('play'); ui.show('maitrise'); }; ctx.level = () => Object.assign(Object.create(lv) as typeof lv, { id: 'village' });

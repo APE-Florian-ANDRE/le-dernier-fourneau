@@ -14,7 +14,7 @@ export const FLOW_RULE = { keep: 90, from: 30, share: 0.45 } as const;
 /** Poids de chaque fin : l'attente vient toute seule, le sommet est rare. Mesuré sur 60 nuits du robot, sans quoi tous auraient le même élan. */
 export const FLOW_WEIGHT: Readonly<Record<FlowWay, number>> = { sang: 2, attente: 1, sommet: 6 };
 export const FLOW_TEXT = {
-  title: 'Élan', offer: 'Votre élan prend un tour', take: 'Prendre cet élan', swap: 'Le prendre à la place', leave: 'Revenir à l’élan ordinaire',
+  title: 'Élan', offer: 'Votre élan prend un tour', take: 'Prendre cet élan', swap: 'Le prendre à la place',
   now: 'Il remplacerait celui que vous avez.', where: 'On le prend, ou non, dans la maîtrise.',
 } as const;
 type Book = Pick<Profile, 'elans'>;

@@ -12,7 +12,7 @@ export const WAYS = Object.keys(APPUIS) as StepWay[];
 /** Voir `HabitRule`. */
 export const TREAD = { keep: 90, from: 30, share: 0.45 } as const;
 export const APPUI = {
-  title: 'Appui', offer: 'Un appui s’offre à vous', take: 'Prendre cet appui', swap: 'Le prendre à la place', leave: 'Revenir à l’esquive ordinaire',
+  title: 'Appui', offer: 'Un appui s’offre à vous', take: 'Prendre cet appui', swap: 'Le prendre à la place',
   now: 'Il remplacerait celui que vous avez.', where: 'On le prend, ou non, dans la maîtrise.',
 } as const;
 export type Steps = Record<StepWay, number>;
