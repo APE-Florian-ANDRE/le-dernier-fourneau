@@ -8,6 +8,7 @@ import type { ArtId, AttrId, Ctx, Dir, Foe, HeroEmote, HeroId, HeroStats, HitRes
 import { HUSH } from '../core/hush';
 import { clamp } from '../core/math';
 import { modsOf } from '../core/mods';
+import { wary } from '../core/wary';
 import { accented, AnvilStrike, APPEL, FAILLE, FRACAS, SLAM } from './anvil';
 import { Arrows, type ArrowHit } from './arrows';
 import { BowMachine, arrowDamage, arrowReach, arrowSpeed } from './bow';
@@ -496,7 +497,7 @@ export class Hero implements PlayerSystem {
     // Une flèche déviée ne fait pas chanceler un tireur à l'autre bout de la terrasse.
     const list = this.ctx.foes().list;
     if (hit.kind === 'arrow') { if (this.has('renvoi')) for (let n = 0; n < list.length; n++) if (list[n].id === hit.sourceId && list[n].alive) { this.sendBack(list[n]); break; } return; }
-    for (let n = 0; n < list.length; n++) if (list[n].id === hit.sourceId) { list[n].stagger(GUARD.parryStagger); break; }
+    for (let n = 0; n < list.length; n++) if (list[n].id === hit.sourceId) { list[n].stagger(GUARD.parryStagger * wary(this.ctx.stats().wary, 'parade')); break; }
   }
   /** Le carreau paré repart vers celui qui l'a tiré, à hauteur de poitrine. */
   private sendBack(foe: Foe, id: 'renvoi' | 'volante' = 'renvoi', w: { power: number; damage: number } = ART.renvoi): void {
@@ -562,8 +563,8 @@ export class Hero implements PlayerSystem {
   /** Une seule par esquive, même au milieu de plusieurs coups. */
   private perfect(source: number): void {
     this.dodgeAge = Infinity;
-    this.riposte = GUARD.riposteWindow;
-    this.breath.refund(this.dodgePaid); this.fold('esquive');
+    const k = wary(this.ctx.stats().wary, 'esquive'); this.riposte = GUARD.riposteWindow * k;
+    this.breath.refund(this.dodgePaid * k); this.fold('esquive');
     if (this.dodgeDrained) this.breath.exhausted = false;
     this.combo.gain(COMBO.dodge);
     if (this.walks('volante')) this.feather(source);

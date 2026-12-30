@@ -84,9 +84,8 @@ export class Guet {
   /** Fait paraître ceux qui manquent. Les serments valent pour les nuits : ici, jamais de trait d'élite. */
   private muster(band: Band): void {
     for (const p of this.posts) {
-      if (p.u || p.fell) continue; const { ctx } = this, { mods } = ctx, plain = { ...modsOf(ctx), eliteChance: 0 };
-      this.ctx.level().resolve(p.at, 0.5); ctx.mods = () => plain;
-      try { p.u = band.foes.spawn(p.kind, p.at, GUET.hardness) as FoeUnit; } finally { if (mods) ctx.mods = mods; else delete ctx.mods; }
+      if (p.u || p.fell) continue; const { ctx } = this;
+      p.u = muster(ctx, band, p.kind, p.at, GUET.hardness);
       p.u.heading = p.yaw; hold(p.u);
     }
   }
@@ -104,4 +103,10 @@ export class Guet {
   }
 }
 /** Immobile, sans regarder personne. Il attend, il n’est pas coincé : personne ne le renvoie à une porte. */
-function hold(u: FoeUnit): void { u.thinkIn = NEVER; u.wish.set(0, 0, 0); u.wishSpeed = 0; u.faceHero = false; u.stuck = 0; }
+/** Fait paraître un Sourd de la route, sans trait d'élite. */
+export function muster(ctx: Ctx, band: Band, kind: FoeKind, at: THREE.Vector3, hardness: number): FoeUnit {
+  const { mods } = ctx, plain = { ...modsOf(ctx), eliteChance: 0 }; ctx.level().resolve(at, 0.5); ctx.mods = () => plain;
+  try { return band.foes.spawn(kind, at, hardness) as FoeUnit; } finally { if (mods) ctx.mods = mods; else delete ctx.mods; }
+}
+/** Sans pensée, sans pas. */
+export function hold(u: FoeUnit): void { u.thinkIn = NEVER; u.wish.set(0, 0, 0); u.wishSpeed = 0; u.faceHero = false; u.stuck = 0; }

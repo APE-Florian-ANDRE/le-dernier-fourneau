@@ -22,7 +22,7 @@ Le jeu a un combat validé, un village, cinq arènes de nuit reliées à pied, u
 | Village | 6 personnages, quêtes, coffres, équipement, établi | Un village qui change avec les victoires |
 | Arène | 8 champions, Coupe à quatre combats, entraînement, duel par code, serveur hébergé | Classement |
 | Accès | Couleurs contrastées, sang, secousses, balancement, manette, touches au choix, anglais | Relecture de l’anglais |
-| Technique | 1 854 essais, couverture tenue au-dessus de 80 % par GitHub, bancs de mesure, applications | Signature, mises à jour |
+| Technique | 1 867 essais, couverture tenue au-dessus de 80 % par GitHub, bancs de mesure, applications | Signature, mises à jour |
 
 ## Ce qui ne change pas
 
@@ -148,6 +148,7 @@ Règle : un choix ferme une porte et en ouvre une autre. Aucun gain sans prix.
 - **Fait** : le feu des veilleurs (`braises.ts`, `road/braises.ts`), une quête unique qui se porte à bout de bras. Un soir de départ, le feu du sentier haut est éteint et un pot de braises attend près du village. Il occupe les mains, chaque pas l’use, courir l’use trois fois plus vite, et si un Sourd se lève le pot va dans la neige. On peut rallumer le feu : on s’y chauffe à chaque montée, et la nuit suivante commence avec une carte. On peut s’approcher à pas légers des dormeurs et verser les braises sur eux : ils ne se relèvent pas, et un trait reste. Ou les perdre en route. Mesuré sur 288 nuits : 229 tenues avec la carte, 225 avec le trait, contre 218 sans. À voir avec des joueurs : comprennent-ils seuls qu’il ne faut pas courir ?
 - **Fait** : l’élan qui change (`elan.ts`). Les coups enchaînés donnaient à tous le même bonus, perdu de la même façon. Le jeu retient maintenant ce qui l’arrête, un coup reçu, l’attente ou le dernier palier atteint, et offre l’un de trois élans, à prendre ou à laisser : têtu, un coup ne l’ôte plus mais il s’éteint vite ; patient, il attend deux fois plus mais un coup l’ôte tout entier ; versé, une mise à mort au sommet fait chanceler autour et rend le souffle, puis il repart de rien. Compté brut, l’attente l’emportait chez tous : chaque fin pèse donc selon sa rareté. Mesuré sur 144 nuits par élan : 112, 109 et 105 tenues, contre 111 sans. À voir avec des joueurs : gardent-ils leur élan pour le bon Sourd ?
 - **Fait** : les ouvrages (`ouvrages.ts`, `works.ts`). Un lieu tenu une fois reçoit un tas de bois : on peut y bâtir un seul ouvrage sur deux, payé en matière, et il reste. Chacun change la règle du lieu au lieu d’ajouter un bonus : la herse reste baissée plus longtemps mais cède plus tard, ou tombe deux fois et remonte plus vite ; le mur, les trappes, les planchers et les cloches ont chacun leur paire. Les dix se voient sur place. Le défi du jour les ignore, pour que tous y jouent le même lieu. Mesuré sur 144 nuits par côté : 110 et 108 tenues, contre 111 sans. À voir avec des joueurs : bâtissent-ils avant d’avoir compris la règle du lieu ?
+- **Fait** : le guetteur (`guetteur.ts`, `road/guetteur.ts`, `core/wary.ts`), une quête unique où l’on peut mentir. Un soir de départ, un porte-lanterne regarde le héros se battre sur le chemin et retient le geste qu’il voit le plus : parade, esquive, épaule ou coup lourd. Il court ensuite le dire aux siens. On le rattrape, et rien ne change ; ou on le laisse parler, et les Sourds se gardent de ce geste pour toute l’aventure en s’ouvrant un peu aux autres. Montrer autre chose que son vrai style devient une ruse. Mesuré sur 144 nuits par geste : de 102 à 112 tenues, contre 111 sans. Corrigé au passage : le pillard du levant butait sur la chaîne d’une galerie encore fermée. À voir avec des joueurs : pensent-ils à mentir ?
 - **Fait** : chaque voie ajoute un geste, et ne chiffre plus que son prix. Mesuré par `VOIE=1 npx vitest run tests/nuit.test.ts -t voies`. Séisme et Fauche semblent un peu moins payantes que les autres sous la main du robot, à confirmer avec des joueurs.
 
 ### 1.4 « La Fosse ouverte » : l'arène en société
@@ -204,7 +205,7 @@ Chacune est de taille P et peut se glisser entre deux chantiers.
 | Équilibre | Garder les bancs, mais trancher avec des joueurs | Toujours |
 | Taille du code | Environ 21 600 lignes : pas de nouveau lieu sans partager le code des nuits | 1.2 |
 | Signature | Certificats Apple et Windows, payants, avant toute diffusion large | Avant la page publique |
-| Sauvegarde | **Fait** : quarante-cinq parties écrites par le code de leur époque (`tests/sauvegardes`), relues sans perte à chaque essai. En ajouter une quand la forme change | Chaque version |
+| Sauvegarde | **Fait** : quarante-six parties écrites par le code de leur époque (`tests/sauvegardes`), relues sans perte à chaque essai. En ajouter une quand la forme change | Chaque version |
 | Mesures de jeu | Seulement avec accord du joueur, sans identité | 1.1 |
 
 ## Équilibre : ce que l'on sait et ce que l'on ignore

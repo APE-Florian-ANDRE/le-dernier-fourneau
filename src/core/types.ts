@@ -1,5 +1,6 @@
 /** CONTRATS PARTAGÉS. Propriété de l'intégrateur : les agents ne modifient pas ce fichier.
  * Unités : mètres, secondes, radians. Y vers le haut. Yaw 0 regarde -Z ; avant = (-sin yaw, 0, -cos yaw). */
+import type { Shown } from './wary';
 import type { Works } from './works';
 import type { WeatherId } from './weather';
 import type { Keys } from './controls';
@@ -133,6 +134,7 @@ export interface Ctx {
   /** Qui attend le héros au puits, en ce moment. */ meeting?: () => FolkId | null;
   /** Tirage donné à une partie qui n'en a pas. Absent : toutes se ressemblent, comme aux essais. */ lot?: () => number;
   /** Celui qui attend sur le chemin et celui que l'on mène : leurs corps doivent être là. Vide s'il n'y a personne. */ relay?: () => readonly { hero: HeroId; look: Look | null }[];
+  /** Un guetteur peut se tenir sur le chemin : son modèle doit être là. */ spied?: () => boolean;
   /** Un homme sans masque peut entrer cette nuit : son modèle doit être là. */ guest?: () => boolean;
   /** Ce que les Sourds savent du héros, une fois son nom donné au village ; null avant, et au défi du jour. */ renown?: () => Renown | null;
   /** Abattre celui qui s'est arrêté n'empêche plus les autres de s'arrêter. */ forgiven?: () => boolean;
@@ -276,6 +278,7 @@ export interface HeroStats {
   /** Pli pris à force de se battre d'une même façon. Absent en arène. */ pli?: PliId; /** Appui : l'esquive apprise dans un sens. Absent en arène. */ appui?: StepWay; /** Accent de la compétence, selon le moment où on la lance. Absent en arène. */ accent?: SkillUse; /** Élan changé, selon ce qui l'arrêtait. Absent en arène. */ elan?: FlowWay;
   /** Aptitudes ouvertes par les attributs renforcés deux fois. Absentes en arène. */ apts?: readonly AttrId[];
   /** Cicatrice : ce que cette sorte de Sourds inflige et encaisse, en multiplicateurs. Absente en arène. */ scar?: { readonly kind: FoeKind; readonly hurts: number; readonly deals: number };
+  /** Geste que les Sourds ont appris d'un guetteur. Absent en arène. */ wary?: Shown;
   /** Tour de main composé par le joueur. Absent en arène. */ tour?: Tour;
   /** Compétence apprise d'un autre héros, à la place de la sienne. Absente en arène. */ skill?: HeroId;
   /** Arme gravée. Absente en arène. */ grave?: Grave;

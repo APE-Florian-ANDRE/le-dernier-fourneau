@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { isChief } from '../core/chief';
 import type { Ctx } from '../core/types';
+import { wary } from '../core/wary';
 import { bearing } from './guard';
 import { ART, SHOVE } from './tuning';
 
@@ -61,7 +62,7 @@ export class Shove {
         push: new THREE.Vector3(nx * push, 0, nz * push),
       });
       // Le chef n'est jamais ébranlé à l'épaule.
-      if (!massive) { f.stagger(SHOVE.stagger); this.reeled.push(f.id); }
+      if (!massive) { f.stagger(SHOVE.stagger * wary(this.ctx.stats().wary, 'bourrade')); this.reeled.push(f.id); }
       else if (this.ram && f.kind === 'enclume') { f.stagger(ART.belier.stagger); this.reeled.push(f.id); }
     }
     return hits;

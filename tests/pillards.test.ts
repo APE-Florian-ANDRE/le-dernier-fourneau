@@ -10,7 +10,7 @@ import type { Band } from '../src/game/band';
 import { BAGS, cleanRaid, RAID, RAID_PAY, raidDue, raidFrom, raidLine, raidWord } from '../src/game/pillards';
 import { createGameProgress } from '../src/game/progress';
 import { createRoadLife } from '../src/game/road';
-import { RUNS } from '../src/game/road/pillards';
+import { runsOf } from '../src/game/road/pillards';
 import { cleanTale, taleLines } from '../src/game/tale';
 import { MOVE } from '../src/player/tuning';
 import { createBody } from '../src/world/build/body';
@@ -22,7 +22,7 @@ const DT = 1 / 60, [OX, OZ] = ORIGIN.chemin;
 type At = readonly [number, number];
 interface Said { speaker: string; text: string; choices?: string[]; onChoice?: (i: number) => void }
 function trip(won = 3) {
-  const solids = road.solids(); solids.seal(); solids.toggle(road.SHORTCUT, false); const nav = new Nav(road.HALF, solids, road.START), body = createBody({ origin: ORIGIN.chemin, passages: passagesOf('chemin'), heightAt: road.heightAt, surfaceAt: road.surfaceAt }, solids, nav);
+  const solids = road.solids(); solids.seal(); solids.toggle(road.SHORTCUT, false); road.BAYS.forEach((_, i) => solids.toggle(road.chainName(i), i > won)); const nav = new Nav(road.HALF, solids, road.START), body = createBody({ origin: ORIGIN.chemin, passages: passagesOf('chemin'), heightAt: road.heightAt, surfaceAt: road.surfaceAt }, solids, nav);
   const { ctx } = fakeWorld(), shown = new Map<RoadSpot, At | null>(), said: Said[] = [], notes: string[] = [], level = { ...flatLevel(), id: 'chemin' as LevelId, heightAt: body.heightAt, resolve: body.resolve, steer: body.steer, road: { show: (id: RoadSpot, at: At | null) => { shown.set(id, at); } } };
   ctx.level = () => level; ctx.won = () => won; ctx.bus.on('village:note', (e) => { notes.push(e.title); });
   const p = createGameProgress(ctx, new MemoryStore()), t = p.village.tale; p.profile.nightsWon = won; t.lampes = { did: 2, turn: 0 }; t.corneille = { did: 0, turn: 0 };
@@ -89,5 +89,5 @@ describe('ce qu’il en reste', () => {
     expect(cleanTale({ pillards: { turn: 4, outils: 1, simples: 0, said: true } }).pillards).toEqual({ turn: 4, outils: 1, simples: 0, said: true }); expect(cleanRaid({ turn: 2, outils: 5 })).toEqual({ turn: 2 }); for (const v of [null, 3, {}, { turn: -1 }, { turn: 1.5 }]) expect(cleanRaid(v)).toBeNull();
     for (const b of BAGS) { const s = RAID.sacks[b]; for (const x of [s.ask, s.give, s.keep, ...s.reply, ...s.told, s.lost]) expect(x).not.toMatch(/[\d—–']/); }
   });
-  it('leurs routes partent en vue de la galerie et restent sur du sol libre', () => { const a = trip(); for (const r of RUNS) for (const [x, z] of r) { const p = new THREE.Vector3(x + OX, 0, z + OZ); a.level.resolve(p, 0.4); expect(Math.hypot(p.x - OX - x, p.z - OZ - z), `${x} ${z}`).toBeLessThan(0.6); } });
+  it('leurs routes partent en vue de la galerie et restent sur du sol libre', () => { const a = trip(); for (const r of [2, 3, 4, 5].flatMap(runsOf)) for (const [x, z] of r) { const p = new THREE.Vector3(x + OX, 0, z + OZ); a.level.resolve(p, 0.4); expect(Math.hypot(p.x - OX - x, p.z - OZ - z), `${x} ${z}`).toBeLessThan(0.6); } });
 });

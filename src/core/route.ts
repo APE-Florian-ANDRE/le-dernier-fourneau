@@ -32,3 +32,5 @@ export const sideOf = (p: Passage, x: number, _z: number): number => x - p.at[0]
 export const inGallery = (p: Passage, x: number, z: number): boolean => Math.abs(x - p.at[0]) <= GALLERY.offset + GALLERY.width / 2 + GALLERY.wall && Math.abs(z - p.at[1]) <= GALLERY.length / 2;
 /** Bouche du passage vue du lieu `from`, dans le monde. */
 export const mouthOf = (p: Passage, from: LevelId): readonly [x: number, z: number] => { const e = p.a === from ? -1 : 1; return [p.at[0] + e * GALLERY.offset, p.at[1] - e * GALLERY.length / 2]; };
+/** En local du chemin, le milieu de la dernière bouche ouverte, la plus au levant : au-delà, une chaîne barre la galerie. */
+export const lastMouth = (won: number): number => PASSAGES[NIGHT_PLACES[Math.max(0, Math.min(won, NIGHT_PLACES.length - 1))]!].at[0] - ORIGIN.chemin[0] - 3.5;

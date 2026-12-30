@@ -4,6 +4,7 @@ import { isChief } from '../core/chief';
 import type { AttackKind, Dir, EliteId, Foe, FoeClip, FoeKind, HeroStats, ModelId, OutgoingHit } from '../core/types';
 import { damp } from '../core/math';
 import { modsOf } from '../core/mods';
+import { wary } from '../core/wary';
 import { EXECUTE } from '../player/tuning';
 import { PACK, SPECS, BOSS, SMELTER, DOOR, DETOUR, GUEST, LANTERN, YIELD, type AttackSpec, type FoeSpec } from './specs';
 import type { FoeBody } from './body';
@@ -187,7 +188,7 @@ export class FoeUnit implements Foe {
     }
     if (this.plated && h.source === 'hero' && (h.crit || h.stagger || h.kind === 'heavy' || h.kind === 'slam')) this.crack(h.point);
     const shut = this.plated && this.state !== 'stagger' && this.faced(h.push), led = this.pack.led(this);
-    const dealt = Math.min(this.hp, Math.max(0, h.amount) * (h.source === 'hero' ? this.scar?.deals ?? 1 : 1) * (this.open ? BOSS.openDamage : 1) * (shut ? ELITE.plate : 1));
+    const dealt = Math.min(this.hp, Math.max(0, h.amount) * (h.source === 'hero' ? (this.scar?.deals ?? 1) * (h.kind === 'heavy' ? wary(this.pack.ctx.stats().wary, 'lourd') : 1) : 1) * (this.open ? BOSS.openDamage : 1) * (shut ? ELITE.plate : 1));
     this.hp -= dealt;
     const killed = this.hp <= 0.001;
     const m = this.spec.mass;
@@ -280,8 +281,8 @@ export class FoeUnit implements Foe {
   }
 
   /** Le charge d'un sac et le lance vers la première de ces portes. */
-  bolt(way: readonly THREE.Vector3[], span: number, lope: number): void {
-    this.bearer = true; this.lope = lope; this.body.carry(true); this.legs.push(...way.slice(1)); this.aim.copy(way[0]!);
+  bolt(way: readonly THREE.Vector3[], span: number, lope: number, sack = true): void {
+    this.drop(); this.bearer = true; this.lope = lope; if (sack) this.body.carry(true); this.legs.push(...way.slice(1)); this.aim.copy(way[0]!);
     this.enter('rout', span); this.thinkIn = 0; this.arriving = false;
   }
 

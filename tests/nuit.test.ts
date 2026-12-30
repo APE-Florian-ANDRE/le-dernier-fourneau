@@ -48,6 +48,7 @@ class Mouse extends Event { button: number; movementX: number; movementY: number
  * NOIRE=faim : une braise noire gardée pour toujours (game/noires.ts).
  * SAISON=gel : quel hiver l'on vit (game/saisons.ts) ; gel:0 ou gel:1, sa quête une fois tranchée ; gel:q, promise.
  * ORDRE=javelots:parade : cette arme n'agit qu'à ce geste (parade, esquive ou mort).
+ * GUETTEUR=parade|esquive|bourrade|lourd : les Sourds se gardent de ce geste.
  * OUVRAGE=0|1 : chaque arène porte son premier, ou son second ouvrage.
  * BRAISES=1 : on s'est chauffé au feu des veilleurs, une carte dès le début.
  * AVOINE=1 : l'écuelle d'avoine sauvée du feu ; AVOINE=2, avec les mains brûlées de la première nuit.
@@ -108,6 +109,7 @@ function play(hero: HeroId, night: number, seed: number, god: boolean, bought: R
   if (ENV['AVOINE']) { progress.village.tale.brasier = { turn: 0, tonneaux: 0, ...(ENV['AVOINE'] === '2' ? { sore: true as const } : {}) }; progress.setHero(hero); }
   if (ENV['BRAISES']) progress.village.tale.braises = { did: 0, turn: 0, warm: true };
   if (ENV['BOCAL']) progress.village.tale.pillards = { turn: 0, simples: 0 };
+  if (ENV['GUETTEUR']) { const own = ctx.stats, saw = ENV['GUETTEUR'] as 'parade'; ctx.stats = () => Object.assign(own(), { wary: saw }); }
   if (ENV['OUVRAGE']) { const w = Number(ENV['OUVRAGE']) as 0 | 1; ctx.works = () => ({ forge: w, neige: w, sape: w, fonte: w, cloche: w }); }
   if (ENV['ELAN']) { progress.profile.elans[hero] = { n: { [ENV['ELAN']]: 20 }, on: ENV['ELAN'] as FlowWay }; progress.setHero(hero); }
   if (ENV['ACCENT']) { progress.profile.accents[hero] = { n: { [ENV['ACCENT']]: 20 }, on: ENV['ACCENT'] as SkillUse }; progress.setHero(hero); }

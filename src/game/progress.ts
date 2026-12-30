@@ -15,6 +15,7 @@ import { mend, scarStat, wound, woundLine, woundOf } from './cicatrices';
 import { HOLDS } from './renfort';
 import { GLAS_FROM, glasLine } from './glas';
 import { BLAZE_PAY, blazeDue, blazeWord, type Blaze } from './brasier';
+import { WATCH_RULE, watchDue, watchWord } from './guetteur';
 import { RAID, RAID_PAY, raidWord, type Bag } from './pillards';
 import { setAccent, speak, wornAccent } from './accent';
 import { flow, setFlow, wornFlow } from './elan';
@@ -32,6 +33,7 @@ import { flipPass, takePass } from './passes';
 import { Cibles, LOST, type Verdict } from './cibles';
 import { Lieu } from './lieux';
 import { mayBuild, PLACE_WORKS } from './ouvrages';
+import type { Shown } from '../core/wary';
 import type { Works, WorkWay } from '../core/works';
 import { SAISONS, seasoned, type SaisonId } from './saisons';
 import { cleared, WINTERS, type Keep } from './hivers';
@@ -100,6 +102,7 @@ export interface GameProgress extends Progress {
   /** Ajoute de la matière prise en route, une fois par `id` et par tour. */ takeMatter(id: string, got: Partial<Matters>): boolean;
   /** Tombé en route : la bourse du tour est perdue, et la moitié de la matière. */ robbed(): { purse: boolean; matter: boolean };
   /** Rend (0) ou garde (1) le sac d'un pillard ; faux si c'est déjà fait. */ sack(b: Bag, did: 0 | 1): boolean;
+  /** Le guetteur a parlé, est tombé, ou n'avait rien à dire. Faux si c'est déjà écrit. */ watched(saw: Shown | null, felled: boolean): boolean; /** Il peut se tenir sur le chemin au prochain départ. */ readonly spied: boolean;
   /** Le feu peut prendre au village, à ce retour. */ readonly blazing: boolean; /** Ce qu'il en a laissé, pour le décor. */ readonly ashes: readonly [0 | 1 | null, 0 | 1 | null] | null; /** Les deux feux sont finis : on retient ce qui est sauf. */ quench(b: Omit<Blaze, 'turn'>): void;
   /** Vide le nid de la corneille (0), ou y laisse une pièce (1). */ nest(did: 0 | 1): void;
   /** Range une trouvaille ; false si le sac en est plein. */ takeCurio(id: CurioId): boolean;
@@ -506,6 +509,8 @@ export class ProgressImpl implements GameProgress {
     computeStats(this.cached, input);
     // Une écuelle d'avoine avant la nuit, ou des mains qui font mal. Pas au défi du jour.
     const { brasier } = this.village.tale; if (brasier && !this.trial) { if (brasier.tonneaux !== undefined) this.cached.maxStamina += BLAZE_PAY.stamina; if (brasier.sore) this.cached.maxHp -= BLAZE_PAY.sore; }
+    // Ce qu'un guetteur a pu dire. Pas au défi du jour.
+    const saw = this.trial ? undefined : this.village.tale.guetteur?.saw; if (saw) this.cached.wary = saw; else delete this.cached.wary;
     const p = arsenalPower(input);
     this.arsenal?.setPower(p.damage, p.area);
     const b = sumBonus(upgrades, equipped, gearLevels);
@@ -592,7 +597,7 @@ export class ProgressImpl implements GameProgress {
   legend(): { name: string; told: string; voices: Voice[] } | null { const id = this.village.tale.noms?.[this.hero]; return id ? { name: NAMES[id].name, told: NAMES[id].told, voices: voicesOf(this.memory) } : null; }
   tale(): TaleLine[] { const w = woundLine(this.profile, this.hero), l = taleLines(this.village.tale, this.village.road.turn, this.hero, this.village.lot); const g = glasLine(this.village.chosen.glas), t = tourLine(this.profile, this.hero), m = graveLine(this.profile, this.hero), r = refonteLine(this.profile, this.hero), n = pactLine(this.before, this.village.chosen, this.village.tale.pacte); const c = conteLine(this.village.saison, this.village.tale.conte); const e = noireLine(this.profile, this.hero); return [...(c ? [c] : []), ...(e ? [e] : []), ...(n ? [n] : []), ...(w ? [w] : []), ...(t ? [t] : []), ...(m ? [m] : []), ...(r ? [r] : []), ...l, ...(g ? [g] : [])]; }
   word(who: FolkId): string | null {
-    const own = this.village.tale.propre?.[this.hero], d = OWN[this.hero]; if (own?.step !== 'dit' || own.said || d.who !== who) { const w = pileWord(this.village.tale.restes, who) ?? raidWord(this.village.tale.pillards, who) ?? blazeWord(this.village.tale.brasier, who) ?? emberWord(this.village.tale.braises, who); if (w) this.save(); return w; }
+    const own = this.village.tale.propre?.[this.hero], d = OWN[this.hero]; if (own?.step !== 'dit' || own.said || d.who !== who) { const w = pileWord(this.village.tale.restes, who) ?? raidWord(this.village.tale.pillards, who) ?? watchWord(this.village.tale.guetteur, who) ?? blazeWord(this.village.tale.brasier, who) ?? emberWord(this.village.tale.braises, who); if (w) this.save(); return w; }
     own.said = true; this.save(); return d.answers[own.did ?? 0].word;
   }
   post(who: FolkId): { text: string; gold: number } | null {
@@ -700,6 +705,11 @@ export class ProgressImpl implements GameProgress {
     const { pillards: r } = this.village.tale; if (this.inRun || !r || r[b] !== undefined) return false; r[b] = did;
     if (b === 'outils' && did === 0) this.village.freeChests += RAID_PAY.chests; else if (b === 'simples' && did === 1) { this.profile.gold += RAID_PAY.gold; this.ctx.bus.emit('road:loot', { id: 'besace', gold: RAID_PAY.gold, shards: 0 }); }
     this.save(); return true;
+  }
+  get spied(): boolean { const { tale, lot } = this.village; return watchDue(tale.guetteur, lot, this.profile.nightsWon); }
+  watched(saw: Shown | null, felled: boolean): boolean {
+    if (this.inRun || this.village.tale.guetteur) return false; this.retell((t) => { t.guetteur = { turn: this.village.road.turn, ...(saw ? { saw } : felled ? { felled: true as const } : {}) }; });
+    if (felled) this.profile.shards += WATCH_RULE.shards; this.recompute(); this.save(); return true;
   }
   private tell(title: string, line: string): void { this.ctx.bus.emit('village:note', { title, line, time: 6 }); }
   /** Quête surprise en cours. */ private chance: Surprise | null = null;
