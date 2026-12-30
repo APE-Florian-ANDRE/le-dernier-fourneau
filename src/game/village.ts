@@ -8,6 +8,7 @@ import { CASE, CLUES, hushed, isSuspect, PEOPLE, type Suspect } from './enquete'
 import { bonusText, CHEST_GEAR, gearById } from './economy';
 import { CHOICES, isChoice } from './choices';
 import { BENCH_LINES, DOG_LINES, RISEN_LINES, STALL_LINES, BOONS, CONTRACTS, hotSpots, isArm, MARBLES, tempersFor, TREMPE_LINES } from './errands';
+import { pat, SUIE } from './suie';
 import { BREMOND_DONE, bremondLine, MINE_ASK, SKY_ASK, skyLine, mineAnswer, NEIGHBOUR_NAME, odileLine, outLine } from './neighbours';
 import { TRAITS } from './traits';
 import { LETTER, PACT_TRAIT } from './pacte';
@@ -144,7 +145,7 @@ export class VillageTalk {
       case 'enclume': this.anvil(); break;
       case 'etal': this.note('L’étal', STALL_LINES[this.visits.stall++ % STALL_LINES.length]!, 5); break;
       case 'logis': this.tenant(); break;
-      case 'chien': this.ctx.bus.emit('hero:gesture', { what: 'reach' }); this.ctx.bus.emit('village:act', { what: 'pat' }); this.note('Suie', DOG_LINES[this.visits.dog++ % DOG_LINES.length]!, 4); break;
+      case 'chien': this.ctx.bus.emit('hero:gesture', { what: 'reach' }); this.ctx.bus.emit('village:act', { what: 'pat' }); this.pat(); break;
       case 'mannequin': this.ctx.bus.emit('hero:gesture', { what: 'reach' }); this.open('gear', {}); break;
       default: this.spot(id);
     }
@@ -186,6 +187,11 @@ export class VillageTalk {
       this.hide();
       this.note(`Bille ${n} sur ${MARBLES}`, n < MARBLES ? 'Du verre soufflé, encore tiède de lumière.' : 'Elles y sont toutes. Tobin sera content.');
     }
+  }
+  /** Caresser Suie : une phrase, et de retour en retour, il s'attache. */
+  private pat(): void {
+    const { progress } = this, { tale, turn } = progress.village, got = pat(tale.suie, turn), n = this.visits.dog++; if (got) progress.retell((t) => { t.suie = got.next; });
+    this.note(SUIE.title, got?.won ? SUIE.hint : tale.suie?.did !== undefined && n % 2 === 0 ? SUIE.village[tale.suie.did] : DOG_LINES[n % DOG_LINES.length]!, got?.won ? 6 : 4);
   }
   private note(title: string, line: string, time?: number): void { this.quiet = time ?? 3.2; this.ctx.bus.emit('village:note', { title, line, time }); }
   private prepare(what: 'puits' | 'foyer', gesture: 'drink' | 'warm', act: 'well' | 'hearth', first: string, again: string): void {

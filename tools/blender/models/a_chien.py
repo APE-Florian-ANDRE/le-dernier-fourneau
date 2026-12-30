@@ -1,4 +1,4 @@
-"""Le chien de Val-Tison : berger de montagne au poil épais, collier de cuir à grelot. Clips : repos, marche, assis, couché."""
+"""Le chien de Val-Tison : berger de montagne au poil épais, collier de cuir à grelot. Clips : repos, marche, galop, creuser, assis, couché."""
 import math
 import numpy as np
 from lib import geo, mats, mats2, body
@@ -268,4 +268,36 @@ def clips(S):
             c['rP_' + n] += A([-68, 0, 0.])
         c['tail'] += A([14, 0, 26 + 3 * math.sin(a)])
         c['tail2'] += A([-2, 0, 24])
-    return {'Idle': cyc(6.0, idle), 'Walk': cyc(.78, walk), 'Sit': cyc(6.0, sit), 'Lie': cyc(8.0, lie)}
+    def run(c, p, a):
+        # Petit galop : les deux postérieurs l'un après l'autre, puis les antérieurs, puis un temps en l'air.
+        for key, o, li, pt in (('P_l', 0, .10, (-8, 40)), ('P_r', .88, .10, (-8, 40)), ('A_l', .56, .10, (-8, 34)), ('A_r', .44, .11, (-8, 34))):
+            q, an = step((p + o) % 1, 4.2, .42, .21, li, *pt)
+            c['f' + key] += q
+            c['r' + key] += A([an, 0, 0.])
+        # Le dos se tend quand les pattes s'ouvrent, se ramasse quand elles se croisent.
+        g = math.cos(a - .55)
+        c['hip'] += A([0, 0, -.030 + .022 * math.sin(a - 1.9)])
+        c['hipr'] += A([-7 * g, 0, 1.2 * math.sin(a)])
+        c['spine'] += A([6 * g, 0, 0.])
+        c['chest'] += A([5 * g, 0, -1.2 * math.sin(a)])
+        c['neck'] += A([17 - 5 * g, 0, 0.])
+        c['head'] += A([-11 + 1.5 * g, 0, 0.])
+        c['jaw'] = A([13 + 2 * math.sin(a)])
+        c['tail'] += A([12 + 8 * math.sin(a - .8), 0, 4 * math.sin(a)])
+        c['tail2'] += A([-8 + 8 * math.sin(a - 1.6), 0, 4 * math.sin(a - .8)])
+
+    def dig(c, p, a):
+        # Croupe haute, nez au trou ; chaque patte ramène la neige sous le ventre.
+        c['hip'] += A([.006 * math.sin(a), .01, -.030])
+        c['hipr'] += A([13 + .8 * math.sin(2 * a), 0, 1.5 * math.sin(a)])
+        c['chest'] += A([5, 0, 1.5 * math.sin(a)])
+        c['neck'] += A([34 + 2 * math.sin(2 * a), 0, 3 * math.sin(a)])
+        c['head'] += A([8 + 2 * math.sin(2 * a + 1), 0, 4 * math.sin(a)])
+        c['jaw'] = A([4.])
+        for n, o in (('l', 0), ('r', math.pi)):
+            b = a + o
+            c['fA_' + n] += A([0, -.055 - .085 * math.cos(b), .050 * max(0., math.sin(b))])
+            c['rA_' + n] += A([14 - 20 * math.cos(b), 0, 0.])
+        c['tail'] += A([14, 0, 16 * math.sin(a)])
+        c['tail2'] += A([10, 0, 10 * math.sin(a - .8)])
+    return {'Idle': cyc(6.0, idle), 'Walk': cyc(.78, walk), 'Run': cyc(.42, run), 'Dig': cyc(.44, dig), 'Sit': cyc(6.0, sit), 'Lie': cyc(8.0, lie)}

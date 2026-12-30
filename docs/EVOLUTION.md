@@ -22,7 +22,7 @@ Le jeu a un combat validé, un village, cinq arènes de nuit reliées à pied, u
 | Village | 6 personnages, quêtes, coffres, équipement, établi | Un village qui change avec les victoires |
 | Arène | 8 champions, Coupe à quatre combats, entraînement, duel par code, serveur hébergé | Classement |
 | Accès | Couleurs contrastées, sang, secousses, balancement, manette, touches au choix, anglais | Relecture de l’anglais |
-| Technique | 1 688 essais, couverture tenue au-dessus de 80 % par GitHub, bancs de mesure, applications | Signature, mises à jour |
+| Technique | 1 701 essais, couverture tenue au-dessus de 80 % par GitHub, bancs de mesure, applications | Signature, mises à jour |
 
 ## Ce qui ne change pas
 
@@ -134,6 +134,7 @@ Règle : un choix ferme une porte et en ouvre une autre. Aucun gain sans prix.
 - **Fait** : le rendez-vous (`rendezvous.ts`). L’heure passait au village sans que rien n’en dépende. Après deux ou trois nuits tenues, un billet sans nom donne rendez-vous au puits, le soir même. Lise, Maud ou Tobin, selon le tirage de la partie, quitte le feu et y va à pied, avec un secret et deux réponses possibles : un trait, ou un petit changement au village pour tout l’hiver. Ne pas y aller est aussi une réponse : personne ne le redemande. Trois traits de plus, mesurés sur 144 nuits chacun, contre 111 sans : 112 avec le carnet de Lise, 104 avec l’oreille de Maud, 118 avec la leçon de Tobin. À voir avec des joueurs : vont-ils au rendez-vous, ou partent-ils avant le soir ?
 - **Fait** : la corneille (`corneille.ts`, `road/corneille.ts`, `voyageurs/corneille.ts`). Une quête sans dialogue pour la commencer : un départ de nuit, après une ou trois nuits tenues selon la partie, une corneille attend sur une lanterne avec quelque chose qui brille dans le bec. On la suit à pied, de lanterne en lanterne ; courir près d’elle la fait fuir pour de bon. Au nid, le vider rapporte de l’or et des éclats, y laisser une pièce en fait une guide : à chaque trajet, elle se perche près de la trouvaille, du sac, puis de l’arme plantée. À voir avec des joueurs : la remarquent-ils dans la nuit, et comprennent-ils qu’il ne faut pas courir ?
 - **Fait** : l’appui (`appui.ts`). L’esquive était le seul geste qui n’évoluait jamais. Le sens que l’on prend le plus souvent offre maintenant le sien, à prendre ou à laisser, avec son prix. Mesuré sur 144 nuits par réglage, avec un robot qui n’en joue pas exprès : 110 en avant, 108 de côté, 118 en arrière, contre 111 sans. À voir avec de vrais joueurs : si le pas qui entre se prend pour traverser un groupe, ou seulement pour fuir.
+- **Fait** : Suie (`suie.ts`, `road/suie.ts`, `voyageurs/suie.ts`). Le chien de Tobin se laissait caresser, et rien n’en sortait. Caressé à deux retours différents, il quitte maintenant Tobin un soir de départ et suit le héros sur le chemin. Une seule chose à lui apprendre : chercher, et il déterre de la matière à chaque départ, mais ses pattes réveillent de plus loin ; garder, et il tient les Sourds du chemin un par un, mais plus personne ne dort à son approche ; ou rentrer. Le modèle a gagné un galop et un clip où il creuse. À voir avec des joueurs : pensent-ils à le caresser sans qu’on le leur dise ?
 - **Fait** : chaque voie ajoute un geste, et ne chiffre plus que son prix. Mesuré par `VOIE=1 npx vitest run tests/nuit.test.ts -t voies`. Séisme et Fauche semblent un peu moins payantes que les autres sous la main du robot, à confirmer avec des joueurs.
 
 ### 1.4 « La Fosse ouverte » : l'arène en société
@@ -190,7 +191,7 @@ Chacune est de taille P et peut se glisser entre deux chantiers.
 | Équilibre | Garder les bancs, mais trancher avec des joueurs | Toujours |
 | Taille du code | Environ 21 600 lignes : pas de nouveau lieu sans partager le code des nuits | 1.2 |
 | Signature | Certificats Apple et Windows, payants, avant toute diffusion large | Avant la page publique |
-| Sauvegarde | **Fait** : trente-quatre parties écrites par le code de leur époque (`tests/sauvegardes`), relues sans perte à chaque essai. En ajouter une quand la forme change | Chaque version |
+| Sauvegarde | **Fait** : trente-cinq parties écrites par le code de leur époque (`tests/sauvegardes`), relues sans perte à chaque essai. En ajouter une quand la forme change | Chaque version |
 | Mesures de jeu | Seulement avec accord du joueur, sans identité | 1.1 |
 
 ## Équilibre : ce que l'on sait et ce que l'on ignore

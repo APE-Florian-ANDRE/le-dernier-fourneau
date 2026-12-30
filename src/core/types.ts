@@ -237,8 +237,14 @@ export interface Level {
   /** Prend la scène : brouillard, reflet, lampes déjà allumées. `from` : la lumière du lieu quitté. */ wake?(from?: AirState): void;
   /** Rend la scène, garde tout en mémoire. */ sleep?(): void;
   air?(): AirState;
-  /** Chemin seulement : montre ou cache un passant, un objet. Coordonnées locales. */ road?: { show(id: RoadSpot, at: readonly [x: number, z: number] | null, /** Pour l'arme plantée : sa sorte. Pour la relève : le héros. */ which?: ArmId | HeroId): void; /** La corneille va là, ou s'en va. `fly` : en volant, sinon elle y est déjà. Rend la durée du vol. */ crow?(to: readonly [x: number, z: number] | null, fly: boolean): number };
+  /** Chemin seulement : montre ou cache un passant, un objet. Coordonnées locales. */ road?: { show(id: RoadSpot, at: readonly [x: number, z: number] | null, /** Pour l'arme plantée : sa sorte. Pour la relève : le héros. */ which?: ArmId | HeroId): void; /** La corneille va là, ou s'en va. `fly` : en volant, sinon elle y est déjà. Rend la durée du vol. */ crow?(to: readonly [x: number, z: number] | null, fly: boolean): number; /** Suie, le chien. */ dog?: RoadDog };
   dispose(): void;
+}
+/** Le chien qui accompagne sur le chemin. Les places sont en local du chemin ; `at` est au repère du monde. */
+export interface RoadDog {
+  readonly at: THREE.Vector3; /** Arrivé là où on l'envoie. */ readonly there: boolean;
+  /** Il est déjà là, assis ; null : il n'est pas du voyage. */ put(at: readonly [x: number, z: number] | null): void;
+  /** Il suit le héros, s'assied, creuse ou tient quelqu'un ; il y va à pied. */ go(what: 'suit' | 'assis' | 'creuse' | 'tient', at?: readonly [x: number, z: number]): void;
 }
 /** Choses de la route et des arènes avec lesquelles on interagit. */
 export type RoadSpot = 'feu' | `passant:${WayfarerId}` | `butin:${string}`;

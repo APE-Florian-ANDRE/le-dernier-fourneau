@@ -165,6 +165,8 @@ export function worldCues(k: Kit): { update(dt: number): void; dispose(): void }
   }));
   // Bribes de voix sans paroles : on reconnaît chacun à son timbre, jamais à ses mots.
   off.push(bus.on('village:life', ({ what, who, at }) => {
+    if (what === 'chien') { voices.play('chien', { at: { x: at.x, y: at.y + 0.6, z: at.z }, bus: 'ambience', reach: 7, prio: 1, max: 1, gap: 0.8, spread: 0.04, send: 0.4, gain: 1.3 }); return; }
+    if (what === 'gratte') { voices.play('griffes', { at: { x: at.x, y: at.y + 0.1, z: at.z }, bus: 'ambience', reach: 5, prio: 0, max: 2, gap: 0.1, spread: 0.12, rate: 1.5 }); return; }
     voices.play(what, { at: { x: at.x, y: at.y + (what === 'envol' || what === 'corbeau' ? 0.4 : 1.5), z: at.z }, bus: 'ambience', reach: what === 'corbeau' ? 9 : what === 'envol' ? 6 : 4, prio: 0, max: 2, gap: 0.4, spread: 0.03, send: 0.5, rate: who ? TIMBRE[who] : 1 });
   }));
   off.push(bus.on('anvil:quench', ({ hot }) => { if (hot) flat('embrasement', 0.8, 0.1, 0.6); else flat('chuintement', 1.1, 0.1, 2.2); }));

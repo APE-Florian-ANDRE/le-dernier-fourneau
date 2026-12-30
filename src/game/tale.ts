@@ -2,6 +2,7 @@
 import { caseLine, cleanCase, type Inquiry } from './enquete';
 import { cleanMeeting, meetLine, type Meeting } from './rendezvous';
 import { cleanCrow, crowLine, type Crow } from './corneille';
+import { cleanSuie, suieLine, type Suie } from './suie';
 import { cleanLamps, lampLine, type Lamps } from './lampes';
 import { isName, KNOWN, RENOWN, type NameId } from './noms';
 import type { ArmId, FolkId, HeroId, Matters, TaleLine, TraitId } from '../core/types';
@@ -33,7 +34,7 @@ export const SIDE = { won: 3, rest: 2, hurt: 4 } as const;
 export const sideDue = (d: Doux | undefined, won: number, turn: number): boolean => d?.step === 'dit' && d.chutes !== 2 && won >= SIDE.won && turn - d.turn >= SIDE.rest && turn - (d.avec ?? -SIDE.hurt) >= (d.chutes ? SIDE.hurt : SIDE.rest);
 /** Ce qu'il laisse près du feu, à chaque passage. */
 export const LEAVES: readonly Partial<Matters>[] = [{ fer: 2 }, { resine: 2 }, { cuir: 2 }];
-export interface Tale { /** La corneille voleuse. */ corneille?: Crow; /** Le rendez-vous au puits. */ billet?: Meeting; /** La caisse des avis. */ enquete?: Inquiry; /** Le soir des deux lampes. */ lampes?: Lamps; /** Celui qui garde l'arme de chaque héros. */ dette?: Partial<Record<HeroId, Debt>>; /** La maison de l'entrée. */ logis?: Logis; /** La quête de cet hiver-là. */ conte?: ConteTale; /** La lettre d'un autre hiver, et ce que l'on y a répondu. */ pacte?: Pact; /** Dernier héros croisé sur le chemin. */ releve?: Relay; /** Pioches et masques laissés au bord du chemin. */ restes?: Restes; doux?: Doux; /** Nom reçu à la veillée, par héros. */ noms?: Partial<Record<HeroId, NameId>>; aubin?: AubinTale; /** 0 brisé, 1 tourné vers la vallée, 2 gardé. */ masque?: 0 | 1 | 2; round?: Round; /** Quête propre à chaque héros. */ propre?: Owns; /** Lettres prises, par destinataire. */ lettres?: Mail }
+export interface Tale { /** Le chien de Tobin. */ suie?: Suie; /** La corneille voleuse. */ corneille?: Crow; /** Le rendez-vous au puits. */ billet?: Meeting; /** La caisse des avis. */ enquete?: Inquiry; /** Le soir des deux lampes. */ lampes?: Lamps; /** Celui qui garde l'arme de chaque héros. */ dette?: Partial<Record<HeroId, Debt>>; /** La maison de l'entrée. */ logis?: Logis; /** La quête de cet hiver-là. */ conte?: ConteTale; /** La lettre d'un autre hiver, et ce que l'on y a répondu. */ pacte?: Pact; /** Dernier héros croisé sur le chemin. */ releve?: Relay; /** Pioches et masques laissés au bord du chemin. */ restes?: Restes; doux?: Doux; /** Nom reçu à la veillée, par héros. */ noms?: Partial<Record<HeroId, NameId>>; aubin?: AubinTale; /** 0 brisé, 1 tourné vers la vallée, 2 gardé. */ masque?: 0 | 1 | 2; round?: Round; /** Quête propre à chaque héros. */ propre?: Owns; /** Lettres prises, par destinataire. */ lettres?: Mail }
 
 /** Ce que chaque issue apprend au héros. */
 export const LEFT: Readonly<Record<'aubin' | 'masque', readonly [TraitId, TraitId, TraitId]>> = { aubin: ['pas_de_guet', 'sang_froid', 'dos_tourne'], masque: ['fer_brise', 'face_vallee', 'masque_garde'] };
@@ -68,6 +69,7 @@ export function taleLines(t: Tale, turn: number, hero: HeroId, lot = 0): TaleLin
   const meet = meetLine(t.billet, lot); if (meet) out.push(meet);
   const theft = caseLine(t.enquete, lot); if (theft) out.push(theft);
   const crow = crowLine(t.corneille); if (crow) out.push(crow);
+  const dog = suieLine(t.suie); if (dog) out.push(dog);
   const lamps = lampLine(t.lampes); if (lamps) out.push(lamps);
   if (masque !== undefined) out.push({ title: 'Le masque ôté', text: MASK_TOLD[masque], state: 'unique' });
   return out;
@@ -82,6 +84,7 @@ export function cleanTale(v: unknown): Tale {
   if (isObj(v.aubin) && third(v.aubin.did)) out.aubin = { did: v.aubin.did, turn: turnOf(v.aubin.turn), ...(v.aubin.thanked === true ? { thanked: true as const } : {}) };
   if (third(v.masque)) out.masque = v.masque;
   const corneille = cleanCrow(v.corneille); if (corneille) out.corneille = corneille;
+  const suie = cleanSuie(v.suie); if (suie) out.suie = suie;
   const lampes = cleanLamps(v.lampes); if (lampes) out.lampes = lampes;
   const billet = cleanMeeting(v.billet); if (billet) out.billet = billet;
   const enquete = cleanCase(v.enquete); if (enquete) out.enquete = enquete;

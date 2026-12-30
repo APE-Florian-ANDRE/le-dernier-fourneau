@@ -21,6 +21,7 @@ export class Corneille {
   /** Perchoir où elle est, ou vers lequel elle vole ; au bout, le nid. */ private step_ = 0; private fly = 0; private seen = false; private finds: At[] = [];
   constructor(private readonly host: RoadHost, private readonly around: Around) {}
   private get crow(): Crow | undefined { return this.host.progress.village.tale.corneille; }
+  /** Elle attend qu'on la suive. */ get calls(): boolean { return this.mood === 'suivre'; }
   private get path(): readonly At[] { return this.mood === 'montrer' ? this.finds : [...PERCHES, NEST_AT]; }
   private note(title: string, line: string, time: number): void { this.host.ctx.bus.emit('village:note', { title, line, time }); }
   private send(to: At | null, fly: boolean): number { return this.host.ctx.level().road?.crow?.(to, fly) ?? (fly ? 1 : 0); }

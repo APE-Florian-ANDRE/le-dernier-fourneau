@@ -1,15 +1,17 @@
 /** Corps des passants et objets à ramasser, posés sur le chemin. La route décide qui est là ; ici, on les montre et on les fait vivre. */
 import * as THREE from 'three';
-import type { ArmId, Ctx, HeroId, Interactable, Look, ModelId, ModelInstance, NpcClip, RoadSpot } from '../../core/types';
+import type { ArmId, Ctx, HeroId, Interactable, Look, ModelId, ModelInstance, NpcClip, RoadDog, RoadSpot } from '../../core/types';
 import type { Stage } from '../stage';
 import { ARMS, armsOf, SHAPES } from '../../core/looks';
 import { Corneille } from './corneille';
+import { Suie } from './suie';
 import { bundle, hoard, lumignon, prop, token, wick, type Bundle } from './objets';
 
 export interface Wayfarers {
   /** Rendus au chemin avec `hidden` : `show` les fait paraître. */ interactables: Interactable[];
   /** Coordonnées locales du chemin ; null cache. */ show(id: RoadSpot, at: readonly [x: number, z: number] | null, which?: ArmId | HeroId): void;
   /** La corneille : voir `road.crow`. */ crow(to: readonly [x: number, z: number] | null, fly: boolean): number;
+  readonly dog: RoadDog;
   update(dt: number): void;
 }
 /** `pace` : vitesse du clip Walk (tools/blender/models). `beat` : aller et retour, en mètres depuis sa place ; sans lui, on attend sur place. `yaw` : où il regarde quand personne ne vient. */
@@ -88,6 +90,9 @@ export function placeWayfarers(st: Stage, ctx: Ctx): Wayfarers {
   let home: readonly [number, number] | null = null; rough('butin:nid', 'p_nid', 'Regarder dans le nid', 1);
   { const set = new THREE.Group(); set.visible = false; st.props.group.add(set); (['p_medaille', 'p_cle', 'p_medaille'] as const).forEach((model, i) => { const { root } = ctx.assets.spawn(model), a = i * 2.1 + 0.5; root.scale.multiplyScalar(i === 1 ? 0.75 : 1); root.position.set(0.045 + Math.cos(a) * 0.085, 0.985, Math.sin(a) * 0.085); root.rotation.set(0.12, a, 0.1); set.add(root); }); things.set('butin:tresor', { root: set, spot: null }); }
   const crow = new Corneille(ctx, st.props.group, st.origin, () => home);
+  // Suie : son invite le suit ; ce qu'il déterre tient à moitié dans la neige.
+  const dog = new Suie(ctx, st.props.group, st.origin), heel = new THREE.Group(), call = spotOf('butin:suie', 'Se pencher près de Suie', 3.3); heel.visible = false; st.ground.add(heel); things.set('butin:suie', { root: heel, spot: call });
+  rough('butin:flair:fer', 'p_ferraille', 'Ramasser la ferraille', 1.7); rough('butin:flair:cuir', 'p_cuir', 'Prendre le cuir', 1.5); rough('butin:flair:resine', 'p_resine', 'Prendre la résine', 1.75);
   rough('butin:part', 'p_ferraille', 'Prendre la part de mine', 1.7);
   // La ronde des cairns : l'invite d'abord, puis le lumignon que l'on a planté.
   for (let i = 0; i < 3; i++) {
@@ -127,7 +132,7 @@ export function placeWayfarers(st: Stage, ctx: Ctx): Wayfarers {
     return f.speed > 0.05;
   };
   return {
-    interactables, crow: (to, fly) => crow.go(to, fly),
+    interactables, crow: (to, fly) => crow.go(to, fly), dog,
     show(id, at, which) {
       if (id === 'butin:nid') home = at;
       const f = folk.find((k) => k.role.id === id && (at ? !k.role.hero || k.role.hero === which : !k.role.hero || k.m.root.visible));
@@ -148,7 +153,7 @@ export function placeWayfarers(st: Stage, ctx: Ctx): Wayfarers {
     },
     update(dt) {
       age += dt; waning.forEach((w, i) => { for (const c of w.children) c.visible = Math.sin(age * 9 + i * 2) + Math.sin(age * 5.3 + i) > -1.1; });
-      ctx.camera.getWorldPosition(eye); const ex = eye.x - ox, ez = eye.z - oz; crow.update(dt, ex, ez);
+      ctx.camera.getWorldPosition(eye); const ex = eye.x - ox, ez = eye.z - oz; crow.update(dt, ex, ez); dog.update(dt); if (!call.hidden) call.position.copy(dog.at);
       for (const f of folk) {
         const { root } = f.m; if (!root.visible) continue;
         const p = root.position, dx = ex - p.x, dz = ez - p.z, d = Math.hypot(dx, dz); if (d > FORGET) f.met = false; f.near = d < (f.near ? LEAVE : NOTICE);

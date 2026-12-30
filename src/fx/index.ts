@@ -123,7 +123,7 @@ export function createFx(ctx: Ctx): Fx & { dispose(): void } {
       if (e.winner === 'me') { if (e.final) impacts.levelUp(); else impacts.ring(ctx.player().position, 2.2); return; }
       const f = e.winner && rival(); if (f) { over.copy(f.position); over.y += 0.2; impacts.sparks(over, 0, 1, 0, e.final ? 44 : 20, 4.5); }
     }),
-    bus.on('pickup', (e) => impacts.pickup(e)), bus.on('road:take', (e) => impacts.take(e.at, e.rare)), bus.on('road:trail', (e) => tracks.trail(e.steps)),
+    bus.on('pickup', (e) => impacts.pickup(e)), bus.on('road:take', (e) => impacts.take(e.at, e.rare)), bus.on('village:life', (e) => { if (e.what === 'gratte') impacts.scratch(e.at); }), bus.on('road:trail', (e) => tracks.trail(e.steps)),
     bus.on('gear:craft', (e) => { const maud = ctx.level().interactables.find((i) => i.id === 'enclume'); if (maud) { over.copy(maud.position); over.y += 1; impacts.forge(over, e.rarity === 'rare'); } }),
     bus.on('level:up', () => impacts.levelUp()),
     bus.on('unique:forged', () => impacts.unique()),
@@ -139,7 +139,7 @@ export function createFx(ctx: Ctx): Fx & { dispose(): void } {
         over.copy(chief.position); over.y += chief.height * 0.72;
         fires.burn(over, chief.radius * 0.8, 0.7);
       }
-      if ((glintIn -= dt) <= 0) { glintIn = 0.32; const p = ctx.player().position; for (const i of ctx.level().interactables) if (!i.hidden && i.id.startsWith('butin:') && i.id !== 'butin:cache' && i.position.distanceToSquared(p) < 900) impacts.glint(i.position); }
+      if ((glintIn -= dt) <= 0) { glintIn = 0.32; const p = ctx.player().position; for (const i of ctx.level().interactables) if (!i.hidden && i.id.startsWith('butin:') && i.id !== 'butin:cache' && i.id !== 'butin:suie' && i.position.distanceToSquared(p) < 900) impacts.glint(i.position); }
       // L'escalier de la Fosse respire : quelques braises montent de sa porte.
       if ((pitIn -= dt) <= 0) { pitIn = 0.22; const l = ctx.level(), door = l.id === 'village' && l.interactables.find((i) => i.id === 'arene'); if (door && door.position.distanceToSquared(ctx.player().position) < 400) impacts.draught(door.position, 1); }
       gusts.update(dt); tracks.update(kit.clock); tele.update(); impacts.update(dt); fires.update(dt); melts.update(dt); burrows.update(dt); body.update(dt); blood.update(dt); weapon.update(dt); edges.update(dt);

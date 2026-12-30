@@ -31,7 +31,7 @@ for m in "${ids[@]}"; do
   case $m in
     f_*) frames=(--frames "Walk:.25;Attack_A:.3,.5;Attack_B:.5;Death:1") ;;
     n_*) frames=(--frames "Talk:.3;Walk:0,.25,.5,.75") ;;
-    a_chien) frames=(--frames "Walk:0,.25,.5,.75;Sit:0;Lie:0") ;;
+    a_chien) frames=(--frames "Walk:0,.25,.5,.75;Run:0,.25,.5,.75;Dig:0,.5;Sit:0;Lie:0") ;;
     a_corbeau) frames=(--frames "Peck:.22") ;;
     a_corbeau_vol) frames=(--frames "Fly:.25,.75") ;;
     d_*) frames=(--frames "Walk:.25;Swing_Left:.32,.47;Guard_Up:0;Death:1") ;;

@@ -20,7 +20,7 @@ interface Post { readonly kind: FoeKind; readonly at: THREE.Vector3; readonly ya
 const loud = (v: THREE.Vector3): boolean => Math.abs(v.y) > 0.1 || Math.hypot(v.x, v.z) > HUSH;
 
 export class Guet {
-  /** Ils dorment plus profond. */ deep = false;
+  /** Ils dorment plus profond. */ deep = false; /** Un chien gronde : le pas léger ne sert plus. */ bark = false; /** Mètres où l'on réveille même à pas légers ; null : l'ordinaire. */ brush: number | null = null;
   /** Secondes de pas sentis dans son sommeil. */ private felt = 0; private far = Infinity;
   private posts: Post[] = []; private readonly place = new THREE.Vector3(); private phase: Phase = 'repos'; private t = 0; private out = false; private readonly dir = new THREE.Vector3();
   constructor(private readonly ctx: Ctx, private readonly band: () => Band | null, private readonly fell: (rank: number, kind: FoeKind, at: THREE.Vector3) => void = () => undefined) {
@@ -56,8 +56,8 @@ export class Guet {
     switch (this.phase) {
       case 'repos':
         // Il dort. Un pas ordinaire lui parvient ; sa braise s'avive, et l'on a le temps de s'arrêter.
-        if (!away && hero.alive && near <= GUET.brush) { this.stir(); break; }
-        this.felt = !away && hero.alive && near <= (this.deep ? GUET.deep : GUET.wake) && loud(hero.velocity) ? this.felt + dt : Math.max(0, this.felt - dt * 0.5);
+        if (!away && hero.alive && near <= (this.brush ?? GUET.brush)) { this.stir(); break; }
+        this.felt = !away && hero.alive && near <= (this.deep ? GUET.deep : GUET.wake) && (this.bark || loud(hero.velocity)) ? this.felt + dt : Math.max(0, this.felt - dt * 0.5);
         if (this.felt >= GUET.felt) { this.stir(); break; }
         for (const p of this.posts) if (p.u) { hold(p.u); p.u.body.heat = this.felt / GUET.felt * 0.3; }
         break;

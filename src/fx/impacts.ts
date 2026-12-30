@@ -154,6 +154,7 @@ export class Impacts {
   }
   levelUp(): void { const q = this.kit.ctx.player().position; this.kit.matter.emit(M.shockFire, q.x, q.y + 0.08, q.z, 0, 0, 0, 4, 1.3); this.motes(q, 34, 1.2); }
   /** Butin de la route : une poignée de neige, un éclat d'or, davantage pour une belle trouvaille. */
+  /** Des pattes dans la neige. */ scratch(at: { x: number; y: number; z: number }): void { p.set(at.x, at.y, at.z); this.puff(p, this.kit.surface(p.x, p.z), 4, 1); }
   take(at: THREE.Vector3, rare: boolean): void {
     const k = this.kit; this.puff(at, k.surface(at.x, at.z), rare ? 9 : 5, 0.9); this.motes(at, rare ? 26 : 10, rare ? 0.9 : 0.6);
     if (rare) k.matter.emit(M.shockFire, at.x, at.y + 0.06, at.z, 0, 0, 0, 1.5, 0.9);

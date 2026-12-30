@@ -45,7 +45,7 @@ export async function createRoad(ctx: Ctx, o: BuildOptions = {}): Promise<Level>
   st.props.put('p_wagonnet', WAGONS.map(([x, z, ry]) => ({ ...on(x, z, ry), y: heightAt(x, z) + (ry > 1 ? 0.12 : -0.08) }))); st.props.put('p_cairn', CAIRNS.map(([x, z]) => on(x, z, x))); st.props.put('p_brasero', FIRES.map(([x, z]) => on(x, z, x))); await st.pace.rest();
   gates(st, ctx);
   const folk = placeWayfarers(st, ctx); st.ticks.push((dt) => folk.update(dt));
-  const level = await st.finish({}, folk.interactables, { noCast: ['lampe', 'ambre', 'fanal', 'coulee', 'glace', 'neige', 'brindille', 'galerie_lampe'] }); level.road = { show: folk.show, crow: folk.crow };
+  const level = await st.finish({}, folk.interactables, { noCast: ['lampe', 'ambre', 'fanal', 'coulee', 'glace', 'neige', 'brindille', 'galerie_lampe'] }); level.road = { show: folk.show, crow: folk.crow, dog: folk.dog };
   // Un autre héros attend ce tour-ci : il faut son corps.
   const here = new Set((ctx.relay?.() ?? []).map((r) => r.hero)); level.stale = () => (ctx.relay?.() ?? []).some((r) => !here.has(r.hero));
   return level;
