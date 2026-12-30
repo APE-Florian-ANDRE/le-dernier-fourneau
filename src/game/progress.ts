@@ -3,7 +3,7 @@ import { turns } from '../core/weather';
 import { HOURS } from './hours';
 import { stream } from '../core/math';
 import { NEUTRAL } from '../core/mods';
-import type { GrudgeEnd, GrudgeView, OrderId, Signal, StakeId, FlowWay, SkillUse, StrikeWay, FoeKind, NoireId, PliId, Renown, TenantId, TrempeId, ArmId, AttrId, ArtId, FolkId, TaleLine, TourWhat, TourWhen, TraitId, VoieId, Card, ChestLoot, Ctx, DailyPlan, DailyView, Foe, GearSetId, GearState, HeroId, HeroStats, Look, CurioId, Matters, NightMods, NightReport, OathId, OathView, Profile, Progress, QuestView, RecipeView, RunState, ShopItem, VillageEvent, GraveHow, StepWay, WaveSpec, NightPlace } from '../core/types';
+import type { AlarmWay, GrudgeEnd, GrudgeView, OrderId, Signal, StakeId, FlowWay, SkillUse, StrikeWay, FoeKind, NoireId, PliId, Renown, TenantId, TrempeId, ArmId, AttrId, ArtId, FolkId, TaleLine, TourWhat, TourWhen, TraitId, VoieId, Card, ChestLoot, Ctx, DailyPlan, DailyView, Foe, GearSetId, GearState, HeroId, HeroStats, Look, CurioId, Matters, NightMods, NightReport, OathId, OathView, Profile, Progress, QuestView, RecipeView, RunState, ShopItem, VillageEvent, GraveHow, StepWay, WaveSpec, NightPlace } from '../core/types';
 import type { Arsenal } from './arsenal';
 import { BANISHES, ELITE_GOLD, GOLD_BY_KIND, HERO_BASE, NIGHT_COUNT, REROLLS, nightBonus, xpToNext } from './balance';
 import { computeMods, isOath, nightShards, oathRank, oathViews, VIGIL, VIGIL_PAYS, vigilGold, vigilShards } from './challenge';
@@ -14,6 +14,7 @@ import { openTiers, pickArt, pickTwin, wornArts, passOf } from './arts';
 import { mend, scarStat, wound, woundLine, woundOf } from './cicatrices';
 import { HOLDS } from './renfort';
 import { GLAS_FROM, glasLine } from './glas';
+import { ALARM_PAY, ALARM_TRAIT, alarmDear, alarmDue, alarmWord, broken, type Alarm } from './alarme';
 import { BLAZE_PAY, blazeDue, blazeWord, type Blaze } from './brasier';
 import { WATCH_RULE, watchDue, watchWord } from './guetteur';
 import { RAID, RAID_PAY, raidWord, type Bag } from './pillards';
@@ -107,6 +108,7 @@ export interface GameProgress extends Progress {
   grudge(): GrudgeView | null; /** Issue d'une revanche ; null : on la refuse. */ settleGrudge(stake: StakeId | null, won: boolean): GrudgeEnd | null;
   /** Le guetteur a parlé, est tombé, ou n'avait rien à dire. Faux si c'est déjà écrit. */ watched(saw: Shown | null, felled: boolean): boolean; /** Il peut se tenir sur le chemin au prochain départ. */ readonly spied: boolean;
   /** Le feu peut prendre au village, à ce retour. */ readonly blazing: boolean; /** Ce qu'il en a laissé, pour le décor. */ readonly ashes: readonly [0 | 1 | null, 0 | 1 | null] | null; /** Les deux feux sont finis : on retient ce qui est sauf. */ quench(b: Omit<Blaze, 'turn'>): void;
+  /** Les Sourds peuvent entrer au village, à ce retour. */ readonly besieged: boolean; /** Ce que l'on a décidé, tant qu'ils y sont. */ alarm: AlarmWay | null; /** Ce qu'ils ont laissé à terre. */ readonly broken: readonly [boolean, boolean]; /** C'est fini : on retient ce qui est sauf. */ withstand(a: Omit<Alarm, 'turn' | 'raw' | 'said'>): void;
   /** Vide le nid de la corneille (0), ou y laisse une pièce (1). */ nest(did: 0 | 1): void;
   /** Range une trouvaille ; false si le sac en est plein. */ takeCurio(id: CurioId): boolean;
   /** La vend à quelqu'un. L'or reçu, ou 0. */ sellCurio(id: CurioId, who: FolkId): number;
@@ -388,7 +390,7 @@ export class ProgressImpl implements GameProgress {
       const { noire } = this.run; if (noire) report.noire = { id: noire, lit: burnt(p, this.hero, noire) };
       const own = v.tale.propre?.[this.hero]; if (own?.step === 'promis' && this.book.reached.includes(OWN_GOAL)) { own.step = 'tenu'; report.signe = OWN[this.hero].title; }
       const { conte } = v.tale; if (conte?.step === 'promis' && v.saison && this.book.reached.includes(CONTE_GOAL)) { conte.step = 'tenu'; report.conte = CONTES[v.saison].title; }
-      if (this.counted) { delete v.tale.brasier?.sore; if (!trial) delete v.tale.braises?.warm; this.add(gathered(v.tale.billet, v.lot)); if (pending(v.tale.billet)) v.tale.billet = { turn: v.turn, missed: true }; v.used = []; v.turn++; this.cast(); v.news = report.contract?.done ? 'avis' : kept ? 'tenue' : 'perdue'; } else v.used = v.used.filter((u) => u === 'cadeau');
+      if (this.counted) { delete v.tale.brasier?.sore; delete v.tale.alarme?.raw; if (!trial) delete v.tale.braises?.warm; this.add(gathered(v.tale.billet, v.lot)); if (pending(v.tale.billet)) v.tale.billet = { turn: v.turn, missed: true }; v.used = []; v.turn++; this.cast(); v.news = report.contract?.done ? 'avis' : kept ? 'tenue' : 'perdue'; } else v.used = v.used.filter((u) => u === 'cadeau');
       if (died && this.counted && !trial && !trip) {
         const mine = this.claim && this.struck === this.holder ? this.claim : null, debt = fell(v.tale.dette?.[this.hero], l.killer, v.turn, mine);
         if (debt) { (v.tale.dette ??= {})[this.hero] = debt; report.dette = mine ? 'gardee' : 'prise'; }
@@ -602,7 +604,7 @@ export class ProgressImpl implements GameProgress {
   legend(): { name: string; told: string; voices: Voice[] } | null { const id = this.village.tale.noms?.[this.hero]; return id ? { name: NAMES[id].name, told: NAMES[id].told, voices: voicesOf(this.memory) } : null; }
   tale(): TaleLine[] { const w = woundLine(this.profile, this.hero), l = taleLines(this.village.tale, this.village.road.turn, this.hero, this.village.lot); const g = glasLine(this.village.chosen.glas), t = tourLine(this.profile, this.hero), m = graveLine(this.profile, this.hero), r = refonteLine(this.profile, this.hero), n = pactLine(this.before, this.village.chosen, this.village.tale.pacte); const c = conteLine(this.village.saison, this.village.tale.conte); const e = noireLine(this.profile, this.hero); return [...(c ? [c] : []), ...(e ? [e] : []), ...(n ? [n] : []), ...(w ? [w] : []), ...(t ? [t] : []), ...(m ? [m] : []), ...(r ? [r] : []), ...l, ...(g ? [g] : [])]; }
   word(who: FolkId): string | null {
-    const own = this.village.tale.propre?.[this.hero], d = OWN[this.hero]; if (own?.step !== 'dit' || own.said || d.who !== who) { const w = pileWord(this.village.tale.restes, who) ?? raidWord(this.village.tale.pillards, who) ?? watchWord(this.village.tale.guetteur, who) ?? grudgeWord(this.village.tale.revanche, who) ?? blazeWord(this.village.tale.brasier, who) ?? emberWord(this.village.tale.braises, who); if (w) this.save(); return w; }
+    const own = this.village.tale.propre?.[this.hero], d = OWN[this.hero]; if (own?.step !== 'dit' || own.said || d.who !== who) { const w = pileWord(this.village.tale.restes, who) ?? raidWord(this.village.tale.pillards, who) ?? watchWord(this.village.tale.guetteur, who) ?? grudgeWord(this.village.tale.revanche, who) ?? alarmWord(this.village.tale.alarme, who) ?? blazeWord(this.village.tale.brasier, who) ?? emberWord(this.village.tale.braises, who); if (w) this.save(); return w; }
     own.said = true; this.save(); return d.answers[own.did ?? 0].word;
   }
   post(who: FolkId): { text: string; gold: number } | null {
@@ -705,6 +707,14 @@ export class ProgressImpl implements GameProgress {
   get blazing(): boolean { return !this.inRun && blazeDue(this.village.tale.brasier, this.village.lot, this.profile.nightsWon); }
   get ashes(): readonly [0 | 1 | null, 0 | 1 | null] | null { const { brasier: b } = this.village.tale; return b ? [b.chariot ?? null, b.tonneaux ?? null] : null; }
   quench(b: Omit<Blaze, 'turn'>): void { this.retell((t) => { t.brasier ??= { turn: this.village.turn, ...b }; }, b.sore && 'mains_brulees'); this.recompute(); }
+  alarm: AlarmWay | null = null;
+  get besieged(): boolean { const { tale, lot, turn } = this.village; return !this.inRun && alarmDue(tale.alarme, tale.brasier, lot, this.profile.nightsWon, turn); }
+  get broken(): readonly [boolean, boolean] { return broken(this.village.tale.alarme); }
+  withstand(a: Omit<Alarm, 'turn' | 'raw' | 'said'>): void {
+    if (this.village.tale.alarme) return; const both = a.forge === 0 && a.coffres === 0;
+    if (a.forge === 0) this.add(ALARM_PAY.matter); if (a.coffres === 0) this.village.freeChests = Math.min(9, this.village.freeChests + ALARM_PAY.chests);
+    this.retell((t) => { t.alarme = { turn: this.village.turn, ...a, ...(both ? {} : { raw: true as const }) }; }, both ? ALARM_TRAIT[a.way] : undefined); this.recompute();
+  }
   warmHands(): boolean { const { braises: b } = this.village.tale; if (this.inRun || b?.did !== 0 || b.warm || this.looted('chauffe')) return false; this.village.road.taken.push('chauffe'); b.warm = true; this.save(); return true; }
   sack(b: Bag, did: 0 | 1): boolean {
     const { pillards: r } = this.village.tale; if (this.inRun || !r || r[b] !== undefined) return false; r[b] = did;
@@ -748,7 +758,8 @@ export class ProgressImpl implements GameProgress {
 
   /* ---------- village ---------- */
   private discount(): number { return (this.village.discount ? EVENT_DISCOUNT : 0) + forgeFavour(this.village.tale.billet, this.village.lot); }
-  shop(): ShopItem[] { return shopItems(this.profile.upgrades, this.discount()); }
+  /** Rabais de la forge, moins ce que lui coûte la casse. */ private favour(): number { return this.discount() - alarmDear(this.village.tale.alarme)[0]; }
+  shop(): ShopItem[] { return shopItems(this.profile.upgrades, this.favour()); }
 
   buy(id: string): boolean {
     const item = this.shop().find((i) => i.id === id);
@@ -761,7 +772,7 @@ export class ProgressImpl implements GameProgress {
   }
 
   setHour(h: number): void { if (turns(this.village.hour, h)) this.village.sky++; this.village.hour = h; }
-  chestPrice(): number { const off = this.discount() + (this.village.tale.brasier?.chariot === undefined ? 0 : BLAZE_PAY.chest); return this.village.freeChests > 0 ? 0 : reforgeable(this.profile).length ? Math.round((REFORGE_COST * (1 - off)) / 5) * 5 : chestCost(this.profile.gear.length, off); }
+  chestPrice(): number { const off = this.discount() - alarmDear(this.village.tale.alarme)[1] + (this.village.tale.brasier?.chariot === undefined ? 0 : BLAZE_PAY.chest); return this.village.freeChests > 0 ? 0 : reforgeable(this.profile).length ? Math.round((REFORGE_COST * (1 - off)) / 5) * 5 : chestCost(this.profile.gear.length, off); }
 
   openChest(): ChestLoot | null {
     const price = this.chestPrice();
@@ -946,7 +957,7 @@ export class ProgressImpl implements GameProgress {
   daily(): DailyView | null { return this.unlocked('defi') ? dailyView(this.profile.daily) : null; }
 
   /* ---------- équipement ---------- */
-  gear(): GearState { const p = this.profile; return { shards: p.shards, items: gearViews(p, this.discount()), sets: setViews(p.equipped), stats: this.cached }; }
+  gear(): GearState { const p = this.profile; return { shards: p.shards, items: gearViews(p, this.favour()), sets: setViews(p.equipped), stats: this.cached }; }
   equip(id: string): boolean {
     const g = gearById(id), p = this.profile;
     if (this.inRun || !g || !p.gear.includes(id)) return false;
@@ -959,7 +970,7 @@ export class ProgressImpl implements GameProgress {
   improveGear(id: string): boolean {
     const g = gearById(id), p = this.profile;
     if (this.inRun || !g || !p.gear.includes(id)) return false;
-    const level = gearLevel(p.gearLevels, id), cost = levelCost(g, level, this.discount());
+    const level = gearLevel(p.gearLevels, id), cost = levelCost(g, level, this.favour());
     if (!cost || p.gold < cost.gold || p.shards < cost.shards) return false;
     p.gold -= cost.gold; p.shards -= cost.shards; p.gearLevels[id] = level + 1;
     this.recompute(); this.save();

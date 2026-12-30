@@ -19,6 +19,8 @@ const JUMP = 0.4;
 const LOST = 80;
 /** Heure d'un village dont personne ne donne l'heure. */
 export const NOON = 9.5;
+/** Heure où tous sont au feu, et cadence de qui s'y presse. */
+const SHELTER = 20, HASTE = 1.7;
 /** `left` : temps restant d'un geste unique, qui prime sur tout le reste. */
 interface Npc { id: FolkId; m: ModelInstance; w: Walker; clip: NpcClip; near: boolean; met: boolean; left: number; /** Tours de parole. */ said: number; stop: Stop; there: boolean; late: number; spot: Interactable }
 const eye = new THREE.Vector3();
@@ -57,17 +59,20 @@ export class Villagers {
   /** À sa place, tout de suite. */
   private settle(n: Npc): void { n.w.put(n.stop.at[0], n.stop.at[1], n.stop.yaw); n.there = true; n.late = 0; this.tag(n); }
   private tag(n: Npc): void { n.spot.position.copy(n.w.at); n.spot.label = (n.there && n.stop.post ? null : ABROAD[n.id]) ?? LABELS[n.id]; }
+  /** Où il doit être : près du feu tant que les Sourds sont là, sauf qui tient la forge. */
+  private due(id: FolkId, h: number): Stop { const a = this.ctx.alarm?.(); return a ? (a !== 'seul' && id === 'maud' ? stopAt(id, NOON) : stopAt(id, SHELTER)) : (this.ctx.meeting?.() === id ? meetAt(id) : null) ?? stopAt(id, h); }
   /** L'heure a tourné : qui doit partir se met en route. */
   private follow(): void {
     const h = this.ctx.hour?.() ?? NOON, d = Math.abs(h - this.hour), jump = Math.min(d, 24 - d) > JUMP; this.hour = h;
     for (const n of this.all) {
-      const s = (this.ctx.meeting?.() === n.id ? meetAt(n.id) : null) ?? stopAt(n.id, h); if (s === n.stop && !(jump && !n.there)) continue;
+      const s = this.due(n.id, h); if (s === n.stop && !(jump && !n.there)) continue;
       n.stop = s; n.there = false; n.late = 0; if (n === this.speaker) this.speaker = null;
       if (jump) this.settle(n); else this.tag(n);
     }
   }
   /** À la veillée, chacun parle à son tour ; seul en chemin, Tobin fredonne. */
   private chatter(dt: number): void {
+    if (this.ctx.alarm?.()) { this.speaker = null; return; }
     const { rnd, ctx } = this, round = this.all.filter((n) => n.there && n.stop.fire && n.left <= 0);
     if (!this.held && (this.pause -= dt) <= 0) {
       // La parole va à qui a le moins parlé.
@@ -80,15 +85,15 @@ export class Villagers {
     }
   }
   update(dt: number): void {
-    this.ctx.camera.getWorldPosition(eye); this.follow(); this.chatter(dt);
+    this.ctx.camera.getWorldPosition(eye); this.follow(); const alarm = !!this.ctx.alarm?.(); this.chatter(dt);
     for (const n of this.all) {
       const { w } = n, p = w.at, dx = eye.x - p.x, dz = eye.z - p.z, d = Math.hypot(dx, dz), chat = d < (n.clip === 'Talk' && !n.stop.fire ? CHAT + 0.6 : CHAT);
       // Autour du feu, on ne se retourne que si le héros vient vraiment vous parler.
       const social = n.there && !!n.stop.fire; n.near = d < (n.near ? (social ? CHAT + 0.6 : LEAVE) : social ? CHAT : NOTICE); if (d > FORGET) n.met = false;
       if (n.left > 0) n.left -= dt;
-      if (!n.there && n.left <= 0 && !chat) {
+      if (!n.there && n.left <= 0 && (!chat || alarm)) {
         n.late += dt;
-        if (n.late > LOST && d > 14) this.settle(n); else if (w.go(n.stop.at[0], n.stop.at[1], dt, this.bodies)) n.there = true;
+        if (n.late > LOST && d > 14) this.settle(n); else if (w.go(n.stop.at[0], n.stop.at[1], dt, this.bodies, alarm ? HASTE : 1)) n.there = true;
         this.loop(n, this.rest(n), 0.25); this.tag(n);
       } else {
         w.pace = 0; w.face(n.near ? Math.atan2(dx, dz) : n.there ? n.stop.yaw : w.yaw, dt);

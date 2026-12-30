@@ -27,6 +27,9 @@ export const TRAITS: Readonly<Record<TraitId, Trait>> = {
   mains_brulees: { name: 'Mains brûlées', from: 'Vous avez pris le feu à pleines mains, un jour où l’eau était trop loin.', text: 'Fenêtre de parade allongée de 0,015 s.', cost: 'La garde encaisse 8 % de moins.', apply: (s) => { s.parryWindow += 0.015; s.guardEfficiency *= 0.92; } },
   feu_verse: { name: 'Feu versé', from: 'Vous avez marché sans bruit jusqu’à des dormeurs, un pot de braises dans les mains.', text: 'Endurance +8.', cost: 'La compétence revient 5 % moins vite.', apply: (s) => { s.maxStamina += 8; s.skillCooldown *= 1.05; } },
   lecon_donnee: { name: 'Leçon donnée', from: 'Vous avez appris à Tobin à tomber, un soir, près du puits.', text: '5 PV de plus, et le souffle revient 4 % plus vite.', cost: 'Allonge réduite de 5 %.', apply: (s) => { s.maxHp += 5; s.staminaRegen *= 1.04; s.reach *= 0.95; } },
+  tout_a_moi: { name: 'Tout à moi', from: 'Trois coups sur l’enclume, et ils sont tous venus à vous.', text: '6 PV de plus, et dégâts +3 %.', cost: 'Le souffle revient 8 % moins vite.', apply: (s) => { s.maxHp += 6; s.damage *= 1.03; s.staminaRegen *= 0.92; } },
+  main_confiee: { name: 'Main confiée', from: 'Vous avez laissé la forge à Maud, et chacun a tenu de son côté.', text: 'La garde encaisse 8 % de mieux, et 4 PV de plus.', cost: 'Dégâts réduits de 3 %.', apply: (s) => { s.guardEfficiency *= 1.08; s.maxHp += 4; s.damage *= 0.97; } },
+  deux_fronts: { name: 'Deux fronts', from: 'La forge et les coffres, et personne d’autre que vous entre les deux.', text: 'La course coûte 12 % de souffle en moins, et les coups sont 3 % plus vifs.', cost: '6 PV de moins.', apply: (s) => { s.runCost *= 0.88; s.swingTime *= 0.97; s.maxHp -= 6; } },
 };
 export const TRAIT_IDS = Object.keys(TRAITS) as TraitId[];
 /** Un trait né de la quête d'un héros ne va qu'à lui. */

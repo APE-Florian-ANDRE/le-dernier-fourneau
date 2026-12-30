@@ -6,7 +6,8 @@ import type { Shown } from '../../core/wary';
 import type { FoeUnit } from '../../foes/unit';
 import { lessonOf, WATCH, watchDue } from '../guetteur';
 import type { RoadHost } from '.';
-import { GUET, hold, muster, type Guet } from './guet';
+import { hold, muster } from '../muster';
+import { GUET, type Guet } from './guet';
 
 type At = readonly [x: number, z: number];
 /** En local du chemin : où il se tient, en vue de ceux qui barrent la route, puis par où il s'en va. Du côté couchant, puis levant. */

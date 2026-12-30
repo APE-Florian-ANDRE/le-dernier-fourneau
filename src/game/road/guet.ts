@@ -2,17 +2,15 @@
 import * as THREE from 'three';
 import { inGallery, ORIGIN, passagesOf } from '../../core/route';
 import { HUSH } from '../../core/hush';
-import { modsOf } from '../../core/mods';
 import type { Ctx, FoeKind } from '../../core/types';
 import type { FoeUnit } from '../../foes/unit';
 import type { Band } from '../band';
+import { hold, muster } from '../muster';
 
 /** Mètres et secondes. `wake` : d'un Sourd au héros qui marche ; `deep` : s'il dort plus profond. `brush` : à pas légers, il faut le frôler. `felt` : un pas de trop se rattrape s'il est bref. `near` : distance où l'on prévient le joueur. `leash` : du héros à leur place. `shy` : jamais d'apparition sous ses yeux. */
 export const GUET = { wake: 8, deep: 4.5, brush: 1.25, felt: 0.3, near: 14, leash: 25, shy: 22, stir: 1, hardness: 0.85, lost: 45 } as const;
 /** Autour de leur place, vers l'intérieur puis en retrait. Le premier est celui qui veille. */
 const RANKS: readonly (readonly [x: number, z: number, turn: number])[] = [[0, 0, 0], [0.9, 1.9, -0.7], [0.7, -1.8, 0.8]];
-/** Hors de la portée du cerveau : tant qu'il reste du temps à attendre, un Sourd ne pense à rien. */
-const NEVER = 1e3;
 type Phase = 'repos' | 'eveil' | 'chasse' | 'retour';
 interface Post { readonly kind: FoeKind; readonly at: THREE.Vector3; readonly yaw: number; u: FoeUnit | null; fell: boolean }
 
@@ -102,11 +100,3 @@ export class Guet {
     if (all) this.rest();
   }
 }
-/** Immobile, sans regarder personne. Il attend, il n’est pas coincé : personne ne le renvoie à une porte. */
-/** Fait paraître un Sourd de la route, sans trait d'élite. */
-export function muster(ctx: Ctx, band: Band, kind: FoeKind, at: THREE.Vector3, hardness: number): FoeUnit {
-  const { mods } = ctx, plain = { ...modsOf(ctx), eliteChance: 0 }; ctx.level().resolve(at, 0.5); ctx.mods = () => plain;
-  try { return band.foes.spawn(kind, at, hardness) as FoeUnit; } finally { if (mods) ctx.mods = mods; else delete ctx.mods; }
-}
-/** Sans pensée, sans pas. */
-export function hold(u: FoeUnit): void { u.thinkIn = NEVER; u.wish.set(0, 0, 0); u.wishSpeed = 0; u.faceHero = false; u.stuck = 0; }

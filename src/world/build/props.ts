@@ -143,6 +143,13 @@ export class Props {
   }
   /** Noircit des exemplaires d'un modèle : le feu y est passé. */
   char(id: PropId, which: readonly number[]): void { for (const m of this.instanced) if (m.name === id) { for (const i of which) m.setColorAt(i, SOOT); m.instanceColor!.needsUpdate = true; } }
+  /** Renverse un exemplaire sur l'arête de sa base ; `half` : de son milieu à cette arête. `way` : de quel côté il tombe, compté depuis son avant. Un modèle animé s'arrête. */
+  tip(id: PropId, at: PropAt, half: number, way = 0, live?: ModelInstance): void {
+    const ry = (at.ry ?? 0) + way, q = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(Math.cos(ry), 0, -Math.sin(ry)), Math.PI / 2 - 0.04), edge = new THREE.Vector3(at.x + Math.sin(ry) * half, at.y, at.z + Math.cos(ry) * half);
+    const turn = new THREE.Matrix4().makeTranslation(edge.x, edge.y, edge.z).multiply(new THREE.Matrix4().makeRotationFromQuaternion(q)).multiply(new THREE.Matrix4().makeTranslation(-edge.x, -edge.y, -edge.z)), one = new THREE.Matrix4();
+    if (live) { live.root.applyMatrix4(turn); this.live = this.live.filter((m) => m !== live); return; }
+    for (const m of this.instanced) if (m.name === id) { m.getMatrixAt(0, one); m.setMatrixAt(0, one.premultiply(turn)); m.instanceMatrix.needsUpdate = true; m.computeBoundingSphere(); }
+  }
   update(dt: number): void { FLAG.value = (FLAG.value + dt) % 3600; for (const m of this.live) m.mixer.update(dt); }
   /** Les géométries des GLB appartiennent à la bibliothèque : seules les nôtres sont libérées. */
   dispose(): void { for (const m of this.instanced) m.dispose(); for (const g of this.owned) g.dispose(); for (const m of this.live) m.mixer.stopAllAction(); }

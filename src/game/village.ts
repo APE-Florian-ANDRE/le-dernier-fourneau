@@ -44,7 +44,7 @@ export class VillageTalk {
   /** Le feu de ce retour. */ private readonly fire: Incendie;
   /** On a laissé filer la journée jusqu'au rendez-vous. */ private awaited = false;
   private turn = -1; /** Retour où la veillée a été annoncée. */ private called = -1; /** Durée restante de la dernière annonce. */ private quiet = 0; /** On a laissé filer la journée : on prévient quand le rond est fait. */ private waiting = false;
-  constructor(private readonly ctx: Ctx, private readonly progress: GameProgress, private readonly ui: Ui, private readonly freeMouse: () => void, private readonly seat: (at: THREE.Vector3, yaw: number) => void, private readonly arena: () => void = () => undefined, /** Laisse filer la journée jusqu'à cette heure. */ private readonly wait: (hour: number) => void = () => undefined) { this.fire = new Incendie(ctx, progress, (t, l, s) => this.note(t, l, s), (n, t, c) => this.menuAs(n, t, c)); }
+  constructor(private readonly ctx: Ctx, private readonly progress: GameProgress, private readonly ui: Ui, private readonly freeMouse: () => void, private readonly seat: (at: THREE.Vector3, yaw: number) => void, private readonly arena: () => void = () => undefined, /** Laisse filer la journée jusqu'à cette heure. */ private readonly wait: (hour: number) => void = () => undefined, /** Les Sourds entrent au village ; faux si ce n'est pas l'heure. */ private readonly alarm: () => boolean = () => false) { this.fire = new Incendie(ctx, progress, (t, l, s) => this.note(t, l, s), (n, t, c) => this.menuAs(n, t, c)); }
   /** On quitte le village : le feu, lui, n'attend pas. */
   leave(): void { this.fire.leave(); }
 
@@ -106,7 +106,7 @@ export class VillageTalk {
     if (this.waiting && atFire(this.ctx.hour?.() ?? 0) && this.gathered()) { this.waiting = false; this.note('Au foyer', 'Le rond est fait. Il reste une place.', 5); return; }
     // Une fois par retour, quand plus rien d'autre ne s'affiche.
     if (this.quiet > 0) return;
-    if (this.fire.start()) return;
+    if (this.fire.start() || this.alarm()) return;
     if (this.called !== this.progress.village.turn && this.progress.profile.nightsWon >= VEILLEE_FROM && this.progress.veillee) { this.called = this.progress.village.turn; this.note('Ce soir, au foyer', 'Tout Val-Tison veille pour vous. Allez au feu quand vous voudrez.', 6); return; }
     if (!this.robbed && this.progress.theft && !this.progress.village.tale.enquete) { this.robbed = true; this.note(CASE.title, CASE.news, 6); return; }
     const { pacte } = this.progress.village.tale;

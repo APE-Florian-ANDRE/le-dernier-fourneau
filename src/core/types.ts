@@ -131,6 +131,7 @@ export interface Ctx {
   chosen?: () => Readonly<Record<string, number | undefined>>;
   /** Ouvrages bâtis dans les arènes ; null au défi du jour, où tous les lieux se valent. */ works?: () => Works | null;
   /** Qui habite la maison de l'entrée. */ tenant?: () => TenantId | null; /** Sa clé attend sur la porte. */ keyed?: () => boolean; /** La caisse des avis a disparu, et l'on cherche encore. */ inquiry?: () => boolean; /** Ce que le feu a laissé de la charrette et des tonneaux ; null : il n'a pas pris. */ ashes?: () => readonly [0 | 1 | null, 0 | 1 | null] | null;
+  /** Les Sourds sont dans le village : chacun se met près du feu, sauf Maud si on lui a confié la forge. */ alarm?: () => AlarmWay | null; /** Le soufflet et le grand coffre sont encore à terre. */ broken?: () => readonly [boolean, boolean];
   /** Qui attend le héros au puits, en ce moment. */ meeting?: () => FolkId | null;
   /** Tirage donné à une partie qui n'en a pas. Absent : toutes se ressemblent, comme aux essais. */ lot?: () => number;
   /** Celui qui attend sur le chemin et celui que l'on mène : leurs corps doivent être là. Vide s'il n'y a personne. */ relay?: () => readonly { hero: HeroId; look: Look | null }[];
@@ -232,6 +233,7 @@ export interface Level {
   /** Avancée de la nuit avant l'aube, de 0 à 1 : la lune baisse et le ciel pâlit. */
   setWatch?(k: number): void;
   /** Village : la charrette et les tonneaux, où le feu peut prendre. 0 noyé, 1 étouffé à mains nues, null perdu. */ blaze?: { readonly at: readonly [THREE.Vector3, THREE.Vector3]; done(i: 0 | 1, how: 0 | 1 | null): void };
+  /** Village : par où entrent les Sourds, ce qu'ils viennent casser (0 la forge, 1 les coffres) et d'où ils frappent. `fell` : c'est à terre. */ siege?: { readonly from: readonly THREE.Vector3[]; readonly goals: readonly [THREE.Vector3, THREE.Vector3]; readonly stands: readonly [readonly THREE.Vector3[], readonly THREE.Vector3[]]; readonly anvil: THREE.Vector3; fell(i: 0 | 1): void };
   /** Force du feu de veille, de 0 (des braises) à 1. */
   hearth?(k: number): void;
   update(dt: number, time: number): void;
@@ -294,7 +296,10 @@ export type ArmId = 'arme_lourde' | 'arme_limee' | 'arme_longue' | 'arme_epaisse
 export type TraitId = 'feu_verse' | 'mains_brulees' | 'pas_de_guet' | 'sang_froid' | 'dos_tourne' | 'fer_brise' | 'face_vallee' | 'masque_garde' | 'main_lourde' | 'arme_reprise' | 'arme_laissee'
   /* laissés par la quête propre à chaque héros */ | 'trois_lattes' | 'garde_relevee' | 'marque_tenue' | 'fer_refondu' | 'signe_tenu' | 'fleche_reprise' | 'croc_laisse' | 'corde_renouee'
   /* la lettre d'un autre hiver */ | 'memes_pas' | 'chemin_neuf'
-  /* le rendez-vous au puits */ | 'carnet_porte' | 'oreille_pretee' | 'lecon_donnee';
+  /* le rendez-vous au puits */ | 'carnet_porte' | 'oreille_pretee' | 'lecon_donnee'
+  /* l'alarme au village */ | 'tout_a_moi' | 'main_confiee' | 'deux_fronts';
+/** L'alarme : les appeler tous à soi, confier la forge à Maud, ou tenir les deux sans personne. */
+export type AlarmWay = 'appel' | 'maud' | 'seul';
 /** Voies : l'évolution d'une classe, deux par héros. */
 export type VoieId = 'rempart' | 'fer_de_lance' | 'seisme' | 'enclume' | 'tireuse' | 'volante' | 'faucheuse' | 'haleuse';
 /** Plis : ce que le corps prend du geste que l'on fait le plus. */

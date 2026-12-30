@@ -73,10 +73,12 @@ export async function createVillage(ctx: Ctx, o: BuildOptions = {}): Promise<Lev
     await st.pace.rest();
   }
   const [ax, az] = local(SMITHY, 0.9, 1.7), [bx, bz] = local(SMITHY, 2.9, 0.3);
-  st.props.put('p_enclume', [{ x: ax, y: 0.06, z: az, ry: SMITHY.ry + 0.3 }]); st.props.put('p_soufflet', [{ x: bx, y: 0.06, z: bz, ry: SMITHY.ry }]);
+  st.props.put('p_enclume', [{ x: ax, y: 0.06, z: az, ry: SMITHY.ry + 0.3 }]); const bellows = { x: bx, y: 0.06, z: bz, ry: SMITHY.ry }, [pump] = st.props.put('p_soufflet', [bellows]), trunk = { x: CHEST.x, y: 0, z: CHEST.z, ry: CHEST.ry };
+  // Ce que les Sourds ont jeté à terre y reste jusqu'après la nuit suivante.
+  let torn = JSON.stringify(ctx.broken?.() ?? [false, false]); const topple = (i: 0 | 1): void => { if (i) st.props.tip('p_coffre', trunk, 0.36); else st.props.tip('p_soufflet', bellows, 0.4, -Math.PI / 2, pump); };
   await st.pace.rest(); st.props.put('p_mannequin', [{ x: MANNEQUIN.x, y: heightAt(MANNEQUIN.x, MANNEQUIN.z), z: MANNEQUIN.z, ry: MANNEQUIN.ry }]);
   st.props.put('p_ratelier', [{ x: RACK.x, y: heightAt(RACK.x, RACK.z), z: RACK.z, ry: RACK.ry }]); st.props.put('p_banniere', PORCH_BANNERS.map(([x, z]) => ({ x, y: heightAt(x, z), z, ry: PORCH.ry })));
-  await st.pace.rest(); st.props.put('p_charrette', [{ x: WAGON.x, y: 0, z: WAGON.z, ry: WAGON.ry }]); st.props.put('p_coffre', [{ x: CHEST.x, y: 0, z: CHEST.z, ry: CHEST.ry }]);
+  await st.pace.rest(); st.props.put('p_charrette', [{ x: WAGON.x, y: 0, z: WAGON.z, ry: WAGON.ry }]); st.props.put('p_coffre', [trunk]); (ctx.broken?.() ?? []).forEach((b, i) => { if (b) topple(i ? 1 : 0); });
   st.props.put('p_tonneau', BARRELS.map(([x, z]) => ({ x, y: heightAt(x, z), z, ry: x * 3 })));
   // Le feu : la bâche part avec la charrette, ou dans les mains qui l'arrachent.
   const tarp = tarpaulin(m.get('toile_ocre')); st.group.add(tarp); let ashes = JSON.stringify(ctx.ashes?.() ?? null);
@@ -115,6 +117,13 @@ export async function createVillage(ctx: Ctx, o: BuildOptions = {}): Promise<Lev
   const base = level.dispose; level.dispose = () => { guest?.dispose(); folk.dispose(); beasts.dispose(); base(); };
   const lit: { at: [THREE.Vector3, THREE.Vector3]; ends: [0 | 1 | null, 0 | 1 | null] } = { at: [new THREE.Vector3(WAGON.x, 1.35, WAGON.z), new THREE.Vector3(oats[0], heightAt(...oats) + 0.95, oats[1])], ends: [null, null] };
   level.blaze = { at: lit.at, done: (i, how) => { lit.ends[i] = how; ashes = JSON.stringify(lit.ends); after(i, how); } };
-  level.stale = () => JSON.stringify(ctx.ashes?.() ?? null) !== ashes || (ctx.won?.() ?? 5) !== won || (ctx.tenant?.() ?? null) !== who || (ctx.inquiry?.() ?? false) !== (traces.length > 0) || JSON.stringify(ctx.chosen?.() ?? {}) !== told;
+  const on = (x: number, z: number, y = 0): THREE.Vector3 => new THREE.Vector3(x, walkAt(x, z) + y, z), by = (o: { x: number; z: number; ry: number }, list: readonly (readonly [number, number])[]): THREE.Vector3[] => list.map(([a, b]) => on(...local(o, a, b)));
+  // Ils attendent derrière le tournant de la galerie : du village, on ne les voit pas encore.
+  level.siege = {
+    from: [35.4, 36.7].flatMap((z) => [2.4, 3.5, 4.6].map((x) => on(x, -z))), goals: [on(...local(SMITHY, 1.7, 1), 0.9), on(CHEST.x, CHEST.z, 0.5)], anvil: on(ax, az, 1),
+    stands: [by(SMITHY, [[2.3, 1.4], [0.7, 3], [1.95, 3.25]]), by(CHEST, [[-0.55, 1.1], [0.6, 1.15], [-1.3, 0.1]])],
+    fell: (i) => { const d = JSON.parse(torn) as boolean[]; if (d[i]) return; d[i] = true; torn = JSON.stringify(d); topple(i); },
+  };
+  level.stale = () => JSON.stringify(ctx.broken?.() ?? [false, false]) !== torn ||  JSON.stringify(ctx.ashes?.() ?? null) !== ashes || (ctx.won?.() ?? 5) !== won || (ctx.tenant?.() ?? null) !== who || (ctx.inquiry?.() ?? false) !== (traces.length > 0) || JSON.stringify(ctx.chosen?.() ?? {}) !== told;
   return level;
 }

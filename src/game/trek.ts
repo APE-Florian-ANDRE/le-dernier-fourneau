@@ -21,6 +21,7 @@ const WAIT = { settle: 4, linger: 1, frozen: 3, retry: 5 } as const;
 const DIST = { near: 22, far: 28, door: 12, clear: 9, pit: 8, pitFar: 13 } as const;
 
 export class Trek {
+  /** On se bat ici : rien ne se prépare ailleurs, rien ne s'en va. */ held = false;
   /** On s'est battu depuis le dernier passage au village. */ fought = false; /** La dernière nuit commencée. */ last: NightSpec | null = null;
   private chosen: NightSpec | null = null;
   /** On rentre : plus de but, même s'il reste des nuits à tenir. */ private homing = false;
@@ -53,7 +54,7 @@ export class Trek {
     const at = host.ctx.player().position;
     if (id !== this.here) { this.here = id; this.settle(); if (id === 'village') { this.chosen = null; this.homing = false; } }
     this.since += dt; if (this.retry > 0) this.retry -= dt;
-    const want = this.wanted(id, at.x, at.z, dt);
+    const want = this.held ? null : this.wanted(id, at.x, at.z, dt);
     if (want) this.prepare(want, at.x, at.z);
     this.gates(id, at.x, at.z, dt);
     this.fire(places.current());
