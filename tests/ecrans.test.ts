@@ -261,6 +261,11 @@ describe('coffre', () => {
     if (worn) { progress.profile.gear.push(worn); progress.profile.equipped.mains = worn; }
     ui.show('chest', data);
   };
+  it('la parole d’Anselin : une seconde pièce, que l’on peut prendre à la place', async () => {
+    let swaps = 0; const two = loot({ other: { name: 'Gants', text: 'Autre texte', rarity: 'précieux', slot: 'mains' } });
+    await open(1, { openChest: () => two, swapChest: () => { swaps++; return loot({ name: 'Gants' }); } }); ui.show('chest', { loot: two }); expect(text('.ch-other')).toContain('précieuse'); expect(text('.ch-other')).toContain('Autre texte');
+    (root.querySelector('.ch-other .ink') as unknown as { click(): void }).click(); expect(swaps).toBe(1); expect(text('.loot h2')).toBe('Gants'); expect(root.querySelector('.ch-other')).toBeNull();
+  });
   const unlock = async (): Promise<void> => { root.querySelector('.ink')!.click(); await vi.waitFor(() => expect(text('h2')).toBe('Fil')); };
   it('une pièce rangée se porte à la touche P', async () => {
     await chest(loot(), 'gants_suie'); press('KeyP'); expect(progress.profile.equipped.mains).toBe('gants_suie');

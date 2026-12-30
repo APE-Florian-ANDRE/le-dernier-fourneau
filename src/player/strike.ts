@@ -15,7 +15,7 @@ const AIM = 35 * Math.PI / 180;
 
 /** Trempe à l'eau : un Sourd que rien n'a encore touché chancelle ; ni la fonte ni le chef. À demander avant de porter le coup. */
 export function chill(ctx: Ctx, f: Foe, at: THREE.Vector3): number | undefined {
-  if (ctx.stats().trempe !== 'trempe_eau' || f.hp < f.maxHp || f.kind === 'enclume' || isChief(f.kind)) return undefined;
+  const s = ctx.stats(); if ((s.trempe !== 'trempe_eau' && s.trempe2 !== 'trempe_eau') || f.hp < f.maxHp || f.kind === 'enclume' || isChief(f.kind)) return undefined;
   ctx.bus.emit('player:art', { id: 'trempe_eau', at: at.clone(), radius: 0.5 });
   return TREMPE.eau;
 }

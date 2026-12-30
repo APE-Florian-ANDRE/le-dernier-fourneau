@@ -46,7 +46,7 @@ export function computeStats(out: HeroStats, i: StatsInput): HeroStats {
   out.flaming = i.run.weapons.some((k) => k.unique === 'lame_mere_fonte') || (s?.flame === true && on('fondeur'));
   if (i.corps) applyCorps(out, i.corps); if (i.voie) voieOf(i.voie).apply(out); if (i.kept) TRAITS[i.kept].apply(out); if (i.trait) TRAITS[i.trait].apply(out); if (i.pli) PLIS[i.pli].apply(out); if (i.appui) APPUIS[i.appui].apply(out); if (i.accent) out.skillCooldown *= ACCENTS[i.skill ?? i.hero][i.accent].wait ?? 1; if (i.tour) WHATS[i.tour.what].apply(out); if (i.botte) WHATS[i.botte.what].apply(out); if (i.noire) NOIRES[i.noire].apply(out); if (i.grave) HOWS[i.grave.how].apply(out); out.armor = Math.min(ARMOR_CAP, out.armor);
   if (i.blessed) applyBlessing(out);
-  for (const b of i.boons ?? []) BOONS[b].apply(out);
+  delete out.trempe2; for (const b of i.boons ?? []) { const had: HeroStats['trempe'] = out.trempe; BOONS[b].apply(out); if (had && out.trempe !== had) out.trempe2 = had; }
   // Les niveaux donnent des demi-points : les jauges restent entières.
   out.maxHp = Math.round(out.maxHp * (i.mods?.heroHp ?? 1)); out.maxStamina = Math.round(out.maxStamina * (i.mods?.stamina ?? 1));
   return out;

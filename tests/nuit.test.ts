@@ -6,7 +6,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { AssetLibrary } from '../src/core/assets';
 import { EventBus } from '../src/core/events';
 import { mulberry32 } from '../src/core/math';
-import type { OrderId, Signal, AttrId, ArmId, Renown, NightPlace, ArtId, Ctx, DailyPlan, FoeKind, FoeSystem, HeroId, NpcId, OathId, PlayerSystem, TourWhat, TourWhen, NoireId, PliId, FlowWay, StrikeWay, SkillUse, StepWay, TraitId, Progress, QuestView, NightSpec, TrempeId, VoieId, GraveHow } from '../src/core/types';
+import type { FolkId, OrderId, Signal, AttrId, ArmId, Renown, NightPlace, ArtId, Ctx, DailyPlan, FoeKind, FoeSystem, HeroId, NpcId, OathId, PlayerSystem, TourWhat, TourWhen, NoireId, PliId, FlowWay, StrikeWay, SkillUse, StepWay, TraitId, Progress, QuestView, NightSpec, TrempeId, VoieId, GraveHow } from '../src/core/types';
 import { Companion, createDirector, createFoes, NIGHTS, VIGIL_SPEC } from '../src/foes';
 import { Cibles, type Aim } from '../src/game/cibles';
 import { Arsenal } from '../src/game/arsenal';
@@ -52,6 +52,7 @@ class Mouse extends Event { button: number; movementX: number; movementY: number
  * OUVRAGE=0|1 : chaque arène porte son premier, ou son second ouvrage.
  * BRAISES=1 : on s'est chauffé au feu des veilleurs, une carte dès le début.
  * AVOINE=1 : l'écuelle d'avoine sauvée du feu ; AVOINE=2, avec les mains brûlées de la première nuit.
+ * LIEN=odile, LIEN=tobin:javelots ou LIEN=maud:trempe_huile (la trempe de la veille ; celle du soir est à l'eau) : la parole reçue.
  * BOCAL=1 : le remède de la rebouteuse, au premier répit.
  * CORPS=bras:pied,bras:coffre : attributs renforcés, puis cédés.
  * COUPS=1 : compte les coups de chaque nuit, par façon.
@@ -112,6 +113,7 @@ function play(hero: HeroId, night: number, seed: number, god: boolean, bought: R
   if (ENV['AVOINE']) { progress.village.tale.brasier = { turn: 0, tonneaux: 0, ...(ENV['AVOINE'] === '2' ? { sore: true as const } : {}) }; progress.setHero(hero); }
   if (ENV['BRAISES']) progress.village.tale.braises = { did: 0, turn: 0, warm: true };
   if (ENV['BOCAL']) progress.village.tale.pillards = { turn: 0, simples: 0 };
+  if (ENV['LIEN']) { const [who, what] = ENV['LIEN'].split(':'); progress.village.tale.lien = { who: who as FolkId, turn: 0, ...(who === 'maud' ? { trempe: what as TrempeId } : what ? { arme: what as OrderId } : {}) }; if (who === 'maud') progress.village.boons.push('trempe_eau'); }
   if (ENV['GUETTEUR']) { const own = ctx.stats, saw = ENV['GUETTEUR'] as 'parade'; ctx.stats = () => Object.assign(own(), { wary: saw }); }
   if (ENV['OUVRAGE']) { const w = Number(ENV['OUVRAGE']) as 0 | 1; ctx.works = () => ({ forge: w, neige: w, sape: w, fonte: w, cloche: w }); }
   if (ENV['ELAN']) { progress.profile.elans[hero] = { n: { [ENV['ELAN']]: 20 }, on: ENV['ELAN'] as FlowWay }; progress.setHero(hero); }

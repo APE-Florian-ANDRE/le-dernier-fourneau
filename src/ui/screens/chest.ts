@@ -49,6 +49,12 @@ export function chestScreen(env: ScreenEnv, data: unknown): ScreenView {
     line.append(put);
     return line;
   };
+  /** La parole d'Anselin : la seconde pièce, que l'on peut prendre à la place tant que le coffre reste ouvert. */
+  const choice = (l: ChestLoot): HTMLElement | null => {
+    const o = l.other; if (!o || !p.swapChest) return null;
+    const go = h('button', { class: 'ink', type: 'button', onclick: () => { const got = p.swapChest?.(); if (!got) return; reveal(got); refresh(); open.focus(); } }, `Prendre plutôt : ${o.name}`);
+    return h('div', { class: 'ch-other' }, h('p', null, `Le père Anselin vous montre aussi, à la place : ${slotName(o.slot).toLowerCase()}, pièce ${o.rarity === 'commun' ? 'commune' : o.rarity === 'précieux' ? 'précieuse' : 'rare'}. ${o.text}`), go);
+  };
   const reveal = (l: ChestLoot): void => {
     stage.classList.add('open');
     slot = l.slot;
@@ -56,7 +62,7 @@ export function chestScreen(env: ScreenEnv, data: unknown): ScreenView {
     loot.replaceChildren(
       h('p', { class: `rarity r${RANK[l.rarity]}` }, h('span', { 'aria-hidden': 'true' }, ...Array.from({ length: RANK[l.rarity] }, () => h('i', null))), `Pièce ${l.rarity === 'commun' ? 'commune' : l.rarity === 'précieux' ? 'précieuse' : 'rare'}`),
       h('h2', null, l.name), h('p', null, l.text),
-      l.slot || l.shards ? h('p', { class: 'eq-loot' }, l.slot ? h('span', null, icon(l.slot), `Emplacement : ${slotName(l.slot).toLowerCase()}`) : null, l.shards ? h('span', null, icon('shard'), `+${l.shards} éclat${l.shards > 1 ? 's' : ''} de fonte`) : null) : '', fate(l) ?? '');
+      l.slot || l.shards ? h('p', { class: 'eq-loot' }, l.slot ? h('span', null, icon(l.slot), `Emplacement : ${slotName(l.slot).toLowerCase()}`) : null, l.shards ? h('span', null, icon('shard'), `+${l.shards} éclat${l.shards > 1 ? 's' : ''} de fonte`) : null) : '', fate(l) ?? '', choice(l) ?? '');
     loot.classList.add('on');
   };
   /** Un seul rappel en attente à la fois ; aucun ne survit à l'écran. */

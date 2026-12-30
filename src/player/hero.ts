@@ -284,7 +284,7 @@ export class Hero implements PlayerSystem {
   /** Cette voie, suivie de cette façon. */ private forks(id: VoieId, side: 0 | 1): boolean { const s = this.ctx.stats(); return s.voie === id && s.fork === side; }
   /** Le geste dont le corps a pris le pli rend du souffle. */
   private fold(id: PliId): void { if (this.ctx.stats().pli === id) this.breath.refund(PLI[id]); if (id !== 'visage') this.knack(id); }
-  private tempered(id: TrempeId): boolean { return this.ctx.stats().trempe === id; }
+  private tempered(id: TrempeId): boolean { const s = this.ctx.stats(); return s.trempe === id || s.trempe2 === id; }
   private fork<T>(id: VoieId, ways: readonly [NoInfer<T>, NoInfer<T>], plain: T): T { const s = this.ctx.stats(); return s.voie === id && s.fork !== undefined ? ways[s.fork] : plain; }
   private art(id: GameEvents['player:art']['id'], radius: number, at: THREE.Vector3 = this.position): void { this.ctx.bus.emit('player:art', { id, at: at.clone(), radius }); }
   /** Accent de la compétence portée, si c'est celle-là. */ private tone(id: HeroId): SkillUse | undefined { const s = this.ctx.stats(); return (s.skill ?? this.id ?? s.hero) === id ? s.accent : undefined; }

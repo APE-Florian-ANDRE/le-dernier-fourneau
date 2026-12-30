@@ -284,7 +284,7 @@ export interface HeroStats {
   /** Tour de main composé par le joueur. Absent en arène. */ tour?: Tour; /** Botte apprise d'un champion. Absente en arène. */ botte?: Thrust;
   /** Compétence apprise d'un autre héros, à la place de la sienne. Absente en arène. */ skill?: HeroId;
   /** Arme gravée. Absente en arène. */ grave?: Grave;
-  /** Trempe choisie à l'enclume, avec le geste qu'elle donne à l'arme cette nuit. Absente en arène. */ trempe?: TrempeId;
+  /** Trempe choisie à l'enclume, avec le geste qu'elle donne à l'arme cette nuit. Absente en arène. */ trempe?: TrempeId; /** Celle de la veille, que la parole de Maud garde sous la nouvelle. */ trempe2?: TrempeId;
   /** Pièce d'équipement portée aux mains : elle se voit sur les bras. Absente en arène. */ hands?: string;
   /** Trait gardé pour toujours, et braise noire de la nuit ou gardée : ils se voient aux poignets. Absents en arène. */ kept?: TraitId; noire?: NoireId;
 }
@@ -428,7 +428,7 @@ export interface Progress {
   stats(): HeroStats; draw(): Card[]; pick(c: Card): void; reroll(): Card[] | null; banish(c: Card): Card[] | null;
   /** Armes automatiques de l'arsenal. */
   update(dt: number, time: number): void;
-  shop(): ShopItem[]; buy(id: string): boolean; openChest(): ChestLoot | null; chestPrice(): number;
+  shop(): ShopItem[]; buy(id: string): boolean; openChest(): ChestLoot | null; /** Rend la pièce que l'on vient de tirer et prend l'autre ; null s'il n'y en a pas. */ swapChest?(): ChestLoot | null; chestPrice(): number;
   villageEvent(): VillageEvent | null; resolveEvent(choice: number): string; save(): void;
   /** Avancement de l'avis accepté ; null hors nuit ou sans avis. */
   pledge?(): string | null;
@@ -497,7 +497,7 @@ export interface Profile { version: 1; gold: number; hero: HeroId; nightsWon: nu
   /** Suites de quêtes : rang atteint, avancement et état, par personnage. */
   quests: Partial<Record<NpcId, { step: number; count: number; accepted: boolean }>> }
 export interface ShopItem { id: string; name: string; text: string; price: number; level: number; max: number }
-export interface ChestLoot { id: string; name: string; text: string; rarity: 'commun' | 'rare' | 'précieux'; slot?: GearSlot; /** Éclats rendus par un doublon. */ shards?: number }
+export interface ChestLoot { id: string; name: string; text: string; rarity: 'commun' | 'rare' | 'précieux'; slot?: GearSlot; /** Éclats rendus par un doublon. */ shards?: number; /** L'autre pièce, que l'on peut prendre à la place. */ other?: { name: string; text: string; rarity: ChestLoot['rarity']; slot: GearSlot } }
 export interface VillageEvent { id: VillageEventId; speaker: string; text: string; choices: string[] }
 export interface NightReport { won: boolean; night: number; time: number; kills: number; level: number; gold: number; record: boolean; /** Voie que cette nuit vient d'ouvrir. */ voie?: string; /** Accent qui vient de s'offrir. */ accent?: SkillUse; /** Élan qui vient de s'offrir. */ elan?: FlowWay; /** Frappe qui vient de s'offrir. */ frappe?: StrikeWay; /** Arme qui vient de s'offrir à l'ordre. */ ordre?: OrderId; /** Ce que la vague de trop a donné. */ rappel?: readonly [string, string]; /** Pli que cette nuit vient de marquer. */ pli?: PliId; /** Appui que cette nuit vient d'offrir. */ appui?: StepWay; /** Celui qui vient de faire tomber le héros a pris son arme, ou l'a gardée. */ dette?: 'prise' | 'gardee'; /** Quête propre au héros dont la nuit est faite : son titre. */ signe?: string; /** Quête de l'hiver faite cette nuit : son titre. */ conte?: string; /** Braise noire portée cette nuit ; `lit` : elle ne s'est pas éteinte. */ noire?: { id: NoireId; lit: boolean }; hint?: string;
   /** Avis du tableau accepté avant la nuit. */ contract?: { text: string; done: boolean; gold: number };

@@ -19,6 +19,7 @@ import { GRAVE, HOW_IDS, HOWS, marksOf } from './gravure';
 import { formOf, formsOf, REFONTE } from './refonte';
 import { TOUR, tourOf, WHAT_IDS, WHATS, WHEN_IDS, WHENS } from './tour';
 import { inPocket } from './lettres';
+import { BOND, SKIES, SKY_NAMES, WORDS } from './lien';
 import { BACK, FLAMES, GIVEN, HAND, HOUSE, HOUSE_ASK, HOUSE_NAME, HOUSE_NEWS, HOUSE_ONCE, HOUSE_OPEN, HOUSE_WAIT, LEAVE, MARKS, NO_THANKS, PILES, RISEN_LAST, SHARE, TENANT, WALL } from './logis';
 import { NAMES as EPITHETS, type NameId } from './noms';
 import type { GameProgress } from './progress';
@@ -67,7 +68,7 @@ export class VillageTalk {
     const own = who === 'rebouteuse' || who === 'banc' ? null : this.progress.word(who); if (own) return own;
     const { news } = this.progress.village;
     if (!news || this.told.has(who)) return null;
-    this.told.add(who);
+    this.told.add(who); if (who === this.progress.bond.who) return WORDS[who].back[news === 'perdue' ? 1 : 0];
     return NEWS_LINES[who][news];
   }
 
@@ -145,7 +146,7 @@ export class VillageTalk {
       case 'portail': this.nights(); break;
       case 'arene': this.arena(); break;
       case 'puits': this.drink(); break;
-      case 'foyer': if (this.hearth() || this.ember()) break; this.prepare('foyer', 'warm', 'hearth', 'Vous remettez une bûche. La chaleur vous suit jusque dans les os.', 'Vous avez déjà chaud. Le feu, lui, se porte bien.'); break;
+      case 'foyer': if (this.hearth() || this.ember()) break; this.prepare('foyer', 'warm', 'hearth', 'Vous remettez une bûche. La chaleur vous suit jusque dans les os.', this.progress.bond.ciel ? BOND.noFire : 'Vous avez déjà chaud. Le feu, lui, se porte bien.'); break;
       case 'tableau': this.board(); break;
       case 'enclume': this.anvil(); break;
       case 'etal': this.note('L’étal', STALL_LINES[this.visits.stall++ % STALL_LINES.length]!, 5); break;
@@ -233,7 +234,7 @@ export class VillageTalk {
   }
   private board(): void {
     const { village } = this.progress, list = this.progress.contracts(), cur = village.contract;
-    const text = cur ? `Vous avez pris l’avis « ${CONTRACTS[cur].title} » : ${CONTRACTS[cur].text}. ${this.progress.avisGold(cur)} or à l’aube. Il ne se paie que si la nuit est tenue.`
+    const text = cur ? `Vous avez pris l’avis « ${CONTRACTS[cur].title} » : ${CONTRACTS[cur].text}. ${this.progress.avisGold(cur)} or à l’aube. ${this.progress.bond.who === 'lise' && CONTRACTS[cur].tallied ? 'Lise a donné sa parole : il se paie même si la nuit est perdue.' : 'Il ne se paie que si la nuit est tenue.'}`
       : `Trois avis sont cloués au bois. Un seul à la fois, payé à l’aube si la nuit est tenue.\n${list.map((c) => `${CONTRACTS[c].title} : ${CONTRACTS[c].text}, ${this.progress.avisGold(c)} or.`).join('\n')}`;
     this.ctx.bus.emit('hero:gesture', { what: 'reach' });
     this.open('dialog', {
@@ -297,7 +298,18 @@ export class VillageTalk {
   }
   /** Boutique ou coffre : ouverts aussitôt, sauf s'il y a une quête à proposer ou à rendre. */
   /** On a de quoi montrer : une réplique de plus, chez tout le monde. `back` : retour au personnage. */
-  private oddments(npc: FolkId, back: () => void): Reply[] { return [...this.theft(npc, back), ...this.mail(npc, back), ...this.trinkets(npc, back), ...(npc === 'maud' ? [...this.graving(back), ...this.recasting(back)] : [])]; }
+  private oddments(npc: FolkId, back: () => void): Reply[] { return [...this.promise(npc, back), ...this.theft(npc, back), ...this.mail(npc, back), ...this.trinkets(npc, back), ...(npc === 'maud' ? [...this.graving(back), ...this.recasting(back)] : [])]; }
+  /** La parole : la personne la plus proche la propose, une seule fois par aventure. */
+  private promise(npc: FolkId, back: () => void): Reply[] {
+    const { progress } = this; if (progress.suitor !== npc || (isSuspect(npc) && this.mute(npc))) return [];
+    const w = WORDS[npc], kid = npc === 'tobin', say = (yes: boolean): void => { if (progress.pledgeWith(npc, yes)) { if (yes) this.ctx.bus.emit('hero:gesture', { what: 'reach' }); this.menu(npc, yes ? w.yes : w.no, [[BOND.thanks, back]]); } };
+    return [[kid ? BOND.askTobin : BOND.ask, () => this.menu(npc, [w.ask, w.rule, w.price, BOND.once].join('\n'), [[kid ? BOND.yesTobin : BOND.yes, () => say(true)], [kid ? BOND.noTobin : BOND.no, () => say(false)], [kid ? BOND.laterTobin : BOND.later, back]])]];
+  }
+  /** Brémond a donné sa parole : on lui dit par quel temps monter, une fois par retour. */
+  private weatherwise(): Reply[] {
+    const { bond } = this.progress; if (bond.who !== 'bremond' || bond.ciel) return [];
+    return [[BOND.sky, () => this.menu('bremond', `${BOND.skyAsk}\n${WORDS.bremond.price}`, [...SKIES.map((s): Reply => [SKY_NAMES[s], () => { if (this.progress.chooseSky(s)) this.menu('bremond', skyLine(s)!, [[BOND.thanks]]); }]), [BOND.skyBack, () => this.bremond()]])]];
+  }
   /** La gravure : le nom, puis ce qu'il fait. Une seule fois par arme. */
   private graving(back: () => void): Reply[] {
     const { progress } = this, { profile } = progress, marks = marksOf(profile, profile.hero); if (!marks.length) return [];
@@ -339,7 +351,7 @@ export class VillageTalk {
     if (!kinds.length) { back(); return; }
     this.menu(npc, 'Laquelle ?', [...kinds.map((c): Reply => [c.name, () => {
       const right = c.who === npc, gold = priceFor(c, npc), again = (): void => this.wares(npc, back);
-      this.menu(npc, `${right ? c.want : CURIO_SHRUG[npc]}\n${c.name} : ${gold} or.`, [['La céder', () => { this.progress.sellCurio(c.id, npc); again(); }], ['La garder', again]]);
+      this.menu(npc, `${right ? c.want : CURIO_SHRUG[npc]}\n${c.name} : ${gold} or.`, [['La céder', () => { this.progress.sellCurio(c.id, npc); again(); }], ...(right ? [[BOND.give, () => { if (this.progress.giveCurio(c.id, npc)) { this.ctx.bus.emit('hero:gesture', { what: 'reach' }); this.menu(npc, WORDS[npc].gift, [[BOND.thanks, again]]); } }] as Reply] : []), ['La garder', again]]);
     }]), ['Rien, finalement', back]]);
   }
   private trade(npc: 'maud' | 'anselin', line: string): void {
@@ -383,7 +395,7 @@ export class VillageTalk {
     const { nightsWon: won } = this.progress.profile, text = this.news('bremond'), say = (i: number): void => this.menu('bremond', mineAnswer(won, i) ?? bremondLine(won), [['Merci']]);
     // Le temps ne compte pas pour sa question.
     const sky = skyLine(this.ctx.weather?.() ?? 'calme');
-    const more = [...(sky ? [[SKY_ASK, () => this.menu('bremond', sky, [['Merci', () => this.bremond()]])] as Reply] : []), ...this.oddments('bremond', () => undefined), ...this.knack()];
+    const more = [...(sky ? [[SKY_ASK, () => this.menu('bremond', sky, [['Merci', () => this.bremond()]])] as Reply] : []), ...this.weatherwise(), ...this.oddments('bremond', () => undefined), ...this.knack()];
     if (mineAnswer(won, 0) === null) { this.menu('bremond', text ?? bremondLine(won), [...more, ['Reposez-vous']]); return; }
     const told = this.progress.mine;
     if (told !== null) { this.menu('bremond', text ?? BREMOND_DONE, [['Redites-le-moi', () => say(told)], ...more, ['À plus tard']]); return; }

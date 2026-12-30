@@ -35,6 +35,7 @@ export const ARM_LINES: Readonly<Record<ArmId, string>> = {
 export const TREMPE_IDS: readonly TrempeId[] = ['trempe_eau', 'trempe_huile', 'trempe_braise', 'trempe_fonte'];
 /** Celles que Maud sait donner : la dernière demande la poche d'Ysaure, laissée à la forge. */
 export const tempersFor = (chosen: { maud_6?: 0 | 1 }): readonly TrempeId[] => (chosen.maud_6 === 0 ? TREMPE_IDS : TREMPE_IDS.filter((t) => t !== 'trempe_fonte'));
+export const isEdge = (b: BoonId): boolean => b === 'fil1' || b === 'fil2' || b === 'fil3';
 export const isTrempe = (b: BoonId): b is TrempeId => (TREMPE_IDS as readonly BoonId[]).includes(b);
 export const TREMPE_LINES: Readonly<Record<TrempeId, string>> = {
   trempe_eau: 'Froid d’un coup : elle sera dure, et cassante. Frappez les premiers.', trempe_huile: 'Doucement, dans l’huile. Elle pliera avec vous. Laissez-les venir.',
@@ -48,16 +49,16 @@ export const edgeBoon = (hits: number): BoonId | null => (hits >= 3 ? 'fil3' : h
 
 /* ---------- avis du tableau : une promesse pour la nuit suivante ---------- */
 export type ContractId = 'parades' | 'sans_faiblir' | 'souffle' | 'talent' | 'esquives';
-interface Contract { title: string; text: string; gold: number; done(l: NightLog, r: RunState): boolean;
+interface Contract { title: string; text: string; gold: number; done(l: NightLog, r: RunState): boolean; /** Se compte geste par geste : la parole de Lise le paie même la nuit perdue. */ tallied?: true;
   /** Où en est la promesse, pendant la nuit. */ at(l: NightLog): string }
 const tally = (n: number, goal: number): string => `${Math.min(n, goal)} sur ${goal}`;
 const kept = (ok: boolean): string => (ok ? 'tenu jusqu’ici' : 'manqué');
 export const CONTRACTS: Readonly<Record<ContractId, Contract>> = {
-  parades: { title: 'Rendre les coups', text: 'parer 5 attaques', gold: 30, done: (l) => l.parried >= 5, at: (l) => tally(l.parried, 5) },
+  parades: { title: 'Rendre les coups', text: 'parer 5 attaques', gold: 30, tallied: true, done: (l) => l.parried >= 5, at: (l) => tally(l.parried, 5) },
   sans_faiblir: { title: 'Rester debout', text: 'ne jamais passer sous le tiers de ses PV', gold: 40, done: (l) => l.low >= 1 / 3, at: (l) => kept(l.low >= 1 / 3) },
   souffle: { title: 'Garder son souffle', text: 'ne pas tomber à bout de souffle plus d’une fois', gold: 25, done: (l) => l.exhausted <= 1, at: (l) => kept(l.exhausted <= 1) },
-  talent: { title: 'Ne rien garder pour soi', text: 'employer sa compétence 4 fois', gold: 20, done: (l) => l.skills >= 4, at: (l) => tally(l.skills, 4) },
-  esquives: { title: 'Pieds légers', text: 'esquiver 8 fois', gold: 20, done: (l) => l.dodged >= 8, at: (l) => tally(l.dodged, 8) },
+  talent: { title: 'Ne rien garder pour soi', text: 'employer sa compétence 4 fois', gold: 20, tallied: true, done: (l) => l.skills >= 4, at: (l) => tally(l.skills, 4) },
+  esquives: { title: 'Pieds légers', text: 'esquiver 8 fois', gold: 20, tallied: true, done: (l) => l.dodged >= 8, at: (l) => tally(l.dodged, 8) },
 };
 export const CONTRACT_IDS = Object.keys(CONTRACTS) as ContractId[];
 export const CONTRACTS_SHOWN = 3;
