@@ -71,6 +71,9 @@ export function heroCues(k: Kit): { update(dt: number): void; dispose(): void } 
     else if (id === 'frappe_haut' || id === 'frappe_estoc' || id === 'frappe_vif') voices.play('garde', { at, prio: 2, rate: 1.25, gain: 0.45, gap: 0.12 });
     else if (id === 'fin_foule') voices.play('bourrade', { at, prio: 3, rate: 0.7, gain: 0.9, send: 0.3 });
     else if (id === 'fin_ecart' || id === 'fin_peine') voices.play('instant', { prio: 2, rate: 0.6, gain: 0.35, gap: 0.2 });
+    else if (id === 'serie_va') voices.play('bourrade', { at, prio: 2, rate: 1.3, gain: 0.45, gap: 0.12 });
+    else if (id === 'serie_retrait') voices.play('instant', { prio: 2, rate: 0.85, gain: 0.25, gap: 0.2 });
+    else if (id === 'serie_croix' || id === 'serie_pointe' || id === 'serie_relais' || id === 'serie_dague') voices.play('garde', { at, prio: 2, rate: 1.55, gain: 0.45, gap: 0.12 });
     else if (id === 'fin_suite') voices.play('garde', { at, prio: 2, rate: 1.4, gain: 0.45, gap: 0.12 });
     else if (id === 'elan_sommet') voices.play('bourrade', { at, prio: 3, rate: 0.55, gain: 1.1, send: 0.35 });
     else if (id === 'elan_sang') voices.play('soufflet', { prio: 2, gap: 0.2, rate: 1.4, gain: 0.35 });

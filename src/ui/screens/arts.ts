@@ -1,11 +1,12 @@
 /** Maîtrise : trois paliers de deux gestes, puis la voie où ils mènent, et les traits rapportés du chemin. Se choisit au calme, se change quand on veut ; se lit pendant la nuit. */
-import type { ArtId, HeroId, FlowWay, SkillUse, StepWay, StrikeWay, EndWay, TraitId, VoieId } from '../../core/types';
+import type { ArtId, HeroId, FlowWay, SkillUse, StepWay, StrikeWay, EndWay, SerieWay, TraitId, VoieId } from '../../core/types';
 import { ART_WAVES, ARTS, canTwin, openTiers, TWIN_WAVES, twinOf, wornArts } from '../../game/arts';
 import { FROM, left as lost, lessonOf } from '../../game/lecons';
 import { MARKS_LEFT, scarOf, woundOf } from '../../game/cicatrices';
 import { FLOW_TEXT, FLOWS, offeredFlow, wornFlow } from '../../game/elan';
 import { END_TEXT, ENDS, offeredEnd, wornEnd } from '../../game/fin';
 import { offeredStrike, STRIKE_TEXT, STRIKES, wornStrike } from '../../game/frappe';
+import { offeredSerie, SERIE_TEXT, SERIES, wornSerie } from '../../game/serie';
 import { ACCENT_FROM, ACCENT_TEXT, accentCard, offeredAccent, wornAccent } from '../../game/accent';
 import { APPUI, APPUIS, offeredAppui, wornAppui } from '../../game/appui';
 import { PLIS, wornPli } from '../../game/pli';
@@ -37,7 +38,7 @@ const ROWS = 4;
 export function artsScreen(env: ScreenEnv): ScreenView {
   const p = env.progress.profile, still = env.night().on;
   let hero: HeroId = p.hero, cards: HTMLElement[] = [], sure = false; /** Façon de suivre sa voie que l'on s'apprête à garder. */ let split: 0 | 1 | null = null;
-  const body = h('div', { class: 'ar-tiers' }), sub = h('p', null), fork = h('p', { class: 'ar-fold', 'data-fork': '' }), fold = h('p', { class: 'ar-fold' }), step = h('p', { class: 'ar-fold', 'data-appui': '' }), tone = h('p', { class: 'ar-fold', 'data-accent': '' }), surge = h('p', { class: 'ar-fold', 'data-elan': '' }), edge = h('p', { class: 'ar-fold', 'data-frappe': '' }), last = h('p', { class: 'ar-fold', 'data-fin': '' }), scar = h('p', { class: 'ar-fold', 'data-scar': '' }), grave = h('p', { class: 'ar-fold', 'data-grave': '' }), forme = h('p', { class: 'ar-fold', 'data-forme': '' }), knack = h('p', { class: 'ar-fold', 'data-tour': '' }), botte = h('p', { class: 'ar-fold', 'data-botte': '' }), pass = h('p', { class: 'ar-fold', 'data-pass': '' }), ember = h('p', { class: 'ar-fold', 'data-noire': '' }), marks = h('div', { class: 'ar-marks' });
+  const body = h('div', { class: 'ar-tiers' }), sub = h('p', null), fork = h('p', { class: 'ar-fold', 'data-fork': '' }), fold = h('p', { class: 'ar-fold' }), step = h('p', { class: 'ar-fold', 'data-appui': '' }), tone = h('p', { class: 'ar-fold', 'data-accent': '' }), surge = h('p', { class: 'ar-fold', 'data-elan': '' }), edge = h('p', { class: 'ar-fold', 'data-frappe': '' }), last = h('p', { class: 'ar-fold', 'data-fin': '' }), chain = h('p', { class: 'ar-fold', 'data-serie': '' }), scar = h('p', { class: 'ar-fold', 'data-scar': '' }), grave = h('p', { class: 'ar-fold', 'data-grave': '' }), forme = h('p', { class: 'ar-fold', 'data-forme': '' }), knack = h('p', { class: 'ar-fold', 'data-tour': '' }), botte = h('p', { class: 'ar-fold', 'data-botte': '' }), pass = h('p', { class: 'ar-fold', 'data-pass': '' }), ember = h('p', { class: 'ar-fold', 'data-noire': '' }), marks = h('div', { class: 'ar-marks' });
   const first = (id: HeroId): string => heroOf(id).name.split(' ')[0]!;
   const tabs = HEROES.map((x) => h('button', { class: 'ink', type: 'button', 'data-hero': x.id, onclick: () => { hero = x.id; sure = false; split = null; spread = false; corps.clear(); paint(); } }, first(x.id)));
   const pick = (id: ArtId): void => { if (!still && env.progress.setArt(hero, id)) { paint(); body.querySelector<HTMLElement>(`[data-art="${id}"]`)?.focus(); } };
@@ -47,6 +48,7 @@ export function artsScreen(env: ScreenEnv): ScreenView {
   const speak = (use: SkillUse | null): void => { if (!still && env.progress.setAccent(hero, use)) again('[data-accent] button'); };
   const hit = (way: StrikeWay | null): void => { if (!still && env.progress.setStrike(hero, way)) again('[data-frappe] button'); };
   const close = (way: EndWay | null): void => { if (!still && env.progress.setEnd(hero, way)) again('[data-fin] button'); };
+  const link = (way: SerieWay | null): void => { if (!still && env.progress.setSerie(hero, way)) again('[data-serie] button'); };
   const pour = (way: FlowWay | null): void => { if (!still && env.progress.setFlow(hero, way)) again('[data-elan] button'); };
   const turn = (): void => { if (!still && env.progress.flipPass(hero)) again('[data-pass-flip]'); };
   /** Le bouton visé reste en vue, même si sa ligne vient de rejoindre les acquis. */
@@ -54,7 +56,7 @@ export function artsScreen(env: ScreenEnv): ScreenView {
   const corps = corpsLine(env, still, (sel) => again(sel.startsWith('[data-attr') ? `[data-corps] ${sel}` : sel));
   const order = orderLine(env, still, again);
   /** Les acquis, dans l'ordre de la page. Au-delà de quelques lignes, ils se rangent pour laisser la place aux gestes ; ce qui attend un choix reste en vue. */
-  const settled = [fold, order.el, step, pass, tone, surge, edge, last, forme, grave, knack, botte, ember, scar], held = h('p', { class: 'ar-fold', 'data-held': '' }); let spread = false;
+  const settled = [fold, order.el, step, pass, tone, surge, edge, chain, last, forme, grave, knack, botte, ember, scar], held = h('p', { class: 'ar-fold', 'data-held': '' }); let spread = false;
   const tuck = (): void => {
     const on = settled.filter((l) => !l.hidden), many = on.length > ROWS, done = on.filter((l) => !l.dataset['due']);
     for (const l of settled) l.classList.toggle('ar-tucked', many && !spread && done.includes(l));
@@ -113,6 +115,7 @@ export function artsScreen(env: ScreenEnv): ScreenView {
     habitLine(surge, FLOW_TEXT, wornFlow(p, hero), still ? null : offeredFlow(p, hero), (w) => FLOWS[w], pour);
     habitLine(edge, STRIKE_TEXT, wornStrike(p, hero), still ? null : offeredStrike(p, hero), (w) => STRIKES[w], hit);
     habitLine(last, END_TEXT, wornEnd(p, hero), still ? null : offeredEnd(p, hero), (w) => ENDS[w], close);
+    habitLine(chain, SERIE_TEXT, wornSerie(p, hero), still ? null : offeredSerie(p, hero), (w) => SERIES[w], link);
     corps.paint(hero); order.paint(hero);
     const due = still ? null : forkDue(p, hero); fork.hidden = !due;
     if (due) fork.replaceChildren(h('strong', null, FORK.title), h('span', null, FORK.once), ...FORKS[due].map((f, i) => h('span', { class: 'ar-way' }, h('button', { class: 'ink', type: 'button', 'data-side': String(i), onclick: () => part(i as 0 | 1) }, split === i ? FORK.sure : f.name), ' ', f.text, ' ', h('span', { class: 'ar-cost' }, f.cost))));

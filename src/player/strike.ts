@@ -35,14 +35,15 @@ export class Striker {
   private riposte = false;
   /** Le premier touché ne l'a été que par la hampe. */ shafted = false;
   /** Ronde : le coup de côté fait tout le tour du héros. */ private round = false;
+  /** Enchaînement : poussée du coup, et chancellement qu'il donne. */ private shoves = 1; private jars = 0;
   private yaw = 0;
   private readonly sweep: Sweep = { kind: 'cut', dir: 'left', from: 0, to: 0, yawDelta: 0, pitch: 0, reach: 0, sideArc: 0, verticalArc: 0 };
   private readonly target: Target = { distance: 0, angle: 0, radius: 0, feet: 0, head: 0 };
 
   constructor(private readonly ctx: Ctx, private readonly hooks: StrikeHooks) {}
   /** Le geste s'engage. `reach` : allonge du coup, à laquelle s'ajoute `beyond`, l'appel du pied. */
-  begin(riposte: boolean, eye: THREE.Vector3, yaw: number, reach: number, beyond: number = LUNGE.beyond, round = false): void {
-    this.touched.length = this.marked.length = 0; this.clanged = this.rang = false; this.riposte = riposte; this.round = round; this.yaw = yaw;
+  begin(riposte: boolean, eye: THREE.Vector3, yaw: number, reach: number, beyond: number = LUNGE.beyond, round = false, shoves = 1, jars = 0): void {
+    this.touched.length = this.marked.length = 0; this.clanged = this.rang = false; this.riposte = riposte; this.round = round; this.shoves = shoves; this.jars = jars; this.yaw = yaw;
     const list = this.ctx.foes().list;
     for (let n = 0; n < list.length; n++) {
       const f = list[n];
@@ -87,18 +88,19 @@ export class Striker {
     const side = thrust || vertical ? 0 : m.dir === 'left' ? -0.55 : 0.55;
     // Trop près pour le fer : la hampe repousse sans vraiment blesser.
     const near = w.shaft && !(f.finishable === true) && d - f.radius < w.shaft.within ? w.shaft : null, daze = near !== null && st.arts?.includes('talon') === true;
-    const force = w.push * (thrust ? 1.2 : 1) * (near ? near.push : 1);
+    const force = w.push * (thrust ? 1.2 : 1) * (near ? near.push : 1) * this.shoves;
     const hook = thrust && st.arts?.includes('crochet');
     const push = hook ? new THREE.Vector3(-nx * ART.crochet.pull, 0, -nz * ART.crochet.pull) : new THREE.Vector3((nx + Math.cos(yaw) * side) * force, vertical ? (m.dir === 'up' ? 1.2 : -0.8) : 0, (nz - Math.sin(yaw) * side) * force);
     const low = f.position.y + Math.min(0.3, f.height * 0.4), high = f.position.y + f.height - 0.08;
     const point = new THREE.Vector3(f.position.x - nx * f.radius * 0.75, clamp(eye.y - 0.2 + Math.tan(pitch) * d, low, high), f.position.z - nz * f.radius * 0.75);
     const finish = f.finishable === true || (f.hp < f.maxHp * EXECUTE.below && this.marked.includes(f.id));
     const cold = chill(this.ctx, f, point);
+    const jar = this.jars > 0 && f.kind !== 'enclume' && !isChief(f.kind) ? this.jars : 0;
     const learnt = near || finish ? 1 : this.learnt(st, thrust, vertical, f, (d - f.radius) / reach, point);
     f.takeHit({
       amount: daze && !finish ? 0 : blow(f, (near ? near.damage : 1) * learnt * st.damage * power * (thrust ? w.thrustFactor : vertical ? w.verticalFactor : 1) * (this.riposte ? GUARD.riposteBonus : 1), finish),
       dir: m.dir, kind: near ? 'light' : thrust ? 'thrust' : w.heavy ? 'heavy' : 'light', point, push, source: 'hero',
-      stagger: hook ? ART.crochet.stagger : daze ? ART.talon : w.stagger > 0 && !thrust ? Math.max(w.stagger, cold ?? 0) : cold, burn: st.flaming ? BURN : undefined, crit: this.riposte,
+      stagger: hook ? ART.crochet.stagger : daze ? ART.talon : w.stagger > 0 && !thrust ? Math.max(w.stagger, cold ?? 0, jar) : jar ? Math.max(jar, cold ?? 0) : cold, burn: st.flaming ? BURN : undefined, crit: this.riposte,
     });
     if (first) this.shafted = near !== null; if (daze && first) this.ctx.bus.emit('player:art', { id: 'talon', at: point.clone(), radius: 0.5 });
     this.hooks.contact(first, !f.alive, this.riposte, f, finish && !f.alive, point);

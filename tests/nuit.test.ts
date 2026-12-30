@@ -6,7 +6,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { AssetLibrary } from '../src/core/assets';
 import { EventBus } from '../src/core/events';
 import { mulberry32 } from '../src/core/math';
-import type { Foe, FolkId, OrderId, Signal, AttrId, ArmId, Renown, NightPlace, ArtId, Ctx, DailyPlan, FoeKind, FoeSystem, HeroId, NpcId, OathId, PlayerSystem, TourWhat, TourWhen, NoireId, PliId, FlowWay, StrikeWay, EndWay, SkillUse, StepWay, TraitId, Progress, QuestView, NightSpec, TrempeId, VoieId, GraveHow } from '../src/core/types';
+import type { Foe, FolkId, OrderId, Signal, AttrId, ArmId, Renown, NightPlace, ArtId, Ctx, DailyPlan, FoeKind, FoeSystem, HeroId, NpcId, OathId, PlayerSystem, TourWhat, TourWhen, NoireId, PliId, FlowWay, StrikeWay, EndWay, SerieWay, SkillUse, StepWay, TraitId, Progress, QuestView, NightSpec, TrempeId, VoieId, GraveHow } from '../src/core/types';
 import { Companion, Ring, createDirector, createFoes, NIGHTS, VIGIL_SPEC } from '../src/foes';
 import { Cibles, type Aim } from '../src/game/cibles';
 import { Arsenal } from '../src/game/arsenal';
@@ -121,6 +121,7 @@ function play(hero: HeroId, night: number, seed: number, god: boolean, bought: R
   if (ENV['OUVRAGE']) { const w = Number(ENV['OUVRAGE']) as 0 | 1; ctx.works = () => ({ forge: w, neige: w, sape: w, fonte: w, cloche: w }); }
   if (ENV['ELAN']) { progress.profile.elans[hero] = { n: { [ENV['ELAN']]: 20 }, on: ENV['ELAN'] as FlowWay }; progress.setHero(hero); }
   if (ENV['FIN']) { progress.profile.fins[hero] = { n: { [ENV['FIN']]: 80 }, on: ENV['FIN'] as EndWay }; progress.setHero(hero); }
+  if (ENV['SERIE']) { progress.profile.series[hero] = { n: { [ENV['SERIE']]: 200 }, on: ENV['SERIE'] as SerieWay }; progress.setHero(hero); }
   if (ENV['FRAPPE']) { progress.profile.frappes[hero] = { n: { [ENV['FRAPPE']]: 300 }, on: ENV['FRAPPE'] as StrikeWay }; progress.setHero(hero); }
   if (ENV['ACCENT']) { progress.profile.accents[hero] = { n: { [ENV['ACCENT']]: 20 }, on: ENV['ACCENT'] as SkillUse }; progress.setHero(hero); }
   if (ENV['APPUI']) { progress.profile.appuis[hero] = { n: { [ENV['APPUI']]: 40 }, on: ENV['APPUI'] as StepWay }; progress.setHero(hero); }
@@ -155,6 +156,7 @@ function play(hero: HeroId, night: number, seed: number, god: boolean, bought: R
   ctx.bus.on('player:art', () => { seen.arts++; });
   for (const k of Object.keys(ACTS) as (keyof typeof ACTS)[]) ctx.bus.on(k, () => { seen.acts[ACTS[k]] = (seen.acts[ACTS[k]] ?? 0) + 1; });
   const blows: Partial<Record<StrikeWay, number>> = {}; ctx.bus.on('player:swing', (e) => { blows[e.way] = (blows[e.way] ?? 0) + 1; });  const ends: Record<string, number> = {}; ctx.bus.on('player:execute', ({ way }) => { ends[way ?? 'rien'] = (ends[way ?? 'rien'] ?? 0) + 1; });
+  const pairs: Partial<Record<SerieWay, number>> = {}; ctx.bus.on('player:serie', ({ way }) => { pairs[way] = (pairs[way] ?? 0) + 1; });
   ctx.bus.on('player:combo', (e) => { seen.tier = Math.max(seen.tier, e.tier); });
   ctx.bus.on('night:won', () => { seen.won = true; }); ctx.bus.on('player:death', () => { seen.dead = true; }); ctx.bus.on('level:up', () => { seen.levels++; });
   ctx.bus.on('player:hurt', (e) => { seen.hurt += e.amount; seen.results[e.result] = (seen.results[e.result] ?? 0) + 1; });
@@ -189,7 +191,7 @@ function play(hero: HeroId, night: number, seed: number, god: boolean, bought: R
     if (![player.position.x, player.position.z, player.hp].every(Number.isFinite)) throw new Error(`valeur invalide à ${t.toFixed(1)} s`);
   }
   fire.stop(); const wave = director.wave; bot.enable(false); player.setControl(false);
-  if (ENV['COUPS']) console.log(`COUPS ${hero} ${night} ${JSON.stringify(blows)} ${JSON.stringify(ends)}`);
+  if (ENV['COUPS']) console.log(`COUPS ${hero} ${night} ${JSON.stringify(blows)} ${JSON.stringify(ends)} ${JSON.stringify(pairs)}`);
   const report = progress.endRun(seen.won, trip ? TRIP.code : night);
   if (ENV['RENFORT'] && BILAN) console.log('PRISES', news['tient'] ?? 0, mate.left, news['part'] ? 'part' : 'debout'); mate.stop(); ring.stop(); knell.stop(); mountain.stop(); director.stop(); foes.clear(); pickups.dispose(); progress.dispose(); player.dispose();
   return { ...seen, legs, fight: { ...fight, time: t - fight.from }, t, wave, report, armes: progress.run.weapons.map((w) => `${w.unique ?? w.id}${w.level}`), dons: progress.run.gifts.map((g) => `${g.id}${g.level}`) };
