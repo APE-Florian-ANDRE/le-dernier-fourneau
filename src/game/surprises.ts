@@ -2,11 +2,12 @@
 import { stream } from '../core/math';
 import type { HeroId, Matters, PliId } from '../core/types';
 import type { Aim } from './cibles';
+import type { PlaceId } from './lieux';
 import type { Goal } from './quests';
 
 export const SURPRISE = 'imprevu';
 export interface Surprise { title: string; goalText: string; goal: Goal; got: Partial<Matters>; /** Ceux qui n'ont pas ce geste. */ not?: readonly HeroId[];
-  /** À contre-main : le geste dont il faut se passer jusqu'au bout de la vague. */ sans?: PliId; /** Éclats, en plus de la matière. */ shards?: number; /** Désigne des Sourds : voir `cibles.ts`. */ aim?: Aim }
+  /** À contre-main : le geste dont il faut se passer jusqu'au bout de la vague. */ sans?: PliId; /** Éclats, en plus de la matière. */ shards?: number; /** Désigne des Sourds : voir `cibles.ts`. */ aim?: Aim; /** Se tient avec ce que ce lieu a de particulier : voir `lieux.ts`. */ place?: PlaceId }
 export const SURPRISES: readonly Surprise[] = [
   { title: 'Rendre la note', goalText: 'Parer 3 attaques avant la fin de la vague.', goal: { on: 'parry', n: 3 }, got: { fer: 3 }, not: ['sifa'] },
   { title: 'Droit au masque', goalText: 'Abattre 2 Sourds d’un coup au visage avant la fin de la vague.', goal: { on: 'head', n: 2 }, got: { fer: 3 } },
