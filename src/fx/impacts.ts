@@ -142,6 +142,9 @@ export class Impacts {
     else if (e.id === 'souffle_pose' || e.id === 'souffle_champ') this.puff(e.at, s, 4, 0.7);
     else if (e.id === 'souffle_force') this.motes(e.at, 5, 0.4, M.ember);
     else if (e.id === 'alliage_souffle' || e.id === 'alliage_fil') this.motes(e.at, 12, 0.8, M.ember);
+    else if (e.id === 'voeu_rompu') this.puff(e.at, 'dirt', 6, 0.9);
+    else if (e.id === 'voeu_garde') { this.puff(e.at, 'dirt', 7, 1.2); this.motes(e.at, 6, 0.6, M.ember); }
+    else if (e.id === 'voeu_esquive' || e.id === 'voeu_competence') this.motes(e.at, 12, 0.8, M.ember);
     else if (e.id === 'alliage_poids') { this.puff(e.at, 'dirt', 7, 1.2); this.motes(e.at, 6, 0.6, M.ember); }
     else if (e.id === 'conviction_don' || e.id === 'conviction_prise') this.motes(e.at, 7, 0.5, M.ember);
     else if (e.id === 'conviction_merci') this.puff(e.at, 'dirt', 3, 0.6);

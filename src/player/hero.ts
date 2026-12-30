@@ -4,7 +4,7 @@ import { isChief } from '../core/chief';
 import type { DuelAnim } from '../core/duel';
 import { faceKill } from '../core/visage';
 import type { GameEvents } from '../core/events';
-import type { EndWay, BrinkWay, ArtId, AttrId, Ctx, Dir, Foe, HeroEmote, HeroId, HeroStats, HitResult, IncomingHit, Look, OutgoingHit, PlayerSystem, PliId, SkillUse, StepWay, StrikeWay, TourWhat, TourWhen, TrempeId, VoieId } from '../core/types';
+import type { EndWay, BrinkWay, ArtId, AttrId, Ctx, Dir, Foe, HeroEmote, HeroId, HeroStats, HitResult, IncomingHit, Look, OutgoingHit, PlayerSystem, PliId, SkillUse, StepWay, StrikeWay, TourWhat, TourWhen, TrempeId, VoieId, VowId } from '../core/types';
 import { HUSH } from '../core/hush';
 import { clamp } from '../core/math';
 import { modsOf } from '../core/mods';
@@ -26,7 +26,7 @@ import { Lungs } from './lungs';
 import { Stamina } from './stamina';
 import { chill, Striker } from './strike';
 import { SwingMachine, type SwingKind } from './swing';
-import { ALLIAGE, APT, CONVICTION, ACCENT, FLOW, FIN, FRAPPE, APPUI, AIM, ART, GRAVE, PLI, TOUR, TREMPE, FOURCHE, VOIE, BOW, BUFFER, CHASE, COMBO, EXECUTE, GUARD, HAUL, HARD_TARGET, HITSTOP_MAX, LUNGE, MOVE, PERFECT, SHOVE, SKILL, STAMINA, STEADY, WEAPONS, type WeaponTuning, SERIE, NOEUD, RENONCE, SURSAUT, ATTENTE, TEMPER } from './tuning';
+import { ALLIAGE, APT, CONVICTION, ACCENT, FLOW, FIN, FRAPPE, APPUI, AIM, ART, GRAVE, PLI, TOUR, TREMPE, FOURCHE, VOIE, BOW, BUFFER, CHASE, COMBO, EXECUTE, GUARD, HAUL, HARD_TARGET, HITSTOP_MAX, LUNGE, MOVE, PERFECT, SHOVE, SKILL, STAMINA, STEADY, WEAPONS, type WeaponTuning, SERIE, NOEUD, RENONCE, SURSAUT, ATTENTE, TEMPER, VOEU } from './tuning';
 import { Serie } from './serie';
 import { Sursaut } from './sursaut';
 import { Attente } from './attente';
@@ -34,6 +34,7 @@ import { Conviction } from './conviction';
 import { Regard } from './regard';
 import { Souffle } from './souffle';
 import { Alliage } from './alliage';
+import { Voeu } from './voeu';
 import { Noeud } from './noeud';
 import { Renonce } from './renonce';
 import { Temperament } from './temperament';
@@ -99,7 +100,7 @@ export class Hero implements PlayerSystem {
   private holding = false;
   private lastDir: Dir = 'right';
   private riposte = 0; /** Temps où achever encore compte comme une suite, et ce qui est vrai du dernier achevé. */ private wake = 0; private readonly ends: Record<EndWay, boolean> = { foule: false, ecart: false, peine: false, suite: false };
-  private readonly brink = new Sursaut(); private readonly wait = new Attente(); private readonly regard = new Regard(); private readonly alloy = new Alliage(() => this.ctx.stats().alliage); private readonly wind = new Souffle(() => this.ctx.stats().souffle); private gap = Infinity; private readonly creed = new Conviction(() => this.ctx.stats().conviction); private readonly temper = new Temperament(() => this.ctx.stats().temper); private readonly gone = new Renonce(() => this.ctx.stats().renonce);
+  private readonly brink = new Sursaut(); private readonly wait = new Attente(); private readonly regard = new Regard(); private readonly alloy = new Alliage(() => this.ctx.stats().alliage); private readonly vow = new Voeu(() => this.ctx.stats().voeu, () => this.ctx.stats().fruit); private readonly wind = new Souffle(() => this.ctx.stats().souffle); private gap = Infinity; private readonly creed = new Conviction(() => this.ctx.stats().conviction); private readonly temper = new Temperament(() => this.ctx.stats().temper); private readonly gone = new Renonce(() => this.ctx.stats().renonce);
   /** Deux gestes noués. */ private readonly knot = new Noeud(() => this.ctx.stats().noeud); /** Le Fracas en cours défait le nœud. */ private wide = false;
   private readonly serie = new Serie(); /** Trait de relais parti : le premier qu'il touche chancelle. */ private relay = 0;
   /** Le geste demandé ou en cours a été lancé à temps : il garde sa riposte même si le délai expire avant l'impact. */
@@ -174,7 +175,7 @@ export class Hero implements PlayerSystem {
     this.off.push(ctx.bus.on('shake', (e) => this.rig.shake(e.power)), ctx.bus.on('hero:gesture', (e) => this.view.act(e.what)), ctx.bus.on('hero:carry', (e) => this.view.carry(e.on, e.what, e.heat)), ctx.bus.on('hero:sit', (e) => { this.sitting = true; this.sink = e.slow ? 0 : 1; this.seat = this.sink; this.seatAt.copy(this.position); this.placeEye(); }),
       ctx.bus.on('foe:hit', (e) => { if (faceKill(e)) this.fold('visage'); if (e.source === 'hero' && e.amount > 0) { if (e.killed) this.owed(e.foe); else this.creed.hurt(e.foe); this.marked(e.foe, e.killed); this.react('tete'); if (!e.killed) this.unsettle(e.foe); const back = this.brink.drink(); if (back > 0) this.heal(this.ctx.stats().maxHp * back); const due = this.temper.drink(); if (due > 0) { this.heal(due); this.art('temper_rendu', 0.6); } } }), ctx.bus.on('wave:end', () => this.combo.rest()), ctx.bus.on('wave:start', () => { this.give(); this.combo.arrive(); this.brink.rearm(); this.meet(); }), ctx.bus.on('wave:warn', (e) => this.wait.warn(e.from)), ctx.bus.on('wave:call', () => this.summon()), ctx.bus.on('boss:start', () => { this.combo.arrive(); this.brink.rearm(); this.wait.clear(); this.temper.clear(); this.gone.clear(); }),
       ctx.bus.on('night:dawn', () => { this.safe = true; if (this.alive) this.emote('victory'); }),
-      ctx.bus.on('hero:emote', (e) => this.view.emote(e.what)), ctx.bus.on('night:start', () => this.emote('unsheathe')),
+      ctx.bus.on('hero:emote', (e) => this.view.emote(e.what)), ctx.bus.on('night:start', () => { this.vow.dawn(); this.emote('unsheathe'); }), ctx.bus.on('wave:end', () => { const back = this.vow.wave(); if (back > 0 && this.alive) this.heal(this.ctx.stats().maxHp * back); }),
       ctx.bus.on('duel:round', (e) => { this.emote('unsheathe'); this.greet = e.round <= 1 ? 1.2 : 0; }),
       ctx.bus.on('duel:end', (e) => { this.greet = 0; if (e.final && e.winner) this.emote(e.winner === 'me' ? 'victory' : 'defeat'); }));
     this.viewState = {
@@ -300,6 +301,13 @@ export class Hero implements PlayerSystem {
   private tempered(id: TrempeId): boolean { const s = this.ctx.stats(); return s.trempe === id || s.trempe2 === id; }
   private fork<T>(id: VoieId, ways: readonly [NoInfer<T>, NoInfer<T>], plain: T): T { const s = this.ctx.stats(); return s.voie === id && s.fork !== undefined ? ways[s.fork] : plain; }
   private art(id: GameEvents['player:art']['id'], radius: number, at: THREE.Vector3 = this.position): void { this.ctx.bus.emit('player:art', { id, at: at.clone(), radius }); this.tie(id); if (this.alloy.heard(id)) this.answer(); }
+  /** Un des trois gestes que l'on peut jurer. Sans Sourd debout, il ne rompt rien. */
+  private swore(what: VowId): void {
+    if (!this.combat || this.ctx.foes().aliveCount() <= 0) return; const how = this.vow.did(what); if (!how) return;
+    if (how === 'rompu') { this.art('voeu_rompu', 0.8); this.ctx.bus.emit('player:vow', { what }); return; }
+    if (what === 'garde') { this.jolt('voeu_garde', this.position, VOEU.garde); return; }
+    if (what === 'esquive') { this.breath.refund(VOEU.breath); this.riposte = Math.max(this.riposte, GUARD.riposteWindow); } this.art(`voeu_${what}`, 0.8);
+  }
   /** Deux habitudes viennent de se suivre : la seconde dit ce que cela donne. */
   private answer(): void {
     const b = this.ctx.stats().alliage?.b; if (!b || !this.alive) return; const metal = ALLIAGE.metal[b];
@@ -366,7 +374,7 @@ export class Hero implements PlayerSystem {
     if (this.swing.phase !== 'active' && !this.casting) { this.dodgePress -= dt; this.skillPress -= dt; }
     this.dodgeAge += dt; this.stepAge += dt; this.shovePress -= dt; this.briefFor -= dt; this.combo.update(dt);
     this.guardPress -= dt; this.mercy -= dt; this.riposte -= dt; this.dazed -= dt;
-    this.nimble -= dt; this.wake -= dt; this.serie.tick(dt); this.brink.tick(dt); this.wait.tick(dt); this.regard.tick(dt); this.alloy.tick(dt); if (this.combat && this.alive) this.believe(dt); this.gone.tick(dt); this.knot.tick(dt); if (this.temper.tick(dt, Math.hypot(this.velocity.x, this.velocity.z)) && this.combat && this.alive) this.art('temper_retenu', 0.5); this.relay -= dt; this.reap -= dt; this.plume -= dt; this.knackWait -= dt; this.thrustWait -= dt; this.fleet -= dt; this.bark -= dt; this.airy -= dt; this.secondIn -= dt; this.lowered += dt; if (this.guard.up) this.guardAge += dt;
+    this.nimble -= dt; this.wake -= dt; this.serie.tick(dt); this.brink.tick(dt); this.wait.tick(dt); this.regard.tick(dt); this.alloy.tick(dt); this.vow.tick(dt); if (this.combat && this.alive) this.believe(dt); this.gone.tick(dt); this.knot.tick(dt); if (this.temper.tick(dt, Math.hypot(this.velocity.x, this.velocity.z)) && this.combat && this.alive) this.art('temper_retenu', 0.5); this.relay -= dt; this.reap -= dt; this.plume -= dt; this.knackWait -= dt; this.thrustWait -= dt; this.fleet -= dt; this.bark -= dt; this.airy -= dt; this.secondIn -= dt; this.lowered += dt; if (this.guard.up) this.guardAge += dt;
     if (this.skill.active > 0) { this.skill.active -= dt; if (this.skill.active <= 0) this.endRally(); }
     else this.skill.cooldown = Math.max(0, this.skill.cooldown - dt);
     if (this.gone.is('competence')) { this.skill.waves = this.gone.waves; this.skill.cooldown = this.gone.waves > 0 ? 0 : this.ctx.stats().skillCooldown; } else this.skill.waves = undefined;
@@ -381,7 +389,7 @@ export class Hero implements PlayerSystem {
     this.seat = Math.min(this.seat, 1 - u * u * (3 - 2 * u));
     if (u >= 1) { this.sitting = false; this.seat = 0; }
   }
-  private power(): number { return (this.breath.free && this.tone('brenna') !== 'peine' ? SKILL.rallyDamage : 1) * this.combo.damage * (this.brink.on('mur') ? SURSAUT.mur.power : 1) * this.temper.power * this.creed.power; }
+  private power(): number { return (this.breath.free && this.tone('brenna') !== 'peine' ? SKILL.rallyDamage : 1) * this.combo.damage * (this.brink.on('mur') ? SURSAUT.mur.power : 1) * this.temper.power * this.creed.power * this.vow.power; }
 
   /** Dépense si le héros a du souffle, sinon signale le refus. */
   private pay(cost: number): boolean {
@@ -424,7 +432,7 @@ export class Hero implements PlayerSystem {
       this.guardPress = 0; this.guardDue = false;
       if (this.gone.is('garde')) { this.spend(RENONCE.garde.cost); this.art('renonce_garde', 0.6); }
       if (this.temper.raise()) this.art('temper_pose', 0.6);
-      this.ctx.bus.emit('player:guard', { up: true, dir });
+      this.ctx.bus.emit('player:guard', { up: true, dir }); this.swore('garde');
     } else if (dir !== this.guard.dir) {
       this.guard.dir = dir;
       this.ctx.bus.emit('player:guard', { up: true, dir });
@@ -510,7 +518,7 @@ export class Hero implements PlayerSystem {
   private give(): void { const { toll } = this.creed, st = this.ctx.stats(); if (toll > 0 && this.combat && this.alive && this.hp > st.maxHp * CONVICTION.don.floor) this.hp = Math.max(st.maxHp * CONVICTION.don.floor, this.hp - st.maxHp * toll); }
   /** Qui il choisit : cela se retient, et le regard appris fait peser le coup. */
   private gaze(f: Foe): number {
-    if (f.mild) return 1; const bite = this.alloy.bite(), { did, weight, way } = this.regard.strike(f, this.position, this.ctx.foes().list, this.ctx.stats().regard);
+    if (f.mild) return 1; const bite = this.alloy.bite() * this.vow.bite(), { did, weight, way } = this.regard.strike(f, this.position, this.ctx.foes().list, this.ctx.stats().regard);
     if (did) this.ctx.bus.emit('player:gaze', { way: did }); if (way) this.art(`regard_${way}`, 0.5, f.position); return weight * bite;
   }
   /** Presque à terre : le sursaut appris part, et la première réaction se retient. */
@@ -544,7 +552,7 @@ export class Hero implements PlayerSystem {
     this.art('enclume', 0.6);
   }
   /** Tout ce qui se tient près de ce point, et en vue, chancelle, sauf le chef. */
-  private jolt(id: 'alliage_poids' | 'conviction_merci' | 'defi' | 'rempart' | 'seisme' | 'enclume' | 'haleuse' | 'grave_deroute' | 'accent_foule' | 'corps_bras' | 'fin_foule' | 'elan_sommet' | 'sursaut_large' | 'renonce_competence', at: THREE.Vector3, { radius, stagger, push }: Jolt, skip = -1, amount = 0): void {
+  private jolt(id: 'alliage_poids' | 'voeu_garde' | 'conviction_merci' | 'defi' | 'rempart' | 'seisme' | 'enclume' | 'haleuse' | 'grave_deroute' | 'accent_foule' | 'corps_bras' | 'fin_foule' | 'elan_sommet' | 'sursaut_large' | 'renonce_competence', at: THREE.Vector3, { radius, stagger, push }: Jolt, skip = -1, amount = 0): void {
     const list = this.ctx.foes().list;
     for (let n = 0; n < list.length; n++) {
       const f = list[n];
@@ -620,7 +628,7 @@ export class Hero implements PlayerSystem {
     if (this.swing.busy) this.view.interrupt();
     this.swing.cancel(); this.shove.cancel(); this.lower(); this.dodgedFrom = -1;
     this.move.startDodge(side, ahead, this.yaw, appui === way && way !== 'cote' ? APPUI[way].reach : 1, appui === 'avant'); if (this.chained) this.move.hurry(APPUI.cote.wait);
-    this.react('large'); this.ctx.bus.emit('player:dodge', { way }); if (second) this.art('appui_cote', 0.8); else if (appui === way && way === 'arriere') this.art('appui_arriere', 1);
+    this.react('large'); this.ctx.bus.emit('player:dodge', { way }); this.swore('esquive'); if (second) this.art('appui_cote', 0.8); else if (appui === way && way === 'arriere') this.art('appui_arriere', 1);
   }
   /** Sans esquive : il s'ancre. Le geste en cours s'arrête, les pieds aussi. */
   private plant(): void {
@@ -679,7 +687,7 @@ export class Hero implements PlayerSystem {
     } else if (id === 'oric') { this.anvil.begin(accented(this.has('faille') ? FAILLE : this.has('appel') ? APPEL : SLAM, accent)); this.view.castSkill(0.75, id); }
     else if (id === 'ilse') { duration = HAUL.windup; this.haul.begin(this.has('rafle') ? 'rafle' : this.has('treuil') ? 'treuil' : 'droit', HAUL.windup, HAUL.near * WEAPONS[own].reach / WEAPONS.ilse.reach, clasp(own === 'ilse' ? HAUL : HAUL.lent, accent)); this.view.castSkill(THROW_TIME, id); this.brieve('skill', THROW_TIME); }
     else { duration = 0.4; this.view.castSkill(0.4, id); this.volley(st, accent); this.brieve('skill', 0.4); if (accent === 'peine') { this.move.startDodge(0, -1, this.yaw); this.art('accent_peine', 1); } }
-    this.ctx.bus.emit('player:skill', { name: SKILL.names[id], duration, use });
+    this.ctx.bus.emit('player:skill', { name: SKILL.names[id], duration, use }); this.swore('competence');
   }
   /** À quel moment la compétence part : la blessure passe avant la foule. */
   private moment(st: HeroStats): SkillUse {

@@ -79,8 +79,8 @@ export class Bot {
       if ((t.left -= dt) < -0.1 || !t.foe.alive) this.threats.splice(i, 1);
     }
     const escape = this.clearStones(dt), foe = this.wounded(dt) ?? this.nearest();
-    const st = this.game.ctx.stats(), hero = st.hero, lance = hero === 'ilse', haul = (st.skill ?? hero) === 'ilse';
-    this.tap('KeyE', !!foe && (haul ? this.dist(foe) > 2.6 && this.dist(foe) < 8 : this.dist(foe) < 3.5) && p.skill.cooldown <= 0);
+    const st = this.game.ctx.stats(), hero = st.hero, lance = hero === 'ilse', haul = (st.skill ?? hero) === 'ilse', /* Il tient ses vœux. */ vow = st.voeu;
+    this.tap('KeyE', !!foe && (haul ? this.dist(foe) > 2.6 && this.dist(foe) < 8 : this.dist(foe) < 3.5) && p.skill.cooldown <= 0 && vow !== 'competence');
     if (!foe && this.off()) { this.button(0, false); this.button(2, false); this.follow(this.post!, dt, true); return; }
     if (!foe) { this.walk(0, 0); this.button(0, false); this.button(2, false); return; }
     const d = this.dist(foe); const sifa = hero === 'sifa';
@@ -88,12 +88,12 @@ export class Bot {
     // En chemin, on regarde où l'on va : viser le Sourd en même temps annulerait chaque pas.
     const detour = !danger && (this.hidden(foe) || (!sifa && this.barred(foe, d)));
     if (!detour) this.face(danger && SIDED.has(danger.kind) ? danger.foe : foe, dt, danger ? 14 : 8, sifa);
-    if (danger && danger.hop > 0 && p.stamina > 30) {
+    if (danger && danger.hop > 0 && p.stamina > 30 && vow !== 'esquive') {
       this.shoving = -1;
       this.button(0, false); this.button(2, false); this.walk(0, this.side); this.tap('Space', danger.left < danger.hop);
       return;
     }
-    if (danger && SIDED.has(danger.kind) && !p.exhausted) {
+    if (danger && SIDED.has(danger.kind) && !p.exhausted && vow !== 'garde') {
       this.shoving = -1;
       this.button(0, false);
       const [x, y] = PUSH[danger.dir];
@@ -108,7 +108,7 @@ export class Bot {
     if (danger && p.stamina > 25) {
       if (danger.left > 0.2) this.side = Math.floor(this.clock) % 2 ? 1 : -1;
       this.walk(danger.kind === 'arrow' ? 0 : -1, this.side);
-      this.tap('Space', danger.left < 0.17);
+      this.tap('Space', danger.left < 0.17 && vow !== 'esquive');
       return;
     }
     this.tap('Space', false);

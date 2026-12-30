@@ -8,6 +8,7 @@ export interface GameEvents {
   /* héros */
   /** Le joueur vient d'appeler la vague suivante. */ 'wave:call': Record<string, never>;
   /** Où la vague a trouvé le héros. */ 'player:wait': { way: import('./types').WaitWay };
+  /** Il s'est servi du geste juré. */ 'player:vow': { what: import('./types').VowId };
   /** Il était à bout, voilà ce qu'il a fait. */ 'player:winded': { way: import('./types').BreathWay };
   /** Qui il vient de choisir. */ 'player:gaze': { way: import('./types').GazeWay };
   /** Presque à terre, voilà ce qu'il a fait. */ 'player:brink': { way: import('./types').BrinkWay };
@@ -30,7 +31,7 @@ export interface GameEvents {
   'player:shove': { hits: number };
   /** Un geste de maîtrise agit : `at` au sol, `radius` son étendue. */
   /** Halage : la chaîne se tend sur sa première prise. */ 'player:chain': { what: 'prise'; at: THREE.Vector3 };
-  'player:art': { id: import('./types').ArtId | import('./types').VoieId | import('./types').TrempeId | `tour_${import('./types').TourWhat}` | `grave_${import('./types').GraveHow}` | `appui_${import('./types').StepWay}` | `temper_${import('./types').TemperRule}` | `renonce_${import('./types').RenonceId}` | 'renonce_tenu' | 'renonce_charge' | `accent_${import('./types').SkillUse}` | `corps_${import('./types').AttrId}` | `frappe_${import('./types').StrikeWay}` | `fin_${import('./types').EndWay}` | `serie_${import('./types').SerieWay}` | `sursaut_${import('./types').BrinkWay}` | `attente_${import('./types').WaitWay}` | `alliage_${import('./types').Metal}` | `souffle_${import('./types').BreathWay}` | `conviction_${import('./types').ConvictionId}` | `regard_${import('./types').GazeWay}` | 'noeud_tendu' | 'noeud_joue' | 'elan_sang' | 'elan_sommet'; at: THREE.Vector3; radius: number };
+  'player:art': { id: import('./types').ArtId | import('./types').VoieId | import('./types').TrempeId | `tour_${import('./types').TourWhat}` | `grave_${import('./types').GraveHow}` | `appui_${import('./types').StepWay}` | `temper_${import('./types').TemperRule}` | `renonce_${import('./types').RenonceId}` | 'renonce_tenu' | 'renonce_charge' | `accent_${import('./types').SkillUse}` | `corps_${import('./types').AttrId}` | `frappe_${import('./types').StrikeWay}` | `fin_${import('./types').EndWay}` | `serie_${import('./types').SerieWay}` | `sursaut_${import('./types').BrinkWay}` | `attente_${import('./types').WaitWay}` | `alliage_${import('./types').Metal}` | 'voeu_rompu' | `voeu_${import('./types').VowId}` | `souffle_${import('./types').BreathWay}` | `conviction_${import('./types').ConvictionId}` | `regard_${import('./types').GazeWay}` | 'noeud_tendu' | 'noeud_joue' | 'elan_sang' | 'elan_sommet'; at: THREE.Vector3; radius: number };
   /** Un palier de maîtrise s'ouvre. */
   'art:open': { hero: import('./types').HeroId; tier: number };
   /** Mise à mort d'un ennemi chancelant ; `heal` : PV rendus. */
