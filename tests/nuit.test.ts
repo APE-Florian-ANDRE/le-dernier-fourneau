@@ -6,7 +6,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { AssetLibrary } from '../src/core/assets';
 import { EventBus } from '../src/core/events';
 import { mulberry32 } from '../src/core/math';
-import type { BellRule, RenonceId, KnockRule, Foe, FolkId, OrderId, Signal, AttrId, ArmId, Renown, NightPlace, ArtId, Ctx, DailyPlan, FoeKind, FoeSystem, HeroId, NpcId, OathId, PlayerSystem, TourWhat, TourWhen, NoireId, PliId, FlowWay, StrikeWay, EndWay, SerieWay, BrinkWay, WaitWay, SkillUse, StepWay, TraitId, Progress, QuestView, NightSpec, TrempeId, VoieId, GraveHow } from '../src/core/types';
+import type { BellRule, GiftId, RenonceId, KnockRule, Foe, FolkId, OrderId, Signal, AttrId, ArmId, Renown, NightPlace, ArtId, Ctx, DailyPlan, FoeKind, FoeSystem, HeroId, NpcId, OathId, PlayerSystem, TourWhat, TourWhen, NoireId, PliId, FlowWay, StrikeWay, EndWay, SerieWay, BrinkWay, WaitWay, SkillUse, StepWay, TraitId, Progress, QuestView, NightSpec, TrempeId, VoieId, GraveHow } from '../src/core/types';
 import { Companion, Ring, createDirector, createFoes, NIGHTS, VIGIL_SPEC } from '../src/foes';
 import { Cibles, type Aim } from '../src/game/cibles';
 import { Arsenal } from '../src/game/arsenal';
@@ -137,6 +137,7 @@ function play(hero: HeroId, night: number, seed: number, god: boolean, bought: R
   if (ENV['APPUI']) { progress.profile.appuis[hero] = { n: { [ENV['APPUI']]: 40 }, on: ENV['APPUI'] as StepWay }; progress.setHero(hero); }
   if (ENV['SAISON']) { const [id, did] = ENV['SAISON'].split(':'), v = progress.village as VillageMemory; v.saison = id as SaisonId; if (did) v.tale.conte = did === 'q' ? { step: 'promis' } : { step: 'dit', did: Number(did) as 0 | 1 }; }
   if (ENV['FEU'] && ENV['FEU'] !== 'tombe') progress.village.tale.feu = { did: ENV['FEU'] as GloomEnd, turn: 0 };
+  if (ENV['INNE']) progress.profile.innes[hero] = { n: { [ENV['INNE']]: 30 }, on: ENV['INNE'] as GiftId };
   if (ENV['BOIS']) { const w = Number(ENV['BOIS']) as 0 | 1; progress.village.tale.conseil = { turn: 0, vote: w, out: w }; }
   if (ENV['BOTTE']) { progress.profile.bottes[hero] = ENV['BOTTE']; progress.setHero(hero); }
   if (ENV['TOUR']) { const [on, what] = ENV['TOUR'].split(':'); progress.profile.tours[hero] = { on: on as TourWhen, what: what as TourWhat, turn: 0 }; progress.setHero(hero); }

@@ -13,6 +13,7 @@ import { STRIKE_TEXT, STRIKES } from '../../game/frappe';
 import { SERIE_TEXT, SERIES } from '../../game/serie';
 import { BRINK_TEXT, BRINKS } from '../../game/sursaut';
 import { WAIT_TEXT, WAITS } from '../../game/attente';
+import { BORN, BORN_TEXT } from '../../game/inne';
 import { ACCENT_FROM, ACCENT_TEXT, accentCard } from '../../game/accent';
 import { APPUI, APPUIS } from '../../game/appui';
 import { ORDRE } from '../../game/ordre';
@@ -75,6 +76,7 @@ export function reportScreen(env: ScreenEnv, data: unknown): ScreenView {
   if (r.elan) { const f = FLOWS[r.elan]; news.unshift([`${FLOW_TEXT.title} : ${f.name}.`, ` ${f.from}`, ` ${f.text}`, ` ${f.cost}`, ` ${FLOW_TEXT.where}`]); }
   if (r.frappe) { const f = STRIKES[r.frappe]; news.unshift([`${STRIKE_TEXT.title} : ${f.name}.`, ` ${f.from}`, ` ${f.text}`, ` ${f.cost}`, ` ${STRIKE_TEXT.where}`]); }
   if (r.fin) { const f = ENDS[r.fin]; news.unshift([`${END_TEXT.title} : ${f.name}.`, ` ${f.from}`, ` ${f.text}`, ` ${f.cost}`, ` ${END_TEXT.where}`]); }
+  if (r.inne) { const f = BORN[r.inne]; news.unshift([`${BORN_TEXT.title} : ${f.name}.`, ` ${f.from}`, ` ${f.text}`, ` ${f.cost}`, ` ${BORN_TEXT.where}`]); }
   if (r.attente) { const f = WAITS[r.attente]; news.unshift([`${WAIT_TEXT.title} : ${f.name}.`, ` ${f.from}`, ` ${f.text}`, ` ${f.cost}`, ` ${WAIT_TEXT.where}`]); }
   if (r.sursaut) { const f = BRINKS[r.sursaut]; news.unshift([`${BRINK_TEXT.title} : ${f.name}.`, ` ${f.from}`, ` ${f.text}`, ` ${f.cost}`, ` ${BRINK_TEXT.where}`]); }
   if (r.serie) { const f = SERIES[r.serie]; news.unshift([`${SERIE_TEXT.title} : ${f.name}.`, ` ${f.from}`, ` ${f.text}`, ` ${f.cost}`, ` ${SERIE_TEXT.where}`]); }

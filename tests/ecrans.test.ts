@@ -452,6 +452,11 @@ describe('arène', () => {
     press(0); press(1); expect(p.tempers.oric).toBeUndefined(); expect(last('nature').textContent).toContain('On n’y revient pas'); press(1); expect(p.tempers.oric).toEqual({ id: 'vif', side: 1 }); expect(last('nature').hidden).toBe(true); expect(last('temper').textContent).toContain('Le pied posé'); expect(last('temper').classes.includes('ar-tucked')).toBe(false); expect(last('temper').textContent).not.toContain('Il dort');
     delete p.sursauts.oric!.on; delete p.fins.oric!.on; again(); expect(last('temper').textContent).toContain('Il dort');
   });
+  it('le don de naissance s’offre, se garde et se rend dans la maîtrise ; le bilan l’annonce', async () => {
+    await open(3); const p = progress.profile, bar = (): El => root.querySelectorAll('[data-inne]').at(-1)!, again = (): void => { ui.show('play'); ui.show('maitrise'); }; p.hero = 'oric'; again(); expect(bar().hidden).toBe(true);
+    const lv = ctx.level(); ctx.level = () => Object.assign(Object.create(lv) as typeof lv, { id: 'village' }); p.innes.oric = { n: { souffle: 20 } }; again(); expect(bar().textContent).toContain('Un don vous ressemble : Souffle long'); bar().querySelector('button')!.click(); expect(p.innes.oric.on).toBe('souffle'); bar().querySelector('button')!.click(); expect(p.innes.oric.on).toBeUndefined();
+    ui.show('report', { won: true, night: 2, time: 300, kills: 50, level: 9, gold: 70, record: false, hint: '', inne: 'poing' } as never); expect(root.textContent).toContain('Don de naissance : Poigne de fonte.');
+  });
   it('l’attente s’offre, se prend et se rend dans la maîtrise ; le bilan l’annonce', async () => {
     await open(3); const p = progress.profile, bar = (): El => root.querySelectorAll('[data-attente]').at(-1)!, again = (): void => { ui.show('play'); ui.show('maitrise'); }; p.hero = 'oric'; again(); expect(bar().hidden).toBe(true);
     const lv = ctx.level(); ctx.level = () => Object.assign(Object.create(lv) as typeof lv, { id: 'village' }); p.attentes.oric = { n: { feu: 20 } }; again(); expect(bar().textContent).toContain('Vous avez votre façon d’attendre : La lame au feu'); bar().querySelector('button')!.click(); expect(p.attentes.oric.on).toBe('feu'); bar().querySelector('button')!.click(); expect(p.attentes.oric.on).toBeUndefined();
