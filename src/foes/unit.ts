@@ -61,7 +61,7 @@ export class FoeUnit implements Foe {
   /** Il casse ce qu'il a devant lui, sans regarder personne. */ toil = false; /** Secondes à piétiner près du but. */ balk = 0;
   /** Désigné par un imprévu. */ tag?: 'jumeau' | 'presse' | 'temoin' | 'duel' | 'geolier';
   /** Rangé autour d'un combat seul à seul, puis congédié. */ circle: 0 | 1 | 2 = 0; /** Il attend que le héros frappe le premier. */ polite = false;
-  /** Il a reconnu le héros : il ne se bat plus. */ yielded = false; /** Secondes qu'il lui reste à attendre un geste. */ quits = 0;
+  /** Il a reconnu le héros : il ne se bat plus. */ yielded = false; /** Il s'est assis, et ne se relève pas. */ seated = false; /** Secondes qu'il lui reste à attendre un geste. */ quits = 0;
   /** Il peut plier le genou au lieu de tomber. */ pledge = false; /** Il l'a plié, et ne se bat plus. */ kneels = false; /** Il sonne pour les siens, puis se couche. */ tolls = false;
   /** L'homme sans masque : il va au feu, s'y chauffe, et s'en va. */ mild = false; /** Secondes passées devant le feu ; -1 tant qu'il n'y est pas. */ warmed = -1; /** La vague est finie : il peut partir. */ dismissed = false; private readonly fire = new THREE.Vector3();
   /** La plaque du cuirassé tient encore. */
@@ -375,7 +375,7 @@ export class FoeUnit implements Foe {
     this.heading = wrap(this.heading + Math.max(-m, Math.min(m, d)));
   }
   private turn(dt: number): void {
-    const hero = this.pack.ctx.player().position;
+    if (this.seated) return; const hero = this.pack.ctx.player().position;
     if (this.quits > 0 || ((this.claims || this.circle) && this.warmed >= 0)) this.turnTo(Math.atan2(hero.x - this.position.x, hero.z - this.position.z), 2.4, dt);
     else if (this.warmed >= 0) this.turnTo(Math.atan2(this.fire.x - this.position.x, this.fire.z - this.position.z), 2.4, dt);
     else if (this.faceHero && this.state === 'move') this.turnTo(Math.atan2(hero.x - this.position.x, hero.z - this.position.z), this.spec.turn, dt);
@@ -389,7 +389,7 @@ export class FoeUnit implements Foe {
       // Au départ, l'élan se prend en moins d'une seconde ; ensuite, ralentir rend la main aux pas ordinaires.
       if (this.arriving) this.arriving = this.state === 'move' && (sp >= run || this.t < 0.8) && b.enter(sp, dt);
       if (this.arriving) { /* l'entrée mène le corps */ }
-      else if (this.quits > 0) b.loop('Yield', 1, this.kneels ? 0.9 : 0.45);
+      else if (this.quits > 0) b.loop(this.seated ? 'Sit' : 'Yield', 1, this.seated ? 1.3 : this.kneels ? 0.9 : 0.45);
       else if (this.toil && sp < 0.3) b.loop('Attack_A', 0.8, 0.25);
       else if (sp < 0.3) b.loop(this.warmed >= 0 && !this.claims && !this.circle ? 'Warm' : 'Idle', 1, this.warmed >= 0 ? 0.6 : 0.18);
       else if (sp < run) b.walk(wrap(Math.atan2(this.vel.x, this.vel.z) - this.heading), sp, { Walk: this.mild && !this.yielded && !this.kneels && !this.claims && !this.circle ? GUEST.clip : s.clipWalk, Back: s.clipBack, Side_L: s.clipSide, Side_R: s.clipSide });

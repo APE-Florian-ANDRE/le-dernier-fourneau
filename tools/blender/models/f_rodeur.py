@@ -192,5 +192,15 @@ def clips(S):
         'hip': [(0, (0, 0, 0)), (.5, (.008, 0, -.004)), (1, (0, 0, 0))],
         'spine': [(0, (3, 0, 0)), (.5, (4.4, 0, 0)), (1, (3, 0, 0))], 'chest': [(0, (7, 0, 0)), (.45, (4.5, 0, 0)), (1, (7, 0, 0))],
         'head': [(0, (22, 0, -4)), (.4, (19, 0, 0)), (.7, (23, 0, 4)), (1, (22, 0, -4))]}, loop=True)
+    # Assis dans la neige, les genoux relevés : la main gauche sur le genou, la lame posée à plat à côté de lui. Il respire, et sa tête suit quelque chose.
+    z = -(J['hips'][2] / H) + .092 + m.cr
+    ld = (A([-.40, -.16, c[2] - .44]), (.10, -.86, -.50), (-.98, -.10, -.05))
+    kn = (A([.20, -.50, c[2] + .07]), (-.05, -.80, -.60), (.10, -.60, .80))
+    still = lambda v: [(0, v, True), (1, v, True)]
+    out['Sit'] = m.keyed(4.8, {
+        'w': still(ld), 's': [(0, kn), (.5, m.dw(kn, (0, 0, .004))), (1, kn)], 'kn': still((1.6,)), 'cheville': still((-34, 50)),
+        'hip': still((0, .10, z)), 'hipr': still((-10, 0, 0)), 'foot_l': still((.02, -.17, 0)), 'foot_r': still((-.02, -.33, 0)), 'fr_l': still((0, 0, 4)), 'fr_r': still((0, 0, -4)),
+        'spine': [(0, (9, 0, 0)), (.45, (7.5, 0, 0)), (1, (9, 0, 0))], 'chest': [(0, (9, 0, 0)), (.5, (6, 0, 0)), (1, (9, 0, 0))],
+        'head': [(0, (16, 0, -6)), (.3, (13, 0, -3)), (.62, (18, 0, 8)), (1, (16, 0, -6))]}, loop=True)
     out['Entrance'] = m.rally(4.2, .58, 3, (A([-.50, -.10, c[2] + .30]), (-.35, -.10, .92), (-.1, -.98, -.1)), (A([.50, -.16, c[2] + .22]), (.20, -.30, .92), (.35, -.90, -.2)), 22, duty=.36, lift=.16, run=True, bob=.018, sway=.006, twist=12, lean=19, arm=.055, W=Wr, Sl=Lr, pitch=(-8, 50), drop=.055, width=.55, roll=2.2, nod=1.5)
     return out

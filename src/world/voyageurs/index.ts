@@ -105,6 +105,9 @@ export function placeWayfarers(st: Stage, ctx: Ctx): Wayfarers {
   // Le nid, et ce qu'elle y a rangé en rond : on le voit partir quand on le vide.
   let home: readonly [number, number] | null = null; rough('butin:nid', 'p_nid', 'Regarder dans le nid', 1);
   { const set = new THREE.Group(); set.visible = false; st.props.group.add(set); (['p_medaille', 'p_cle', 'p_medaille'] as const).forEach((model, i) => { const { root } = ctx.assets.spawn(model), a = i * 2.1 + 0.5; root.scale.multiplyScalar(i === 1 ? 0.75 : 1); root.position.set(0.045 + Math.cos(a) * 0.085, 0.985, Math.sin(a) * 0.085); root.rotation.set(0.12, a, 0.1); set.add(root); }); things.set('butin:tresor', { root: set, spot: null }); }
+  // Celui qui suivait : son masque au portail, ce qu'il a lâché, ou lui, assis dans la neige, tourné vers le village.
+  rough('butin:suivi:masque', 'p_visage', 'Regarder le masque du portail', 1.55); rough('butin:suivi:sac', 'p_sac', 'Ramasser ce qu’il a lâché', 1.1);
+  const sat = ctx.assets.spawn('f_rodeur'), seat = things.set('butin:suivi:assis', { root: sat.root, spot: spotOf('butin:suivi:assis', 'Regarder celui qui s’est assis', 2.3) }).get('butin:suivi:assis')!.root; sat.root.visible = false; st.props.group.add(sat.root); sat.play('Sit', { fade: 0 });
   const crow = new Corneille(ctx, st.props.group, st.origin, () => home);
   // Suie : son invite le suit ; ce qu'il déterre tient à moitié dans la neige.
   const dog = new Suie(ctx, st.props.group, st.origin), heel = new THREE.Group(), call = spotOf('butin:suie', 'Se pencher près de Suie', 3.3); heel.visible = false; st.ground.add(heel); things.set('butin:suie', { root: heel, spot: call });
@@ -126,7 +129,7 @@ export function placeWayfarers(st: Stage, ctx: Ctx): Wayfarers {
 
   // On ne traverse pas quelqu'un : le héros et les Sourds en sont écartés, comme au village.
   const { solids } = st.plan, walls = solids.push.bind(solids);
-  const pit = things.get('butin:guet')!.root, round = [[pit, 0.62], ...heaps.map((h) => [h, 1.6] as const)] as const;
+  const pit = things.get('butin:guet')!.root, round = [[pit, 0.62], [seat, 0.5], ...heaps.map((h) => [h, 1.6] as const)] as const;
   solids.push = (p, radius) => {
     for (const [o, r] of round) if (o.visible) { const dx = p.x - o.position.x, dz = p.z - o.position.z, m = r + radius, d = Math.hypot(dx, dz); if (d < m) { const k = d > 1e-4 ? m / d : 0; p.x = o.position.x + (k ? dx * k : m); p.z = o.position.z + dz * k; } }
     for (const f of folk) {
@@ -166,12 +169,12 @@ export function placeWayfarers(st: Stage, ctx: Ctx): Wayfarers {
       t.root.visible = !!at; if (t.spot) t.spot.hidden = !at; if (!at) return;
       const h = y(at[0], at[1]); t.root.position.set(at[0], h, at[1]);
       // Un jeton regarde le sentier ; une bourse tombe comme elle veut.
-      t.root.rotation.y = id.startsWith('butin:jeton') ? Math.sin(at[0]) * 0.4 : /^butin:(lampe|veilleuse|flamme)/.test(id) ? (at[0] < 0 ? 1.1 : -1.1) : id.startsWith('butin:masques') ? Math.sin(at[0] * 9) * 0.16 : id.startsWith('butin:conte') ? 0.25 : at[0] * 1.7; if (rock) { rock.position.copy(t.root.position); rock.rotation.y = t.root.rotation.y; }
+      t.root.rotation.y = id.startsWith('butin:jeton') ? Math.sin(at[0]) * 0.4 : /^butin:(lampe|veilleuse|flamme)/.test(id) ? (at[0] < 0 ? 1.1 : -1.1) : id.startsWith('butin:masques') ? Math.sin(at[0] * 9) * 0.16 : id.startsWith('butin:conte') ? 0.25 : id === 'butin:suivi:assis' ? Math.atan2(7 - at[0], 32 - at[1]) : id === 'butin:suivi:masque' ? Math.PI * 0.86 : at[0] * 1.7; if (rock) { rock.position.copy(t.root.position); rock.rotation.y = t.root.rotation.y; }
       t.spot?.position.set(at[0] + ox, h, at[1] + oz);
     },
     update(dt) {
       age += dt; waning.forEach((w, i) => { for (const c of w.children) c.visible = Math.sin(age * 9 + i * 2) + Math.sin(age * 5.3 + i) > -1.1; });
-      ctx.camera.getWorldPosition(eye); const ex = eye.x - ox, ez = eye.z - oz; crow.update(dt, ex, ez); dog.update(dt); if (!call.hidden) call.position.copy(dog.at);
+      ctx.camera.getWorldPosition(eye); const ex = eye.x - ox, ez = eye.z - oz; crow.update(dt, ex, ez); dog.update(dt); if (seat.visible) sat.mixer.update(dt); if (!call.hidden) call.position.copy(dog.at);
       for (const f of folk) {
         const { root } = f.m; if (!root.visible) continue;
         const p = root.position, dx = ex - p.x, dz = ez - p.z, d = Math.hypot(dx, dz); if (d > FORGET) f.met = false; f.near = d < (f.near ? LEAVE : NOTICE);

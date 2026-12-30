@@ -26,6 +26,7 @@ import { type GloomEnd } from '../src/game/eteint';
 import { Penombre } from '../src/game/penombre';
 import { Rapt } from '../src/game/rapt';
 import type { CaptiveEnd } from '../src/game/captif';
+import type { FollowEnd } from '../src/game/suivi';
 import { Besace } from '../src/game/besace';
 import { PACK } from '../src/game/sac';
 import { recallWave } from '../src/game/rappel';
@@ -139,6 +140,7 @@ function play(hero: HeroId, night: number, seed: number, god: boolean, bought: R
   if (ENV['ACCENT']) { progress.profile.accents[hero] = { n: { [ENV['ACCENT']]: 20 }, on: ENV['ACCENT'] as SkillUse }; progress.setHero(hero); }
   if (ENV['APPUI']) { progress.profile.appuis[hero] = { n: { [ENV['APPUI']]: 40 }, on: ENV['APPUI'] as StepWay }; progress.setHero(hero); }
   if (ENV['SAISON']) { const [id, did] = ENV['SAISON'].split(':'), v = progress.village as VillageMemory; v.saison = id as SaisonId; if (did) v.tale.conte = did === 'q' ? { step: 'promis' } : { step: 'dit', did: Number(did) as 0 | 1 }; }
+  if (ENV['SUIVI']) progress.village.tale.suivi = { did: ENV['SUIVI'] as FollowEnd, turn: 0, at: [0, 0] };
   if (ENV['CAPTIF'] && ENV['CAPTIF'] !== 'passe') progress.village.tale.captif = { did: ENV['CAPTIF'] as CaptiveEnd, turn: 0 };
   if (ENV['FEU'] && ENV['FEU'] !== 'tombe') progress.village.tale.feu = { did: ENV['FEU'] as GloomEnd, turn: 0 };
   if (ENV['PAS']) progress.village.tale.petits = { did: ENV['PAS'] as StrayEnd, turn: 0 };

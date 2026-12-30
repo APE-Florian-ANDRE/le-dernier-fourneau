@@ -49,6 +49,13 @@ describe('squelette', () => {
   it.each(YIELD.kinds.map((k) => SPECS[k].model))('%s sait s’arrêter : debout, les pieds à leur place', async (id) => {
     const l = await legs(id, 'Yield'); expect(l.knee).toBeLessThan(0.05); expect(l.yaw).toBeLessThan(24); expect(l.ankle[0]).toBeGreaterThan(50); expect(l.ankle[1]).toBeLessThan(104);
   });
+  it('le Rôdeur s’assied pour de bon : bassin près du sol, genoux au-dessus, pieds devant', async () => {
+    const assets = new AssetLibrary(); await realModels({ assets } as unknown as Ctx, ['f_rodeur']); const m = assets.spawn('f_rodeur'), clip = m.clips.find((c) => c.name === 'Sit')!; m.mixer.clipAction(clip).play();
+    for (let i = 0; i < 6; i++) {
+      m.mixer.setTime(clip.duration * i / 6); m.root.updateMatrixWorld(true); const at = (b: string): THREE.Vector3 => m.root.getObjectByName(b)!.getWorldPosition(new THREE.Vector3()), hips = at('hips');
+      expect(hips.y).toBeLessThan(0.3); expect(at('head').y).toBeLessThan(1); for (const s of ['l', 'r']) { expect(at(`shin_${s}`).y).toBeGreaterThan(hips.y); expect(at(`foot_${s}`).y).toBeLessThan(0.2); expect(at(`foot_${s}`).z).toBeGreaterThan(hips.z + 0.25); }
+    }
+  });
   it.each(Object.values(SPECS).map((s) => s.model).filter((m) => m !== 'f_fouisseur'))('%s court sans se tordre', async (id) => {
     const l = await legs(id, 'Run');
     expect(l.knee).toBeLessThan(0.035); expect(l.ankle[0]).toBeGreaterThan(40); expect(l.ankle[1]).toBeLessThan(104);
