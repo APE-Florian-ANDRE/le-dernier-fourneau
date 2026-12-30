@@ -130,6 +130,8 @@ export class Impacts {
     else if (e.id === 'fin_ecart' || e.id === 'fin_peine') this.motes(e.at, 12, 0.6);
     else if (e.id === 'renonce_esquive') this.puff(e.at, 'dirt', 7, 1.2);
     else if (e.id === 'renonce_tenu') { this.puff(e.at, 'stone', 5, 1); this.motes(e.at, 8, 0.6); }
+    else if (e.id === 'noeud_tendu') this.motes(e.at, 6, 0.5);
+    else if (e.id === 'noeud_joue') this.motes(e.at, 14, 0.7, M.ember);
     else if (e.id === 'renonce_charge') this.motes(e.at, 8, 0.6);
     else if (e.id === 'renonce_competence') { this.ring(e.at, 5); this.puff(e.at, 'dirt', 8, 1.4); }
     else if (e.id === 'temper_racine') this.puff(e.at, 'dirt', 2, 0.6);

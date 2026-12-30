@@ -22,7 +22,7 @@ Le jeu a un combat validé, un village, cinq arènes de nuit reliées à pied, u
 | Village | 6 personnages, quêtes, coffres, équipement, établi | Un village qui change avec les victoires |
 | Arène | 8 champions, Coupe à quatre combats, entraînement, duel par code, serveur hébergé | Classement |
 | Accès | Couleurs contrastées, sang, secousses, balancement, manette, touches au choix, anglais | Relecture de l’anglais |
-| Technique | 2 093 essais, couverture tenue au-dessus de 80 % par GitHub, bancs de mesure, applications | Signature, mises à jour |
+| Technique | 2 108 essais, couverture tenue au-dessus de 80 % par GitHub, bancs de mesure, applications | Signature, mises à jour |
 
 ## Ce qui ne change pas
 
@@ -168,6 +168,7 @@ Règle : un choix ferme une porte et en ouvre une autre. Aucun gain sans prix.
 - **Fait** : le feu tombe (`eteint.ts`, joué par `penombre.ts`), une quête unique qui se décide avec les pieds. Après une nuit à trois nuits tenues selon la partie, le feu de veille s’éteint en pleine vague. Rester contre lui le refait, et chaque coup reçu en reprend une part ; il mordra ensuite les Sourds qui le frôlent, contre des répits plus courts. Le laisser mourir fait les yeux au noir : loin du feu, le premier coup sur chacun compte plus, et les soins rendent moins. Robot, 144 nuits par fin : 106 et 114, contre 111 sans.
 - **Fait** : le don de naissance (`inne.ts`). Les dons des cartes ne laissaient aucune trace d’une nuit à l’autre. Celui qu’un héros prend le plus s’offre maintenant dans la maîtrise : il part avec chaque nuit, mais son contraire ne sort plus, et l’arme unique que ce contraire reforge non plus. Robot, 144 nuits par don : de 103 à 113, contre 111 sans.
 - **Fait** : les petits pas (`petits.ts`, joué par `sente.ts`), une quête unique du village qui se lit par terre. Un matin, Tobin manque : deux pistes partent du portail, la sienne et une plus grande, elles se séparent derrière les maisons, et la neige les couvre. Retrouver Tobin apprend à compter leurs pas, contre du pain ; garder la lampe trouvée au bout des grands pas fait valoir davantage chaque Sourd, et en attire de plus forts. Robot, 144 nuits par fin : 113 et 106, contre 111 sans.
+- **Fait** : le nœud (`src/game/noeud.ts`, joué par `src/player/noeud.ts`). Deux gestes portés longtemps ensemble finissent par se répondre : celui du premier palier tend le nœud, celui du second le défait et y gagne. Un tour complet sans riposte, un estoc offert, un sol qui tremble plus loin, une hampe qui blesse. Sans nœud tendu, le second geste prend plus de souffle ; si l’on change de geste, le nœud dort. Chaque paire a le sien, soixante-quatre en tout avec les leçons des autres héros. Banc : 109 et 111 nuits tenues sur 144, contre 105 et 112 avec les mêmes gestes sans nœud.
 - **Fait** : chaque voie ajoute un geste, et ne chiffre plus que son prix. Mesuré par `VOIE=1 npx vitest run tests/nuit.test.ts -t voies`. Séisme et Fauche semblent un peu moins payantes que les autres sous la main du robot, à confirmer avec des joueurs.
 
 ### 1.4 « La Fosse ouverte » : l'arène en société
@@ -224,7 +225,7 @@ Chacune est de taille P et peut se glisser entre deux chantiers.
 | Équilibre | Garder les bancs, mais trancher avec des joueurs | Toujours |
 | Taille du code | Environ 21 600 lignes : pas de nouveau lieu sans partager le code des nuits | 1.2 |
 | Signature | Certificats Apple et Windows, payants, avant toute diffusion large | Avant la page publique |
-| Sauvegarde | **Fait** : soixante-cinq parties écrites par le code de leur époque (`tests/sauvegardes`), relues sans perte à chaque essai. En ajouter une quand la forme change | Chaque version |
+| Sauvegarde | **Fait** : soixante-six parties écrites par le code de leur époque (`tests/sauvegardes`), relues sans perte à chaque essai. En ajouter une quand la forme change | Chaque version |
 | Mesures de jeu | Seulement avec accord du joueur, sans identité | 1.1 |
 
 ## Équilibre : ce que l'on sait et ce que l'on ignore

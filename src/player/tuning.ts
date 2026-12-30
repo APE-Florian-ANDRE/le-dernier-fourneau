@@ -125,6 +125,8 @@ export const TEMPER = {
   slow: 0.6, rendu: { time: 3, share: 0.5, blows: 2, guard: 0.8 }, retenu: { calm: 3, rush: 1.1, cost: 1.33 },
   racine: { still: 0.7, hurt: 0.8, stamina: 0.5, dodge: 1.33 }, delie: { time: 1.2, upkeep: 1.8 }, ailleurs: { time: 1.5, more: 1.25, still: 1.5, less: 0.88 }, pose: { time: 0.9, parry: 1.8, again: 1.5, cost: 1.5 },
 } as const;
+/** Nœuds (`game/noeud.ts` en dit le texte). `time` : secondes où il reste tendu, `wait` : avant le suivant ; `toll` : part de souffle d'un coup qui aurait pu le défaire. Puis ce qu'y gagne chaque second geste. */
+export const NOEUD = { time: 3.5, wait: 6, toll: 1.1, fracas: 1.6, crochet: 2.4, cloue: 1.1, ricochet: 1.4, repli: 18 } as const;
 /** Renoncements (`game/renonce.ts` dit le prix). `garde` : part de l'instant de parade, secondes entre deux levées, souffle de chacune. `esquive` : secondes d'ancrage, puis d'attente, souffle, part du coup reçu, part de la vitesse gardée. `competence` : l'onde que gagnent une riposte ou un coup de grâce ; `share` en part d'un coup, combien on en a d'abord et au plus, secondes entre deux. */
 export const RENONCE = { garde: { window: 2, rearm: 0.3, cost: 3 }, esquive: { time: 0.5, wait: 0.95, cost: 14, hurt: 0.5, slow: 0.25 }, competence: { radius: 5, stagger: 1.8, push: 5, share: 1, heal: 8, first: 1, most: 3, wait: 0.3 } } as const;
 export const SURSAUT = { under: 0.33, watch: 4, tete: { time: 6, each: 0.03, most: 0.15, guard: 0.5 }, mur: { time: 5, wide: 1, power: 0.5 }, large: { time: 3, radius: 4, push: 6, stagger: 0.5, breath: 0.5 } } as const;

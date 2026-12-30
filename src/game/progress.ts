@@ -3,7 +3,7 @@ import { turns } from '../core/weather';
 import { HOURS } from './hours';
 import { stream } from '../core/math';
 import { NEUTRAL } from '../core/mods';
-import type { GiftId, RenonceId, KnockRule, AlarmWay, BellRule, GrudgeEnd, GrudgeView, OrderId, Signal, StakeId, FlowWay, SkillUse, StrikeWay, EndWay, SerieWay, BrinkWay, WaitWay, FoeKind, NoireId, PliId, Renown, TenantId, TrempeId, ArmId, AttrId, ArtId, FolkId, TaleLine, TourWhat, TourWhen, TraitId, VoieId, Card, ChestLoot, Ctx, DailyPlan, DailyView, Foe, GearSetId, GearState, HeroId, HeroStats, Look, CurioId, Matters, NightMods, NightReport, OathId, OathView, Profile, Progress, QuestView, RecipeView, RunState, ShopItem, VillageEvent, GraveHow, StepWay, WaveSpec, NightPlace } from '../core/types';
+import type { GiftId, KnotId, RenonceId, KnockRule, AlarmWay, BellRule, GrudgeEnd, GrudgeView, OrderId, Signal, StakeId, FlowWay, SkillUse, StrikeWay, EndWay, SerieWay, BrinkWay, WaitWay, FoeKind, NoireId, PliId, Renown, TenantId, TrempeId, ArmId, AttrId, ArtId, FolkId, TaleLine, TourWhat, TourWhen, TraitId, VoieId, Card, ChestLoot, Ctx, DailyPlan, DailyView, Foe, GearSetId, GearState, HeroId, HeroStats, Look, CurioId, Matters, NightMods, NightReport, OathId, OathView, Profile, Progress, QuestView, RecipeView, RunState, ShopItem, VillageEvent, GraveHow, StepWay, WaveSpec, NightPlace } from '../core/types';
 import type { Arsenal } from './arsenal';
 import { BANISHES, ELITE_GOLD, GOLD_BY_KIND, HERO_BASE, NIGHT_COUNT, REROLLS, nightBonus, xpToNext } from './balance';
 import { computeMods, isOath, nightShards, oathRank, oathViews, VIGIL, VIGIL_PAYS, vigilGold, vigilShards } from './challenge';
@@ -26,6 +26,7 @@ import { chain, setSerie, wornSerie } from './serie';
 import { setBrink, survive, wornBrink } from './sursaut';
 import { setWait, waited, wornWait } from './attente';
 import { AGAINST, grown, setBorn, wornBorn } from './inne';
+import { setKnot, tied, wornKnot } from './noeud';
 import { renonceOf, renounce } from './renonce';
 import { takeTemper, wornTemper } from './temperament';
 import { aptsOf, CORPS, corpsDue, shift, shiftsOf, STAND } from './corps';
@@ -217,7 +218,7 @@ export class ProgressImpl implements GameProgress {
   inRun = false;
   private hero: HeroId;
   private readonly cached: HeroStats = { ...HERO_BASE.brenna };
-  private readonly banned = new Set<CardKey>(); /** Don avec lequel cette nuit a commencé. */ private born: GiftId | null = null; /** La braise noire de cette nuit, tant qu'elle n'est pas venue. */ private omen: ReturnType<typeof omen> = null;
+  private readonly banned = new Set<CardKey>(); /** Don avec lequel cette nuit a commencé. */ private born: GiftId | null = null; /** Vagues tenues cette nuit, avec les gestes portés. */ private ties = 0; /** La braise noire de cette nuit, tant qu'elle n'est pas venue. */ private omen: ReturnType<typeof omen> = null;
   private hand: Card[] = [];
   /** Défi du jour en cours, et rang du prochain tirage de cartes. */ private trial: DailyPlan | null = null; private draws = 0;
   private blessed = false;
@@ -329,7 +330,7 @@ export class ProgressImpl implements GameProgress {
     this.run.banishes = BANISHES + free;
     // Le défi du jour est le même pour tous : pas de braise noire.
     this.omen = daily || trip || this.profile.nightsWon < NOIRE.from ? null : omen(this.profile, this.hero, stream(this.village.lot, 71, this.village.turn));
-    this.banned.clear(); this.hand = []; this.xpFrac = 0; this.goldFrac = 0;
+    this.banned.clear(); this.hand = []; this.ties = 0; this.xpFrac = 0; this.goldFrac = 0;
     // Le don de naissance est déjà dans sa main, et son contraire n'est plus dans le jeu.
     this.born = daily ? null : wornBorn(this.profile, this.hero); if (this.born) { this.run.gifts.push({ id: this.born, level: 1 }); this.banned.add(AGAINST[this.born]); }
     this.blessed = this.lent = this.village.blessed; this.village.blessed = false;
@@ -428,6 +429,7 @@ export class ProgressImpl implements GameProgress {
       const brink = trial ? null : survive(p, this.hero, l.brinks); if (brink) report.sursaut = brink;
       const wait = trial ? null : waited(p, this.hero, l.waits); if (wait) report.attente = wait;
       const gift = trial ? null : grown(p, this.hero, this.run.gifts, this.born); if (gift) report.inne = gift;
+      const knot = trial ? null : tied(p, this.hero, this.ties); if (knot) report.noeud = knot;
       const arm = trial || !this.counted ? null : feed(p, this.hero, this.run.weapons); if (arm) report.ordre = arm;
       const { noire } = this.run; if (noire) report.noire = { id: noire, lit: burnt(p, this.hero, noire) };
       const own = v.tale.propre?.[this.hero]; if (own?.step === 'promis' && this.book.reached.includes(OWN_GOAL)) { own.step = 'tenu'; report.signe = OWN[this.hero].title; }
@@ -554,7 +556,7 @@ export class ProgressImpl implements GameProgress {
 
   private recompute(): void {
     const { upgrades, equipped, gearLevels } = this.profile;
-    const input: StatsInput = { hero: this.hero, run: this.run, upgrades, equipped, gearLevels, blessed: this.blessed, boons: inHand(this.profile, this.hero, this.boons), mods: this.rules, surge: this.surge, arts: wornArts(this.profile, this.hero), voie: wornVoie(this.profile, this.hero), fork: wornFork(this.profile, this.hero), trait: wornTrait(this.profile, this.hero), kept: rootOf(this.profile, this.hero), pli: this.borrowed ?? wornPli(this.profile, this.hero), appui: wornAppui(this.profile, this.hero), accent: wornAccent(this.profile, this.hero), elan: wornFlow(this.profile, this.hero), frappe: wornStrike(this.profile, this.hero), fin: wornEnd(this.profile, this.hero), serie: wornSerie(this.profile, this.hero), sursaut: wornBrink(this.profile, this.hero), attente: wornWait(this.profile, this.hero), temper: wornTemper(this.profile, this.hero), renonce: renonceOf(this.profile, this.hero), corps: shiftsOf(this.profile, this.hero), apts: aptsOf(this.profile, this.hero), scar: scarStat(this.profile, this.hero), tour: tourOf(this.profile, this.hero), botte: botteOf(this.profile, this.hero), noire: this.run.noire ?? keptNoire(this.profile, this.hero), skill: passOf(this.profile, this.hero), grave: graveOf(this.profile, this.hero) };
+    const input: StatsInput = { hero: this.hero, run: this.run, upgrades, equipped, gearLevels, blessed: this.blessed, boons: inHand(this.profile, this.hero, this.boons), mods: this.rules, surge: this.surge, arts: wornArts(this.profile, this.hero), voie: wornVoie(this.profile, this.hero), fork: wornFork(this.profile, this.hero), trait: wornTrait(this.profile, this.hero), kept: rootOf(this.profile, this.hero), pli: this.borrowed ?? wornPli(this.profile, this.hero), appui: wornAppui(this.profile, this.hero), accent: wornAccent(this.profile, this.hero), elan: wornFlow(this.profile, this.hero), frappe: wornStrike(this.profile, this.hero), fin: wornEnd(this.profile, this.hero), serie: wornSerie(this.profile, this.hero), sursaut: wornBrink(this.profile, this.hero), attente: wornWait(this.profile, this.hero), temper: wornTemper(this.profile, this.hero), renonce: renonceOf(this.profile, this.hero), noeud: wornKnot(this.profile, this.hero), corps: shiftsOf(this.profile, this.hero), apts: aptsOf(this.profile, this.hero), scar: scarStat(this.profile, this.hero), tour: tourOf(this.profile, this.hero), botte: botteOf(this.profile, this.hero), noire: this.run.noire ?? keptNoire(this.profile, this.hero), skill: passOf(this.profile, this.hero), grave: graveOf(this.profile, this.hero) };
     computeStats(this.cached, input);
     // Une écuelle d'avoine avant la nuit, ou des mains qui font mal. Pas au défi du jour.
     const { brasier } = this.village.tale; if (brasier && !this.trial) { if (brasier.tonneaux !== undefined) this.cached.maxStamina += BLAZE_PAY.stamina; if (brasier.sore) this.cached.maxHp -= BLAZE_PAY.sore; }
@@ -570,7 +572,7 @@ export class ProgressImpl implements GameProgress {
   private train(): void {
     if (!this.inRun) return;
     const p = this.profile, h = this.hero, had = openTiers(p, h), grown = corpsDue(p, h);
-    p.held[h] = (p.held[h] ?? 0) + 1;
+    p.held[h] = (p.held[h] ?? 0) + 1; this.ties++;
     // Rien n'est écrit ici : un onglet oublié en pleine veille effacerait ce qu'un autre vient d'encaisser. `endRun` sauvegarde.
     const tier = openTiers(p, h);
     if (tier > had) this.ctx.bus.emit('art:open', { hero: h, tier });
@@ -615,6 +617,7 @@ export class ProgressImpl implements GameProgress {
   get ember(): NoireId | null { return noireDue(this.profile, this.hero); }
   settleEmber(keep: boolean): boolean { if (this.inRun || !settle(this.profile, this.hero, keep)) return false; this.recompute(); this.save(); return true; }
   mend(way: 0 | 1): boolean { if (this.inRun || !mend(this.profile, this.hero, way)) return false; this.recompute(); this.save(); return true; }
+  setKnot(h: HeroId, knot: KnotId | null): boolean { if (this.inRun || !setKnot(this.profile, h, knot)) return false; this.recompute(); this.save(); return true; }
   setBorn(h: HeroId, gift: GiftId | null): boolean { if (this.inRun || !setBorn(this.profile, h, gift)) return false; this.save(); return true; }
   setRenonce(h: HeroId, what: RenonceId | null): boolean { if (this.inRun || !renounce(this.profile, h, what)) return false; this.recompute(); this.save(); return true; }
   setTemper(h: HeroId, side: 0 | 1): boolean { if (this.inRun || !takeTemper(this.profile, h, side)) return false; this.recompute(); this.save(); return true; }

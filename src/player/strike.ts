@@ -4,7 +4,7 @@ import { isChief } from '../core/chief';
 import type { Ctx, Foe, HeroStats, Strikeable } from '../core/types';
 import { clamp } from '../core/math';
 import { blow } from './combo';
-import { ART, EXECUTE, FRAPPE, GUARD, LUNGE, TREMPE, type WeaponTuning } from './tuning';
+import { ART, EXECUTE, FRAPPE, GUARD, LUNGE, TREMPE, type WeaponTuning, NOEUD } from './tuning';
 import { bearing } from './guard';
 import { bladeAngle, sweepHits, type Sweep, type SwingMachine, type Target } from './swing';
 
@@ -44,7 +44,7 @@ export class Striker {
   constructor(private readonly ctx: Ctx, private readonly hooks: StrikeHooks) {}
   /** Le geste s'engage. `reach` : allonge du coup, à laquelle s'ajoute `beyond`, l'appel du pied. */
   begin(riposte: boolean, eye: THREE.Vector3, yaw: number, reach: number, beyond: number = LUNGE.beyond, round = false, shoves = 1, jars = 0): void {
-    this.touched.length = this.marked.length = 0; this.clanged = this.rang = false; this.riposte = riposte; this.round = round; this.shoves = shoves; this.jars = jars; this.yaw = yaw;
+    this.touched.length = this.marked.length = 0; this.clanged = this.rang = false; this.riposte = riposte; this.round = round; this.shoves = shoves; this.jars = jars; this.yaw = yaw; this.knot = null;
     const list = this.ctx.foes().list;
     for (let n = 0; n < list.length; n++) {
       const f = list[n];
@@ -53,6 +53,7 @@ export class Striker {
     }
   }
 
+  /** Nœud défait par ce coup : le Crochet sonne plus longtemps, le Talon blesse. */ knot: 'crochet' | 'talon' | null = null;
   /** Combien ce coup en a touché. */ get reached(): number { return this.touched.length; }
   /** Ce coup a déjà touché ce Sourd. */
   struck(id: number): boolean { return this.touched.includes(id); }
@@ -99,9 +100,9 @@ export class Striker {
     const jar = this.jars > 0 && f.kind !== 'enclume' && !isChief(f.kind) ? this.jars : 0;
     const learnt = near || finish ? 1 : this.learnt(st, thrust, vertical, f, (d - f.radius) / reach, point);
     f.takeHit({
-      amount: daze && !finish ? 0 : blow(f, (near ? near.damage : 1) * learnt * st.damage * power * (thrust ? w.thrustFactor : vertical ? w.verticalFactor : 1) * (this.riposte ? GUARD.riposteBonus : 1), finish),
+      amount: daze && !finish && this.knot !== 'talon' ? 0 : blow(f, (near && this.knot !== 'talon' ? near.damage : 1) * learnt * st.damage * power * (thrust ? w.thrustFactor : vertical ? w.verticalFactor : 1) * (this.riposte ? GUARD.riposteBonus : 1), finish),
       dir: m.dir, kind: near ? 'light' : thrust ? 'thrust' : w.heavy ? 'heavy' : 'light', point, push, source: 'hero',
-      stagger: hook ? ART.crochet.stagger : daze ? ART.talon : w.stagger > 0 && !thrust ? Math.max(w.stagger, cold ?? 0, jar) : jar ? Math.max(jar, cold ?? 0) : cold, burn: st.flaming || this.hot ? BURN : undefined, crit: this.riposte,
+      stagger: hook ? ART.crochet.stagger * (this.knot === 'crochet' ? NOEUD.crochet : 1) : daze ? ART.talon : w.stagger > 0 && !thrust ? Math.max(w.stagger, cold ?? 0, jar) : jar ? Math.max(jar, cold ?? 0) : cold, burn: st.flaming || this.hot ? BURN : undefined, crit: this.riposte,
     });
     if (first) this.shafted = near !== null; if (daze && first) this.ctx.bus.emit('player:art', { id: 'talon', at: point.clone(), radius: 0.5 });
     this.hooks.contact(first, !f.alive, this.riposte, f, finish && !f.alive, point);

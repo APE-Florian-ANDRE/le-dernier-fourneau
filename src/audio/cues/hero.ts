@@ -75,6 +75,8 @@ export function heroCues(k: Kit): { update(dt: number): void; dispose(): void } 
     else if (id === 'temper_retenu') voices.play('garde', { prio: 2, rate: 1.3, gain: 0.35, gap: 0.5 });
     else if (id === 'renonce_esquive') voices.play('pierre', { at, prio: 2, rate: 0.9, gain: 0.5, gap: 0.15 });
     else if (id === 'renonce_tenu') { voices.play('garde', { prio: 3, rate: 0.75, gain: 0.9, gap: 0.15 }); voices.play('instant', { prio: 2, rate: 0.85, gain: 0.5, gap: 0.2 }); }
+    else if (id === 'noeud_tendu') voices.play('garde', { prio: 2, rate: 1.55, gain: 0.35, gap: 0.2 });
+    else if (id === 'noeud_joue') { voices.play('acier', { at, prio: 3, rate: 1.25, gain: 0.6, gap: 0.15 }); voices.play('instant', { prio: 2, rate: 1.1, gain: 0.45, gap: 0.2 }); }
     else if (id === 'renonce_charge') voices.play('instant', { prio: 2, rate: 0.75, gain: 0.45, gap: 0.2 });
     else if (id === 'renonce_competence') voices.play('masse', { at, prio: 3, rate: 1.1, gain: 0.7, gap: 0.2, send: 0.4 });
     else if (id === 'temper_racine') voices.play('pierre', { at, prio: 2, rate: 0.7, gain: 0.5, gap: 0.15 });

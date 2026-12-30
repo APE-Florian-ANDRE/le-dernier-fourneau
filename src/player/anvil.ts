@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import type { Ctx, Foe, SkillUse } from '../core/types';
 import { blow } from './combo';
-import { ACCENT, ART, SKILL } from './tuning';
+import { ACCENT, ART, SKILL, NOEUD } from './tuning';
 
 const from = new THREE.Vector3(), to = new THREE.Vector3();
 /** Une onde : cercle autour du choc, ou couloir de demi-largeur `lane` droit devant. `push` négatif : elle ramène. */
@@ -18,6 +18,8 @@ export function accented(s: Slam, use?: SkillUse): Slam {
 }
 /** Fin d'un coup porté de haut en bas : courte, elle bouscule plus qu'elle ne blesse. */
 export const FRACAS: Slam = { windup: 0, ahead: ART.fracas.ahead, radius: 2.6, speed: 14, damage: 0.3, push: 4, stagger: 0.45 };
+/** Le même, nœud défait. */
+export const FRACAS_WIDE: Slam = { ...FRACAS, radius: FRACAS.radius * NOEUD.fracas };
 
 export class AnvilStrike {
   private windup = 0;
