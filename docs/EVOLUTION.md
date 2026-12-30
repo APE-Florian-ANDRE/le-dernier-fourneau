@@ -22,7 +22,7 @@ Le jeu a un combat validé, un village, cinq arènes de nuit reliées à pied, u
 | Village | 6 personnages, quêtes, coffres, équipement, établi | Un village qui change avec les victoires |
 | Arène | 8 champions, Coupe à quatre combats, entraînement, duel par code, serveur hébergé | Classement |
 | Accès | Couleurs contrastées, sang, secousses, balancement, manette, touches au choix, anglais | Relecture de l’anglais |
-| Technique | 2 158 essais, couverture tenue au-dessus de 80 % par GitHub, bancs de mesure, applications | Signature, mises à jour |
+| Technique | 2 162 essais, couverture tenue au-dessus de 80 % par GitHub, bancs de mesure, applications | Signature, mises à jour |
 
 ## Ce qui ne change pas
 
@@ -174,6 +174,7 @@ Règle : un choix ferme une porte et en ouvre une autre. Aucun gain sans prix.
 - **Fait** : les pas derrière (`src/game/suivi.ts`, joué par `src/game/road/suivi.ts`). Le retour au village était vide. Une fois par partie, après une à trois nuits tenues, un Sourd suit le héros dans la neige et s’arrête dès qu’on le regarde. Pas de dialogue : le regard et les pas décident. Mené jusqu’au portail, il y laisse son masque : les Sourds viennent plus nombreux et frappent plus lentement. Regardé sans bouger, il s’assied pour de bon, et on le retrouve là : les répits s’allongent, on gagne un peu moins d’or. Approché ou trop regardé en marchant, il fuit et lâche son sac : les Sourds frappent un peu plus vite. Le Rôdeur a reçu une vraie pose assise (`Sit`), greffée sans refaire le modèle. Banc sur 144 nuits : 111 mené, 102 assis, 110 chassé, pour 111 sans la quête et un bruit d’environ dix.
 - **Fait** : la conviction (`src/game/conviction.ts`, jouée par `src/player/conviction.ts`). Les quêtes uniques changeaient le monde, jamais la façon de se battre. Leurs fins penchent maintenant d’un côté : aider, épargner ou prendre. Dès trois fins du même côté, s’il est seul en tête, il s’offre à chaque héros dans la maîtrise. Donner de soi : chaque vague prend une part de vie, chaque Sourd abattu près du feu en rend. Laisser partir : un Sourd presque à terre que l’on cesse de frapper s’en va, et ceux qui le voient hésitent, mais il ne laisse rien. Prendre son dû : abattre fait peser les coups suivants, traîner les affaiblit. Si l’aventure bascule, un autre côté s’offre à la place. Banc sur 144 nuits : 101, 110 et 106, pour 111 sans conviction et un bruit d’environ dix ; le robot ne choisit pas de se battre près du feu, ce que la première demande.
 - **Fait** : celui qui regarde (`src/game/apprenti.ts`, jouée par `src/game/miroir.ts`). Une quête unique en pleine vague, dès la deuxième, troisième ou quatrième nuit : un Sourd se poste à découvert au bord de la place, ne se bat pas et refait, un temps après, la lame, la garde ou l’esquive du héros. Ce qu’il a le plus refait, il l’apprend aux siens, avec un bon et un mauvais côté ; on est prévenu avant la fin, et l’on peut lui montrer autre chose. Un coup le fait fuir, et c’est une autre fin. S’il n’a presque rien vu, il revient à la vague suivante. Une vraie garde de Rôdeur a été posée dans Blender. Banc sur 144 nuits : lame 118, garde 111, esquive 117, frappé 110, pour 111 sans lui et un bruit d’environ dix.
+- **Fait** : le second souffle (`src/game/souffle.ts`, joué par `src/player/souffle.ts`). Être à bout était la même punition pour tous. Le jeu retient maintenant ce que fait chaque héros à ce moment-là, si un Sourd est assez près pour que cela compte : s’arrêter, prendre du champ, ou frapper quand même. Reprendre haleine : immobile, le souffle revient presque deux fois plus vite, en marche moins. Prendre du champ : on ne ralentit plus à bout, mais un Sourd tout près coupe le souffle. Passer outre : un coup part malgré tout, contre un peu de vie. Banc sur 144 nuits : 106, 108 et 109, pour 111 sans lui et un bruit d’environ dix ; le robot évite d’être à bout, il en dit donc peu sur la troisième.
 - **Fait** : chaque voie ajoute un geste, et ne chiffre plus que son prix. Mesuré par `VOIE=1 npx vitest run tests/nuit.test.ts -t voies`. Séisme et Fauche semblent un peu moins payantes que les autres sous la main du robot, à confirmer avec des joueurs.
 
 ### 1.4 « La Fosse ouverte » : l'arène en société
@@ -230,7 +231,7 @@ Chacune est de taille P et peut se glisser entre deux chantiers.
 | Équilibre | Garder les bancs, mais trancher avec des joueurs | Toujours |
 | Taille du code | Environ 21 600 lignes : pas de nouveau lieu sans partager le code des nuits | 1.2 |
 | Signature | Certificats Apple et Windows, payants, avant toute diffusion large | Avant la page publique |
-| Sauvegarde | **Fait** : soixante et onze parties écrites par le code de leur époque (`tests/sauvegardes`), relues sans perte à chaque essai. En ajouter une quand la forme change | Chaque version |
+| Sauvegarde | **Fait** : soixante-douze parties écrites par le code de leur époque (`tests/sauvegardes`), relues sans perte à chaque essai. En ajouter une quand la forme change | Chaque version |
 | Mesures de jeu | Seulement avec accord du joueur, sans identité | 1.1 |
 
 ## Équilibre : ce que l'on sait et ce que l'on ignore

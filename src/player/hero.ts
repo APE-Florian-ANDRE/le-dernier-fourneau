@@ -32,6 +32,7 @@ import { Sursaut } from './sursaut';
 import { Attente } from './attente';
 import { Conviction } from './conviction';
 import { Regard } from './regard';
+import { Souffle } from './souffle';
 import { Noeud } from './noeud';
 import { Renonce } from './renonce';
 import { Temperament } from './temperament';
@@ -97,7 +98,7 @@ export class Hero implements PlayerSystem {
   private holding = false;
   private lastDir: Dir = 'right';
   private riposte = 0; /** Temps où achever encore compte comme une suite, et ce qui est vrai du dernier achevé. */ private wake = 0; private readonly ends: Record<EndWay, boolean> = { foule: false, ecart: false, peine: false, suite: false };
-  private readonly brink = new Sursaut(); private readonly wait = new Attente(); private readonly regard = new Regard(); private readonly creed = new Conviction(() => this.ctx.stats().conviction); private readonly temper = new Temperament(() => this.ctx.stats().temper); private readonly gone = new Renonce(() => this.ctx.stats().renonce);
+  private readonly brink = new Sursaut(); private readonly wait = new Attente(); private readonly regard = new Regard(); private readonly wind = new Souffle(() => this.ctx.stats().souffle); private gap = Infinity; private readonly creed = new Conviction(() => this.ctx.stats().conviction); private readonly temper = new Temperament(() => this.ctx.stats().temper); private readonly gone = new Renonce(() => this.ctx.stats().renonce);
   /** Deux gestes noués. */ private readonly knot = new Noeud(() => this.ctx.stats().noeud); /** Le Fracas en cours défait le nœud. */ private wide = false;
   private readonly serie = new Serie(); /** Trait de relais parti : le premier qu'il touche chancelle. */ private relay = 0;
   /** Le geste demandé ou en cours a été lancé à temps : il garde sa riposte même si le délai expire avant l'impact. */
@@ -241,7 +242,7 @@ export class Hero implements PlayerSystem {
     this.release(); this.swing.cancel(); this.anvil.clear(); this.haul.clear(); this.crash.clear(); this.arrows.clear(); this.carry = this.nimble = this.reap = this.keen = this.mows = this.plume = 0; this.charge = false;
     this.endRally(); this.skill.cooldown = 0;
     this.riposte = this.wake = this.mercy = this.briefFor = this.dazed = this.thrustWait = this.knackWait = this.fleet = this.bark = this.airy = this.secondIn = 0; this.lowered = 9; this.dodgedFrom = -1; this.dodgeAge = Infinity; this.stepAge = Infinity; this.chained = 0; this.bumped = true;
-    this.shove.reset(); this.combo.reset(); this.serie.clear(); this.brink.clear(); this.wait.clear(); this.regard.clear(); this.creed.clear(); this.temper.clear(); this.gone.clear(); this.knot.clear(); this.wide = false; this.relay = 0;
+    this.shove.reset(); this.combo.reset(); this.serie.clear(); this.brink.clear(); this.wait.clear(); this.regard.clear(); this.creed.clear(); this.wind.clear(); this.temper.clear(); this.gone.clear(); this.knot.clear(); this.wide = false; this.relay = 0;
     this.move.reset(); this.rig.reset();
     this.refill(this.ctx.stats());
     this.sitting = false; this.seat = 0;
@@ -250,7 +251,7 @@ export class Hero implements PlayerSystem {
   /** Le feu de veille rend tout, sans toucher à la marche ni au regard. */
   renew(wounded = false): void {
     const { hp } = this;
-    this.alive = true; this.safe = false; this.known.clear(); this.endRally(); this.skill.cooldown = 0; this.riposte = this.wake = this.mercy = this.dazed = this.thrustWait = this.knackWait = this.fleet = this.bark = this.airy = this.secondIn = 0; this.combo.reset(); this.serie.clear(); this.brink.clear(); this.wait.clear(); this.regard.clear(); this.creed.clear(); this.temper.clear(); this.gone.clear(); this.knot.clear(); this.wide = false; this.relay = 0;
+    this.alive = true; this.safe = false; this.known.clear(); this.endRally(); this.skill.cooldown = 0; this.riposte = this.wake = this.mercy = this.dazed = this.thrustWait = this.knackWait = this.fleet = this.bark = this.airy = this.secondIn = 0; this.combo.reset(); this.serie.clear(); this.brink.clear(); this.wait.clear(); this.regard.clear(); this.creed.clear(); this.wind.clear(); this.temper.clear(); this.gone.clear(); this.knot.clear(); this.wide = false; this.relay = 0;
     this.refill(this.ctx.stats()); this.fill = !wounded; if (wounded) this.hp = Math.min(this.hp, Math.max(1, hp));
   }
   private refill(st: HeroStats): void { this.hp = st.maxHp; this.breath.reset(st.maxStamina); this.lungs.reset(); }
@@ -331,7 +332,7 @@ export class Hero implements PlayerSystem {
     this.crash.update(dt, this.position, this.yaw, st.damage * this.power());
     this.arrows.update(dt);
     const busy = this.guard.up || this.swing.busy || this.bow.drawing || (this.combat && this.move.running);
-    this.breath.update(dt, st.staminaRegen * this.combo.regen * (this.wait.on('feu') ? ATTENTE.feu.breath : 1), busy);
+    this.breath.update(dt, st.staminaRegen * this.combo.regen * (this.wait.on('feu') ? ATTENTE.feu.breath : 1) * this.wind.rate(Math.hypot(this.velocity.x, this.velocity.z), this.gap), busy); if (this.combat && this.alive) this.pant(dt);
     if (this.alive) this.lungs.update(dt, this.breath.value, this.breath.exhausted, this.move.running);
     const free = active && (!this.combat || this.ctx.foes().aliveCount() === 0); this.interactor.update(free, this.position, free && (!this.combat || this.interactor.close) && this.input.take('use'), this.combat);
     this.present(dt, st);
@@ -383,7 +384,7 @@ export class Hero implements PlayerSystem {
     return true;
   }
   private apt(id: AttrId): boolean { return this.ctx.stats().apts?.includes(id) === true; }
-  private refuse(): void { this.ctx.bus.emit('player:refused', {}); this.view.refuse(); }
+  private refuse(): void { this.wind.refused(); this.ctx.bus.emit('player:refused', {}); this.view.refuse(); }
   private spend(cost: number): void {
     if (!this.breath.spend(cost)) return;
     if (this.secondIn <= 0 && this.apt('souffle')) { this.secondIn = APT.souffle.rest; this.breath.exhausted = false; this.breath.refund(this.breath.max * APT.souffle.back); this.art('corps_souffle', 1); return; }
@@ -486,6 +487,12 @@ export class Hero implements PlayerSystem {
   }
   /** Sur le seuil : le premier coup sur chacun le fait chanceler. */
   private unsettle(f: Foe): void { if (f.kind === 'enclume' || isChief(f.kind) || !this.wait.first(f.id)) return; f.stagger(ATTENTE.porte.stagger); this.art('attente_porte', 0.5, f.position); }
+  /** À bout : ce qu'il fait se retient, et le second souffle appris agit. */
+  private pant(dt: number): void {
+    this.gap = Infinity; if (this.breath.exhausted) { const { list } = this.ctx.foes(); for (let i = 0; i < list.length; i++) { const f = list[i]!; if (f.alive && !f.mild) this.gap = Math.min(this.gap, Math.hypot(f.position.x - this.position.x, f.position.z - this.position.z) - f.radius); } this.near = this.gap; }
+    const end = this.wind.tick(dt, this.breath.exhausted, this.position, this.breath.exhausted ? this.gap : this.near); if (!end) return; const own = this.ctx.stats().souffle; if (end.did) this.ctx.bus.emit('player:winded', { way: end.did }); if (end.aided && (own === 'pose' || own === 'champ')) this.art(`souffle_${own}`, 0.6);
+  }
+  private near = Infinity;
   private get hearth(): THREE.Vector3 | null { return this.ctx.level().interactables.find((i) => i.id === 'feu')?.position ?? null; }
   /** Celui qu'il a cessé de frapper s'en va. */
   private believe(dt: number): void { const f = this.creed.tick(dt, this.ctx.foes().aliveCount() > 0); if (f && this.ctx.foes().dismiss?.(f)) this.jolt('conviction_merci', f.position, CONVICTION.merci, f.id); }
@@ -694,7 +701,7 @@ export class Hero implements PlayerSystem {
     if (!this.queued && !this.bow.drawing && !(this.swing.busy && !this.swing.committed)) this.claimed = false;
     if (i.take('thrust')) { this.queued = 'thrust'; this.queuedFor = BUFFER.attack; this.guardDue = false; this.bow.cancel(); this.claim(); }
     else if (cut) {
-      if (!this.breath.canAct) this.refuse();
+      if (!this.breath.canAct && !this.wind.can(this.hp, st.maxHp)) this.refuse();
       else if (i.guard && this.riposte <= 0) {
         // En garde, le clic pousse : il ne frappe pas en plus, mais tenu, il enchaînera quand la garde se baissera.
         this.holding = true;
@@ -716,7 +723,7 @@ export class Hero implements PlayerSystem {
     if (!kind || (bow && kind === 'cut')) return;
     const chained = this.queued === null;
     this.queued = null;
-    if (!this.breath.canAct) { this.holding = false; this.refuse(); return; }
+    if (!this.breath.canAct) { if (!this.wind.can(this.hp, st.maxHp)) { this.holding = false; this.refuse(); return; } this.hp = this.wind.push(this.hp, st.maxHp); this.art('souffle_force', 0.5); }
     const w = WEAPONS[this.id ?? st.hero], base = st.swingTime > 0 ? st.swingTime : w.time;
     this.lower(); this.claim(); this.charge = kind === 'cut' && this.move.running && this.walks('fer_de_lance');
     // À la lance, un clic sans direction pique droit devant ; un mouvement de souris la fait balayer.
@@ -1006,7 +1013,7 @@ export class Hero implements PlayerSystem {
     i.run = active && k.run && !held && !tired;
     if (active && !this.combat && k.soft) { i.run = false; i.speed = Math.min(i.speed * MOVE.softFactor, HUSH * 0.9); }
     i.factor = this.dazed > 0 ? REELING : this.casting ? 0.3 : this.guard.up ? MOVE.guardFactor : this.bow.drawing ? MOVE.drawFactor
-      : this.swing.busy ? MOVE.swingFactor : tired ? MOVE.exhaustedFactor : 1;
+      : this.swing.busy ? MOVE.swingFactor : tired ? this.wind.pace ?? MOVE.exhaustedFactor : 1;
     if (this.shove.busy && this.carry && this.move.grounded) {
       // Une vitesse tenue, que l'amortissement de la marche use à mesure.
       const v = (this.carry > 0 ? ART.percee : -ART.bond) * (k.forward || k.strafe ? MOVE.accel : MOVE.brake) * dt;
