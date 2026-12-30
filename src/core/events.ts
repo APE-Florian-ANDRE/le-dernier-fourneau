@@ -74,6 +74,7 @@ export interface GameEvents {
   /** La Fondeuse a puisé dans le feu de veille ; `k` : part du feu emportée. */
   /** Trempe à la fonte : la riposte laisse une flaque sous le Sourd touché. */
   'hero:pour': { at: THREE.Vector3 };
+  /** La lampe d'un veilleur se dresse au feu de veille : ceux qui l'approchent reculent. */ 'night:lamp': { at: THREE.Vector3; radius: number };
   'fire:drawn': { at: THREE.Vector3; k: number };
   /** Le corps du chef touche le sol. */
   'boss:fall': { foe: Foe };

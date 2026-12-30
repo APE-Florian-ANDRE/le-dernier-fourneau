@@ -1,3 +1,4 @@
+import { PACK } from './sac';
 import { FIRESIDE } from './fireside';
 import type { ArtId, HeroId, HeroStats, NightMods, NoireId, PliId, Profile, RunState, TraitId, VoieId } from '../core/types';
 import { ARMOR_CAP, GIFT, HERO_BASE, HERO_WEAPON } from './balance';
@@ -15,7 +16,7 @@ import { TRAITS } from './traits';
 import { voieOf } from './voies';
 
 /** Ce que les ensembles complets réveillent en plein combat : coups embrasés, vivacité, palier d'élan. */
-export interface Surge { flame: boolean; swift: boolean; tier: number; /** Feu d'expédition : -1 mort, 1 tout près d'un feu vif. */ fire?: -1 | 0 | 1 }
+export interface Surge { flame: boolean; swift: boolean; tier: number; /** Feu d'expédition : -1 mort, 1 tout près d'un feu vif. */ fire?: -1 | 0 | 1; /** Une besace scellée sur le dos. */ load?: boolean }
 export interface StatsInput { hero: HeroId; run: RunState; upgrades: Record<string, number>; equipped: Profile['equipped']; gearLevels: Profile['gearLevels']; blessed: boolean; boons?: readonly BoonId[];
   /** Règles de la nuit. */ mods?: Readonly<NightMods>; surge?: Readonly<Surge>; /** Gestes de maîtrise portés. */ arts?: readonly ArtId[]; /** Voie et trait portés. */ voie?: VoieId | null; /** Façon de la suivre. */ fork?: 0 | 1 | null; trait?: TraitId | null; /** Trait gardé pour toujours. */ kept?: TraitId | null; /** Pli du corps. */ pli?: PliId | null; /** Attributs changés, et les aptitudes qu'ils ouvrent. */ corps?: readonly Shift[]; apts?: HeroStats['apts']; /** Esquive apprise. */ accent?: HeroStats['accent'] | null; appui?: HeroStats['appui'] | null; /** Élan pris. */ elan?: HeroStats['elan'] | null; /** Frappe prise. */ frappe?: HeroStats['frappe'] | null; /** Coup de grâce pris. */ fin?: HeroStats['fin'] | null; /** Enchaînement pris. */ serie?: HeroStats['serie'] | null; /** Sursaut pris. */ sursaut?: HeroStats['sursaut'] | null; /** Attente prise. */ attente?: HeroStats['attente'] | null; /** Tempérament éveillé. */ temper?: HeroStats['temper'] | null; /** Cicatrice fermée. */ scar?: HeroStats['scar']; /** Tour de main. */ tour?: HeroStats['tour'] | null; /** Botte d'un champion. */ botte?: HeroStats['botte'] | null; /** Braise noire, de la nuit ou gardée. */ noire?: NoireId | null; /** Compétence d'un autre. */ skill?: HeroId | null; /** Arme gravée. */ grave?: HeroStats['grave'] | null }
 
@@ -33,7 +34,7 @@ export function computeStats(out: HeroStats, i: StatsInput): HeroStats {
   out.maxHp += b.hp + GIFT.coeurHp * g('coeur');
   out.maxStamina += b.stamina + GIFT.souffleStamina * g('souffle');
   out.staminaRegen *= 1 + b.regen + GIFT.souffleRegen * g('souffle');
-  if (s?.fire) out.staminaRegen *= s.fire < 0 ? FIRESIDE.cold : FIRESIDE.warm;
+  if (s?.fire) out.staminaRegen *= s.fire < 0 ? FIRESIDE.cold : FIRESIDE.warm; if (s?.load) out.staminaRegen *= PACK.breath;
   out.armor = Math.min(ARMOR_CAP, out.armor + b.armor + GIFT.cuirArmor * g('cuir_bouilli') + (s && s.tier > 0 && on('sourd') ? SURGE.tierArmor * s.tier : 0));
   out.speed *= 1 + b.speed + GIFT.pasSpeed * g('pas_leger') + (swift ? SURGE.swiftSpeed : 0);
   out.runCost *= (1 - GIFT.pasRunCost * g('pas_leger')) * (1 - b.run);

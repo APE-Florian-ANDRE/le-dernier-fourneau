@@ -19,7 +19,7 @@ if (( ! ${#ids} )); then
        p_gradin p_banniere p_gong p_ratelier p_etal p_aieule p_poche p_memorial p_cairn p_lanterne p_ruban p_wagonnet p_glas p_traineau p_seau p_seau_plein p_pot_braises p_feu_guet p_chantier p_moule p_tambour p_jalon p_nid p_fournee
        p_bourse p_trappe p_cloche p_ferraille p_cuir p_resine p_sac
        p_boussole p_cle p_cheval p_medaille p_poincon p_rouleau p_masque
-       p_role p_fer p_fleche p_croc p_lettre p_pioche p_visage p_lampe_mine p_lampe_guet p_tronc p_pas p_chiffon p_conseil p_caillou
+       p_role p_fer p_fleche p_croc p_lettre p_pioche p_visage p_lampe_mine p_lampe_guet p_besace p_tronc p_pas p_chiffon p_conseil p_caillou
        a_chien a_corbeau a_corbeau_vol
        e_plaque e_fers e_hotte e_fanion
        m_bande m_ruban m_bracelet m_braise m_virole)

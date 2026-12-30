@@ -1,6 +1,7 @@
 /** Ce que les passants ont posé près d'eux, et les petites choses de la route : assemblées avec l'atelier du décor. */
 import * as THREE from 'three';
 import { cylGeo, Kit, place, roughen } from '../build/kit';
+import { bloom } from '../build/meche';
 import type { Materials } from '../build/materials';
 
 const built = (kit: Kit, mats: Materials): THREE.Group => { const g = new THREE.Group(); kit.build(g, mats, ['lampe']); return g; };
@@ -54,13 +55,6 @@ export function lumignon(mats: Materials): THREE.Group {
   for (let i = 0; i < 4; i++) { const a = (i / 4) * Math.PI * 2 + 0.4; k.beam('fer', [Math.cos(a) * 0.09, 1.11, Math.sin(a) * 0.09], [Math.cos(a) * 0.09, 1.36, Math.sin(a) * 0.09], 0.014); }
   k.add('lampe', cylGeo(0.065, 0.055, 0.2, 10), place(0, 1.235, 0));
   return built(k, mats);
-}
-/** Un disque qui s'efface vers le bord : la lueur d'une petite flamme, vue de loin. Une seule image pour toutes, gardée d'un lieu à l'autre. */
-let disc: THREE.DataTexture | null = null;
-function bloom(): THREE.DataTexture {
-  if (disc) return disc; const n = 32, px = new Uint8Array(n * n * 4);
-  for (let i = 0; i < n * n; i++) { const d = Math.hypot((i % n) - 15.5, Math.floor(i / n) - 15.5) / 15.5, k = Math.max(0, 1 - d), v = Math.round(255 * k * k); px.set([v, v, v, 255], i * 4); }
-  const t = new THREE.DataTexture(px, n, n); t.minFilter = t.magFilter = THREE.LinearFilter; t.needsUpdate = true; return (disc = t);
 }
 /** La flamme d'une lampe à main, au milieu de son verre (`C` dans tools/blender/models/p_lampe_mine.py), et sa lueur. `full` : ranimée ; sinon, un reste de mèche. */
 export function wick(mats: Materials, full: boolean): THREE.Group {

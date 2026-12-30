@@ -49,7 +49,7 @@ export type ModelId =
   | 'p_gradin' | 'p_banniere' | 'p_gong'
   | 'n_maud' | 'n_anselin' | 'n_lise' | 'n_tobin'
   /** Croisés sur la route, et la bourse perdue. */
-  | 'n_hughes' | 'n_thecle' | 'p_bourse' | 'p_ferraille' | 'p_cuir' | 'p_resine' | 'p_sac' | `p_${CurioId}` | 'n_odile' | 'n_bremond' | 'n_aubin' | 'n_mathurin' | 'n_blaise' | 'p_masque' | 'p_role' | 'p_fer' | 'p_fleche' | 'p_croc' | 'p_pioche' | 'p_visage' | 'p_lettre' | 'p_lampe_mine' | 'p_lampe_guet' | 'p_tronc' | 'p_pas' | 'p_chiffon' | 'p_conseil' | 'p_caillou' | 'p_fournee'
+  | 'n_hughes' | 'n_thecle' | 'p_bourse' | 'p_ferraille' | 'p_cuir' | 'p_resine' | 'p_sac' | `p_${CurioId}` | 'n_odile' | 'n_bremond' | 'n_aubin' | 'n_mathurin' | 'n_blaise' | 'p_masque' | 'p_role' | 'p_fer' | 'p_fleche' | 'p_croc' | 'p_pioche' | 'p_visage' | 'p_lettre' | 'p_lampe_mine' | 'p_lampe_guet' | 'p_besace' | 'p_tronc' | 'p_pas' | 'p_chiffon' | 'p_conseil' | 'p_caillou' | 'p_fournee'
   /** Pièces que l'on frappe : trappe de la nuit 3, cloche de la nuit 5. */
   | 'p_trappe' | 'p_cloche'
   /** Bêtes du village ; le corbeau a un corps posé et un corps en vol. */
@@ -135,7 +135,7 @@ export interface Ctx {
   /** Qui attend le héros au puits, en ce moment. */ meeting?: () => FolkId | null;
   /** Tirage donné à une partie qui n'en a pas. Absent : toutes se ressemblent, comme aux essais. */ lot?: () => number;
   /** Celui qui attend sur le chemin et celui que l'on mène : leurs corps doivent être là. Vide s'il n'y a personne. */ relay?: () => readonly { hero: HeroId; look: Look | null }[];
-  /** Un guetteur peut se tenir sur le chemin : son modèle doit être là. */ spied?: () => boolean;
+  /** Un guetteur peut se tenir sur le chemin : son modèle doit être là. */ spied?: () => boolean; /** Une besace peut être posée dans une arène, et sa lampe la nuit d'après, ou la lampe seule. Une arène se prépare d'avance : on voit une nuit plus loin. */ watchman?: () => 'besace' | 'lampe' | null;
   /** Un homme sans masque peut entrer cette nuit : son modèle doit être là. */ guest?: () => boolean;
   /** Ce que les Sourds savent du héros, une fois son nom donné au village ; null avant, et au défi du jour. */ renown?: () => Renown | null;
   /** Il sait quand crier : les Fouisseurs sortent de terre en chancelant. */ heard?: () => boolean;
@@ -268,13 +268,13 @@ export interface RoadDog {
   /** Il suit le héros, s'assied, creuse ou tient quelqu'un ; il y va à pied. */ go(what: 'suit' | 'assis' | 'creuse' | 'tient', at?: readonly [x: number, z: number]): void;
 }
 /** Choses de la route et des arènes avec lesquelles on interagit. */
-export type RoadSpot = 'feu' | 'ouvrage' | `passant:${WayfarerId}` | `butin:${string}`;
+export type RoadSpot = 'feu' | 'ouvrage' | 'veilleur:cachet' | `passant:${WayfarerId}` | `butin:${string}`;
 /** Choses du village avec lesquelles on interagit ; les suffixes numérotent les maisons, bancs et billes du plan. */
 export type VillageSpot = 'portail' | 'puits' | 'foyer' | 'tableau' | 'enclume' | 'mannequin' | 'arene' | 'etal' | 'chien' | 'logis' | 'conseil' | `banc:${number}` | `porte:${number}` | `bille:${number}` | `oeuvre:${string}` | `indice:${number}` | `brasier:${number}`;
 /** `prop` : objet à cacher une fois ramassé. */
 /** Un pas marqué d'avance dans la neige : où, vers où, quel pied, et s'il traîne. */
 export interface TrailStep { readonly x: number; readonly z: number; readonly dx: number; readonly dz: number; readonly left: boolean; readonly drag: boolean }
-export interface Interactable { id: FolkId | VillageSpot | RoadSpot; label: string; position: THREE.Vector3; radius: number; /** Absent pour l'instant : ni invite ni touche. */ hidden?: boolean; /** Passe avant ses voisins. */ urgent?: boolean; prop?: THREE.Object3D; /** Place assise, ou pied de l'escalier d'où l'on ressort : où se poser et vers où regarder. */ seat?: { at: THREE.Vector3; yaw: number } }
+export interface Interactable { id: FolkId | VillageSpot | RoadSpot; label: string; position: THREE.Vector3; radius: number; /** Absent pour l'instant : ni invite ni touche. */ hidden?: boolean; /** Passe avant ses voisins. */ urgent?: boolean; /** Se prend aussi pendant une nuit, quand aucun Sourd n'est debout. */ repos?: boolean; prop?: THREE.Object3D; /** Place assise, ou pied de l'escalier d'où l'on ressort : où se poser et vers où regarder. */ seat?: { at: THREE.Vector3; yaw: number } }
 
 /** Valeurs finales du héros, recalculées par la progression ; lues par le joueur. */
 /** `clemence` : on le sait patient. `crainte` : on le redoute. `partage` : on lui doit quelque chose. */
@@ -526,7 +526,7 @@ export interface Profile { version: 1; gold: number; hero: HeroId; nightsWon: nu
 export interface ShopItem { id: string; name: string; text: string; price: number; level: number; max: number }
 export interface ChestLoot { id: string; name: string; text: string; rarity: 'commun' | 'rare' | 'précieux'; slot?: GearSlot; /** Éclats rendus par un doublon. */ shards?: number; /** L'autre pièce, que l'on peut prendre à la place. */ other?: { name: string; text: string; rarity: ChestLoot['rarity']; slot: GearSlot } }
 export interface VillageEvent { id: VillageEventId; speaker: string; text: string; choices: string[] }
-export interface NightReport { won: boolean; night: number; time: number; kills: number; level: number; gold: number; record: boolean; /** Voie que cette nuit vient d'ouvrir. */ voie?: string; /** Accent qui vient de s'offrir. */ accent?: SkillUse; /** Élan qui vient de s'offrir. */ elan?: FlowWay; /** Frappe qui vient de s'offrir. */ frappe?: StrikeWay; /** Coup de grâce qui vient de s'offrir. */ fin?: EndWay; /** Enchaînement qui vient de s'offrir. */ serie?: SerieWay; /** Sursaut qui vient de s'offrir. */ sursaut?: BrinkWay; /** Attente qui vient de s'offrir. */ attente?: WaitWay; /** Arme qui vient de s'offrir à l'ordre. */ ordre?: OrderId; /** Ce que la vague de trop a donné. */ rappel?: readonly [string, string]; /** Pli que cette nuit vient de marquer. */ pli?: PliId; /** Appui que cette nuit vient d'offrir. */ appui?: StepWay; /** Celui qui vient de faire tomber le héros a pris son arme, ou l'a gardée. */ dette?: 'prise' | 'gardee'; /** Quête propre au héros dont la nuit est faite : son titre. */ signe?: string; /** Quête de l'hiver faite cette nuit : son titre. */ conte?: string; /** Braise noire portée cette nuit ; `lit` : elle ne s'est pas éteinte. */ noire?: { id: NoireId; lit: boolean }; hint?: string;
+export interface NightReport { won: boolean; night: number; time: number; kills: number; level: number; gold: number; record: boolean; /** Voie que cette nuit vient d'ouvrir. */ voie?: string; /** Accent qui vient de s'offrir. */ accent?: SkillUse; /** Élan qui vient de s'offrir. */ elan?: FlowWay; /** Frappe qui vient de s'offrir. */ frappe?: StrikeWay; /** Coup de grâce qui vient de s'offrir. */ fin?: EndWay; /** Enchaînement qui vient de s'offrir. */ serie?: SerieWay; /** Sursaut qui vient de s'offrir. */ sursaut?: BrinkWay; /** Attente qui vient de s'offrir. */ attente?: WaitWay; /** Arme qui vient de s'offrir à l'ordre. */ ordre?: OrderId; /** Ce que la vague de trop a donné. */ rappel?: readonly [string, string]; /** La besace d'un veilleur, portée jusqu'à l'aube. */ sac?: readonly [string, string]; /** Pli que cette nuit vient de marquer. */ pli?: PliId; /** Appui que cette nuit vient d'offrir. */ appui?: StepWay; /** Celui qui vient de faire tomber le héros a pris son arme, ou l'a gardée. */ dette?: 'prise' | 'gardee'; /** Quête propre au héros dont la nuit est faite : son titre. */ signe?: string; /** Quête de l'hiver faite cette nuit : son titre. */ conte?: string; /** Braise noire portée cette nuit ; `lit` : elle ne s'est pas éteinte. */ noire?: { id: NoireId; lit: boolean }; hint?: string;
   /** Avis du tableau accepté avant la nuit. */ contract?: { text: string; done: boolean; gold: number };
   /** Ferveur de la nuit et première fois qu'elle est tenue. */ heat?: number; heatRecord?: boolean;
   /** Éclats gagnés. */ shards?: number; /** Veille sans fin : vagues tenues. */ vigil?: number; /** Expédition : feux tenus. */ trip?: { held: number; of: number }; daily?: NightOutcomeDaily;

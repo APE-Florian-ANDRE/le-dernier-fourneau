@@ -66,6 +66,7 @@ export function reportScreen(env: ScreenEnv, data: unknown): ScreenView {
   if (r.dette) news.unshift([...LOST[r.dette === 'prise' ? 'first' : 'again']]);
   if (r.noire) news.unshift([`Braise noire : ${NOIRES[r.noire.id].name}.`, ` ${r.noire.lit ? EMBER.lit : EMBER.out}`]);
   if (r.wound) news.unshift([MARKS_LEFT[r.wound]!, ` ${MEND.where}`]);
+  if (r.sac) news.unshift([`${r.sac[0]}.`, ` ${r.sac[1]}`]);
   if (r.rappel) news.unshift([`${r.rappel[0]}.`, ` ${r.rappel[1]}`]);
   if (r.conte) news.unshift([`« ${r.conte} » : la nuit est faite.`, ' Retournez voir, sur le chemin.']);
   if (r.signe) news.unshift([`« ${r.signe} » : la nuit est faite.`, ' Retournez voir, sur le chemin.']);

@@ -326,7 +326,7 @@ export class Hero implements PlayerSystem {
     const busy = this.guard.up || this.swing.busy || this.bow.drawing || (this.combat && this.move.running);
     this.breath.update(dt, st.staminaRegen * this.combo.regen * (this.wait.on('feu') ? ATTENTE.feu.breath : 1), busy);
     if (this.alive) this.lungs.update(dt, this.breath.value, this.breath.exhausted, this.move.running);
-    this.interactor.update(active && !this.combat, this.position, active && !this.combat && this.input.take('use'));
+    const free = active && (!this.combat || this.ctx.foes().aliveCount() === 0); this.interactor.update(free, this.position, free && (!this.combat || this.interactor.close) && this.input.take('use'), this.combat);
     this.present(dt, st);
   }
   /** Pendant l'arrêt sur image d'un impact, la marche continue : seuls l'arme et les ennemis se figent. */
@@ -608,7 +608,7 @@ export class Hero implements PlayerSystem {
 
   /* --- compétence --- */
   private useSkill(st: HeroStats): void {
-    if (this.input.take('use')) {
+    if (!this.interactor.close && this.input.take('use')) {
       // Presque prête : l'appui est retenu.
       if (this.skill.cooldown > BUFFER.skill - 0.05 || this.skill.active > 0) this.refuse(); else this.skillPress = BUFFER.skill;
     }
