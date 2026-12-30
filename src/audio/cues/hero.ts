@@ -86,6 +86,9 @@ export function heroCues(k: Kit): { update(dt: number): void; dispose(): void } 
     else if (id === 'attente_appel') voices.play('instant', { prio: 3, rate: 1.1, gain: 0.6, gap: 0.3 });
     else if (id === 'souffle_pose' || id === 'souffle_champ') voices.play('garde', { at, prio: 2, rate: 0.8, gain: 0.3, gap: 0.2 });
     else if (id === 'souffle_force') voices.play('bourrade', { at, prio: 2, rate: 0.7, gain: 0.4, gap: 0.12 });
+    else if (id === 'alliage_souffle') voices.play('garde', { at, prio: 3, rate: 1.25, gain: 0.5, gap: 0.2 });
+    else if (id === 'alliage_fil') voices.play('garde', { at, prio: 3, rate: 1.6, gain: 0.5, gap: 0.2 });
+    else if (id === 'alliage_poids') voices.play('bourrade', { at, prio: 3, rate: 0.6, gain: 0.55, gap: 0.2 });
     else if (id === 'conviction_don' || id === 'conviction_merci') voices.play('garde', { at, prio: 2, rate: 0.55, gain: 0.45, gap: 0.2 });
     else if (id === 'conviction_prise') voices.play('bourrade', { at, prio: 2, rate: 0.8, gain: 0.35, gap: 0.2 });
     else if (id === 'regard_seul') voices.play('garde', { at, prio: 2, rate: 0.7, gain: 0.5, gap: 0.12 });

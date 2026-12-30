@@ -22,7 +22,7 @@ Le jeu a un combat validé, un village, cinq arènes de nuit reliées à pied, u
 | Village | 6 personnages, quêtes, coffres, équipement, établi | Un village qui change avec les victoires |
 | Arène | 8 champions, Coupe à quatre combats, entraînement, duel par code, serveur hébergé | Classement |
 | Accès | Couleurs contrastées, sang, secousses, balancement, manette, touches au choix, anglais | Relecture de l’anglais |
-| Technique | 2 172 essais, couverture tenue au-dessus de 80 % par GitHub, bancs de mesure, applications | Signature, mises à jour |
+| Technique | 2 179 essais, couverture tenue au-dessus de 80 % par GitHub, bancs de mesure, applications | Signature, mises à jour |
 
 ## Ce qui ne change pas
 
@@ -176,6 +176,7 @@ Règle : un choix ferme une porte et en ouvre une autre. Aucun gain sans prix.
 - **Fait** : celui qui regarde (`src/game/apprenti.ts`, jouée par `src/game/miroir.ts`). Une quête unique en pleine vague, dès la deuxième, troisième ou quatrième nuit : un Sourd se poste à découvert au bord de la place, ne se bat pas et refait, un temps après, la lame, la garde ou l’esquive du héros. Ce qu’il a le plus refait, il l’apprend aux siens, avec un bon et un mauvais côté ; on est prévenu avant la fin, et l’on peut lui montrer autre chose. Un coup le fait fuir, et c’est une autre fin. S’il n’a presque rien vu, il revient à la vague suivante. Une vraie garde de Rôdeur a été posée dans Blender. Banc sur 144 nuits : lame 118, garde 111, esquive 117, frappé 110, pour 111 sans lui et un bruit d’environ dix.
 - **Fait** : le second souffle (`src/game/souffle.ts`, joué par `src/player/souffle.ts`). Être à bout était la même punition pour tous. Le jeu retient maintenant ce que fait chaque héros à ce moment-là, si un Sourd est assez près pour que cela compte : s’arrêter, prendre du champ, ou frapper quand même. Reprendre haleine : immobile, le souffle revient presque deux fois plus vite, en marche moins. Prendre du champ : on ne ralentit plus à bout, mais un Sourd tout près coupe le souffle. Passer outre : un coup part malgré tout, contre un peu de vie. Banc sur 144 nuits : 106, 108 et 109, pour 111 sans lui et un bruit d’environ dix ; le robot évite d’être à bout, il en dit donc peu sur la troisième.
 - **Fait** : la tourmente (`src/game/tourmente.ts`, jouée par `src/game/road/tourmente.ts`), quête unique du départ. La neige se referme sur le chemin et l’on n’y voit plus qu’à quelques pas. Thècle, perdue, frappe trois coups, et recommence : on se guide à l’oreille, et chaque direction s’écrit aussi à l’écran pour qui joue sans le son. Attendre avec elle, apprendre d’elle à marcher sans voir, ou continuer. Un temps de plus dans `core/weather.ts`, avec un voile blanc (`white`) qui prend la brume, le ciel et les crêtes ; il ne tombe que sur le chemin, jamais pendant une nuit. Rentrer au village ou tomber en route ne décide de rien. Banc sur 144 nuits : 113, 118 et 111, pour 111 sans elle.
+- **Fait** : l’alliage (`src/game/alliage.ts`, joué par `src/player/alliage.ts`). Les habitudes s’ajoutaient sans jamais se répondre. Avec trois habitudes prises, le joueur en choisit deux, dans l’ordre : quand la seconde joue juste après la première, l’alliage répond. La seconde dit ce qu’il donne (du souffle, un coup plus fort, les Sourds proches qui chancellent), la première ce qu’il coûte. Sept habitudes peuvent s’allier, soit quarante-deux paires et neuf alliages. Rendre une des deux habitudes l’endort, prix compris. Banc sur 144 nuits : 110 à 113, pour 109 avec les mêmes habitudes sans lui.
 - **Fait** : chaque voie ajoute un geste, et ne chiffre plus que son prix. Mesuré par `VOIE=1 npx vitest run tests/nuit.test.ts -t voies`. Séisme et Fauche semblent un peu moins payantes que les autres sous la main du robot, à confirmer avec des joueurs.
 
 ### 1.4 « La Fosse ouverte » : l'arène en société
@@ -232,7 +233,7 @@ Chacune est de taille P et peut se glisser entre deux chantiers.
 | Équilibre | Garder les bancs, mais trancher avec des joueurs | Toujours |
 | Taille du code | Environ 21 600 lignes : pas de nouveau lieu sans partager le code des nuits | 1.2 |
 | Signature | Certificats Apple et Windows, payants, avant toute diffusion large | Avant la page publique |
-| Sauvegarde | **Fait** : soixante-treize parties écrites par le code de leur époque (`tests/sauvegardes`), relues sans perte à chaque essai. En ajouter une quand la forme change | Chaque version |
+| Sauvegarde | **Fait** : soixante-quatorze parties écrites par le code de leur époque (`tests/sauvegardes`), relues sans perte à chaque essai. En ajouter une quand la forme change | Chaque version |
 | Mesures de jeu | Seulement avec accord du joueur, sans identité | 1.1 |
 
 ## Équilibre : ce que l'on sait et ce que l'on ignore
