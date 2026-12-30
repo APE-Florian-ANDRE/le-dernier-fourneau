@@ -35,6 +35,7 @@ export class Striker {
   private riposte = false;
   /** Le premier touché ne l'a été que par la hampe. */ shafted = false;
   /** Ronde : le coup de côté fait tout le tour du héros. */ private round = false;
+  /** Lame passée au feu. */ hot = false;
   /** Enchaînement : poussée du coup, et chancellement qu'il donne. */ private shoves = 1; private jars = 0;
   private yaw = 0;
   private readonly sweep: Sweep = { kind: 'cut', dir: 'left', from: 0, to: 0, yawDelta: 0, pitch: 0, reach: 0, sideArc: 0, verticalArc: 0 };
@@ -100,7 +101,7 @@ export class Striker {
     f.takeHit({
       amount: daze && !finish ? 0 : blow(f, (near ? near.damage : 1) * learnt * st.damage * power * (thrust ? w.thrustFactor : vertical ? w.verticalFactor : 1) * (this.riposte ? GUARD.riposteBonus : 1), finish),
       dir: m.dir, kind: near ? 'light' : thrust ? 'thrust' : w.heavy ? 'heavy' : 'light', point, push, source: 'hero',
-      stagger: hook ? ART.crochet.stagger : daze ? ART.talon : w.stagger > 0 && !thrust ? Math.max(w.stagger, cold ?? 0, jar) : jar ? Math.max(jar, cold ?? 0) : cold, burn: st.flaming ? BURN : undefined, crit: this.riposte,
+      stagger: hook ? ART.crochet.stagger : daze ? ART.talon : w.stagger > 0 && !thrust ? Math.max(w.stagger, cold ?? 0, jar) : jar ? Math.max(jar, cold ?? 0) : cold, burn: st.flaming || this.hot ? BURN : undefined, crit: this.riposte,
     });
     if (first) this.shafted = near !== null; if (daze && first) this.ctx.bus.emit('player:art', { id: 'talon', at: point.clone(), radius: 0.5 });
     this.hooks.contact(first, !f.alive, this.riposte, f, finish && !f.alive, point);

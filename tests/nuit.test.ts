@@ -6,7 +6,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { AssetLibrary } from '../src/core/assets';
 import { EventBus } from '../src/core/events';
 import { mulberry32 } from '../src/core/math';
-import type { BellRule, Foe, FolkId, OrderId, Signal, AttrId, ArmId, Renown, NightPlace, ArtId, Ctx, DailyPlan, FoeKind, FoeSystem, HeroId, NpcId, OathId, PlayerSystem, TourWhat, TourWhen, NoireId, PliId, FlowWay, StrikeWay, EndWay, SerieWay, BrinkWay, SkillUse, StepWay, TraitId, Progress, QuestView, NightSpec, TrempeId, VoieId, GraveHow } from '../src/core/types';
+import type { BellRule, Foe, FolkId, OrderId, Signal, AttrId, ArmId, Renown, NightPlace, ArtId, Ctx, DailyPlan, FoeKind, FoeSystem, HeroId, NpcId, OathId, PlayerSystem, TourWhat, TourWhen, NoireId, PliId, FlowWay, StrikeWay, EndWay, SerieWay, BrinkWay, WaitWay, SkillUse, StepWay, TraitId, Progress, QuestView, NightSpec, TrempeId, VoieId, GraveHow } from '../src/core/types';
 import { Companion, Ring, createDirector, createFoes, NIGHTS, VIGIL_SPEC } from '../src/foes';
 import { Cibles, type Aim } from '../src/game/cibles';
 import { Arsenal } from '../src/game/arsenal';
@@ -123,6 +123,8 @@ function play(hero: HeroId, night: number, seed: number, god: boolean, bought: R
   if (ENV['ELAN']) { progress.profile.elans[hero] = { n: { [ENV['ELAN']]: 20 }, on: ENV['ELAN'] as FlowWay }; progress.setHero(hero); }
   if (ENV['FIN']) { progress.profile.fins[hero] = { n: { [ENV['FIN']]: 80 }, on: ENV['FIN'] as EndWay }; progress.setHero(hero); }
   if (ENV['SERIE']) { progress.profile.series[hero] = { n: { [ENV['SERIE']]: 200 }, on: ENV['SERIE'] as SerieWay }; progress.setHero(hero); }
+  // Poste tenu quand la vague s'annonce, sans l'attente apprise ; avec elle si la valeur finit par « + ».
+  const stand = ENV['POSTE']?.replace('+', '') as 'feu' | 'porte' | undefined, habit = ENV['POSTE']?.endsWith('+') ? stand : ENV['APPEL'] === '+' ? 'appel' : undefined; if (habit) { progress.profile.attentes[hero] = { n: { [habit]: 20 }, on: habit }; progress.setHero(hero); }
   if (ENV['SURSAUT']) { progress.profile.sursauts[hero] = { n: { [ENV['SURSAUT']]: 20 }, on: ENV['SURSAUT'] as BrinkWay }; progress.setHero(hero); }
   if (ENV['FRAPPE']) { progress.profile.frappes[hero] = { n: { [ENV['FRAPPE']]: 300 }, on: ENV['FRAPPE'] as StrikeWay }; progress.setHero(hero); }
   if (ENV['ACCENT']) { progress.profile.accents[hero] = { n: { [ENV['ACCENT']]: 20 }, on: ENV['ACCENT'] as SkillUse }; progress.setHero(hero); }
@@ -160,6 +162,7 @@ function play(hero: HeroId, night: number, seed: number, god: boolean, bought: R
   ctx.bus.on('player:art', () => { seen.arts++; });
   for (const k of Object.keys(ACTS) as (keyof typeof ACTS)[]) ctx.bus.on(k, () => { seen.acts[ACTS[k]] = (seen.acts[ACTS[k]] ?? 0) + 1; });
   const blows: Partial<Record<StrikeWay, number>> = {}; ctx.bus.on('player:swing', (e) => { blows[e.way] = (blows[e.way] ?? 0) + 1; });  const ends: Record<string, number> = {}; ctx.bus.on('player:execute', ({ way }) => { ends[way ?? 'rien'] = (ends[way ?? 'rien'] ?? 0) + 1; });
+  const waits: Partial<Record<WaitWay, number>> = {}; ctx.bus.on('player:wait', ({ way }) => { waits[way] = (waits[way] ?? 0) + 1; });
   const brinks: Partial<Record<BrinkWay, number>> = {}; ctx.bus.on('player:brink', ({ way }) => { brinks[way] = (brinks[way] ?? 0) + 1; });
   const pairs: Partial<Record<SerieWay, number>> = {}; ctx.bus.on('player:serie', ({ way }) => { pairs[way] = (pairs[way] ?? 0) + 1; });
   ctx.bus.on('player:combo', (e) => { seen.tier = Math.max(seen.tier, e.tier); });
@@ -178,11 +181,12 @@ function play(hero: HeroId, night: number, seed: number, god: boolean, bought: R
   ctx.bus.on('boss:start', () => { fight.from = t; });
   ctx.bus.on('foe:windup', (e) => { if (e.foe.kind === 'sonneur') fight.windups[e.kind] = (fight.windups[e.kind] ?? 0) + 1; });
   const dt = 1 / 60; let t = 0; let cards = 0; const kindle = (p: NightPlace): void => { const [x, z] = HEARTHS[p]; level.interactables = [{ id: 'feu', label: '', position: new THREE.Vector3(ORIGIN[p][0] + x, 0, ORIGIN[p][1] + z), radius: p === 'forge' ? 4.2 : 3 }]; }; if (trip) kindle(spec.place); const legs: { t: number; hp: number; heat: number }[] = []; const fire = new Fireside(ctx, (k) => progress.warmth(k)); if (trip) fire.start(true);
+  const post = new THREE.Vector3(); let posted = false; if (stand) { if (!trip) kindle(spec.place); ctx.bus.on('wave:warn', (e) => { const at = stand === 'feu' ? level.interactables[0]!.position : e.from[0]; if (!at) return; post.copy(at); const [cx, cz] = ORIGIN[spec.place], d = Math.hypot(cx - at.x, cz - at.z) || 1; if (stand === 'porte') post.set(at.x + ((cx - at.x) / d) * 9, 0, at.z + ((cz - at.z) / d) * 9); else post.x += 2; post.y = level.heightAt(post.x, post.z); posted = true; }); ctx.bus.on('wave:start', () => { posted = false; }); }
   const blaze = new Flambee(ctx); if (progress.wood === 0) { if (!trip) kindle(spec.place); blaze.start(true); }
   while (!seen.won && !seen.dead && t < (night === VIGIL_SPEC.index ? 3600 : trip ? 3000 : 1500)) {
     t += dt; clock += dt;
     if (STRUCK && rule && foes.aliveCount() > 3) level.targets?.find((x) => x.enabled)?.struck();
-    level.update(dt, t); player.update(dt, t); director.update(dt, t); if (director.parting) director.hasten(); rule?.step(dt, t); if (dared && director.ripe) ring.open(dt); ring.step(dt); director.halted = ring.state !== 'loin'; if (betray && Math.floor(t) !== Math.floor(t - dt)) { const f = foes.list.find((x) => x.alive && x.mild && !x.tag); if (f) { betray--; f.takeHit({ amount: 1, dir: 'left', kind: 'light', source: 'hero', point: f.position.clone(), push: new THREE.Vector3() }); } } mountain.step(dt); blaze.step(dt); if (progress.wood === 0 && !trip) bot.post = blaze.lit && player.hp < progress.stats().maxHp * 0.95 ? level.interactables.find((i) => i.id === 'feu')!.position : null; if (trip) { if (trip.heat !== undefined) { fire.heat = trip.heat; } fire.step(dt); if (ENV['SOIN']) { const at = level.interactables[0]!.position; if (fire.heat < 0.5) bot.post = at; else if (fire.heat > 0.95) bot.post = null; } } foes.update(dt, t); if (ENV['RENFORT']) mate.step(dt, t); progress.update(dt, t); pickups.update(dt, t); bot.step(dt);
+    level.update(dt, t); player.update(dt, t); if (posted) player.position.copy(post); director.update(dt, t); if (director.parting) director.hasten(); if (ENV['APPEL'] && director.callable === 'vague' && director.wave > 0) director.hasten(); rule?.step(dt, t); if (dared && director.ripe) ring.open(dt); ring.step(dt); director.halted = ring.state !== 'loin'; if (betray && Math.floor(t) !== Math.floor(t - dt)) { const f = foes.list.find((x) => x.alive && x.mild && !x.tag); if (f) { betray--; f.takeHit({ amount: 1, dir: 'left', kind: 'light', source: 'hero', point: f.position.clone(), push: new THREE.Vector3() }); } } mountain.step(dt); blaze.step(dt); if (progress.wood === 0 && !trip) bot.post = blaze.lit && player.hp < progress.stats().maxHp * 0.95 ? level.interactables.find((i) => i.id === 'feu')!.position : null; if (trip) { if (trip.heat !== undefined) { fire.heat = trip.heat; } fire.step(dt); if (ENV['SOIN']) { const at = level.interactables[0]!.position; if (fire.heat < 0.5) bot.post = at; else if (fire.heat > 0.95) bot.post = null; } } foes.update(dt, t); if (ENV['RENFORT']) mate.step(dt, t); progress.update(dt, t); pickups.update(dt, t); bot.step(dt);
     const chief = foes.list.find((f) => f.kind === 'sonneur'); if (chief) { fight.hp = chief.hp / chief.maxHp; if ((chief as unknown as { state: string }).state === 'stagger') fight.open += dt; }
     seen.peak = Math.max(seen.peak, foes.aliveCount());
     while (cards < seen.levels) { const c = bot.choose(progress.draw()); if (c) progress.pick(c); cards++; }
@@ -197,7 +201,7 @@ function play(hero: HeroId, night: number, seed: number, god: boolean, bought: R
     if (![player.position.x, player.position.z, player.hp].every(Number.isFinite)) throw new Error(`valeur invalide à ${t.toFixed(1)} s`);
   }
   fire.stop(); blaze.stop(); const wave = director.wave; bot.enable(false); player.setControl(false);
-  if (ENV['COUPS']) console.log(`COUPS ${hero} ${night} ${JSON.stringify(blows)} ${JSON.stringify(ends)} ${JSON.stringify(pairs)} ${JSON.stringify(brinks)}`);
+  if (ENV['COUPS']) console.log(`COUPS ${hero} ${night} ${JSON.stringify(blows)} ${JSON.stringify(ends)} ${JSON.stringify(pairs)} ${JSON.stringify(brinks)} ${JSON.stringify(waits)}`);
   const report = progress.endRun(seen.won, trip ? TRIP.code : night);
   if (ENV['RENFORT'] && BILAN) console.log('PRISES', news['tient'] ?? 0, mate.left, news['part'] ? 'part' : 'debout'); mate.stop(); ring.stop(); knell.stop(); mountain.stop(); director.stop(); foes.clear(); pickups.dispose(); progress.dispose(); player.dispose();
   return { ...seen, legs, fight: { ...fight, time: t - fight.from }, t, wave, report, armes: progress.run.weapons.map((w) => `${w.unique ?? w.id}${w.level}`), dons: progress.run.gifts.map((g) => `${g.id}${g.level}`) };
@@ -327,6 +331,7 @@ describe('affichage en jeu', () => {
     for (const end of [() => bus.emit('player:death', { by: null }), () => bus.emit('night:dawn', {}), () => bus.emit('boss:start', { foe: new FakeFoe(bus, 0, 0), name: 'V' })]) { hud.callNext(true); go(1.1); expect(line()).toBe(suite); end(); expect(line()).toBeNull(); go(2); expect(line()).toBeNull(); hud.callNext(false); }
     bus.emit('wave:end', { index: 5 }); bus.emit('night:recall', { state: 'offre', title: 'Ils s’en vont', line: 'x' }); go(0.4); expect(line()).toBe('répit : G : les rappeler'); bus.emit('night:dawn', {}); go(0.4); expect(line()).toBeNull();
     bus.emit('wave:end', { index: 0 }); hud.callNext(false); go(0.4); expect(line()).toBe(`répit : G : appeler la vague, +${PACE.callGold} or`);
+    const st = ctx.stats(); ctx.stats = () => ({ ...st, attente: 'appel' }); bus.emit('wave:end', { index: 0 }); go(0.4); expect(line()).toBe('répit : G : appeler la vague');
   });
   it('village : à rendre d’abord, puis les demandes, deux lignes, sans relire les quêtes à chaque image', async () => {
     const w = await stage([quest('maud', 'offerte'), quest('anselin', 'offerte'), quest('lise', 'prete'), quest('tobin', 'active')]), { hud, el, go, ctx } = w;

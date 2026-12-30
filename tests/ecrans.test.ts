@@ -439,6 +439,11 @@ describe('arène', () => {
     const lv = ctx.level(); ctx.level = () => Object.assign(Object.create(lv) as typeof lv, { id: 'village' }); p.series.oric = { n: { croix: 200 } }; again(); expect(bar().textContent).toContain('Deux coups se répondent : La croix'); bar().querySelector('button')!.click(); expect(p.series.oric.on).toBe('croix'); bar().querySelector('button')!.click(); expect(p.series.oric.on).toBeUndefined();
     ui.show('report', { won: true, night: 2, time: 300, kills: 50, level: 9, gold: 70, record: false, hint: '', serie: 'va' } as never); expect(root.textContent).toContain('Enchaînement : Le va-et-vient.');
   });
+  it('l’attente s’offre, se prend et se rend dans la maîtrise ; le bilan l’annonce', async () => {
+    await open(3); const p = progress.profile, bar = (): El => root.querySelectorAll('[data-attente]').at(-1)!, again = (): void => { ui.show('play'); ui.show('maitrise'); }; p.hero = 'oric'; again(); expect(bar().hidden).toBe(true);
+    const lv = ctx.level(); ctx.level = () => Object.assign(Object.create(lv) as typeof lv, { id: 'village' }); p.attentes.oric = { n: { feu: 20 } }; again(); expect(bar().textContent).toContain('Vous avez votre façon d’attendre : La lame au feu'); bar().querySelector('button')!.click(); expect(p.attentes.oric.on).toBe('feu'); bar().querySelector('button')!.click(); expect(p.attentes.oric.on).toBeUndefined();
+    ui.show('report', { won: true, night: 2, time: 300, kills: 50, level: 9, gold: 70, record: false, hint: '', attente: 'porte' } as never); expect(root.textContent).toContain('Attente : Sur le seuil.');
+  });
   it('le sursaut s’offre, se prend et se rend dans la maîtrise ; le bilan l’annonce', async () => {
     await open(3); const p = progress.profile, bar = (): El => root.querySelectorAll('[data-sursaut]').at(-1)!, again = (): void => { ui.show('play'); ui.show('maitrise'); }; p.hero = 'oric'; again(); expect(bar().hidden).toBe(true);
     const lv = ctx.level(); ctx.level = () => Object.assign(Object.create(lv) as typeof lv, { id: 'village' }); p.sursauts.oric = { n: { mur: 20 } }; again(); expect(bar().textContent).toContain('Vous ne tombez pas comme les autres : Dos au mur'); bar().querySelector('button')!.click(); expect(p.sursauts.oric.on).toBe('mur'); bar().querySelector('button')!.click(); expect(p.sursauts.oric.on).toBeUndefined();

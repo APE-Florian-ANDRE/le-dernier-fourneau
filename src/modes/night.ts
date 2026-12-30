@@ -154,7 +154,7 @@ export class NightMode implements GameMode<NightOrder> {
     if (code !== 'KeyG' || host.phase !== 'night' || host.ui.screen !== 'play' || !host.lock.ready || !host.ctx.player().alive) return;
     if (director.toll()) return;
     const what = director.callable, back = director.parting;
-    if (director.hasten() && what === 'vague' && director.wave > 0 && !back) host.progress.addGold(PACE.callGold);
+    if (director.hasten() && what === 'vague' && director.wave > 0 && !back && host.ctx.stats().attente !== 'appel') host.progress.addGold(PACE.callGold);
   }
   /** Prévient l'interface quand la suite de la vague devient appelable ou cesse de l'être ; rien le reste du temps.
    * Un gain trop court n'est pas proposé : la ligne ne ferait que passer. */

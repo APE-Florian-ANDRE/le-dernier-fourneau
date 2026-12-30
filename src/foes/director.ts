@@ -123,7 +123,7 @@ export class Director implements NightDirector {
     if (what === 'suite') { this.t = this.queue[this.head].at - PACE.callLead; return true; }
     if (this.parting) { this.parting = false; this.ctx.bus.emit('night:recall', { state: 'prise' }); }
     this.t = this.wait - PACE.warn;
-    this.announce();
+    this.ctx.bus.emit('wave:call', {}); this.announce();
     return true;
   }
 

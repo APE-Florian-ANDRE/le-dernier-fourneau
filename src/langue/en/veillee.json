@@ -1690,5 +1690,22 @@
  "Il avait plié le genou, et vous lui avez fait sonner la relève. Vos répits sont plus longs, et les vagues montent plus vite.": "He had gone down on his knees, and you had him ring the end of the shift. Your respites are longer, and the waves come up faster.",
  "La nuit du Sonneur, j’ai entendu un genou sur la pierre, puis un seul coup. Je ne sais pas si c’était le bon. C’était le dernier.": "On the Bell-Ringer’s night, I heard a knee on the stone, then a single blow. I don’t know if it was the right one. It was the last.",
  "La nuit du Sonneur, j’ai entendu des pas lourds redescendre, sans se presser. Depuis, quand le sol tremble, je pense à lui, et je ne ferme plus ma porte à clé.": "On the Bell-Ringer’s night, I heard heavy steps going back down, in no hurry. Since then, when the ground shakes, I think of him, and I no longer lock my door.",
- "La nuit du Sonneur, la cloche a donné trois coups, lents. Tous ceux d’en bas connaissent ce signal. C’est la fin du poste, et l’on rentre chez soi.": "On the Bell-Ringer’s night, the bell gave three strokes, slow. Everyone from down there knows that signal. It is the end of the shift, and you go home."
+ "La nuit du Sonneur, la cloche a donné trois coups, lents. Tous ceux d’en bas connaissent ce signal. C’est la fin du poste, et l’on rentre chez soi.": "On the Bell-Ringer’s night, the bell gave three strokes, slow. Everyone from down there knows that signal. It is the end of the shift, and you go home.",
+ "La lame au feu": "Blade in the fire",
+ "La vague vous trouve près du feu.": "The wave finds you near the fire.",
+ "Si une vague commence quand vous êtes près du feu de veille, vos coups mettent le feu à ce qu’ils touchent pendant quelques secondes.": "If a wave begins while you are near the watch fire, your blows set fire to whatever they hit for a few seconds.",
+ "Sur le seuil": "On the threshold",
+ "La vague vous trouve devant sa porte.": "The wave finds you at its gate.",
+ "Si une vague commence quand vous êtes devant une porte d’où elle sort, votre premier coup sur chaque Sourd le fait chanceler, pendant quelques secondes.": "If a wave begins while you are at a gate it comes out of, your first blow on each of the Tolled staggers them, for a few seconds.",
+ "Pendant ce temps, les coups que vous recevez font plus mal.": "During that time, the blows you take hurt more.",
+ "Sans attendre": "Without waiting",
+ "Vous appelez la vague avant l’heure.": "You call the wave ahead of time.",
+ "Quand vous appelez une vague au répit, tout votre souffle revient, et votre compétence est prête.": "When you call a wave during a respite, all your stamina comes back, and your skill is ready.",
+ "Appeler une vague ne vous rapporte plus d’or.": "Calling a wave no longer earns you gold.",
+ "Attente": "Wait",
+ "Vous avez votre façon d’attendre": "You have your own way of waiting",
+ "Prendre cette attente": "Take this wait",
+ "L’endroit où la vague vous trouve finit par compter.": "Where the wave finds you ends up counting.",
+ "Prendre celle-ci à la place": "Take this one instead",
+ "Pendant ce temps, votre souffle revient moins vite.": "During that time, your stamina comes back more slowly."
 }

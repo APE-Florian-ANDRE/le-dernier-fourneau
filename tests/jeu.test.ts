@@ -188,6 +188,11 @@ describe('la vague de trop', () => {
 });
 
 describe('sonner la vague', () => {
+  it('« Sans attendre » : l’appel ne verse plus rien', async () => {
+    game.progress.profile.attentes.brenna = { n: { appel: 20 }, on: 'appel' }; game.progress.setHero('brenna'); await game.startNight(1); run(0.5); dispatchKey('KeyG'); run(4.2); expect(game.director.state).toBe('wave');
+    for (let i = 0; i < 4000 && game.director.state === 'wave'; i++) { if (i % 20 === 0) killAll(); game.advance(1 / 60, false); if (h.screen === 'cards') act().pick((h.data as { cards: Parameters<Game['pick']>[0][] }).cards[0]!); }
+    const called = vi.fn(); game.ctx.bus.on('wave:call', called); const { gold } = game.progress.run; dispatchKey('KeyG'); expect(called).toHaveBeenCalledOnce(); expect(game.progress.run.gold).toBe(gold);
+  });
   it('touche G : au répit seulement, sans rien verser à la mise en place, puis 2 or par vague', async () => {
     const g = (): void => { dispatchKey('KeyG'); }, warn = vi.fn(); game.ctx.bus.on('wave:warn', warn);
     g(); await game.startNight(1); run(0.5); h.lock.ready = false; g(); h.lock.ready = true; expect(warn).not.toHaveBeenCalled();

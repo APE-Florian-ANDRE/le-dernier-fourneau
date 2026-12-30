@@ -128,6 +128,9 @@ export class Impacts {
     else if (e.id === 'frappe_haut' || e.id === 'frappe_estoc' || e.id === 'frappe_vif') this.motes(e.at, 6, 0.35, M.ember);
     else if (e.id === 'fin_foule') { this.slam(e.at, e.radius); this.motes(e.at, 12, 0.9, M.ember); }
     else if (e.id === 'fin_ecart' || e.id === 'fin_peine') this.motes(e.at, 12, 0.6);
+    else if (e.id === 'attente_feu') this.motes(e.at, 18, 0.8, M.ember);
+    else if (e.id === 'attente_porte') this.motes(e.at, 8, 0.5);
+    else if (e.id === 'attente_appel') this.motes(e.at, 14, 0.8);
     else if (e.id === 'sursaut_tete') this.motes(e.at, 16, 0.8, M.ember);
     else if (e.id === 'sursaut_mur') this.motes(e.at, 14, 0.7);
     else if (e.id === 'sursaut_large') this.puff(e.at, s, 16, 1.6);
