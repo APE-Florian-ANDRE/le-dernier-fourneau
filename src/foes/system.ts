@@ -89,6 +89,7 @@ export class Foes implements FoeSystem, Pack {
     const hero = this.ctx.player().position, go = this.units.filter((u) => u.alive && !u.mild && !u.bearer && !u.tag && !u.elite && !isChief(u.kind) && u.state === 'move').sort((a, b) => distXZ(b.position, hero) - distXZ(a.position, hero)).slice(0, n);
     for (const u of go) { u.aim.copy(this.nearGate(u.position) ?? u.position); u.legs.length = 0; u.flee(); } return go.length;
   }
+  dismiss(f: Foe): boolean { const u = this.units.find((x) => x === f); if (!u?.alive || u.mild || u.state === 'leap') return false; const gate = this.nearGate(u.position); if (!gate) return false; u.release(gate); return true; }
   /** Un pillard, son sac sur le dos, là ; il suit cette route et disparaît au bout. */
   runner(from: THREE.Vector3, way: readonly THREE.Vector3[], hardness: number, span: number, lope: number = PREY.pace, tag?: FoeUnit['tag']): FoeUnit {
     this.ctx.level().resolve(from, 0.5); const u = new FoeUnit('rodeur', from, hardness, this.pool.take('rodeur'), this);

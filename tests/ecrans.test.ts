@@ -2,6 +2,7 @@
 // @ts-expect-error — les types de Node ne sont pas installés ; vitest, lui, tourne bien dans Node.
 import { readFileSync, statSync } from 'node:fs';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { Tale } from '../src/game/tale';
 import type { ChestLoot, Ctx, Foe, GameActions, Progress, QuestView, Screen, Ui } from '../src/core/types';
 import type { GameProgress } from '../src/game/progress';
 import { fakeWorld, MemoryStore } from './aide';
@@ -467,6 +468,11 @@ describe('arène', () => {
     await open(3); const p = progress.profile, bar = (): El => root.querySelectorAll('[data-attente]').at(-1)!, again = (): void => { ui.show('play'); ui.show('maitrise'); }; p.hero = 'oric'; again(); expect(bar().hidden).toBe(true);
     const lv = ctx.level(); ctx.level = () => Object.assign(Object.create(lv) as typeof lv, { id: 'village' }); p.attentes.oric = { n: { feu: 20 } }; again(); expect(bar().textContent).toContain('Vous avez votre façon d’attendre : La lame au feu'); bar().querySelector('button')!.click(); expect(p.attentes.oric.on).toBe('feu'); bar().querySelector('button')!.click(); expect(p.attentes.oric.on).toBeUndefined();
     ui.show('report', { won: true, night: 2, time: 300, kills: 50, level: 9, gold: 70, record: false, hint: '', attente: 'porte' } as never); expect(root.textContent).toContain('Attente : Sur le seuil.');
+  });
+  it('la conviction s’offre quand l’aventure penche, se prend et se rend dans la maîtrise ; le bilan l’annonce', async () => {
+    await open(3); const p = progress.profile, t = (progress as unknown as { village: { tale: Tale } }).village.tale, bar = (): El => root.querySelectorAll('[data-conviction]').at(-1)!, again = (): void => { ui.show('play'); ui.show('maitrise'); }; p.hero = 'oric'; again(); expect(bar().hidden).toBe(true);
+    const lv = ctx.level(); ctx.level = () => Object.assign(Object.create(lv) as typeof lv, { id: 'village' }); t.captif = { did: 'sauve', turn: 0 }; t.feu = { did: 'refait', turn: 0 }; t.sac = { did: 'rendu', turn: 0 }; again(); expect(bar().textContent).toContain('Votre aventure penche d’un côté : Donner de soi'); bar().querySelector('button')!.click(); expect(p.convictions.oric).toBe('don'); bar().querySelector('button')!.click(); expect(p.convictions.oric).toBeUndefined();
+    ui.show('report', { won: true, night: 2, time: 300, kills: 50, level: 9, gold: 70, record: false, hint: '', conviction: 'merci' } as never); expect(root.textContent).toContain('Conviction : Laisser partir.');
   });
   it('le regard s’offre, se prend et se rend dans la maîtrise ; le bilan l’annonce', async () => {
     await open(3); const p = progress.profile, bar = (): El => root.querySelectorAll('[data-regard]').at(-1)!, again = (): void => { ui.show('play'); ui.show('maitrise'); }; p.hero = 'oric'; again(); expect(bar().hidden).toBe(true);

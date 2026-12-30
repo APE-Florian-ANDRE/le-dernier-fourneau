@@ -6,7 +6,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { AssetLibrary } from '../src/core/assets';
 import { EventBus } from '../src/core/events';
 import { mulberry32 } from '../src/core/math';
-import type { BellRule, GiftId, KnotId, RenonceId, KnockRule, Foe, FolkId, OrderId, Signal, AttrId, ArmId, Renown, NightPlace, ArtId, Ctx, DailyPlan, FoeKind, FoeSystem, HeroId, NpcId, OathId, PlayerSystem, TourWhat, TourWhen, NoireId, PliId, FlowWay, StrikeWay, EndWay, SerieWay, BrinkWay, WaitWay, GazeWay, SkillUse, StepWay, TraitId, Progress, QuestView, NightSpec, TrempeId, VoieId, GraveHow } from '../src/core/types';
+import type { BellRule, GiftId, KnotId, RenonceId, KnockRule, Foe, FolkId, OrderId, Signal, AttrId, ArmId, Renown, NightPlace, ArtId, Ctx, DailyPlan, FoeKind, FoeSystem, HeroId, NpcId, OathId, PlayerSystem, TourWhat, TourWhen, NoireId, PliId, FlowWay, StrikeWay, EndWay, SerieWay, BrinkWay, WaitWay, GazeWay, ConvictionId, SkillUse, StepWay, TraitId, Progress, QuestView, NightSpec, TrempeId, VoieId, GraveHow } from '../src/core/types';
 import { Companion, Ring, createDirector, createFoes, NIGHTS, VIGIL_SPEC } from '../src/foes';
 import { Cibles, type Aim } from '../src/game/cibles';
 import { Arsenal } from '../src/game/arsenal';
@@ -145,6 +145,7 @@ function play(hero: HeroId, night: number, seed: number, god: boolean, bought: R
   if (ENV['FEU'] && ENV['FEU'] !== 'tombe') progress.village.tale.feu = { did: ENV['FEU'] as GloomEnd, turn: 0 };
   if (ENV['PAS']) progress.village.tale.petits = { did: ENV['PAS'] as StrayEnd, turn: 0 };
   // « 01 » : premier geste du premier palier, second du suivant, noués ; « n01 » : portés sans nœud.
+  if (ENV['CONVICTION']) { progress.profile.convictions[hero] = ENV['CONVICTION'] as ConvictionId; progress.setHero(hero); }
   if (ENV['REGARD']) { const w = ENV['REGARD'] as GazeWay; progress.profile.regards[hero] = { n: { [w]: 60 }, on: w }; progress.setHero(hero); }
   if (ENV['NOEUD']) { const w = ENV['NOEUD'].slice(-2), a = ARTS[hero][0]!.arts[Number(w[0])]!.id, b = ARTS[hero][1]!.arts[Number(w[1])]!.id; progress.profile.held[hero] = 40; progress.profile.arts[hero] = [a, b]; progress.profile.noeuds[hero] = { n: { [`${a}+${b}`]: 30 }, ...(ENV['NOEUD'][0] === 'n' ? {} : { on: `${a}+${b}` as KnotId }) }; progress.setHero(hero); }
   if (ENV['INNE']) progress.profile.innes[hero] = { n: { [ENV['INNE']]: 30 }, on: ENV['INNE'] as GiftId };

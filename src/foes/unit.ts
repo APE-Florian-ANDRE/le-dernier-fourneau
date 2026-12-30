@@ -303,6 +303,8 @@ export class FoeUnit implements Foe {
   /** Il a fini de se chauffer, et reprend le chemin de cette porte. */
   part(gate: THREE.Vector3): void { this.warmed = -1; this.dismissed = false; this.aim.copy(gate); this.legs.length = 0; this.t = 0; this.thinkIn = 0; this.leaving = true; }
   leaving = false;
+  /** On l'a laissé : il baisse son arme et s'en va par là. */
+  release(gate: THREE.Vector3): void { this.drop(); this.burn = 0; this.mild = true; this.enter('rout', YIELD.span); this.arriving = false; this.part(gate); }
   /** Il va se ranger là, et ne se bat plus. */
   encircle(at: THREE.Vector3, center: THREE.Vector3): void { this.drop(); this.circle = 1; this.burn = 0; this.polite = false; this.rest = SALUTE.rest; this.visit(at, center); this.warmed = -1; this.leaving = this.dismissed = false; }
   /** Le cercle est rompu : il se bat de nouveau, une fois remis de sa surprise. */

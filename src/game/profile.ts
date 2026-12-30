@@ -19,6 +19,7 @@ import { cleanEnds } from './fin';
 import { cleanSeries } from './serie';
 import { cleanBrinks } from './sursaut';
 import { cleanWaits } from './attente';
+import { cleanConvictions } from './conviction';
 import { cleanGazes } from './regard';
 import { cleanStrikes } from './frappe';
 import { cleanCorps } from './corps';
@@ -83,7 +84,7 @@ export const defaultSettings = (): Settings => ({
 });
 export const defaultProfile = (settings: Settings = defaultSettings()): Profile => ({
   version: 1, gold: 0, hero: 'brenna', nightsWon: 0, best: {}, upgrades: {}, gear: [], seenGuide: false, settings,
-  equipped: {}, gearLevels: {}, shards: 0, matter: { fer: 0, cuir: 0, resine: 0 }, curios: [], oaths: {}, heatBest: {}, bestVigil: 0, bestTrip: 0, daily: emptyRecord(), foes: {}, feats: {}, aim: null, arena: { beaten: [], won: 0, lost: 0, cups: 0 }, looks: {}, held: {}, arts: {}, voies: {}, twin: {}, plis: {}, appuis: {}, accents: {}, elans: {}, frappes: {}, fins: {}, series: {}, sursauts: {}, attentes: {}, regards: {}, tempers: {}, renonces: {}, noeuds: {}, innes: {}, corps: {}, ordres: {}, scars: {}, tours: {}, bottes: {}, noires: {}, passes: {}, graves: {}, refaites: {}, traits: [], bent: {}, roots: {}, learned: {}, quests: {},
+  equipped: {}, gearLevels: {}, shards: 0, matter: { fer: 0, cuir: 0, resine: 0 }, curios: [], oaths: {}, heatBest: {}, bestVigil: 0, bestTrip: 0, daily: emptyRecord(), foes: {}, feats: {}, aim: null, arena: { beaten: [], won: 0, lost: 0, cups: 0 }, looks: {}, held: {}, arts: {}, voies: {}, twin: {}, plis: {}, appuis: {}, accents: {}, elans: {}, frappes: {}, fins: {}, series: {}, sursauts: {}, attentes: {}, regards: {}, convictions: {}, tempers: {}, renonces: {}, noeuds: {}, innes: {}, corps: {}, ordres: {}, scars: {}, tours: {}, bottes: {}, noires: {}, passes: {}, graves: {}, refaites: {}, traits: [], bent: {}, roots: {}, learned: {}, quests: {},
 });
 export const defaultVillage = (): VillageMemory => ({ event: null, last: null, discount: false, blessed: false, freeChests: 0, turn: 0, used: [], boons: [], contract: null, marbles: [], marblesPaid: false, news: null, risen: 0, hour: HOURS.first, sky: 0, lot: 0, chosen: {}, road: { turn: 0, taken: [], gold: 0 }, tale: {}, winters: [], saison: null });
 
@@ -169,7 +170,7 @@ export function cleanSave(v: unknown): SaveData {
     profile.arts[h] = ARTS[h].flatMap((t) => t.arts.map((a) => a.id)).filter((a) => l.includes(a));
     profile.arts[h] = wornArts(profile, h);
   }
-  profile.bottes = cleanBottes(raw.bottes, HERO_IDS); profile.plis = cleanPlis(raw.plis, HERO_IDS); profile.appuis = cleanAppuis(raw.appuis, HERO_IDS); profile.accents = cleanAccents(raw.accents, HERO_IDS); profile.elans = cleanFlows(raw.elans, HERO_IDS); profile.frappes = cleanStrikes(raw.frappes, HERO_IDS); profile.fins = cleanEnds(raw.fins, HERO_IDS); profile.series = cleanSeries(raw.series, HERO_IDS); profile.sursauts = cleanBrinks(raw.sursauts, HERO_IDS); profile.attentes = cleanWaits(raw.attentes, HERO_IDS); profile.regards = cleanGazes(raw.regards, HERO_IDS); profile.tempers = cleanTempers(raw.tempers, HERO_IDS); profile.renonces = cleanRenonces(raw.renonces, HERO_IDS); profile.noeuds = cleanKnots(raw.noeuds, HERO_IDS); profile.innes = cleanBorn(raw.innes, HERO_IDS); profile.corps = cleanCorps(raw.corps, HERO_IDS); profile.ordres = cleanOrders(raw.ordres, HERO_IDS); profile.scars = cleanScars(raw.scars, HERO_IDS); profile.tours = cleanTours(raw.tours, HERO_IDS); profile.noires = cleanNoires(raw.noires, HERO_IDS); profile.passes = cleanPasses(raw.passes, HERO_IDS); profile.graves = cleanGraves(raw.graves, HERO_IDS); profile.refaites = cleanRefaites(raw.refaites, HERO_IDS);
+  profile.bottes = cleanBottes(raw.bottes, HERO_IDS); profile.plis = cleanPlis(raw.plis, HERO_IDS); profile.appuis = cleanAppuis(raw.appuis, HERO_IDS); profile.accents = cleanAccents(raw.accents, HERO_IDS); profile.elans = cleanFlows(raw.elans, HERO_IDS); profile.frappes = cleanStrikes(raw.frappes, HERO_IDS); profile.fins = cleanEnds(raw.fins, HERO_IDS); profile.series = cleanSeries(raw.series, HERO_IDS); profile.sursauts = cleanBrinks(raw.sursauts, HERO_IDS); profile.attentes = cleanWaits(raw.attentes, HERO_IDS); profile.regards = cleanGazes(raw.regards, HERO_IDS); profile.convictions = cleanConvictions(raw.convictions, HERO_IDS); profile.tempers = cleanTempers(raw.tempers, HERO_IDS); profile.renonces = cleanRenonces(raw.renonces, HERO_IDS); profile.noeuds = cleanKnots(raw.noeuds, HERO_IDS); profile.innes = cleanBorn(raw.innes, HERO_IDS); profile.corps = cleanCorps(raw.corps, HERO_IDS); profile.ordres = cleanOrders(raw.ordres, HERO_IDS); profile.scars = cleanScars(raw.scars, HERO_IDS); profile.tours = cleanTours(raw.tours, HERO_IDS); profile.noires = cleanNoires(raw.noires, HERO_IDS); profile.passes = cleanPasses(raw.passes, HERO_IDS); profile.graves = cleanGraves(raw.graves, HERO_IDS); profile.refaites = cleanRefaites(raw.refaites, HERO_IDS);
   if (isObj(raw.twin)) for (const h of HERO_IDS) { const n = raw.twin[h]; if (n === 0 || n === 1) profile.twin[h] = n; }
   cleanLessons(profile, raw.learned, HERO_IDS);
   if (isObj(raw.voies)) for (const h of HERO_IDS) {
