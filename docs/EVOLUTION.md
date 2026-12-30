@@ -22,7 +22,7 @@ Le jeu a un combat validé, un village, cinq arènes de nuit reliées à pied, u
 | Village | 6 personnages, quêtes, coffres, équipement, établi | Un village qui change avec les victoires |
 | Arène | 8 champions, Coupe à quatre combats, entraînement, duel par code, serveur hébergé | Classement |
 | Accès | Couleurs contrastées, sang, secousses, balancement, manette, touches au choix, anglais | Relecture de l’anglais |
-| Technique | 2 117 essais, couverture tenue au-dessus de 80 % par GitHub, bancs de mesure, applications | Signature, mises à jour |
+| Technique | 2 127 essais, couverture tenue au-dessus de 80 % par GitHub, bancs de mesure, applications | Signature, mises à jour |
 
 ## Ce qui ne change pas
 
@@ -170,6 +170,7 @@ Règle : un choix ferme une porte et en ouvre une autre. Aucun gain sans prix.
 - **Fait** : les petits pas (`petits.ts`, joué par `sente.ts`), une quête unique du village qui se lit par terre. Un matin, Tobin manque : deux pistes partent du portail, la sienne et une plus grande, elles se séparent derrière les maisons, et la neige les couvre. Retrouver Tobin apprend à compter leurs pas, contre du pain ; garder la lampe trouvée au bout des grands pas fait valoir davantage chaque Sourd, et en attire de plus forts. Robot, 144 nuits par fin : 113 et 106, contre 111 sans.
 - **Fait** : le nœud (`src/game/noeud.ts`, joué par `src/player/noeud.ts`). Deux gestes portés longtemps ensemble finissent par se répondre : celui du premier palier tend le nœud, celui du second le défait et y gagne. Un tour complet sans riposte, un estoc offert, un sol qui tremble plus loin, une hampe qui blesse. Sans nœud tendu, le second geste prend plus de souffle ; si l’on change de geste, le nœud dort. Chaque paire a le sien, soixante-quatre en tout avec les leçons des autres héros. Banc : 109 et 111 nuits tenues sur 144, contre 105 et 112 avec les mêmes gestes sans nœud.
 - **Fait** : le captif (`src/game/captif.ts`, joué par `src/game/rapt.ts`). Une fois par partie, en pleine vague, un Sourd traverse la place en poussant Hughes, le charretier, devant lui. L'abattre de dos ou de côté délivre Hughes, qui tend sa longe près du feu : chaque nuit, les Sourds s'y prennent les pieds, contre des provisions plus maigres. Un coup porté de face passe par lui : il est libre mais blessé, les Sourds hésitent davantage et les remèdes soignent moins. Les laisser passer vide un peu la vague, et change l'or et l'allure des Sourds. La longe se pose en travers du chemin que les Sourds prennent vraiment, vérifié dans les cinq arènes. Banc : 108, 114 et 106 nuits tenues sur 144 selon la fin, 105 la nuit où cela arrive.
+- **Fait** : le regard (`src/game/regard.ts`, joué par `src/player/regard.ts`). Rien ne retenait qui le héros choisit de frapper. Le jeu compte maintenant ses choix, quand il y en avait un : rester sur le même Sourd, aller de l'un à l'autre, ou chercher le blessé derrière un plus vaillant. La façon la plus fréquente s'offre dans la maîtrise. Un seul à la fois : insister pèse plus, quitter un vivant affaiblit. Personne de tranquille : celui que l'on quitte chancelle, insister pèse moins. L'œil au blessé : ses voisins hésitent, l'intact résiste. Banc : 117, 107 et 109 nuits tenues sur 144, contre 111 sans regard. Le robot frappe le plus proche : la dernière façon reste à voir avec des joueurs.
 - **Fait** : chaque voie ajoute un geste, et ne chiffre plus que son prix. Mesuré par `VOIE=1 npx vitest run tests/nuit.test.ts -t voies`. Séisme et Fauche semblent un peu moins payantes que les autres sous la main du robot, à confirmer avec des joueurs.
 
 ### 1.4 « La Fosse ouverte » : l'arène en société
@@ -226,7 +227,7 @@ Chacune est de taille P et peut se glisser entre deux chantiers.
 | Équilibre | Garder les bancs, mais trancher avec des joueurs | Toujours |
 | Taille du code | Environ 21 600 lignes : pas de nouveau lieu sans partager le code des nuits | 1.2 |
 | Signature | Certificats Apple et Windows, payants, avant toute diffusion large | Avant la page publique |
-| Sauvegarde | **Fait** : soixante-sept parties écrites par le code de leur époque (`tests/sauvegardes`), relues sans perte à chaque essai. En ajouter une quand la forme change | Chaque version |
+| Sauvegarde | **Fait** : soixante-huit parties écrites par le code de leur époque (`tests/sauvegardes`), relues sans perte à chaque essai. En ajouter une quand la forme change | Chaque version |
 | Mesures de jeu | Seulement avec accord du joueur, sans identité | 1.1 |
 
 ## Équilibre : ce que l'on sait et ce que l'on ignore

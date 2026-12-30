@@ -84,6 +84,8 @@ export function heroCues(k: Kit): { update(dt: number): void; dispose(): void } 
     else if (id === 'attente_feu') voices.play('embrasement', { at, prio: 2, rate: 1.3, gain: 0.5, gap: 0.3 });
     else if (id === 'attente_porte') voices.play('garde', { at, prio: 2, rate: 0.85, gain: 0.6, gap: 0.12 });
     else if (id === 'attente_appel') voices.play('instant', { prio: 3, rate: 1.1, gain: 0.6, gap: 0.3 });
+    else if (id === 'regard_seul') voices.play('garde', { at, prio: 2, rate: 0.7, gain: 0.5, gap: 0.12 });
+    else if (id === 'regard_tour' || id === 'regard_blesse') voices.play('bourrade', { at, prio: 2, rate: 1.25, gain: 0.45, gap: 0.12 });
     else if (id === 'sursaut_tete') { voices.play('instant', { prio: 3, rate: 0.6, gain: 0.7, gap: 0.3 }); voices.play('garde', { at, prio: 2, rate: 1.2, gain: 0.5, gap: 0.12 }); }
     else if (id === 'sursaut_mur') { voices.play('instant', { prio: 3, rate: 0.5, gain: 0.7, gap: 0.3 }); voices.play('garde', { at, prio: 2, rate: 0.7, gain: 0.7, gap: 0.12 }); }
     else if (id === 'sursaut_large') { voices.play('instant', { prio: 3, rate: 0.75, gain: 0.7, gap: 0.3 }); voices.play('bourrade', { at, prio: 2, rate: 0.8, gain: 0.8, gap: 0.12 }); }

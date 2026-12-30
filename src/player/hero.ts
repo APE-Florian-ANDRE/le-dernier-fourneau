@@ -30,6 +30,7 @@ import { APT, ACCENT, FLOW, FIN, FRAPPE, APPUI, AIM, ART, GRAVE, PLI, TOUR, TREM
 import { Serie } from './serie';
 import { Sursaut } from './sursaut';
 import { Attente } from './attente';
+import { Regard } from './regard';
 import { Noeud } from './noeud';
 import { Renonce } from './renonce';
 import { Temperament } from './temperament';
@@ -95,7 +96,7 @@ export class Hero implements PlayerSystem {
   private holding = false;
   private lastDir: Dir = 'right';
   private riposte = 0; /** Temps où achever encore compte comme une suite, et ce qui est vrai du dernier achevé. */ private wake = 0; private readonly ends: Record<EndWay, boolean> = { foule: false, ecart: false, peine: false, suite: false };
-  private readonly brink = new Sursaut(); private readonly wait = new Attente(); private readonly temper = new Temperament(() => this.ctx.stats().temper); private readonly gone = new Renonce(() => this.ctx.stats().renonce);
+  private readonly brink = new Sursaut(); private readonly wait = new Attente(); private readonly regard = new Regard(); private readonly temper = new Temperament(() => this.ctx.stats().temper); private readonly gone = new Renonce(() => this.ctx.stats().renonce);
   /** Deux gestes noués. */ private readonly knot = new Noeud(() => this.ctx.stats().noeud); /** Le Fracas en cours défait le nœud. */ private wide = false;
   private readonly serie = new Serie(); /** Trait de relais parti : le premier qu'il touche chancelle. */ private relay = 0;
   /** Le geste demandé ou en cours a été lancé à temps : il garde sa riposte même si le délai expire avant l'impact. */
@@ -153,7 +154,7 @@ export class Hero implements PlayerSystem {
     this.rig = new CameraRig(ctx);
     this.view = new ViewModel(ctx);
     this.interactor = new Interactor(ctx);
-    this.striker = new Striker(ctx, { contact: (f, k, c, foe, fin, at) => this.contact(f, k, c, foe, fin, at), clang: () => this.clang() });
+    this.striker = new Striker(ctx, { contact: (f, k, c, foe, fin, at) => this.contact(f, k, c, foe, fin, at), clang: () => this.clang(), gaze: (f) => this.gaze(f) });
     this.arrows = new Arrows(ctx, (h) => this.arrowHit(h));
     this.anvil = new AnvilStrike(ctx, () => { this.shake(0.75); ctx.bus.emit('hitstop', { ms: 60 }); }, (first, foe, finished, at) => {
       if (first) this.combo.gain(COMBO.hit);
@@ -239,7 +240,7 @@ export class Hero implements PlayerSystem {
     this.release(); this.swing.cancel(); this.anvil.clear(); this.haul.clear(); this.crash.clear(); this.arrows.clear(); this.carry = this.nimble = this.reap = this.keen = this.mows = this.plume = 0; this.charge = false;
     this.endRally(); this.skill.cooldown = 0;
     this.riposte = this.wake = this.mercy = this.briefFor = this.dazed = this.thrustWait = this.knackWait = this.fleet = this.bark = this.airy = this.secondIn = 0; this.lowered = 9; this.dodgedFrom = -1; this.dodgeAge = Infinity; this.stepAge = Infinity; this.chained = 0; this.bumped = true;
-    this.shove.reset(); this.combo.reset(); this.serie.clear(); this.brink.clear(); this.wait.clear(); this.temper.clear(); this.gone.clear(); this.knot.clear(); this.wide = false; this.relay = 0;
+    this.shove.reset(); this.combo.reset(); this.serie.clear(); this.brink.clear(); this.wait.clear(); this.regard.clear(); this.temper.clear(); this.gone.clear(); this.knot.clear(); this.wide = false; this.relay = 0;
     this.move.reset(); this.rig.reset();
     this.refill(this.ctx.stats());
     this.sitting = false; this.seat = 0;
@@ -248,7 +249,7 @@ export class Hero implements PlayerSystem {
   /** Le feu de veille rend tout, sans toucher à la marche ni au regard. */
   renew(wounded = false): void {
     const { hp } = this;
-    this.alive = true; this.safe = false; this.known.clear(); this.endRally(); this.skill.cooldown = 0; this.riposte = this.wake = this.mercy = this.dazed = this.thrustWait = this.knackWait = this.fleet = this.bark = this.airy = this.secondIn = 0; this.combo.reset(); this.serie.clear(); this.brink.clear(); this.wait.clear(); this.temper.clear(); this.gone.clear(); this.knot.clear(); this.wide = false; this.relay = 0;
+    this.alive = true; this.safe = false; this.known.clear(); this.endRally(); this.skill.cooldown = 0; this.riposte = this.wake = this.mercy = this.dazed = this.thrustWait = this.knackWait = this.fleet = this.bark = this.airy = this.secondIn = 0; this.combo.reset(); this.serie.clear(); this.brink.clear(); this.wait.clear(); this.regard.clear(); this.temper.clear(); this.gone.clear(); this.knot.clear(); this.wide = false; this.relay = 0;
     this.refill(this.ctx.stats()); this.fill = !wounded; if (wounded) this.hp = Math.min(this.hp, Math.max(1, hp));
   }
   private refill(st: HeroStats): void { this.hp = st.maxHp; this.breath.reset(st.maxStamina); this.lungs.reset(); }
@@ -357,7 +358,7 @@ export class Hero implements PlayerSystem {
     if (this.swing.phase !== 'active' && !this.casting) { this.dodgePress -= dt; this.skillPress -= dt; }
     this.dodgeAge += dt; this.stepAge += dt; this.shovePress -= dt; this.briefFor -= dt; this.combo.update(dt);
     this.guardPress -= dt; this.mercy -= dt; this.riposte -= dt; this.dazed -= dt;
-    this.nimble -= dt; this.wake -= dt; this.serie.tick(dt); this.brink.tick(dt); this.wait.tick(dt); this.gone.tick(dt); this.knot.tick(dt); if (this.temper.tick(dt, Math.hypot(this.velocity.x, this.velocity.z)) && this.combat && this.alive) this.art('temper_retenu', 0.5); this.relay -= dt; this.reap -= dt; this.plume -= dt; this.knackWait -= dt; this.thrustWait -= dt; this.fleet -= dt; this.bark -= dt; this.airy -= dt; this.secondIn -= dt; this.lowered += dt; if (this.guard.up) this.guardAge += dt;
+    this.nimble -= dt; this.wake -= dt; this.serie.tick(dt); this.brink.tick(dt); this.wait.tick(dt); this.regard.tick(dt); this.gone.tick(dt); this.knot.tick(dt); if (this.temper.tick(dt, Math.hypot(this.velocity.x, this.velocity.z)) && this.combat && this.alive) this.art('temper_retenu', 0.5); this.relay -= dt; this.reap -= dt; this.plume -= dt; this.knackWait -= dt; this.thrustWait -= dt; this.fleet -= dt; this.bark -= dt; this.airy -= dt; this.secondIn -= dt; this.lowered += dt; if (this.guard.up) this.guardAge += dt;
     if (this.skill.active > 0) { this.skill.active -= dt; if (this.skill.active <= 0) this.endRally(); }
     else this.skill.cooldown = Math.max(0, this.skill.cooldown - dt);
     if (this.gone.is('competence')) { this.skill.waves = this.gone.waves; this.skill.cooldown = this.gone.waves > 0 ? 0 : this.ctx.stats().skillCooldown; } else this.skill.waves = undefined;
@@ -484,6 +485,11 @@ export class Hero implements PlayerSystem {
   }
   /** Sur le seuil : le premier coup sur chacun le fait chanceler. */
   private unsettle(f: Foe): void { if (f.kind === 'enclume' || isChief(f.kind) || !this.wait.first(f.id)) return; f.stagger(ATTENTE.porte.stagger); this.art('attente_porte', 0.5, f.position); }
+  /** Qui il choisit : cela se retient, et le regard appris fait peser le coup. */
+  private gaze(f: Foe): number {
+    if (f.mild) return 1; const { did, weight, way } = this.regard.strike(f, this.position, this.ctx.foes().list, this.ctx.stats().regard);
+    if (did) this.ctx.bus.emit('player:gaze', { way: did }); if (way) this.art(`regard_${way}`, 0.5, f.position); return weight;
+  }
   /** Presque à terre : le sursaut appris part, et la première réaction se retient. */
   private teeter(before: number, st: HeroStats): void {
     const way = this.brink.struck(before, this.hp, st.maxHp, st.sursaut); if (!way) return;
@@ -763,7 +769,7 @@ export class Hero implements PlayerSystem {
   }
   private arrowHit(h: ArrowHit): boolean {
     const finish = h.foe.finishable === true || (h.marked && h.foe.hp < h.foe.maxHp * EXECUTE.below);
-    const hit: OutgoingHit = { amount: blow(h.foe, h.damage * (finish ? 1 : this.close(h)), finish), dir: h.dir, kind: 'arrow', point: h.point, push: h.push, source: 'hero', crit: h.head || h.riposte, stagger: chill(this.ctx, h.foe, h.point), burn: this.ctx.stats().flaming || this.wait.on('feu') ? ATTENTE.feu.burn : undefined };
+    const hit: OutgoingHit = { amount: blow(h.foe, h.damage * (h.first ? this.gaze(h.foe) : 1) * (finish ? 1 : this.close(h)), finish), dir: h.dir, kind: 'arrow', point: h.point, push: h.push, source: 'hero', crit: h.head || h.riposte, stagger: chill(this.ctx, h.foe, h.point), burn: this.ctx.stats().flaming || this.wait.on('feu') ? ATTENTE.feu.burn : undefined };
     h.foe.takeHit(hit);
     const killed = !h.foe.alive;
     if (killed && h.draw === 'plein' && this.ctx.stats().frappe === 'plein') { this.breath.refund(FRAPPE.plein.breath); this.art('frappe_plein', 0.5, h.point); }

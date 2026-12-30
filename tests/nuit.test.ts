@@ -6,7 +6,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { AssetLibrary } from '../src/core/assets';
 import { EventBus } from '../src/core/events';
 import { mulberry32 } from '../src/core/math';
-import type { BellRule, GiftId, KnotId, RenonceId, KnockRule, Foe, FolkId, OrderId, Signal, AttrId, ArmId, Renown, NightPlace, ArtId, Ctx, DailyPlan, FoeKind, FoeSystem, HeroId, NpcId, OathId, PlayerSystem, TourWhat, TourWhen, NoireId, PliId, FlowWay, StrikeWay, EndWay, SerieWay, BrinkWay, WaitWay, SkillUse, StepWay, TraitId, Progress, QuestView, NightSpec, TrempeId, VoieId, GraveHow } from '../src/core/types';
+import type { BellRule, GiftId, KnotId, RenonceId, KnockRule, Foe, FolkId, OrderId, Signal, AttrId, ArmId, Renown, NightPlace, ArtId, Ctx, DailyPlan, FoeKind, FoeSystem, HeroId, NpcId, OathId, PlayerSystem, TourWhat, TourWhen, NoireId, PliId, FlowWay, StrikeWay, EndWay, SerieWay, BrinkWay, WaitWay, GazeWay, SkillUse, StepWay, TraitId, Progress, QuestView, NightSpec, TrempeId, VoieId, GraveHow } from '../src/core/types';
 import { Companion, Ring, createDirector, createFoes, NIGHTS, VIGIL_SPEC } from '../src/foes';
 import { Cibles, type Aim } from '../src/game/cibles';
 import { Arsenal } from '../src/game/arsenal';
@@ -143,6 +143,7 @@ function play(hero: HeroId, night: number, seed: number, god: boolean, bought: R
   if (ENV['FEU'] && ENV['FEU'] !== 'tombe') progress.village.tale.feu = { did: ENV['FEU'] as GloomEnd, turn: 0 };
   if (ENV['PAS']) progress.village.tale.petits = { did: ENV['PAS'] as StrayEnd, turn: 0 };
   // « 01 » : premier geste du premier palier, second du suivant, noués ; « n01 » : portés sans nœud.
+  if (ENV['REGARD']) { const w = ENV['REGARD'] as GazeWay; progress.profile.regards[hero] = { n: { [w]: 60 }, on: w }; progress.setHero(hero); }
   if (ENV['NOEUD']) { const w = ENV['NOEUD'].slice(-2), a = ARTS[hero][0]!.arts[Number(w[0])]!.id, b = ARTS[hero][1]!.arts[Number(w[1])]!.id; progress.profile.held[hero] = 40; progress.profile.arts[hero] = [a, b]; progress.profile.noeuds[hero] = { n: { [`${a}+${b}`]: 30 }, ...(ENV['NOEUD'][0] === 'n' ? {} : { on: `${a}+${b}` as KnotId }) }; progress.setHero(hero); }
   if (ENV['INNE']) progress.profile.innes[hero] = { n: { [ENV['INNE']]: 30 }, on: ENV['INNE'] as GiftId };
   if (ENV['BOIS']) { const w = Number(ENV['BOIS']) as 0 | 1; progress.village.tale.conseil = { turn: 0, vote: w, out: w }; }
@@ -186,7 +187,7 @@ function play(hero: HeroId, night: number, seed: number, god: boolean, bought: R
   ctx.bus.on('player:art', () => { seen.arts++; });
   for (const k of Object.keys(ACTS) as (keyof typeof ACTS)[]) ctx.bus.on(k, () => { seen.acts[ACTS[k]] = (seen.acts[ACTS[k]] ?? 0) + 1; });
   const blows: Partial<Record<StrikeWay, number>> = {}; ctx.bus.on('player:swing', (e) => { blows[e.way] = (blows[e.way] ?? 0) + 1; });  const ends: Record<string, number> = {}; ctx.bus.on('player:execute', ({ way }) => { ends[way ?? 'rien'] = (ends[way ?? 'rien'] ?? 0) + 1; });
-  const waits: Partial<Record<WaitWay, number>> = {}; ctx.bus.on('player:wait', ({ way }) => { waits[way] = (waits[way] ?? 0) + 1; });
+  const waits: Partial<Record<WaitWay, number>> = {}; ctx.bus.on('player:wait', ({ way }) => { waits[way] = (waits[way] ?? 0) + 1; }); const gazes: Partial<Record<GazeWay, number>> = {}; ctx.bus.on('player:gaze', ({ way }) => { gazes[way] = (gazes[way] ?? 0) + 1; });
   const brinks: Partial<Record<BrinkWay, number>> = {}; ctx.bus.on('player:brink', ({ way }) => { brinks[way] = (brinks[way] ?? 0) + 1; });
   const pairs: Partial<Record<SerieWay, number>> = {}; ctx.bus.on('player:serie', ({ way }) => { pairs[way] = (pairs[way] ?? 0) + 1; });
   ctx.bus.on('player:combo', (e) => { seen.tier = Math.max(seen.tier, e.tier); });
@@ -228,7 +229,7 @@ function play(hero: HeroId, night: number, seed: number, god: boolean, bought: R
     if (![player.position.x, player.position.z, player.hp].every(Number.isFinite)) throw new Error(`valeur invalide à ${t.toFixed(1)} s`);
   }
   fire.stop(); blaze.stop(); const wave = director.wave; bot.enable(false); player.setControl(false);
-  if (ENV['COUPS']) console.log(`COUPS ${hero} ${night} ${JSON.stringify(blows)} ${JSON.stringify(ends)} ${JSON.stringify(pairs)} ${JSON.stringify(brinks)} ${JSON.stringify(waits)}`);
+  if (ENV['COUPS']) console.log(`COUPS ${hero} ${night} ${JSON.stringify(blows)} ${JSON.stringify(ends)} ${JSON.stringify(pairs)} ${JSON.stringify(brinks)} ${JSON.stringify(waits)} ${JSON.stringify(gazes)}`);
   const report = progress.endRun(seen.won, trip ? TRIP.code : night);
   if (ENV['RENFORT'] && BILAN) console.log('PRISES', news['tient'] ?? 0, mate.left, news['part'] ? 'part' : 'debout'); mate.stop(); ring.stop(); knell.stop(); bag.stop(); dusk.stop(); rapt.stop(); mountain.stop(); director.stop(); foes.clear(); pickups.dispose(); progress.dispose(); player.dispose();
   return { ...seen, legs, fight: { ...fight, time: t - fight.from }, t, wave, report, armes: progress.run.weapons.map((w) => `${w.unique ?? w.id}${w.level}`), dons: progress.run.gifts.map((g) => `${g.id}${g.level}`) };

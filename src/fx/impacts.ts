@@ -139,6 +139,8 @@ export class Impacts {
     else if (e.id === 'attente_feu') this.motes(e.at, 18, 0.8, M.ember);
     else if (e.id === 'attente_porte') this.motes(e.at, 8, 0.5);
     else if (e.id === 'attente_appel') this.motes(e.at, 14, 0.8);
+    else if (e.id === 'regard_seul') this.motes(e.at, 6, 0.35, M.ember);
+    else if (e.id === 'regard_tour' || e.id === 'regard_blesse') this.puff(e.at, s, 7, 1);
     else if (e.id === 'sursaut_tete') this.motes(e.at, 16, 0.8, M.ember);
     else if (e.id === 'sursaut_mur') this.motes(e.at, 14, 0.7);
     else if (e.id === 'sursaut_large') this.puff(e.at, s, 16, 1.6);

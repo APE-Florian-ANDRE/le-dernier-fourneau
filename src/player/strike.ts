@@ -24,6 +24,7 @@ export interface StrikeHooks {
   /** Premier contact du coup, puis contacts suivants. */
   contact(first: boolean, killed: boolean, crit: boolean, foe: Foe, finished: boolean, point: THREE.Vector3): void;
   clang(): void;
+  /** Ce que pèse ce coup, selon qui il touche en premier. */ gaze?(foe: Foe): number;
 }
 
 export class Striker {
@@ -98,9 +99,9 @@ export class Striker {
     const finish = f.finishable === true || (f.hp < f.maxHp * EXECUTE.below && this.marked.includes(f.id));
     const cold = chill(this.ctx, f, point);
     const jar = this.jars > 0 && f.kind !== 'enclume' && !isChief(f.kind) ? this.jars : 0;
-    const learnt = near || finish ? 1 : this.learnt(st, thrust, vertical, f, (d - f.radius) / reach, point);
+    const look = first ? this.hooks.gaze?.(f) ?? 1 : 1, learnt = near || finish ? 1 : this.learnt(st, thrust, vertical, f, (d - f.radius) / reach, point);
     f.takeHit({
-      amount: daze && !finish && this.knot !== 'talon' ? 0 : blow(f, (near && this.knot !== 'talon' ? near.damage : 1) * learnt * st.damage * power * (thrust ? w.thrustFactor : vertical ? w.verticalFactor : 1) * (this.riposte ? GUARD.riposteBonus : 1), finish),
+      amount: daze && !finish && this.knot !== 'talon' ? 0 : blow(f, (near && this.knot !== 'talon' ? near.damage : 1) * learnt * look * st.damage * power * (thrust ? w.thrustFactor : vertical ? w.verticalFactor : 1) * (this.riposte ? GUARD.riposteBonus : 1), finish),
       dir: m.dir, kind: near ? 'light' : thrust ? 'thrust' : w.heavy ? 'heavy' : 'light', point, push, source: 'hero',
       stagger: hook ? ART.crochet.stagger * (this.knot === 'crochet' ? NOEUD.crochet : 1) : daze ? ART.talon : w.stagger > 0 && !thrust ? Math.max(w.stagger, cold ?? 0, jar) : jar ? Math.max(jar, cold ?? 0) : cold, burn: st.flaming || this.hot ? BURN : undefined, crit: this.riposte,
     });

@@ -7,6 +7,7 @@ import { STRIKES, wornStrike } from './frappe';
 import { SERIES, wornSerie } from './serie';
 import { BRINKS, wornBrink } from './sursaut';
 import { WAITS, wornWait } from './attente';
+import { GAZES, wornGaze } from './regard';
 import { BORN, wornBorn } from './inne';
 import { knotCard, wornKnot } from './noeud';
 import { renonceOf, RENONCES } from './renonce';
@@ -45,6 +46,7 @@ const PARTS: readonly Part[] = [
   { what: 'Coup de grâce', how: 'Achevez des Sourds : la situation où vous le faites finit par compter.', read: (p, h) => { const id = wornEnd(p, h); return [id && ENDS[id].name]; } },
   { what: 'Enchaînement', how: 'Deux coups que vous portez souvent l’un après l’autre finissent par se répondre.', read: (p, h) => { const id = wornSerie(p, h); return [id && SERIES[id].name]; } },
   { what: 'Attente', how: 'L’endroit où la vague vous trouve finit par compter.', read: (p, h) => { const id = wornWait(p, h); return [id && WAITS[id].name]; } },
+  { what: 'Regard', how: 'Celui que vous choisissez de frapper finit par compter.', read: (p, h) => { const id = wornGaze(p, h); return [id && GAZES[id].name]; } },
   { what: 'Nœud', how: 'Deux gestes que vous portez longtemps ensemble finissent par se répondre.', read: (p, h) => { const id = wornKnot(p, h); return [id && knotCard(id).name]; } },
   { what: 'Don de naissance', how: 'Le don que vous prenez le plus finit par partir avec vous.', read: (p, h) => { const id = wornBorn(p, h); return [id && BORN[id].name]; } },
   { what: 'Tempérament', how: 'Les gestes que vous prenez finissent par aller dans le même sens.', read: (p, h) => { const t = temperOf(p, h); return [t && `${TEMPERS[t.id].name} : ${t.way.name}`]; } },

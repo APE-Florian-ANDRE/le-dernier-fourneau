@@ -1,7 +1,7 @@
 /** Observe la nuit pour en tirer un conseil utile après une défaite. */
 import { fill } from '../core/controls';
 import type { EventBus } from '../core/events';
-import type { FoeKind, NightNotes, RunState, FlowWay, SkillUse, StepWay, StrikeWay, EndWay, SerieWay, BrinkWay, WaitWay } from '../core/types';
+import type { FoeKind, NightNotes, RunState, FlowWay, SkillUse, StepWay, StrikeWay, EndWay, SerieWay, BrinkWay, WaitWay, GazeWay } from '../core/types';
 import { faceKill } from '../core/visage';
 
 export interface NightLog {
@@ -11,9 +11,9 @@ export interface NightLog {
   /** Vagues tenues, plus long élan, mises à mort. */ waves: number; combo: number; executions: number;
   /** Parades de suite sans blessure : en cours, et au mieux. */ parries: number; bestParries: number;
   /** Abattus au visage, et repoussés d'une bourrade. */ faces: number; shoved: number;
-  /** Esquives, par sens. */ steps: Record<StepWay, number>; /** Compétences lancées, selon le moment. */ uses: Record<SkillUse, number>; /** Fins d'élan, selon ce qui l'arrête ; et sommets atteints. */ flows: Record<FlowWay, number>; /** Coups portés, par façon. */ blows: Record<StrikeWay, number>; /** Sourds achevés, par situation. */ ends: Record<EndWay, number>; /** Coups enchaînés, par paire. */ pairs: Record<SerieWay, number>; /** Réactions, presque à terre. */ brinks: Record<BrinkWay, number>; /** Où les vagues l'ont trouvé. */ waits: Record<WaitWay, number>; /** Esquives parfaites. */ perfect: number; /** PV perdus par espèce ; `null` : origine inconnue. */ wounds: Map<FoeKind | null, number>;
+  /** Esquives, par sens. */ steps: Record<StepWay, number>; /** Compétences lancées, selon le moment. */ uses: Record<SkillUse, number>; /** Fins d'élan, selon ce qui l'arrête ; et sommets atteints. */ flows: Record<FlowWay, number>; /** Coups portés, par façon. */ blows: Record<StrikeWay, number>; /** Sourds achevés, par situation. */ ends: Record<EndWay, number>; /** Coups enchaînés, par paire. */ pairs: Record<SerieWay, number>; /** Réactions, presque à terre. */ brinks: Record<BrinkWay, number>; /** Où les vagues l'ont trouvé. */ waits: Record<WaitWay, number>; /** Qui il a choisi de frapper. */ gazes: Record<GazeWay, number>; /** Esquives parfaites. */ perfect: number; /** PV perdus par espèce ; `null` : origine inconnue. */ wounds: Map<FoeKind | null, number>;
 }
-export const emptyLog = (): NightLog => ({ taken: 0, blocked: 0, wrongSide: 0, parried: 0, dodged: 0, exhausted: 0, refused: 0, killer: null, skills: 0, low: 1, waves: 0, combo: 0, executions: 0, parries: 0, bestParries: 0, faces: 0, shoved: 0, steps: { avant: 0, cote: 0, arriere: 0 }, uses: { foule: 0, peine: 0, entree: 0 }, flows: { sang: 0, attente: 0, sommet: 0 }, blows: { cote: 0, haut: 0, estoc: 0, plein: 0, vif: 0 }, ends: { foule: 0, ecart: 0, peine: 0, suite: 0 }, pairs: { va: 0, croix: 0, pointe: 0, retrait: 0, relais: 0, dague: 0 }, brinks: { tete: 0, mur: 0, large: 0 }, waits: { feu: 0, porte: 0, appel: 0 }, perfect: 0, wounds: new Map() });
+export const emptyLog = (): NightLog => ({ taken: 0, blocked: 0, wrongSide: 0, parried: 0, dodged: 0, exhausted: 0, refused: 0, killer: null, skills: 0, low: 1, waves: 0, combo: 0, executions: 0, parries: 0, bestParries: 0, faces: 0, shoved: 0, steps: { avant: 0, cote: 0, arriere: 0 }, uses: { foule: 0, peine: 0, entree: 0 }, flows: { sang: 0, attente: 0, sommet: 0 }, blows: { cote: 0, haut: 0, estoc: 0, plein: 0, vif: 0 }, ends: { foule: 0, ecart: 0, peine: 0, suite: 0 }, pairs: { va: 0, croix: 0, pointe: 0, retrait: 0, relais: 0, dague: 0 }, brinks: { tete: 0, mur: 0, large: 0 }, waits: { feu: 0, porte: 0, appel: 0 }, gazes: { seul: 0, tour: 0, blesse: 0 }, perfect: 0, wounds: new Map() });
 
 /** Carnet du bilan ; rien si la nuit s'est passée sans un coup échangé. */
 export function nightNotes(l: NightLog): NightNotes | undefined {
@@ -67,6 +67,7 @@ export class NightWatch {
       bus.on('player:combo', (e) => { this.log.combo = Math.max(this.log.combo, e.count); if (e.why) this.log.flows[e.why]++; }),
       bus.on('player:swing', ({ way }) => { this.log.blows[way]++; }),
       bus.on('player:wait', ({ way }) => { this.log.waits[way]++; }),
+      bus.on('player:gaze', ({ way }) => { this.log.gazes[way]++; }),
       bus.on('player:brink', ({ way }) => { this.log.brinks[way]++; }),
       bus.on('player:serie', ({ way }) => { this.log.pairs[way]++; }),
       bus.on('player:execute', ({ way }) => { this.log.executions++; if (way) this.log.ends[way]++; }),

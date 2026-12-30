@@ -13,6 +13,7 @@ import { STRIKE_TEXT, STRIKES } from '../../game/frappe';
 import { SERIE_TEXT, SERIES } from '../../game/serie';
 import { BRINK_TEXT, BRINKS } from '../../game/sursaut';
 import { WAIT_TEXT, WAITS } from '../../game/attente';
+import { GAZE_TEXT, GAZES } from '../../game/regard';
 import { BORN, BORN_TEXT } from '../../game/inne';
 import { KNOT_TEXT, knotCard } from '../../game/noeud';
 import { ACCENT_FROM, ACCENT_TEXT, accentCard } from '../../game/accent';
@@ -80,6 +81,7 @@ export function reportScreen(env: ScreenEnv, data: unknown): ScreenView {
   if (r.noeud) { const f = knotCard(r.noeud); news.unshift([`${KNOT_TEXT.title} : ${f.name}.`, ` ${f.from}`, ` ${f.text}`, ` ${f.cost}`, ` ${KNOT_TEXT.where}`]); }
   if (r.inne) { const f = BORN[r.inne]; news.unshift([`${BORN_TEXT.title} : ${f.name}.`, ` ${f.from}`, ` ${f.text}`, ` ${f.cost}`, ` ${BORN_TEXT.where}`]); }
   if (r.attente) { const f = WAITS[r.attente]; news.unshift([`${WAIT_TEXT.title} : ${f.name}.`, ` ${f.from}`, ` ${f.text}`, ` ${f.cost}`, ` ${WAIT_TEXT.where}`]); }
+  if (r.regard) { const f = GAZES[r.regard]; news.unshift([`${GAZE_TEXT.title} : ${f.name}.`, ` ${f.from}`, ` ${f.text}`, ` ${f.cost}`, ` ${GAZE_TEXT.where}`]); }
   if (r.sursaut) { const f = BRINKS[r.sursaut]; news.unshift([`${BRINK_TEXT.title} : ${f.name}.`, ` ${f.from}`, ` ${f.text}`, ` ${f.cost}`, ` ${BRINK_TEXT.where}`]); }
   if (r.serie) { const f = SERIES[r.serie]; news.unshift([`${SERIE_TEXT.title} : ${f.name}.`, ` ${f.from}`, ` ${f.text}`, ` ${f.cost}`, ` ${SERIE_TEXT.where}`]); }
   if (r.ordre) news.unshift([`${ORDRE.offer} : ${WEAPONS[r.ordre]}.`, ` ${ORDRE.cost}`, ` ${ORDRE.where}`]);
