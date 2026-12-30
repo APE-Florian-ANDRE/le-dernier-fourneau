@@ -56,6 +56,10 @@ describe('squelette', () => {
       expect(hips.y).toBeLessThan(0.3); expect(at('head').y).toBeLessThan(1); for (const s of ['l', 'r']) { expect(at(`shin_${s}`).y).toBeGreaterThan(hips.y); expect(at(`foot_${s}`).y).toBeLessThan(0.2); expect(at(`foot_${s}`).z).toBeGreaterThan(hips.z + 0.25); }
     }
   });
+  it('le Rôdeur sait refaire une garde : la main de la lame monte devant la poitrine, puis tout revient', async () => {
+    const assets = new AssetLibrary(); await realModels({ assets } as unknown as Ctx, ['f_rodeur']); const m = assets.spawn('f_rodeur'), clip = m.clips.find((c) => c.name === 'Parry')!; m.mixer.clipAction(clip).play();
+    const hand = (k: number): THREE.Vector3 => { m.mixer.setTime(clip.duration * k); m.root.updateMatrixWorld(true); return m.root.getObjectByName('hand_r')!.getWorldPosition(new THREE.Vector3()); }, rest = hand(0), up = hand(0.45); expect(up.y - rest.y).toBeGreaterThan(0.2); expect(hand(0.98).distanceTo(rest)).toBeLessThan(0.06);
+  });
   it.each(Object.values(SPECS).map((s) => s.model).filter((m) => m !== 'f_fouisseur'))('%s court sans se tordre', async (id) => {
     const l = await legs(id, 'Run');
     expect(l.knee).toBeLessThan(0.035); expect(l.ankle[0]).toBeGreaterThan(40); expect(l.ankle[1]).toBeLessThan(104);

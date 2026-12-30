@@ -74,7 +74,7 @@ export type DuelistClip = 'Idle' | 'Walk' | 'Back' | 'Side_L' | 'Side_R' | 'Run'
 /** Clips des Sourds. Attack_A = coup normal, Attack_B = coup spécial (slam, bond, tir, circulaire). */
 export type FoeClip = 'Idle' | 'Walk' | 'Back' | 'Side_L' | 'Side_R' | 'Run' | 'Attack_A' | 'Attack_B' | 'Draw' | 'Hit' | 'Stagger' | 'Death'
   /** Facultatifs : le jeu se rabat sur les précédents. Entrance : arrivée du chef ou d'un élite. Executed : achevé. */
-  | 'Death_B' | 'Death_C' | 'Entrance' | 'Executed' | /** Mathurin, au feu ; et quand il salue. */ 'Warm' | 'Greet' | /** Il en retient un. */ 'Hold' | /** Il ne se bat plus : l'arme au sol, la tête basse. */ 'Yield' | /** Assis dans la neige, la lame à côté. */ 'Sit';
+  | 'Death_B' | 'Death_C' | 'Entrance' | 'Executed' | /** Mathurin, au feu ; et quand il salue. */ 'Warm' | 'Greet' | /** Il en retient un. */ 'Hold' | /** Il ne se bat plus : l'arme au sol, la tête basse. */ 'Yield' | /** Assis dans la neige, la lame à côté. */ 'Sit' | /** Il refait une garde. */ 'Parry';
 /** Gestes à mains nues, au village. `forge` : marteau prêt, jusqu'au geste suivant. */
 export type HeroGesture = 'reach' | 'warm' | 'drink' | 'forge' | 'strike' | 'rest';
 /** Gestes arme en main, sans effet sur les règles ; tout ordre du joueur les coupe aussitôt. */
@@ -413,7 +413,7 @@ export interface Foe {
   readonly elite?: EliteId | null;
   /** Il a reconnu le héros et ne se bat plus ; `mild` aussi. */ readonly yielded?: boolean;
   /** Il porte l'arme du héros, et n'attaque que défié. */ readonly claims?: boolean;
-  /** Désigné par un imprévu : l'arsenal ne le blesse pas, c'est au héros de choisir quand il tombe. `presse` : son jumeau vient de tomber. */ tag?: 'jumeau' | 'presse' | 'temoin' | 'duel' | 'geolier';
+  /** Désigné par un imprévu : l'arsenal ne le blesse pas, c'est au héros de choisir quand il tombe. `presse` : son jumeau vient de tomber. */ tag?: 'jumeau' | 'presse' | 'temoin' | 'duel' | 'geolier' | 'eleve';
   /** Il attend que le héros frappe le premier : rien d'autre ne le blesse. */ readonly polite?: boolean;
   /** Pillard : il s'enfuit avec un sac. */ readonly bearer?: boolean; /** Il ne se bat pas : la vague ne l'attend pas, et seul un coup du héros le blesse. */ readonly mild?: boolean;
   /** Chancelant et assez affaibli : une attaque du héros l'achève (mise à mort). Jamais vrai pour le chef. */

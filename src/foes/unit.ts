@@ -59,7 +59,7 @@ export class FoeUnit implements Foe {
   /** Pillard : il ne se bat pas, il traverse les lieux de porte en porte, puis s'en va. */ bearer = false; /** Allure du pillard, en part de sa course. */ lope = 1; /** Portes qu'il lui reste à gagner après celle-ci. */ readonly legs: THREE.Vector3[] = [];
   /** Il porte l'arme du héros : il attend debout, et ne se bat que défié. */ claims = false;
   /** Il casse ce qu'il a devant lui, sans regarder personne. */ toil = false; /** Secondes à piétiner près du but. */ balk = 0;
-  /** Désigné par un imprévu. */ tag?: 'jumeau' | 'presse' | 'temoin' | 'duel' | 'geolier';
+  /** Désigné par un imprévu. */ tag?: 'jumeau' | 'presse' | 'temoin' | 'duel' | 'geolier' | 'eleve';
   /** Rangé autour d'un combat seul à seul, puis congédié. */ circle: 0 | 1 | 2 = 0; /** Il attend que le héros frappe le premier. */ polite = false;
   /** Il a reconnu le héros : il ne se bat plus. */ yielded = false; /** Il s'est assis, et ne se relève pas. */ seated = false; /** Secondes qu'il lui reste à attendre un geste. */ quits = 0;
   /** Il peut plier le genou au lieu de tomber. */ pledge = false; /** Il l'a plié, et ne se bat plus. */ kneels = false; /** Il sonne pour les siens, puis se couche. */ tolls = false;
@@ -296,6 +296,13 @@ export class FoeUnit implements Foe {
 
   /** Entre les mains vides : `at`, sa place devant le feu. */
   visit(at: THREE.Vector3, fire: THREE.Vector3): void { this.mild = true; this.aim.copy(at); this.fire.copy(fire); this.enter('rout', GUEST.span); this.thinkIn = 0; this.arriving = false; }
+  /** Il est à sa place, et il regarde. */ get standing(): boolean { return this.alive && this.warmed >= 0 && !this.leaving; }
+  /** Venu regarder, sans se battre. */ pupil = false; /** Il repart en courant. */ scared = false;
+  /** Temps qu'il lui reste à refaire un geste. */ private mirror = 0;
+  /** Refait un geste du héros ; `slide` : élan de côté. Faux s'il n'est pas à sa place. */
+  mimic(clip: FoeClip, time: number, slide: number): boolean {
+    if (!this.standing) return false; this.body.act(clip, time, 0.12); this.mirror = time; this.knock.x += Math.cos(this.heading) * slide; this.knock.z -= Math.sin(this.heading) * slide; return true;
+  }
   /** Entre avec l'arme du héros dans le dos, et va l'attendre là. */
   stake(at: THREE.Vector3, arm: ModelId, hp: number): void { this.claims = true; this.maxHp = this.hp = Math.round(this.maxHp * hp); this.body.bear(arm); this.visit(at, at); }
   /** Le héros l'a frappé : il se bat comme les autres, et la vague l'attend. */
@@ -378,7 +385,7 @@ export class FoeUnit implements Foe {
   }
   private turn(dt: number): void {
     if (this.seated) return; const hero = this.pack.ctx.player().position;
-    if (this.quits > 0 || ((this.claims || this.circle) && this.warmed >= 0)) this.turnTo(Math.atan2(hero.x - this.position.x, hero.z - this.position.z), 2.4, dt);
+    if (this.quits > 0 || ((this.claims || this.circle || this.pupil) && this.warmed >= 0)) this.turnTo(Math.atan2(hero.x - this.position.x, hero.z - this.position.z), 2.4, dt);
     else if (this.warmed >= 0) this.turnTo(Math.atan2(this.fire.x - this.position.x, this.fire.z - this.position.z), 2.4, dt);
     else if (this.faceHero && this.state === 'move') this.turnTo(Math.atan2(hero.x - this.position.x, hero.z - this.position.z), this.spec.turn, dt);
     else if (this.vel.x * this.vel.x + this.vel.z * this.vel.z > 0.09) this.turnTo(Math.atan2(this.vel.x, this.vel.z), this.spec.turn, dt);
@@ -393,8 +400,9 @@ export class FoeUnit implements Foe {
       if (this.arriving) { /* l'entrée mène le corps */ }
       else if (this.quits > 0) b.loop(this.seated ? 'Sit' : 'Yield', 1, this.seated ? 1.3 : this.kneels ? 0.9 : 0.45);
       else if (this.toil && sp < 0.3) b.loop('Attack_A', 0.8, 0.25);
-      else if (sp < 0.3) b.loop(this.warmed >= 0 && !this.claims && !this.circle ? 'Warm' : 'Idle', 1, this.warmed >= 0 ? 0.6 : 0.18);
-      else if (sp < run) b.walk(wrap(Math.atan2(this.vel.x, this.vel.z) - this.heading), sp, { Walk: this.mild && !this.yielded && !this.kneels && !this.claims && !this.circle ? GUEST.clip : s.clipWalk, Back: s.clipBack, Side_L: s.clipSide, Side_R: s.clipSide });
+      else if (this.mirror > 0 && sp < 0.3) this.mirror -= dt;
+      else if (sp < 0.3) b.loop(this.warmed >= 0 && !this.claims && !this.circle && !this.pupil ? 'Warm' : 'Idle', 1, this.warmed >= 0 ? 0.6 : 0.18);
+      else if (sp < run) b.walk(wrap(Math.atan2(this.vel.x, this.vel.z) - this.heading), sp, { Walk: this.mild && !this.yielded && !this.kneels && !this.claims && !this.circle && !this.pupil ? GUEST.clip : s.clipWalk, Back: s.clipBack, Side_L: s.clipSide, Side_R: s.clipSide });
       else b.loop('Run', Math.min(1.6, sp / b.size / s.clipRun));
       b.pose(0, 0, 'up');
     } else this.arriving = false;

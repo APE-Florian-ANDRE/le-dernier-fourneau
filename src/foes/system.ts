@@ -4,7 +4,7 @@ import { isChief } from '../core/chief';
 import type { Ctx, EliteId, Foe, FoeKind, FoeSystem, GateId, Interactable, ModelId } from '../core/types';
 import { damp, stream } from '../core/math';
 import { modsOf } from '../core/mods';
-import { HEARD, CLAIM, GUEST, PACK, LANTERN, PREY, SPECS, YIELD } from './specs';
+import { HEARD, CLAIM, GUEST, PUPIL_AT, PACK, LANTERN, PREY, SPECS, YIELD } from './specs';
 import { BodyPool } from './body';
 import { Bolts } from './bolts';
 import { Pools } from './pools';
@@ -104,6 +104,23 @@ export class Foes implements FoeSystem, Pack {
     const u = new FoeUnit('piocheur', from, hardness, this.pool.take('piocheur', GUEST.model), this); u.visit(at, fire); this.units.push(u);
     u.body.update(0, 0, u.position, u.heading, 0, false, false, true); this.ctx.bus.emit('foe:spawn', { foe: u }); return u;
   }
+
+  /** Celui qui vient regarder : il entre par la porte la plus éloignée et se poste au bord de la place. Null sans porte. */
+  pupil(hardness: number): FoeUnit | null {
+    const from = this.farGate(); if (!from) return null; const at = this.lookout(from), u = new FoeUnit('rodeur', from, hardness, this.pool.take('rodeur'), this);
+    u.tag = 'eleve'; u.pupil = true; u.visit(at, at); u.dismissed = true; this.units.push(u); u.body.update(0, 0, u.position, u.heading, 0, false, false, true); this.ctx.bus.emit('foe:spawn', { foe: u }); return u;
+  }
+  /** Une place à découvert pour qui se tient devant le feu, au plus près de cette porte. Le feu lui-même peut être dans un fourneau : on regarde depuis trois mètres. */
+  private lookout(from: THREE.Vector3): THREE.Vector3 {
+    const level = this.ctx.level(), fire = this.hearth()?.position ?? level.spawn.position, base = Math.atan2(from.x - fire.x, from.z - fire.z), eye = new THREE.Vector3(), head = new THREE.Vector3();
+    for (let i = 0; i < 24; i++) {
+      const a = base + Math.ceil(i / 2) * (i % 2 ? 1 : -1) * Math.PI / 12, x = fire.x + Math.sin(a) * PUPIL_AT, z = fire.z + Math.cos(a) * PUPIL_AT, at = new THREE.Vector3(x, fire.y, z); level.resolve(at, 0.9); eye.set(fire.x + Math.sin(a) * 3, 0, fire.z + Math.cos(a) * 3); eye.y = level.heightAt(eye.x, eye.z) + 1.7;
+      if (Math.hypot(at.x - x, at.z - z) < 0.05 && level.lineOfSight(eye, head.set(x, level.heightAt(x, z) + 1.6, z))) return at;
+    }
+    return this.beside(from, PUPIL_AT);
+  }
+  /** Il repart ; `hurry` : en courant. */
+  excuse(u: FoeUnit, hurry: boolean): void { u.tag = undefined; u.scared = hurry; u.part(this.nearGate(u.position) ?? u.position); }
 
   /** Le dernier debout s'arrête, s'il est de ceux qui peuvent et que le héros le voit venir. */
   yieldLast(): Foe | null {
@@ -325,7 +342,7 @@ export class Foes implements FoeSystem, Pack {
     if (u.quits > 0) { if ((u.quits -= dt) <= 0) { if (u.kneels) { u.settle(this.nearGate(u.position) ?? u.position); return; } u.part(this.nearGate(u.position) ?? u.position); this.ctx.bus.emit('foe:yield', { foe: u, state: 'parti' }); } return; }
     if (u.mild && !u.leaving) {
       if (u.warmed < 0) { if (distXZ(u.position, u.aim) < 0.7 || u.t >= u.span) { u.warmed = 0; u.thinkIn = 0; } return; }
-      if ((u.warmed += dt) >= GUEST.warm && u.dismissed) u.part(this.nearGate(u.position) ?? u.position); return;
+      if ((u.warmed += dt) >= GUEST.warm && u.dismissed && !u.pupil) u.part(this.nearGate(u.position) ?? u.position); return;
     }
     const out = distXZ(u.position, u.aim) < 1.6;
     if (out && u.legs.length) { u.aim.copy(u.legs.shift()!); u.thinkIn = 0; return; }

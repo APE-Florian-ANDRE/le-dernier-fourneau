@@ -16,7 +16,7 @@ interface Panel { readonly shown: boolean; readonly box: { left: number; top: nu
 const LOOK_EVERY = 0.15;
 interface Mark { el: HTMLElement; label: TextCell; on: boolean; kill: boolean }
 
-const TAGS = { jumeau: 'Jumeau', presse: 'Vite', temoin: 'Témoin', duel: 'Seul à seul', geolier: 'Il tient Hughes' } as const;
+const TAGS = { jumeau: 'Jumeau', presse: 'Vite', temoin: 'Témoin', duel: 'Seul à seul', geolier: 'Il tient Hughes', eleve: 'Il vous regarde' } as const;
 export class FoeMarks {
   readonly el = h('div', { class: 'marks' });
   private pool: Mark[] = [];

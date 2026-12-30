@@ -156,6 +156,8 @@ export const DETOUR = 1.5;
 export const PREY = { legs: 2, hp: 1.6, pace: 1.14, shy: 5, veer: 0.7, span: 50 };
 
 /** L'homme sans masque : allure de son pas et vitesse du clip (tools/blender/models/n_mathurin.py), mètres entre lui et le feu, secondes au moins à s'y chauffer. */
+/** Mètres entre le feu et celui qui vient regarder. */
+export const PUPIL_AT = 8;
 export const GUEST = { model: 'n_mathurin', walk: 1.5, clip: 1.15, near: 2.3, warm: 5, span: 240 } as const;
 
 /** Le porteur de l'arme du héros : vie selon le rang, au moins sur la base de `least`, pour qu'un Rôdeur vaille un duel ; mètres entre lui et le feu. */
