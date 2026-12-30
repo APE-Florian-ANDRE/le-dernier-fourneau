@@ -29,6 +29,7 @@ import { crease, smooth, wornPli } from './pli';
 import { letterDue, letterText, PACT_TRAIT, pactKept, pactLine } from './pacte';
 import { CONTE_GOAL, conteLine, CONTES, finOf } from './contes';
 import { emberWord } from './braises';
+import { slideWord } from './eboulis';
 import { burnt, CLEAN, cleanHands, keptNoire, NOIRE, noireCard, noireDue, noireLine, omen, settle } from './noires';
 import { engrave, graveLine, graveOf, tally } from './gravure';
 import { inHand, reforge, refonteLine, tried } from './refonte';
@@ -122,7 +123,7 @@ export interface GameProgress extends Progress {
   /** Ouvrages bâtis dans les arènes. */ readonly works: Works; /** Bâtit l'ouvrage `way` de ce lieu, une fois pour toutes ; faux si la nuit n'est pas tenue, si c'est fait, ou si la matière manque. */ raise(place: NightPlace, way: WorkWay): boolean;
   /** Change la mémoire des rencontres, donne un trait s'il y en a un, et sauvegarde. */ retell(change: (t: Tale) => void, trait?: TraitId): void;
   /** La veillée des noms est due à ce héros ; null sinon. */ readonly veillee: Veillee | null; /** Reçoit l'un des deux noms proposés, une fois pour toutes. */ christen(id: NameId): void;
-  /** Ce que les Sourds savent du héros, pendant une nuit. */ readonly renown: Renown | null; /** Un mort ne condamne plus les suivants. */ readonly forgiven: boolean; /** Le premier entré attend le coup du héros. */ readonly saluted: boolean; /** Dans cette vague, l'un d'eux peut le vouloir seul. */ readonly dared: boolean;
+  /** Ce que les Sourds savent du héros, pendant une nuit. */ readonly renown: Renown | null; /** Un mort ne condamne plus les suivants. */ readonly forgiven: boolean; /** Le premier entré attend le coup du héros. */ readonly saluted: boolean; /** Blaise lui a dit quand crier. */ readonly heard: boolean; /** Dans cette vague, l'un d'eux peut le vouloir seul. */ readonly dared: boolean;
   /** Qui habite la maison de l'entrée ; qui en demande la clé, vide si elle est donnée ou s'il est trop tôt. */ readonly tenant: TenantId | null; /** La clé est sur la porte. */ readonly keyed: boolean; readonly askers: readonly TenantId[];
   /** La lettre laissée sous les pierres par l'hiver d'avant ; null : rien, ou déjà lue. */ readonly letter: string | null; promise(way: 0 | 1): boolean;
   /** Un hiver recommence, et l'on n'a pas dit lequel. */ readonly seasonDue: boolean; setSeason(id: SaisonId): boolean;
@@ -613,7 +614,7 @@ export class ProgressImpl implements GameProgress {
   legend(): { name: string; told: string; voices: Voice[] } | null { const id = this.village.tale.noms?.[this.hero]; return id ? { name: NAMES[id].name, told: NAMES[id].told, voices: voicesOf(this.memory) } : null; }
   tale(): TaleLine[] { const w = woundLine(this.profile, this.hero), l = taleLines(this.village.tale, this.village.road.turn, this.hero, this.village.lot); const g = glasLine(this.village.chosen.glas), t = tourLine(this.profile, this.hero), m = graveLine(this.profile, this.hero), r = refonteLine(this.profile, this.hero), n = pactLine(this.before, this.village.chosen, this.village.tale.pacte); const c = conteLine(this.village.saison, this.village.tale.conte); const e = noireLine(this.profile, this.hero), b = bondLine(this.village.tale.lien, this.suitor); return [...(b ? [b] : []), ...(c ? [c] : []), ...(e ? [e] : []), ...(n ? [n] : []), ...(w ? [w] : []), ...(t ? [t] : []), ...(m ? [m] : []), ...(r ? [r] : []), ...l, ...(g ? [g] : [])]; }
   word(who: FolkId): string | null {
-    const own = this.village.tale.propre?.[this.hero], d = OWN[this.hero]; if (own?.step !== 'dit' || own.said || d.who !== who) { const w = pileWord(this.village.tale.restes, who) ?? raidWord(this.village.tale.pillards, who) ?? watchWord(this.village.tale.guetteur, who) ?? grudgeWord(this.village.tale.revanche, who) ?? alarmWord(this.village.tale.alarme, who) ?? blazeWord(this.village.tale.brasier, who) ?? emberWord(this.village.tale.braises, who); if (w) this.save(); return w; }
+    const own = this.village.tale.propre?.[this.hero], d = OWN[this.hero]; if (own?.step !== 'dit' || own.said || d.who !== who) { const w = pileWord(this.village.tale.restes, who) ?? raidWord(this.village.tale.pillards, who) ?? watchWord(this.village.tale.guetteur, who) ?? grudgeWord(this.village.tale.revanche, who) ?? alarmWord(this.village.tale.alarme, who) ?? blazeWord(this.village.tale.brasier, who) ?? emberWord(this.village.tale.braises, who) ?? slideWord(this.village.tale.eboulis, who); if (w) this.save(); return w; }
     own.said = true; this.save(); return d.answers[own.did ?? 0].word;
   }
   post(who: FolkId): { text: string; gold: number } | null {
@@ -706,6 +707,7 @@ export class ProgressImpl implements GameProgress {
     if (state === 'tenu' || state === 'trahi' || state === 'refus') { if (state === 'tenu') this.profile.shards += CIRCLE.shards; this.retell((t) => { t.cercle = { did: state }; }); }
     const [title, line] = CIRCLE_SAID[state]; this.ctx.bus.emit('village:note', { title, line, time: state === 'offre' ? 10 : 5 });
   }
+  get heard(): boolean { return this.inRun && !this.trial && this.village.tale.eboulis?.did === 0; }
   get saluted(): boolean { return this.inRun && !this.trial && !this.trip && this.village.tale.cercle?.did === 'tenu'; }
   get renown(): Renown | null { const id = this.village.tale.noms?.[this.hero]; return id && this.village.tale.cercle?.did !== 'trahi' && this.inRun && !this.trial && !closed(this.village.tale.restes) ? RENOWN[id] : null; }
   get forgiven(): boolean { return forgiven(this.village.tale.restes); }

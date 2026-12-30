@@ -61,6 +61,8 @@ export function worldCues(k: Kit): { update(dt: number): void; dispose(): void }
   off.push(bus.on('curio:sold', ({ right }) => flat(right ? 'butin_rare' : 'butin_commun', 0.7)));
   off.push(bus.on('road:piece', ({ rarity }) => flat(rarity === 'rare' ? 'butin_rare' : 'butin_commun', 0.8, 0.1)));
   off.push(bus.on('gear:craft', ({ rarity }) => { flat('fonte', 0.8); flat('fonte', 0.7, 0.28, 1.06); flat(rarity === 'rare' ? 'butin_rare' : 'butin_commun', 0.8, 0.6); }));
+  // Sous la pierre, un choc sourd que l'on peut situer ; le sien est net.
+  off.push(bus.on('road:knock', ({ at, own }) => { voices.play('pierre', { at, reach: own ? 6 : 9, rate: own ? 1.15 : 0.62, gain: own ? 1 : 1.5, prio: 4, gap: 0, max: 4, spread: 0, send: own ? 0.3 : 0.6 }); }));
   off.push(bus.on('road:nest', () => { flat('or', 0.9); flat('butin_commun', 0.6, 0.2); }));
   off.push(bus.on('road:loot', ({ shards }) => { flat('or', 0.9); if (shards) flat('butin_commun', 0.6, 0.2); }));
   // On change de lieu sous terre : les zones annoncées au sol appartenaient à l'autre.

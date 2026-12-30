@@ -39,6 +39,8 @@ export class Guet {
   /** Ils ont eu ce qu'ils voulaient : plus personne ici jusqu'au prochain retour. */
   sated(): void { for (const p of this.posts) { p.fell = true; p.u = null; } this.rest(); }
   back(): void { this.out = true; }
+  /** Quelqu'un se dresse là, tout de suite, et il est réveillé. */
+  rise(kind: FoeKind, x: number, z: number): void { this.post([kind], x, z); const band = this.band(); if (band) { this.muster(band); this.stir(); } }
   /** Des braises sur ceux qui dorment : le feu les prend, aucun ne se relève. */
   scorch(): void {
     for (const { u } of this.posts) if (u) { this.ctx.bus.emit('village:fire', { at: u.position.clone(), heat: 0.45 }); u.burn = 4; u.takeHit({ amount: 1e6, dir: 'down', kind: 'light', source: 'arsenal', point: u.position.clone(), push: new THREE.Vector3() }); }

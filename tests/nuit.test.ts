@@ -56,6 +56,7 @@ class Mouse extends Event { button: number; movementX: number; movementY: number
  * BOCAL=1 : le remède de la rebouteuse, au premier répit.
  * CORPS=bras:pied,bras:coffre : attributs renforcés, puis cédés.
  * COUPS=1 : compte les coups de chaque nuit, par façon.
+ * BLAISE=1 : les Fouisseurs sortent de terre en chancelant.
  * CERCLE=tenu : à l'avant-dernière vague, le cercle se forme et l'on y répond, tenu, trahi ou refus. SALUT=1 : le premier entré de chaque vague attend un coup.
  * FIN=foule : le coup de grâce pris, foule, ecart, peine ou suite.
  * FRAPPE=cote : la frappe prise, cote, haut, estoc, plein ou vif.
@@ -138,6 +139,7 @@ function play(hero: HeroId, night: number, seed: number, god: boolean, bought: R
   player = createPlayer(ctx, new EventTarget() as unknown as HTMLElement); foes = createFoes(ctx);
   const glas = ENV['GLAS'] ? (Number(ENV['GLAS']) as 0 | 1) : undefined; if (glas !== undefined) ctx.chosen = () => ({ glas });
   if (ENV['RAPPEL']) { ctx.recall = (n) => { const wave = recallWave(n); return wave && { wave, title: '', line: '' }; }; let on = false; ctx.bus.on('night:recall', (e) => { if (e.state === 'prise') { on = true; console.log('RAPPEL offre', hero, night); } }); ctx.bus.on('player:death', () => { if (on) console.log('RAPPEL tombe', hero, night); }); }
+  if (ENV['BLAISE']) ctx.heard = () => true;
   if (ENV['SALUT']) ctx.saluted = () => true;
   // Le robot ne lit pas : on décide pour lui dès que le cercle se forme.
   const ring = new Ring(ctx); let dared = false; if (ENV['CERCLE']) {

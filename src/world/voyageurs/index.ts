@@ -26,6 +26,7 @@ export const ROLES: readonly Role[] = [
   // Il regarde les sapins, ou la lanterne.
   { id: 'passant:mathurin', model: 'n_mathurin', label: 'S’approcher de lui', yaw: -2.1, pace: 1.15, r: 0.4 },
   { id: 'passant:tobin', model: 'n_tobin', label: 'Écouter Tobin', yaw: -2.4, pace: 1.1, r: 0.3 },
+  { id: 'passant:blaise', model: 'n_blaise', label: 'Parler à Blaise', yaw: 0.2, pace: 0.72, r: 0.4 },
 ];
 const NAMES: Readonly<Record<HeroId, string>> = { brenna: 'Parler à Brenna', oric: 'Parler à Oric', sifa: 'Parler à Sifa', ilse: 'Parler à Ilse' };
 const RELAY = (hero: HeroId): Role => ({ id: 'passant:releve', model: `d_${hero}`, label: NAMES[hero], yaw: 1.06, pace: 1, r: 0.42, hero });
@@ -38,6 +39,9 @@ function equip(ctx: Ctx, m: ModelInstance, hero: HeroId, look: Look | null): voi
 }
 /** Plantée dans la neige : hauteur du milieu de poignée, demi-tour si la pointe est en haut du modèle, et penchant. */
 const PLANTED: Readonly<Record<'w_epee' | 'w_marteau' | 'w_arc' | 'w_lance', readonly [y: number, flip: boolean, lean: number]>> = { w_epee: [0.8, true, 0.16], w_marteau: [0.66, true, 0.22], w_arc: [0.6, false, 0.3], w_lance: [1.12, true, 0.14] };
+/** Blocs d'un tas, puis d'un tas ouvert : [x, hauteur, z, taille]. */
+const HEAP = [[-0.95, -0.2, 0.15, 1.35], [0.9, -0.22, -0.05, 1.5], [0.05, -0.2, 0.85, 1.15], [0.1, -0.2, -0.85, 1.55], [-0.35, 0.6, -0.15, 1.2], [0.6, 0.65, -0.35, 1.05], [0.15, 1.15, -0.4, 0.8], [-0.75, 0.35, 0.75, 0.6], [1.0, 0.1, 0.95, 0.55], [-1.75, -0.1, 0.7, 0.45], [1.85, -0.1, 0.35, 0.5], [0.75, -0.08, 1.75, 0.32], [-0.9, -0.08, 1.6, 0.36]] as const;
+const ROLLED = [[-1.75, -0.2, -0.35, 1.35], [1.75, -0.22, -0.4, 1.5], [0.1, -0.2, -1.55, 1.55], [-1.3, -0.15, -1.3, 1.05], [1.55, -0.12, 0.8, 0.8], [-1.75, -0.1, 0.8, 0.6], [2.1, -0.1, 1.2, 0.45], [0.95, -0.08, 1.75, 0.32], [-0.9, -0.08, 1.6, 0.36]] as const;
 /** Mètres : il remarque le héros, lui parle, retourne à ses affaires, l'aura oublié. */
 const NOTICE = 6.5, CHAT = 3.1, LEAVE = 8, FORGET = 24, SEEN = 40;
 /** Taille des deux lampes. */
@@ -89,6 +93,15 @@ export function placeWayfarers(st: Stage, ctx: Ctx): Wayfarers {
   // Le pot de braises, le feu des veilleurs, et l'endroit d'où l'on peut le verser.
   rough('butin:pot', 'p_pot_braises', 'Prendre le pot de braises', 1); rough('butin:guet', 'p_feu_guet', 'S’approcher du feu des veilleurs', 1); things.get('butin:guet')!.spot!.radius = 2.4;
   { const none = new THREE.Group(); none.visible = false; st.ground.add(none); things.set('butin:verser', { root: none, spot: spotOf('butin:verser', 'Verser les braises', 5.5) }); }
+  // Deux tas de pierres, et ce qui en reste une fois ouverts : les blocs roulés sur les côtés.
+  const heaps = ([0, 1] as const).map((i) => {
+    for (const [name, blocks] of [['tas', HEAP], ['trou', ROLLED]] as const) {
+      const set = new THREE.Group(); set.visible = false; st.props.group.add(set);
+      blocks.forEach(([x, h, z, k], n) => { const { root } = ctx.assets.spawn('p_bloc'); root.position.set(x, h, z); root.scale.multiplyScalar(k); root.rotation.set(n * 0.7 % 0.5, n * 2.3 + i, n * 1.1 % 0.4); set.add(root); });
+      things.set(`butin:${name}:${i}`, { root: set, spot: name === 'tas' ? spotOf(`butin:tas:${i}`, 'Écouter sous les pierres', 3.1) : null }); if (name === 'tas') things.get(`butin:tas:${i}`)!.spot!.urgent = true;
+    }
+    return things.get(`butin:tas:${i}`)!.root;
+  });
   // Le nid, et ce qu'elle y a rangé en rond : on le voit partir quand on le vide.
   let home: readonly [number, number] | null = null; rough('butin:nid', 'p_nid', 'Regarder dans le nid', 1);
   { const set = new THREE.Group(); set.visible = false; st.props.group.add(set); (['p_medaille', 'p_cle', 'p_medaille'] as const).forEach((model, i) => { const { root } = ctx.assets.spawn(model), a = i * 2.1 + 0.5; root.scale.multiplyScalar(i === 1 ? 0.75 : 1); root.position.set(0.045 + Math.cos(a) * 0.085, 0.985, Math.sin(a) * 0.085); root.rotation.set(0.12, a, 0.1); set.add(root); }); things.set('butin:tresor', { root: set, spot: null }); }
@@ -113,9 +126,9 @@ export function placeWayfarers(st: Stage, ctx: Ctx): Wayfarers {
 
   // On ne traverse pas quelqu'un : le héros et les Sourds en sont écartés, comme au village.
   const { solids } = st.plan, walls = solids.push.bind(solids);
-  const pit = things.get('butin:guet')!.root;
+  const pit = things.get('butin:guet')!.root, round = [[pit, 0.62], ...heaps.map((h) => [h, 1.6] as const)] as const;
   solids.push = (p, radius) => {
-    if (pit.visible) { const dx = p.x - pit.position.x, dz = p.z - pit.position.z, m = 0.62 + radius, d = Math.hypot(dx, dz); if (d < m) { const k = d > 1e-4 ? m / d : 0; p.x = pit.position.x + (k ? dx * k : m); p.z = pit.position.z + dz * k; } }
+    for (const [o, r] of round) if (o.visible) { const dx = p.x - o.position.x, dz = p.z - o.position.z, m = r + radius, d = Math.hypot(dx, dz); if (d < m) { const k = d > 1e-4 ? m / d : 0; p.x = o.position.x + (k ? dx * k : m); p.z = o.position.z + dz * k; } }
     for (const f of folk) {
       if (!f.m.root.visible) continue; const at = f.m.root.position, dx = p.x - at.x, dz = p.z - at.z, m = f.role.r + radius, d = Math.hypot(dx, dz);
       if (d < m) { const k = d > 1e-4 ? m / d : 0; p.x = at.x + (k ? dx * k : m); p.z = at.z + dz * k; }

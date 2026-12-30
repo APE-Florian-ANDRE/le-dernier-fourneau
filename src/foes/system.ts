@@ -4,7 +4,7 @@ import { isChief } from '../core/chief';
 import type { Ctx, EliteId, Foe, FoeKind, FoeSystem, GateId, Interactable, ModelId } from '../core/types';
 import { damp, stream } from '../core/math';
 import { modsOf } from '../core/mods';
-import { CLAIM, GUEST, PACK, LANTERN, PREY, SPECS, YIELD } from './specs';
+import { HEARD, CLAIM, GUEST, PACK, LANTERN, PREY, SPECS, YIELD } from './specs';
 import { BodyPool } from './body';
 import { Bolts } from './bolts';
 import { Pools } from './pools';
@@ -66,7 +66,7 @@ export class Foes implements FoeSystem, Pack {
     this.tokens.limit = (hardness < PACK.easyBelow ? PACK.attackersEasy : PACK.attackers) + mods.attackers;
     if (isChief(kind)) this.tokens.setBoss(u.id);
     // Les bêtes de sape sortent du sol.
-    if (kind === 'fouisseur') u.body.sink = 1.1;
+    if (kind === 'fouisseur') { u.body.sink = 1.1; if (this.ctx.heard?.()) u.stagger(HEARD); }
     this.units.push(u);
     u.body.update(0, 0, u.position, u.heading, 0, false, false, true);
     this.ctx.bus.emit('foe:spawn', { foe: u });

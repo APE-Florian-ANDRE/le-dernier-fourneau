@@ -164,6 +164,8 @@ export const CLAIM = { hp: { 1: 1.5, 2: 2.1, 3: 2.8 }, least: 60, near: 5 } as c
 /** Le dernier d'une vague, quand il reconnaît le nom du héros. `wait` : le temps de choisir. `grace` : un coup déjà parti ne l'atteint pas. `near`, `far` : ni sous la lame, ni hors de vue. `every` : vagues d'écart, de nuit et de veille. `held` : ceux qu'il retient, un pour `per`. */
 export const YIELD = { wait: 8, grace: 1.2, span: 70, near: 4, far: 9, every: 2, vigilEvery: 4, held: 2, per: 4, kinds: ['piocheur', 'rodeur'] as readonly FoeKind[], ember: 0.12 } as const;
 
+/** Secondes où un Fouisseur chancelle au sortir de terre, si le héros sait quand crier. */
+export const HEARD = 1.6;
 /** Le cercle. `least` : il en faut autant debout. `near`, `far` : ni sous la lame, ni hors de vue. `gap` : mètres entre les deux ; `hp` : vie de celui qui défie, en part d'un Piocheur. `settle`, `shift` : secondes au-delà desquelles chacun reste où il est, à la formation et pendant le combat. `wait`, `leave` : secondes et mètres avant qu'il renonce. `pardon` : secondes où un même geste ne compte qu'une fois. `stray` : si celui qui défie est à moins de tant de mètres du héros, c'est un coup perdu. `room`, `back` : ceux du cercle s'écartent d'un combat trop proche. `stun` : ils sont pris de court. */
 export const RING = { least: 4, look: 0.3, kinds: ['piocheur', 'rodeur'] as readonly FoeKind[], near: 3, far: 16, gap: 6, radius: 7.5, hp: 3.2, run: 0.85, settle: 7, wait: 20, leave: 15, pardon: 0.9, stray: 3.5, room: 3.4, back: 2.2, shift: 3, stun: 1.8 } as const;
 /** Qui salue : vie en plus, et repos avant de se battre une fois frappé. */

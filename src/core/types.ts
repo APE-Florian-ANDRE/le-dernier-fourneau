@@ -26,7 +26,7 @@ export type DoorId = 'portail' | NightPlace;
 /** Ceux que l'on croise sur la route ; Lise et Tobin gardent leurs modèles du village. */
 /** Qui peut recevoir la clé de la maison de l'entrée. */
 export type TenantId = 'aubin' | 'mathurin' | 'thecle';
-export type WayfarerId = 'hughes' | 'thecle' | 'lise' | 'tobin' | 'aubin' | 'mathurin' | 'releve';
+export type WayfarerId = 'hughes' | 'thecle' | 'lise' | 'tobin' | 'aubin' | 'mathurin' | 'blaise' | 'releve';
 export type WeaponId = 'arme_heros' | 'javelots' | 'braseros' | 'cor_de_brume' | 'chaines' | 'carreaux';
 /** Arme de l'arsenal que l'on peut commander, et le geste qui la fait partir. */
 export type OrderId = Exclude<WeaponId, 'arme_heros'>; export type Signal = 'parade' | 'esquive' | 'mort';
@@ -49,7 +49,7 @@ export type ModelId =
   | 'p_gradin' | 'p_banniere' | 'p_gong'
   | 'n_maud' | 'n_anselin' | 'n_lise' | 'n_tobin'
   /** Croisés sur la route, et la bourse perdue. */
-  | 'n_hughes' | 'n_thecle' | 'p_bourse' | 'p_ferraille' | 'p_cuir' | 'p_resine' | 'p_sac' | `p_${CurioId}` | 'n_odile' | 'n_bremond' | 'n_aubin' | 'n_mathurin' | 'p_masque' | 'p_role' | 'p_fer' | 'p_fleche' | 'p_croc' | 'p_pioche' | 'p_visage' | 'p_lettre' | 'p_lampe_mine' | 'p_lampe_guet' | 'p_tronc' | 'p_pas' | 'p_chiffon' | 'p_fournee'
+  | 'n_hughes' | 'n_thecle' | 'p_bourse' | 'p_ferraille' | 'p_cuir' | 'p_resine' | 'p_sac' | `p_${CurioId}` | 'n_odile' | 'n_bremond' | 'n_aubin' | 'n_mathurin' | 'n_blaise' | 'p_masque' | 'p_role' | 'p_fer' | 'p_fleche' | 'p_croc' | 'p_pioche' | 'p_visage' | 'p_lettre' | 'p_lampe_mine' | 'p_lampe_guet' | 'p_tronc' | 'p_pas' | 'p_chiffon' | 'p_fournee'
   /** Pièces que l'on frappe : trappe de la nuit 3, cloche de la nuit 5. */
   | 'p_trappe' | 'p_cloche'
   /** Bêtes du village ; le corbeau a un corps posé et un corps en vol. */
@@ -138,6 +138,7 @@ export interface Ctx {
   /** Un guetteur peut se tenir sur le chemin : son modèle doit être là. */ spied?: () => boolean;
   /** Un homme sans masque peut entrer cette nuit : son modèle doit être là. */ guest?: () => boolean;
   /** Ce que les Sourds savent du héros, une fois son nom donné au village ; null avant, et au défi du jour. */ renown?: () => Renown | null;
+  /** Il sait quand crier : les Fouisseurs sortent de terre en chancelant. */ heard?: () => boolean;
   /** Abattre celui qui s'est arrêté n'empêche plus les autres de s'arrêter. */ forgiven?: () => boolean;
   /** Le premier entré de chaque vague attend le coup du héros. */ saluted?: () => boolean;
   /** Vague que l'on peut rappeler au bout de cette nuit ; null presque toujours. */ recall?: (night: number) => { wave: WaveSpec; title: string; line: string } | null;
