@@ -16,6 +16,8 @@ import { buildCrown, buildRock, buildTunnel, GATE_LAMPS, RAMP_LAMPS } from './cr
 import { buildFloor, buildGrounds, buildRuin } from './pit';
 import { FIRE, FLOOR, HALF, heightAt, HOLE_AT, PLAN, REACH, RUIN, SIDE, solids, START, surfaceAt, TUNNEL } from './plan';
 import { Hatches, LAMP_R, LAMP_TOP } from './hatches';
+import { raiseWorks } from '../build/ouvrages';
+import { trapWork } from './ouvrage';
 
 /** Le tunnel de roulage : ni flocons ni neige. */
 const ROOF = new THREE.Vector4(-37.5, -TUNNEL - SIDE, -15.9, TUNNEL + SIDE);
@@ -56,6 +58,6 @@ export async function createSap(ctx: Ctx, o: BuildOptions = {}): Promise<Level> 
   // La grille du seuil tombe quand le feu s'allume, se relève à l'aube.
   const bars = new Kit(); gateGeometry(bars, 'galerie_fer', 4, 3.4); const grate = new Portcullis(bars, st, 0, 3.6, true); grate.group.position.set(0, grate.group.position.y, 36.15); grate.group.rotation.y = Math.PI / 2; st.gate('seuil', 'seuil', grate);
   const feu: Interactable = { id: 'feu', label: 'Allumer le feu de veille', position: FIRE.clone(), radius: 3, hidden: true };
-  const level = await st.finish(PLAN.gates, [feu], { ...st.rule(PLAN), noCast: ['galerie_lampe', 'lampe', 'braise', 'nuit', 'trou'], gateNames: PLAN.gateNames });
+  const level = await st.finish(PLAN.gates, [feu, raiseWorks(st, 'sape', trapWork)], { ...st.rule(PLAN), noCast: ['galerie_lampe', 'lampe', 'braise', 'nuit', 'trou'], gateNames: PLAN.gateNames });
   return nightSky(st, level, MOON, FADING);
 }

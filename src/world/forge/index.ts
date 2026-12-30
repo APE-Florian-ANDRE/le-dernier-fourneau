@@ -14,6 +14,8 @@ import { Kit } from '../build/kit';
 import { buildGate } from './gate';
 import { LAMP } from './lampes';
 import { buildGrounds, buildTerrace, on } from './terrace';
+import { raiseWorks } from '../build/ouvrages';
+import { gateWork } from './ouvrage';
 
 export { DAWN, LATE, NIGHT };
 
@@ -58,6 +60,6 @@ export async function createForge(ctx: Ctx, o: BuildOptions = {}): Promise<Level
   st.props.put('p_soufflet', [on(-13.4, -26.8, 0.4), on(13.4, -26.8, -0.4)]);
   st.props.put('p_charrette', [on(-14.8, 15.6, 0.7)]);
   const fire: Interactable = { id: 'feu', label: 'Allumer le feu de veille', position: new THREE.Vector3(VASQUE.x, 0, VASQUE.z), radius: 4.2, hidden: true };
-  const level = await st.finish(GATES, [fire], { ...st.rule(PLAN), noCast: ['metal_coule', 'metal_chute', 'metal_calme', 'braise', 'lampe', 'glace', 'galerie_lampe'], gateNames: PLAN.gateNames });
+  const level = await st.finish(GATES, [fire, raiseWorks(st, 'forge', gateWork)], { ...st.rule(PLAN), noCast: ['metal_coule', 'metal_chute', 'metal_calme', 'braise', 'lampe', 'glace', 'galerie_lampe'], gateNames: PLAN.gateNames });
   return nightSky(st, level);
 }

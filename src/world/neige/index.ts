@@ -14,6 +14,8 @@ import { FIRE, HALF, heightAt, PLAN, POST, REACH, solids, START, surfaceAt } fro
 import { buildPost, FANAL, FIRES } from './post';
 import { buildBench, buildRidge, buildSnowfield, RAIL_LAMPS } from './ridge';
 import { SnowWalls } from './walls';
+import { raiseWorks } from '../build/ouvrages';
+import { wallWork } from './ouvrage';
 
 /** Pleine lune, haute et froide, au-dessus du vide : elle dessine les murs et laisse le rouge aux annonces. */
 export const MOON: SkyState = {
@@ -50,7 +52,7 @@ export async function createPost(ctx: Ctx, o?: BuildOptions): Promise<Level> {
   // La grille du seuil tombe quand le feu s'allume, se relève à l'aube.
   const bars = new Kit(); gateGeometry(bars, 'galerie_fer', 4, 3.4); const grate = new Portcullis(bars, st, 0, 3.6, true); grate.group.position.set(0, grate.group.position.y, 36.15); grate.group.rotation.y = Math.PI / 2; st.gate('seuil', 'seuil', grate);
   const fire: Interactable = { id: 'feu', label: 'Allumer le feu de veille', position: FIRE.clone(), radius: 3, hidden: true };
-  const level = await st.finish(PLAN.gates, [fire], { ...st.rule(PLAN), noCast: ['lampe', 'fenetre', 'braise', 'ombre', 'glace', 'galerie_lampe', 'corde'], gateNames: PLAN.gateNames });
+  const level = await st.finish(PLAN.gates, [fire, raiseWorks(st, 'neige', wallWork)], { ...st.rule(PLAN), noCast: ['lampe', 'fenetre', 'braise', 'ombre', 'glace', 'galerie_lampe', 'corde'], gateNames: PLAN.gateNames });
   // Une nuit gagnée laisse les murs tels quels et la règle à l'écoute : elle se tait quand le lieu s'en va.
   const post = nightSky(st, level, MOON, MOONSET), free = post.dispose.bind(post); post.dispose = () => { post.rule?.stop(); free(); };
   return post;

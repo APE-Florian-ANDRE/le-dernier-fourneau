@@ -3,7 +3,7 @@ import { turns } from '../core/weather';
 import { HOURS } from './hours';
 import { stream } from '../core/math';
 import { NEUTRAL } from '../core/mods';
-import type { OrderId, Signal, FlowWay, SkillUse, FoeKind, NoireId, PliId, Renown, TenantId, TrempeId, ArmId, AttrId, ArtId, FolkId, TaleLine, TourWhat, TourWhen, TraitId, VoieId, Card, ChestLoot, Ctx, DailyPlan, DailyView, Foe, GearSetId, GearState, HeroId, HeroStats, Look, CurioId, Matters, NightMods, NightReport, OathId, OathView, Profile, Progress, QuestView, RecipeView, RunState, ShopItem, VillageEvent, GraveHow, StepWay, WaveSpec } from '../core/types';
+import type { OrderId, Signal, FlowWay, SkillUse, FoeKind, NoireId, PliId, Renown, TenantId, TrempeId, ArmId, AttrId, ArtId, FolkId, TaleLine, TourWhat, TourWhen, TraitId, VoieId, Card, ChestLoot, Ctx, DailyPlan, DailyView, Foe, GearSetId, GearState, HeroId, HeroStats, Look, CurioId, Matters, NightMods, NightReport, OathId, OathView, Profile, Progress, QuestView, RecipeView, RunState, ShopItem, VillageEvent, GraveHow, StepWay, WaveSpec, NightPlace } from '../core/types';
 import type { Arsenal } from './arsenal';
 import { BANISHES, ELITE_GOLD, GOLD_BY_KIND, HERO_BASE, NIGHT_COUNT, REROLLS, nightBonus, xpToNext } from './balance';
 import { computeMods, isOath, nightShards, oathRank, oathViews, VIGIL, VIGIL_PAYS, vigilGold, vigilShards } from './challenge';
@@ -30,7 +30,9 @@ import { engrave, graveLine, graveOf, tally } from './gravure';
 import { inHand, reforge, refonteLine, tried } from './refonte';
 import { flipPass, takePass } from './passes';
 import { Cibles, LOST, type Verdict } from './cibles';
-import { Lieu, PLACE_LOST } from './lieux';
+import { Lieu } from './lieux';
+import { mayBuild, PLACE_WORKS } from './ouvrages';
+import type { Works, WorkWay } from '../core/works';
 import { SAISONS, seasoned, type SaisonId } from './saisons';
 import { cleared, WINTERS, type Keep } from './hivers';
 import { learnTour, tourFree, tourLine, tourOf, tourReady } from './tour';
@@ -71,6 +73,8 @@ import { arsenalPower, computeStats, type StatsInput, type Surge } from './stats
 
 /** Sourds abattus à partir desquels une nuit perdue compte comme un vrai retour. */
 const REAL_NIGHT_KILLS = 10;
+/** Rien de bâti : toujours le même objet, on le lit à chaque image. */
+const NO_WORKS: Works = {};
 
 type Opening = 'serments' | 'defi' | 'expedition' | 'veille';
 /** Le bilan, plus ce que la nuit vient d'ouvrir et les préparatifs qui resserviront si l'on retente aussitôt. */
@@ -103,6 +107,7 @@ export interface GameProgress extends Progress {
   /** Emporte l'arme d'un garde pour la prochaine nuit ; elle remplace celle que l'on portait déjà. */ takeArm(id: string, arm: ArmId): boolean;
   /** Emporte une pièce trouvée en route ; portée d'office si sa place est libre. */ takePiece(id: string, gear: string): boolean;
   /** Se chauffer au feu des veilleurs, une fois par montée : une carte dès le début de la prochaine nuit. */ warmHands(): boolean;
+  /** Ouvrages bâtis dans les arènes. */ readonly works: Works; /** Bâtit l'ouvrage `way` de ce lieu, une fois pour toutes ; faux si la nuit n'est pas tenue, si c'est fait, ou si la matière manque. */ raise(place: NightPlace, way: WorkWay): boolean;
   /** Change la mémoire des rencontres, donne un trait s'il y en a un, et sauvegarde. */ retell(change: (t: Tale) => void, trait?: TraitId): void;
   /** La veillée des noms est due à ce héros ; null sinon. */ readonly veillee: Veillee | null; /** Reçoit l'un des deux noms proposés, une fois pour toutes. */ christen(id: NameId): void;
   /** Ce que les Sourds savent du héros, pendant une nuit. */ readonly renown: Renown | null; /** Un mort ne condamne plus les suivants. */ readonly forgiven: boolean;
@@ -296,7 +301,7 @@ export class ProgressImpl implements GameProgress {
     this.rules = daily ? { ...computeMods(daily.oaths), seed: daily.seed } : seasoned(computeMods(this.unlocked('serments') ? this.profile.oaths : {}), this.village.saison, finOf(this.village.saison, this.village.tale.conte)); if (trip) this.rules = { ...this.rules, food: this.rules.food * TRIP.food };
     this.inRun = true;
     this.claim = null; this.holder = this.struck = -1;
-    this.book.begin(); this.lieu.begin(); this.chance = null; this.cibles?.clear(); this.cibles = null; const test = trialOf(this.profile, this.hero); if (test && !daily) this.book.side(test.id, test.name, test.goal);
+    this.book.begin(); this.lieu.begin(daily ? null : this.works); this.chance = null; this.cibles?.clear(); this.cibles = null; const test = trialOf(this.profile, this.hero); if (test && !daily) this.book.side(test.id, test.name, test.goal);
     if (!daily && this.village.tale.propre?.[this.hero]?.step === 'promis') this.book.side(OWN_GOAL, OWN[this.hero].title, OWN[this.hero].goal);
     { const { saison, tale } = this.village; if (!daily && saison && tale.conte?.step === 'promis') this.book.side(CONTE_GOAL, CONTES[saison].title, CONTES[saison].goal); }
     this.recompute();
@@ -600,6 +605,11 @@ export class ProgressImpl implements GameProgress {
     if (trait && !p.traits.includes(trait)) { p.traits.push(trait); p.bent[this.hero] ??= trait; this.recompute(); }
     this.save();
   }
+  get works(): Works { return this.village.tale.ouvrages ?? NO_WORKS; }
+  raise(place: NightPlace, way: WorkWay): boolean {
+    if (this.trip || this.works[place] !== undefined || !mayBuild(place, this.profile.nightsWon) || !this.spend(PLACE_WORKS[place][way].need)) return false;
+    this.retell((t) => { (t.ouvrages ??= {})[place] = way; }); return true;
+  }
   spend(need: Partial<Matters>): boolean {
     const { matter } = this.profile, full = { fer: 0, cuir: 0, resine: 0, ...need }; if (this.inRun || !canPay(matter, full)) return false; this.pay(full); this.save(); return true;
   }
@@ -704,7 +714,7 @@ export class ProgressImpl implements GameProgress {
   /** Ce que le lieu a usé cette nuit, et son propre imprévu. */ private readonly lieu = new Lieu((n) => { const c = this.chance; if (c?.place) this.ctx.bus.emit('quest:progress', { id: SURPRISE, title: c.title, count: n, goal: c.goal.n, ready: n >= c.goal.n }); });
   private rule(v: Verdict | undefined): void { if (v === 'tenue') this.seize(); else if (v === 'perdue') this.miss(); }
   private seize(): void { const c = this.chance; if (!c) return; this.chance = null; this.lieu.drop(); this.cibles?.clear(); this.cibles = null; this.book.drop(SURPRISE); this.add(c.got); this.profile.shards += c.shards ?? 0; this.ctx.bus.emit('quest:surprise', { state: 'tenue', title: c.title, text: '', goal: c.goal.n, ...(c.sans && { hold: true }) }); }
-  /** `quiet` : la vague est finie, il n'y a rien à expliquer. */ private miss(quiet = false): void { const c = this.chance; if (!c) return; this.chance = null; this.lieu.drop(); this.cibles?.clear(); this.cibles = null; this.book.drop(SURPRISE); const why = c.aim ? LOST[c.aim] : c.place && !quiet ? PLACE_LOST[c.place] : undefined; this.ctx.bus.emit('quest:surprise', { state: 'passee', title: why ? why[0] : c.title, text: why ? why[1] : '', goal: c.goal.n, ...(c.goal.on === 'thief' && { prey: true }), ...(c.sans && { hold: true }) }); }
+  /** `quiet` : la vague est finie, il n'y a rien à expliquer. */ private miss(quiet = false): void { const c = this.chance; if (!c) return; this.chance = null; this.lieu.drop(); this.cibles?.clear(); this.cibles = null; this.book.drop(SURPRISE); const why = c.aim ? LOST[c.aim] : c.place && !quiet ? this.lieu.lost(c.place) : undefined; this.ctx.bus.emit('quest:surprise', { state: 'passee', title: why ? why[0] : c.title, text: why ? why[1] : '', goal: c.goal.n, ...(c.goal.on === 'thief' && { prey: true }), ...(c.sans && { hold: true }) }); }
   /** Le geste que l'on s'était interdit vient de partir. */ private slip(id: PliId): void { if (this.chance?.sans === id) this.miss(); }
   setHero(h: HeroId): void { this.lost = null; this.hero = h; this.profile.hero = h; this.recompute(); this.save(); }
   wear(h: HeroId, look: Look | null): void {

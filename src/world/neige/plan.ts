@@ -13,6 +13,7 @@ import { gallerySolids, southWall } from '../build/gallery';
 import { gatesOf, HEARTH } from '../build/round';
 import { fbm3 } from '../tex/noise';
 import { FULL, snowRule } from './rule';
+import { yardSolid } from '../build/yard';
 
 export const HALF = 52, REACH = 37, X = 35, Z = 18, BENCH = 1.6;
 /** Murs de neige : x, z, angle. Nommés mur0 à mur5. */
@@ -44,7 +45,7 @@ export function solids(): Solids {
   const s = new Solids(HALF);
   // Au nord et à l'ouest, le vide : on voit par-dessus ce qui ferme.
   s.rect(-57, 8, -57, -Z, RAIL); s.rect(8, 57, -57, -Z, BENCH + RAIL); s.rect(-57, -X, -Z, Z, LIP);
-  s.rect(X, 57, -Z, Z, 10); southWall(s, Z); gallerySolids(s, PASSAGES.neige, ORIGIN.neige);
+  s.rect(X, 57, -Z, Z, 10); southWall(s, Z); gallerySolids(s, PASSAGES.neige, ORIGIN.neige); yardSolid(s, 'neige');
   s.box(0, 36.15, 4, 0.3, 0, 6, -5, { name: 'seuil', ghost: true }); s.toggle('seuil', false);
   s.box(POST.x, POST.z, POST.w, POST.d, 0, POST.top);
   for (const [x, z, w, d, top] of STORES) s.box(x, z, w, d, 0, top);

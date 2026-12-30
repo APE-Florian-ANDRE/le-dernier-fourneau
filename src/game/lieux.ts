@@ -2,6 +2,7 @@
 import { stream } from '../core/math';
 import type { GameEvents } from '../core/events';
 import type { LevelId } from '../core/types';
+import { PLAIN, ruleFor, type Works } from '../core/works';
 import type { Verdict } from './cibles';
 import type { Surprise } from './surprises';
 
@@ -17,7 +18,7 @@ export const PLACE_CHANCES: Readonly<Record<PlaceId, PlaceChance>> = {
 /** Part des imprévus que le lieu prend à son compte. */
 const SHARE = 0.4;
 /** Secondes d'une volée de cloche. */
-export const PEAL = 4;
+export const PEAL = PLAIN.cloche.time;
 /** Ce qui se dit quand c'est perdu avant la fin de la vague. */
 export const PLACE_LOST: Readonly<Partial<Record<PlaceId, readonly [title: string, line: string]>>> = {
   forge: ['La herse est remontée', 'Elle ne retombera plus avant l’aube.'],
@@ -26,15 +27,18 @@ export const isPlace = (id: string): id is PlaceId => id in PLACE_CHANCES;
 
 /** Ce que le lieu a déjà usé cette nuit, et où en est son imprévu. Muet : la progression en tire les annonces. */
 export class Lieu {
-  private spent = 0; private on: PlaceId | null = null; private shut = false; private peal = 0; private n = 0;
+  private spent = 0; private on: PlaceId | null = null; private shut = false; private peal = 0; private n = 0; /** Ce que le joueur a bâti. */ private works: Works | null = null;
   constructor(private readonly count: (n: number) => void) {}
   /** Une nuit neuve : tout est debout. */
-  begin(): void { this.spent = 0; this.shut = false; this.peal = 0; this.drop(); }
+  begin(works: Works | null = null): void { this.works = works; this.spent = 0; this.shut = false; this.peal = 0; this.drop(); }
   /** L'imprévu du lieu pour cette vague, s'il la prend et s'il lui reste de quoi. */
   offer(turn: number, place: string, wave: number): Surprise | null {
     if (!isPlace(place) || stream(turn, 719)() >= SHARE) return null;
-    const c = PLACE_CHANCES[place]; return c.waves.includes(wave) && this.spent < c.stock ? c : null;
+    const c = PLACE_CHANCES[place], { works } = this, stock = place === 'forge' ? ruleFor(works, place).times : place === 'cloche' ? c.stock * ruleFor(works, place).peals : place === 'neige' && ruleFor(works, place).back ? Infinity : c.stock;
+    return c.waves.includes(wave) && (place !== 'forge' || wave >= ruleFor(works, place).wave) && this.spent < stock ? c : null;
   }
+  /** Ce qui se dit quand il est perdu : la herse, à deux crans, peut encore tomber. */
+  lost(place: PlaceId): readonly [title: string, line: string] | undefined { return place === 'forge' && this.spent < ruleFor(this.works, 'forge').times ? ['La herse est remontée', 'Le taquet est remonté aussi. Elle peut retomber une fois.'] : PLACE_LOST[place]; }
   take(place: PlaceId): void { this.on = place; this.n = 0; }
   drop(): void { this.on = null; this.n = 0; }
   private add(): void { this.count(++this.n); }
@@ -50,7 +54,7 @@ export class Lieu {
     else if (what === 'plancher') { this.spent++; if (this.on === 'fonte') this.add(); }
     else if (what === 'trappe') { if (this.on === 'sape') this.add(); }
     // Une volée neuve recompte depuis le début.
-    else if (what === 'cloche') { this.spent++; this.peal = PEAL; if (this.on === 'cloche' && this.n) { this.n = 0; this.count(0); } }
+    else if (what === 'cloche') { this.spent++; this.peal = ruleFor(this.works, 'cloche').time; if (this.on === 'cloche' && this.n) { this.n = 0; this.count(0); } }
     return null;
   }
   death(): void { if ((this.on === 'forge' && this.shut) || (this.on === 'cloche' && this.peal > 0)) this.add(); }

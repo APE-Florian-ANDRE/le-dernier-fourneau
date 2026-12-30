@@ -10,6 +10,7 @@ import { Solids } from '../build/collide';
 import { gallerySolids, southWall } from '../build/gallery';
 import { gatesOf, HEARTH, polar, ring } from '../build/round';
 import { bellRule } from './rule';
+import { yardSolid } from '../build/yard';
 
 export const HALF = 52, REACH = 40, SHAFT = { r: 7.2, top: 1.1 } as const;
 export const LEGS = [45, 135, 225, 315].map((d) => polar(d, 8.4));
@@ -22,7 +23,7 @@ export const heightAt = (): number => 0;
 export const surfaceAt = (): Surface => 'stone';
 export function solids(): Solids {
   const s = new Solids(HALF);
-  ring(s, 29, 8, 10, [[0, 6], [258, 7], [95, 7]]); ring(s, 37, 15, 10, [[0, 6]]); southWall(s, 29.5); gallerySolids(s, PASSAGES.cloche, ORIGIN.cloche);
+  ring(s, 29, 8, 10, [[0, 6], [258, 7], [95, 7]]); ring(s, 37, 15, 10, [[0, 6]]); southWall(s, 29.5); gallerySolids(s, PASSAGES.cloche, ORIGIN.cloche); yardSolid(s, 'cloche');
   s.box(0, 36.15, 4, 0.3, 0, 6, -5, { name: 'seuil', ghost: true }); s.toggle('seuil', false);
   s.circle(0, 0, SHAFT.r, SHAFT.top); for (const [x, z] of LEGS) s.circle(x, z, 0.7, 12); for (const [x, z] of BELLS) s.circle(x, z, 0.8, 3);
   for (const [d, r] of LOW) { const [x, z] = polar(d, r); s.box(x, z, 3.4, 1, d * Math.PI / 180, 1.3); }

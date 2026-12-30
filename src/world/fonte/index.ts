@@ -15,6 +15,8 @@ import { buildDeck, buildGrounds, buildHearth, buildPits, buildRoof, buildStacks
 import { Floors } from './floors';
 import { FIRE, HALF, heightAt, LADLE, PLAN, REACH, solids, START, surfaceAt } from './plan';
 import { BATH, buildFurnace, buildHeaps, buildLadle } from './works';
+import { raiseWorks } from '../build/ouvrages';
+import { floorWork } from './ouvrage';
 
 /** Lune voilée, venue du sud-est par le toit crevé ; en bas, tout l'éclairage est celui de la fonte. */
 const SMOKY: SkyState = {
@@ -56,7 +58,7 @@ export async function createFoundry(ctx: Ctx, o: BuildOptions = {}): Promise<Lev
   // La grille du seuil tombe quand le feu s'allume, se relève à l'aube.
   const bars = new Kit(); gateGeometry(bars, 'galerie_fer', 4, 3.4); const grate = new Portcullis(bars, st, 0, 3.6, true); grate.group.position.set(0, grate.group.position.y, 36.15); grate.group.rotation.y = Math.PI / 2; st.gate('seuil', 'seuil', grate);
   const feu: Interactable = { id: 'feu', label: 'Allumer le feu de veille', position: FIRE.clone(), radius: 3, hidden: true };
-  const level = await st.finish(PLAN.gates, [feu], { ...st.rule(PLAN), noCast: ['metal_coule', 'metal_chute', 'metal_calme', 'braise', 'nuit', 'lampe', 'creux', 'galerie_lampe'], gateNames: PLAN.gateNames });
+  const level = await st.finish(PLAN.gates, [feu, raiseWorks(st, 'fonte', floorWork)], { ...st.rule(PLAN), noCast: ['metal_coule', 'metal_chute', 'metal_calme', 'braise', 'nuit', 'lampe', 'creux', 'galerie_lampe'], gateNames: PLAN.gateNames });
   // Une nuit tenue laisse la règle à l'écoute jusqu'à la galerie : elle se tait quand le lieu s'en va.
   const court = nightSky(st, level, SMOKY, PALING), free = court.dispose.bind(court); court.dispose = () => { court.rule?.stop(); free(); };
   return court;

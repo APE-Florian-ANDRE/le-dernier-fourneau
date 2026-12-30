@@ -3,6 +3,7 @@
 import type * as THREE from 'three';
 import type { GameEvents } from '../../core/events';
 import type { FoeKind } from '../../core/types';
+import { PLAIN, tuned } from '../../core/works';
 import type { ArenaPlan } from '../build/arena-plan';
 
 /** État d'un plancher, tel que le décor le reçoit. */
@@ -20,10 +21,10 @@ interface Ring { owner: number; x: number; z: number; /** Heure du choc ; -1 : a
 const NEAR = 6.5;
 /** `centres` : milieu de chaque plancher ; `ramps` : le haut et le pied de sa pente ; `on` : ce point porte-t-il sur le bois du plancher `i` ? */
 export const floorRule = (centres: readonly (readonly [number, number])[], ramps: readonly (readonly [number, number, number, number])[], on: (i: number, x: number, z: number) => boolean): ArenaPlan['rule'] => (ctx, h) => {
-  const zero = h.world(0, 0, 0), mids = centres.map(([x, z]) => h.world(x, z, 0)), tops = ramps.map(([x, z]) => h.world(x, z, 0)), feet = ramps.map(([, , x, z]) => h.world(x, z, 0)), state = centres.map(() => WHOLE), left = centres.map(() => 0), creaks = centres.map(() => 0);
+  const zero = h.world(0, 0, 0), mids = centres.map(([x, z]) => h.world(x, z, 0)), tops = ramps.map(([x, z]) => h.world(x, z, 0)), feet = ramps.map(([, , x, z]) => h.world(x, z, 0)), state = centres.map(() => WHOLE), left = centres.map(() => 0), creaks = centres.map(() => 0), blows = centres.map(() => 0);
   // Réserve fixe : rien ne s'alloue pendant le combat.
   const rings: Ring[] = Array.from({ length: 12 }, () => ({ owner: -1, x: 0, z: 0, due: -1 })), off: (() => void)[] = [];
-  let clock = 0, next = 0, anvil = -1, told = false;
+  let clock = 0, next = 0, anvil = -1, told = false, by = PLAIN.fonte;
 
   const open = (i: number): void => {
     state[i] = BROKEN; let grid = 0; for (let n = 0; n < state.length; n++) if (state[n] === BROKEN) grid |= 1 << n;
@@ -36,10 +37,12 @@ export const floorRule = (centres: readonly (readonly [number, number])[], ramps
     for (let i = 0; i < centres.length; i++) {
       if (state[i]! >= GIVING || !on(i, x, z)) continue;
       const at = h.world(x, z, 0);
+      const n = blows[i] = blows[i]! + 1, last = n >= by.blows;
       if (state[i] === WHOLE) {
         state[i] = SPLIT; h.on(`fente${i}x`, x - centres[i]![0]); h.on(`fente${i}z`, z - centres[i]![1]); h.on(`plancher${i}`, SPLIT);
-        if (!told) { told = true; h.say('Le plancher', 'Le bois a fendu. Encore un bloc et il cède.'); }
-      } else { state[i] = GIVING; left[i] = DELAY; creaks[i] = 0; h.on(`plancher${i}`, GIVING); }
+        if (!told) { told = true; h.say('Le plancher', last ? 'Le bois cède au premier bloc.' : by.blows > 2 ? 'Le bois a fendu. Encore deux blocs et il cède.' : 'Le bois a fendu. Encore un bloc et il cède.'); }
+      }
+      if (last) { state[i] = GIVING; left[i] = DELAY; creaks[i] = 0; h.on(`plancher${i}`, GIVING); }
       h.act('plancher', at, 0); return;
     }
   };
@@ -71,12 +74,12 @@ export const floorRule = (centres: readonly (readonly [number, number])[], ramps
   };
   const stop = (): void => {
     for (const f of off) f(); off.length = 0; anvil = -1; for (const r of rings) r.due = -1;
-    for (let i = 0; i < centres.length; i++) { state[i] = WHOLE; left[i] = 0; h.on(`plancher${i}`, WHOLE); }
+    for (let i = 0; i < centres.length; i++) { state[i] = WHOLE; left[i] = blows[i] = 0; h.on(`plancher${i}`, WHOLE); }
     h.grid(0);
   };
   return {
     rule: {
-      start: () => { stop(); listen(); }, stop, lure,
+      start: () => { stop(); by = tuned(ctx, 'fonte'); listen(); }, stop, lure,
       step: (dt) => {
         clock += dt;
         for (let i = 0; i < centres.length; i++) {

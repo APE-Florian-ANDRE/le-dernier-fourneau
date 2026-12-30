@@ -10,6 +10,7 @@ import { TRIP } from '../game/expedition';
 import { Fireside } from '../game/fireside';
 import { Knell } from '../game/knell';
 import { Mountain } from '../game/mountain';
+import { SITE } from '../game/ouvrages';
 import { RECALL_SAID } from '../game/rappel';
 import type { GameHost, GameMode, Mood, NightOrder } from './mode';
 
@@ -57,6 +58,7 @@ export class NightMode implements GameMode<NightOrder> {
     host.phase = 'night'; this.night = spec; host.trek.fought = true; host.trek.last = spec;
     // Allumé, le feu n'invite plus.
     const feu = level.interactables.find((i) => i.id === 'feu'); if (feu) feu.hidden = true;
+    const yard = level.interactables.find((i) => i.id === SITE); if (yard) yard.hidden = true;
     level.seal?.('seuil', true); if (onFoot) host.ctx.bus.emit('place:gate', { at: level.doors?.[0]?.at ?? level.spawn.position, shut: true });
     // L'écran d'abord : l'interface se remet à zéro avant d'entendre night:start.
     host.ui.show('play');

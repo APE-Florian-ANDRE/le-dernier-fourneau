@@ -2,6 +2,7 @@
 import { across, GALLERY, inGallery, isNight, mouthOf, PASSAGES, passagesOf, sideOf, type Passage } from '../core/route';
 import type { Ctx, DoorId, Interactable, Level, LevelId, NightPlace, NightSpec } from '../core/types';
 import { NIGHTS } from '../foes/nights';
+import { SITE } from './ouvrages';
 
 /** Ce que le voyage demande à Places, dont le rang est supérieur. */
 export interface TrekPlaces {
@@ -116,6 +117,8 @@ export class Trek {
   private fire(level: Level): void {
     if (!isNight(level.id)) return;
     const feu = level.interactables.find((i: Interactable) => i.id === 'feu'); if (feu) feu.hidden = this.dawned || !this.specAt(level.id);
+    // Le bois qui attend un ouvrage : rien à y faire en expédition, ni au défi du jour.
+    const yard = level.interactables.find((i: Interactable) => i.id === SITE), works = this.host.ctx.works?.(); if (yard) yard.hidden = !works || works[level.id] !== undefined || !!this.goal?.leg;
   }
   /** Le jour est levé sur l'arène où l'on est. */ dawned = false;
 

@@ -1,4 +1,6 @@
 /** Ce que les rencontres du chemin ont laissé : quêtes uniques, ronde du jour. Une partie n'en garde qu'une version, celle que l'on a choisie. */
+import type { Works } from '../core/works';
+import { cleanWorks, workLines } from './ouvrages';
 import { caseLine, cleanCase, type Inquiry } from './enquete';
 import { cleanRecall, recallLine, type Recall } from './rappel';
 import { cleanMeeting, meetLine, type Meeting } from './rendezvous';
@@ -38,7 +40,7 @@ export const SIDE = { won: 3, rest: 2, hurt: 4 } as const;
 export const sideDue = (d: Doux | undefined, won: number, turn: number): boolean => d?.step === 'dit' && d.chutes !== 2 && won >= SIDE.won && turn - d.turn >= SIDE.rest && turn - (d.avec ?? -SIDE.hurt) >= (d.chutes ? SIDE.hurt : SIDE.rest);
 /** Ce qu'il laisse près du feu, à chaque passage. */
 export const LEAVES: readonly Partial<Matters>[] = [{ fer: 2 }, { resine: 2 }, { cuir: 2 }];
-export interface Tale { /** Le feu des veilleurs. */ braises?: Embers; /** Le feu au village. */ brasier?: Blaze; /** Les deux pillards. */ pillards?: Raid; /** Le chien de Tobin. */ suie?: Suie; /** La corneille voleuse. */ corneille?: Crow; /** Le rendez-vous au puits. */ billet?: Meeting; /** La vague de trop. */ rappel?: Recall; /** La caisse des avis. */ enquete?: Inquiry; /** Le soir des deux lampes. */ lampes?: Lamps; /** Celui qui garde l'arme de chaque héros. */ dette?: Partial<Record<HeroId, Debt>>; /** La maison de l'entrée. */ logis?: Logis; /** La quête de cet hiver-là. */ conte?: ConteTale; /** La lettre d'un autre hiver, et ce que l'on y a répondu. */ pacte?: Pact; /** Dernier héros croisé sur le chemin. */ releve?: Relay; /** Pioches et masques laissés au bord du chemin. */ restes?: Restes; doux?: Doux; /** Nom reçu à la veillée, par héros. */ noms?: Partial<Record<HeroId, NameId>>; aubin?: AubinTale; /** 0 brisé, 1 tourné vers la vallée, 2 gardé. */ masque?: 0 | 1 | 2; round?: Round; /** Quête propre à chaque héros. */ propre?: Owns; /** Lettres prises, par destinataire. */ lettres?: Mail }
+export interface Tale { /** Ce que l'on a bâti dans les arènes. */ ouvrages?: Works; /** Le feu des veilleurs. */ braises?: Embers; /** Le feu au village. */ brasier?: Blaze; /** Les deux pillards. */ pillards?: Raid; /** Le chien de Tobin. */ suie?: Suie; /** La corneille voleuse. */ corneille?: Crow; /** Le rendez-vous au puits. */ billet?: Meeting; /** La vague de trop. */ rappel?: Recall; /** La caisse des avis. */ enquete?: Inquiry; /** Le soir des deux lampes. */ lampes?: Lamps; /** Celui qui garde l'arme de chaque héros. */ dette?: Partial<Record<HeroId, Debt>>; /** La maison de l'entrée. */ logis?: Logis; /** La quête de cet hiver-là. */ conte?: ConteTale; /** La lettre d'un autre hiver, et ce que l'on y a répondu. */ pacte?: Pact; /** Dernier héros croisé sur le chemin. */ releve?: Relay; /** Pioches et masques laissés au bord du chemin. */ restes?: Restes; doux?: Doux; /** Nom reçu à la veillée, par héros. */ noms?: Partial<Record<HeroId, NameId>>; aubin?: AubinTale; /** 0 brisé, 1 tourné vers la vallée, 2 gardé. */ masque?: 0 | 1 | 2; round?: Round; /** Quête propre à chaque héros. */ propre?: Owns; /** Lettres prises, par destinataire. */ lettres?: Mail }
 
 /** Ce que chaque issue apprend au héros. */
 export const LEFT: Readonly<Record<'aubin' | 'masque', readonly [TraitId, TraitId, TraitId]>> = { aubin: ['pas_de_guet', 'sang_froid', 'dos_tourne'], masque: ['fer_brise', 'face_vallee', 'masque_garde'] };
@@ -79,6 +81,7 @@ export function taleLines(t: Tale, turn: number, hero: HeroId, lot = 0): TaleLin
   const blaze = blazeLine(t.brasier); if (blaze) out.push(blaze);
   const embers = emberLine(t.braises); if (embers) out.push(embers);
   const lamps = lampLine(t.lampes); if (lamps) out.push(lamps);
+  out.push(...workLines(t.ouvrages));
   if (masque !== undefined) out.push({ title: 'Le masque ôté', text: MASK_TOLD[masque], state: 'unique' });
   return out;
 }
@@ -96,6 +99,7 @@ export function cleanTale(v: unknown): Tale {
   const pillards = cleanRaid(v.pillards); if (pillards) out.pillards = pillards;
   const brasier = cleanBlaze(v.brasier); if (brasier) out.brasier = brasier;
   const braises = cleanEmbers(v.braises); if (braises) out.braises = braises;
+  const ouvrages = cleanWorks(v.ouvrages); if (ouvrages) out.ouvrages = ouvrages;
   const lampes = cleanLamps(v.lampes); if (lampes) out.lampes = lampes;
   const billet = cleanMeeting(v.billet); if (billet) out.billet = billet;
   const rappel = cleanRecall(v.rappel); if (rappel) out.rappel = rappel;

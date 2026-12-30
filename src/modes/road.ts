@@ -3,7 +3,9 @@ import { armsOf } from '../core/looks';
 import type { FoeSystem, HeroId, LevelId, NightSpec, RoadSpot } from '../core/types';
 import { isNight, ORIGIN } from '../core/route';
 import { haltLine, HALT_SCRAP, HALTS, haltTitle } from '../game/expedition';
+import { MATTERS } from '../game/matter';
 import { restOf } from '../game/fireside';
+import { PLACE_WORKS, SITE, YARD, yardText, mayBuild } from '../game/ouvrages';
 import { wornLook } from '../game/looks';
 import { createRoadLife, type RoadLife } from '../game/road';
 import { NOBODY, type GameHost, type GameMode, type RoadOrder } from './mode';
@@ -26,7 +28,7 @@ export class RoadMode implements GameMode<RoadOrder> {
     this.life = createRoadLife({ ctx, progress: host.progress, band: () => (host.band?.ready ? host.band : null), open: (d) => { host.lock.release(); host.ui.show('dialog', d); }, swap: (who, at, then) => { void this.swap(who, at, then); } });
     ctx.bus.on('interact:use', (e) => {
       if (host.phase !== 'route' || host.ui.screen !== 'play') return;
-      if (e.id === 'feu') this.light(); else if (this.out && /^(passant|butin):/.test(e.id)) this.life.use(e.id as RoadSpot);
+      if (e.id === 'feu') this.light(); else if (e.id === SITE) this.site(); else if (this.out && /^(passant|butin):/.test(e.id)) this.life.use(e.id as RoadSpot);
     });
     ctx.bus.on('player:death', () => { if (host.phase === 'route') this.fallen = 0; });
   }
@@ -85,6 +87,20 @@ export class RoadMode implements GameMode<RoadOrder> {
       if (id === 'repos') ctx.player().heal(progress.stats().maxHp * restOf(heat)); else if (id === 'gestes') progress.study(); else progress.scavenge(HALT_SCRAP);
       ctx.bus.emit('village:note', { title: next.name, line: said, time: 5 });
     } });
+  }
+  /** Le bois de Brémond : un ouvrage, un seul, et il reste. Le voile couvre le travail. */
+  private site(): void {
+    const { host } = this, { ctx, progress, overlay } = host, { id } = ctx.level(), won = progress.profile.nightsWon; if (!isNight(id) || this.swapping) return;
+    const two = PLACE_WORKS[id], ready = mayBuild(id, won); host.lock.release();
+    host.ui.show('dialog', { speaker: YARD.title, text: yardText(id, won), ...(ready && { choices: [...two.map((w) => w.name), YARD.later], onChoice: (i: number) => {
+      const w = two[i]; if (!w) return;
+      const { matter } = progress.profile; if (MATTERS.some((m) => matter[m] < (w.need[m] ?? 0))) { ctx.bus.emit('village:note', { title: YARD.short, line: YARD.shortLine, time: 5 }); return; }
+      this.swapping = true; overlay.fade(true);
+      setTimeout(() => {
+        this.swapping = false; overlay.fade(false); if (host.phase !== 'route' || ctx.level().id !== id || !progress.raise(id, i === 0 ? 0 : 1)) return;
+        ctx.bus.emit('village:note', { title: w.name, line: w.done, time: 6 });
+      }, VEIL * 1000);
+    } }) });
   }
   mood(): 'calm' { return 'calm'; }
 

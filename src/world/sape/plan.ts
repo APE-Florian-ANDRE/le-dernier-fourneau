@@ -6,11 +6,13 @@
 import * as THREE from 'three';
 import { ORIGIN, PASSAGES } from '../../core/route';
 import type { Strikeable, Surface } from '../../core/types';
+import { PLAIN, tuned } from '../../core/works';
 import type { ArenaPlan } from '../build/arena-plan';
 import { Solids } from '../build/collide';
 import { gallerySolids, southWall } from '../build/gallery';
 import { gatesOf, HEARTH, polar, ring, type Spot } from '../build/round';
 import { fbm3, smooth } from '../tex/noise';
+import { yardSolid } from '../build/yard';
 
 export const HALF = 52, REACH = 37, FLOOR = -1.7;
 export const RAMPS = [0, 140, 232] as const, RAMP = { from: 13.6, length: 6.4, half: 2.9 } as const;
@@ -22,7 +24,9 @@ export const TUNNEL = 3.2, SIDE = 0.8;
 export const HOLE = { r: 14.9, half: 0.7 } as const, HOLE_AT = [36, 108, 180, 252, 324] as const;
 export const HOLES: readonly Spot[] = HOLE_AT.map((d) => polar(d, HOLE.r));
 /** Trappes que la chaîne commune peut tenir fermées. */
-export const HELD = 2;
+export const HELD = PLAIN.sape.held;
+/** Mètres : jamais plus près du héros, même quand les bêtes l'entendent. */
+export const CLOSE = 5;
 export const RUIN = { x: -1.2, z: 0.6, w: 4.4, d: 2.6, ry: 0.5, top: 0.5 } as const;
 /** Ce qui traîne : x, z, rayon, hauteur au-dessus du sol du lieu. */
 export const RUBBLE = [3.2, -2.4, 1, 1.4] as const, WINCH = [15, 17.5, 1.1, 1.6] as const, HEAP = [-9, -21, 1.1, 1.6] as const, CART = [-13.4, 25.2, 1, 1.3] as const;
@@ -56,7 +60,7 @@ export function solids(): Solids {
   ring(s, 30, 9, 10, [[0, 7], [270, 8]]); ring(s, 38, 14, 10, [[0, 7], [270, 6]]);
   for (const d of RAMPS) for (const e of [-1, 1]) for (const [from, to, top] of KERBS) { const a = d * Math.PI / 180, [x, z] = polar(d, (from + to) / 2), l = e * RAMP.half; s.box(x + l * Math.cos(a), z - l * Math.sin(a), 0.4, to - from, a, top); }
   for (const e of [-1, 1]) s.box(-26.1, e * (TUNNEL + SIDE / 2), 20.8, SIDE, 0, 9);
-  s.rect(-57, -37, -6, 6, 10); southWall(s, 30.5); gallerySolids(s, PASSAGES.sape, ORIGIN.sape);
+  s.rect(-57, -37, -6, 6, 10); southWall(s, 30.5); gallerySolids(s, PASSAGES.sape, ORIGIN.sape); yardSolid(s, 'sape');
   s.box(0, 36.15, 4, 0.3, 0, 6, -5, { name: 'seuil', ghost: true }); s.toggle('seuil', false);
   s.box(RUIN.x, RUIN.z, RUIN.w, RUIN.d, RUIN.ry, RUIN.top); s.circle(RUBBLE[0], RUBBLE[1], RUBBLE[2], FLOOR + RUBBLE[3]);
   for (const [x, z, r, top] of [WINCH, HEAP, CART]) s.circle(x, z, r, top);
@@ -65,28 +69,28 @@ export function solids(): Solids {
 }
 
 /** Cinq trous, deux trappes fermées au plus : la troisième rouvre la plus ancienne. Les bêtes de sape sortent du trou ouvert le plus loin du héros. */
-const rule: ArenaPlan['rule'] = (_ctx, h) => {
+const rule: ArenaPlan['rule'] = (ctx, h) => {
   const mouths = HOLES.map(([x, z]) => h.world(x, z)), leaves = HOLE_AT.map((d) => { const [x, z] = polar(d, HOLE.r + 0.7); return h.world(x, z, FLOOR + 0.9); });
-  /** Trappes fermées, la plus ancienne d'abord. */ const shut: number[] = []; let on = false, told = false;
+  /** Trappes fermées, la plus ancienne d'abord. */ const shut: number[] = []; let on = false, told = false, by = PLAIN.sape;
   const show = (i: number, closed: boolean): void => { targets[i]!.enabled = on && !closed; h.on(`trappe${i}`, closed ? 1 : 0); };
   const targets: Strikeable[] = leaves.map((at, i) => ({
     id: `trappe${i}`, at, radius: 0.85, enabled: false,
     struck: () => {
       if (!on || shut.includes(i)) return;
       shut.push(i); show(i, true); h.act('trappe', mouths[i]!, 1);
-      if (shut.length > HELD) { const old = shut.shift()!; show(old, false); h.act('trappe', mouths[old]!, 0); }
-      if (!told) { told = true; h.say('Les trappes', 'Deux trappes tiennent. La troisième rouvre la première.'); }
+      if (shut.length > by.held) { const old = shut.shift()!; show(old, false); h.act('trappe', mouths[old]!, 0); }
+      if (!told) { told = true; h.say('Les trappes', by.held > HELD ? 'Trois trappes tiennent. La quatrième rouvre la première.' : 'Deux trappes tiennent. La troisième rouvre la première.'); }
     },
   }));
   const reset = (): void => { shut.length = 0; for (let i = 0; i < targets.length; i++) show(i, false); };
   return {
     targets,
     rule: {
-      start: () => { on = true; reset(); }, step: () => undefined, stop: () => { on = false; reset(); },
+      start: () => { on = true; told = false; by = tuned(ctx, 'sape'); reset(); }, step: () => undefined, stop: () => { on = false; reset(); },
       entry: (kind, _at, hero) => {
         if (kind !== 'fouisseur') return null;
-        let best: THREE.Vector3 | null = null, far = -1;
-        for (let i = 0; i < mouths.length; i++) { if (shut.includes(i)) continue; const m = mouths[i]!, d = (m.x - hero.x) ** 2 + (m.z - hero.z) ** 2; if (d > far) { far = d; best = m; } }
+        let best: THREE.Vector3 | null = null, far = -Infinity;
+        for (let i = 0; i < mouths.length; i++) { if (shut.includes(i)) continue; const m = mouths[i]!, d = (m.x - hero.x) ** 2 + (m.z - hero.z) ** 2; const k = by.near && d >= CLOSE * CLOSE ? 1e6 - d : d; if (k > far) { far = k; best = m; } }
         return best;
       },
     },

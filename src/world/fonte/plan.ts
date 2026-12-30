@@ -13,6 +13,7 @@ import { Solids } from '../build/collide';
 import { gallerySolids, southWall } from '../build/gallery';
 import { gatesOf, HEARTH } from '../build/round';
 import { floorRule } from './rule';
+import { yardSolid } from '../build/yard';
 
 export const HALF = 52, REACH = 40, DECK = 0.9, PIT = -0.8;
 /** Centres des deux planchers, larges de 9,2 m et profonds de 7,2 ; `slope` : sortie en pente, vers le mur extérieur. */
@@ -43,7 +44,7 @@ export const surfaceAt = (x: number, z: number): Surface => (x > 23.25 && Math.a
 export function solids(): Solids {
   const s = new Solids(HALF);
   s.rect(-57, -3.4, -57, -20, 10); s.rect(3.4, 57, -57, -20, 10); s.rect(-3.4, 3.4, -57, -33, 10); s.rect(-57, -30, -20, 13, 10); s.rect(-57, -30, 19, 23, 10); s.rect(-57, -38, 13, 19, 10); s.rect(30, 57, -20, 23, 10);
-  southWall(s, 23); gallerySolids(s, PASSAGES.fonte, ORIGIN.fonte);
+  southWall(s, 23); gallerySolids(s, PASSAGES.fonte, ORIGIN.fonte); yardSolid(s, 'fonte');
   s.box(0, 36.15, 4, 0.3, 0, 6, -5, { name: 'seuil', ghost: true }); s.toggle('seuil', false);
   s.circle(LADLE.x, LADLE.z, LADLE.r, LADLE.top); for (const [x, z] of PILLARS) s.box(x, z, 1.4, 1.4, 0, 9);
   s.rect(23, 23.5, -13, 13, DECK + 0.8); s.box(-24.5, 1, 2.2, 5, 0, 2.6); s.box(8.5, 18.6, 3, 1.6, 0.3, 1.2); s.box(-7.5, -14.6, 3, 1.6, -0.4, 1.2); s.circle(FIRE.x, FIRE.z, HEARTH.r, HEARTH.top);

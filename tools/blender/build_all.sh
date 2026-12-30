@@ -16,7 +16,7 @@ if (( ! ${#ids} )); then
        d_brenna d_oric d_sifa d_ilse
        w_marteau w_arc w_fleche w_dague w_javelot w_lance w_grappin w_maillon n_maud n_anselin n_lise n_tobin n_hughes n_thecle n_odile n_bremond n_aubin n_mathurin
        p_enclume p_coffre p_brasero p_soufflet p_tonneau p_charrette p_mannequin p_scorie p_miche p_terrier p_bloc p_coulee
-       p_gradin p_banniere p_gong p_ratelier p_etal p_aieule p_poche p_memorial p_cairn p_lanterne p_ruban p_wagonnet p_glas p_traineau p_seau p_seau_plein p_pot_braises p_feu_guet p_moule p_tambour p_jalon p_nid p_fournee
+       p_gradin p_banniere p_gong p_ratelier p_etal p_aieule p_poche p_memorial p_cairn p_lanterne p_ruban p_wagonnet p_glas p_traineau p_seau p_seau_plein p_pot_braises p_feu_guet p_chantier p_moule p_tambour p_jalon p_nid p_fournee
        p_bourse p_trappe p_cloche p_ferraille p_cuir p_resine p_sac
        p_boussole p_cle p_cheval p_medaille p_poincon p_rouleau p_masque
        p_role p_fer p_fleche p_croc p_lettre p_pioche p_visage p_lampe_mine p_lampe_guet p_tronc p_pas p_chiffon

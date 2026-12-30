@@ -39,12 +39,12 @@ export class Bells {
   }
   set(i: number, state: number): void {
     const b = this.bells[i]; if (!b || b.state === state) return;
-    b.state = state; b.lamp.visible = state !== CRACKED; b.left = 0;
+    const rang = b.state === RINGING; b.state = state; b.lamp.visible = state !== CRACKED; b.left = 0;
     if (state === RINGING) { b.model?.play('Frappe', { loop: false, restart: true, fade: 0 }); b.left = PEAL; }
     else {
       b.model?.mixer.stopAllAction(); b.hang?.quaternion.copy(b.rest);
       if (b.whole && b.split) b.split.position.copy(b.whole.position);
-      if (state === CRACKED) b.left = SHIVER;
+      if (state === CRACKED || rang) b.left = SHIVER;
     }
     this.pose(b);
   }
@@ -54,7 +54,11 @@ export class Bells {
     for (let i = 0; i < this.bells.length; i++) {
       const b = this.bells[i]!; if (b.left <= 0) continue;
       b.left -= dt;
-      if (b.state === RINGING) { b.model?.mixer.update(dt); this.pose(b); }
+      if (b.state === RINGING) {
+        // Une volée plus longue que son geste : la cloche repart.
+        if (b.left <= 0) { b.model?.play('Frappe', { loop: false, restart: true, fade: 0 }); b.left = PEAL; }
+        b.model?.mixer.update(dt); this.pose(b);
+      }
       else if (b.hang) { const u = SHIVER - b.left; b.hang.quaternion.copy(b.rest).multiply(tilt.setFromAxisAngle(X, b.left > 0 ? 0.22 * Math.exp(-2.6 * u) * Math.sin(11 * u) : 0)); }
     }
   }

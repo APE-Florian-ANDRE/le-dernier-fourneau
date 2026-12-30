@@ -373,6 +373,12 @@ describe('nuit perdue : on redescend à pied', () => {
     expect(disposed).toHaveLength(n); expect(game.ctx.foes().aliveCount()).toBe(0); expect(game.progress.inRun).toBe(false); expect(game.progress.profile.nightsWon).toBe(1); expect(game.trek.goal).toBeNull();
     expect(fire().hidden).toBeFalsy(); game.ctx.bus.emit('interact:use', { id: 'feu' }); expect(game.phase).toBe('night'); expect(game.progress.inRun).toBe(true);
   });
+  it('le bois d’un ouvrage : on choisit au calme, on paie, et il ne se propose plus ; rien pendant la nuit', async () => {
+    game.progress.profile.nightsWon = 1; await game.startNight(1); furnish(); const l = game.ctx.level(); l.interactables.push({ id: 'ouvrage', label: 'Bois', position: l.spawn.position.clone(), radius: 2 }); const spot = l.interactables.at(-1)!, said: string[] = []; game.ctx.bus.on('village:note', (e) => said.push(e.title));
+    run(9); hurt(999); run(4); await rise(); expect(spot.hidden).toBe(false); const pick = (i: number): void => { game.ctx.bus.emit('interact:use', { id: 'ouvrage' }); expect(h.screen).toBe('dialog'); (h.data as { onChoice(i: number): void }).onChoice(i); act().closePanel(); };
+    const { matter } = game.progress.profile; Object.assign(matter, { fer: 0, cuir: 0, resine: 0 }); said.length = 0; pick(2); expect(said).toEqual([]); pick(0); expect(said).toContain('Il vous manque de la matière'); expect(game.progress.works).toEqual({});
+    Object.assign(matter, { fer: 5, cuir: 5, resine: 5 }); pick(1); await vi.waitFor(() => expect(game.progress.works).toEqual({ forge: 1 })); expect(matter).toEqual({ fer: 2, cuir: 5, resine: 3 }); expect(said).toContain('Un second cran'); run(0.1); expect(spot.hidden).toBe(true); expect(game.ctx.works!()).toEqual({ forge: 1 });
+  });
   it('veille achevée : on la quitte à pied, et aucun mot ne parle de nuit perdue', async () => {
     game.progress.profile.nightsWon = 5; await game.startNight(6); furnish(); run(9); const said: string[] = [], off = game.ctx.bus.on('village:note', (e) => { said.push(e.title); });
     await game.toVillage(); expect(h.screen).toBe('report'); expect(h.data).toMatchObject({ won: false, onFoot: { next: false } }); const { x, z } = game.ctx.player().position;

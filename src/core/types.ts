@@ -1,5 +1,6 @@
 /** CONTRATS PARTAGÉS. Propriété de l'intégrateur : les agents ne modifient pas ce fichier.
  * Unités : mètres, secondes, radians. Y vers le haut. Yaw 0 regarde -Z ; avant = (-sin yaw, 0, -cos yaw). */
+import type { Works } from './works';
 import type { WeatherId } from './weather';
 import type { Keys } from './controls';
 import type * as THREE from 'three';
@@ -58,7 +59,7 @@ export type ModelId =
   | 'm_bande' | 'm_ruban' | 'm_bracelet' | 'm_braise' | 'm_virole'
   | 'p_mannequin' | 'p_enclume' | 'p_coffre' | 'p_brasero' | 'p_soufflet' | 'p_tonneau' | 'p_charrette' | 'p_ratelier' | 'p_etal'
   /** Ouvrages laissés au village par les réponses du héros. */
-  | 'p_aieule' | 'p_poche' | 'p_memorial' | 'p_cairn' | 'p_lanterne' | 'p_ruban' | 'p_wagonnet' | 'p_glas' | 'p_traineau' | 'p_seau' | 'p_seau_plein' | 'p_pot_braises' | 'p_feu_guet' | 'p_moule' | 'p_tambour' | 'p_jalon' | 'p_nid'
+  | 'p_aieule' | 'p_poche' | 'p_memorial' | 'p_cairn' | 'p_lanterne' | 'p_ruban' | 'p_wagonnet' | 'p_glas' | 'p_traineau' | 'p_seau' | 'p_seau_plein' | 'p_pot_braises' | 'p_feu_guet' | 'p_chantier' | 'p_moule' | 'p_tambour' | 'p_jalon' | 'p_nid'
   /** Terrier que le Fouisseur ouvre en sortant du sol. */
   | 'p_terrier'
   /** Prises au sol : éclat de scorie et miche. */
@@ -127,6 +128,7 @@ export interface Ctx {
   /** Temps qu'il fait ; absent : calme. */ weather?: () => WeatherId;
   /** Réponses données aux personnages (game/choices.ts) : le village en garde la trace. */
   chosen?: () => Readonly<Record<string, number | undefined>>;
+  /** Ouvrages bâtis dans les arènes ; null au défi du jour, où tous les lieux se valent. */ works?: () => Works | null;
   /** Qui habite la maison de l'entrée. */ tenant?: () => TenantId | null; /** Sa clé attend sur la porte. */ keyed?: () => boolean; /** La caisse des avis a disparu, et l'on cherche encore. */ inquiry?: () => boolean; /** Ce que le feu a laissé de la charrette et des tonneaux ; null : il n'a pas pris. */ ashes?: () => readonly [0 | 1 | null, 0 | 1 | null] | null;
   /** Qui attend le héros au puits, en ce moment. */ meeting?: () => FolkId | null;
   /** Tirage donné à une partie qui n'en a pas. Absent : toutes se ressemblent, comme aux essais. */ lot?: () => number;
@@ -253,7 +255,7 @@ export interface RoadDog {
   /** Il suit le héros, s'assied, creuse ou tient quelqu'un ; il y va à pied. */ go(what: 'suit' | 'assis' | 'creuse' | 'tient', at?: readonly [x: number, z: number]): void;
 }
 /** Choses de la route et des arènes avec lesquelles on interagit. */
-export type RoadSpot = 'feu' | `passant:${WayfarerId}` | `butin:${string}`;
+export type RoadSpot = 'feu' | 'ouvrage' | `passant:${WayfarerId}` | `butin:${string}`;
 /** Choses du village avec lesquelles on interagit ; les suffixes numérotent les maisons, bancs et billes du plan. */
 export type VillageSpot = 'portail' | 'puits' | 'foyer' | 'tableau' | 'enclume' | 'mannequin' | 'arene' | 'etal' | 'chien' | 'logis' | `banc:${number}` | `porte:${number}` | `bille:${number}` | `oeuvre:${string}` | `indice:${number}` | `brasier:${number}`;
 /** `prop` : objet à cacher une fois ramassé. */

@@ -14,6 +14,7 @@ import { gallerySolids } from '../build/gallery';
 import { fbm3, noise3, smooth } from '../tex/noise';
 import { lampRule, type LampPlan } from './lampes';
 import { GATE, gateRule, type GatePlan } from './rule';
+import { yardSolid } from '../build/yard';
 
 /** La grille va jusqu'au bout de la galerie ; lueur et brume gardent l'emprise de la terrasse. */
 export const HALF = 52, REACH = 37, WALK = 1.8;
@@ -74,7 +75,7 @@ export function solids(): Solids {
   // Pourtour
   s.rect(-42, -34, -5, 42, 10); s.rect(33.4, 42, -34, 22, 1.2); s.rect(-42, 42, -42, -33.8, H);
   // Haut du col : fermé, sauf le défilé qui mène à la galerie. Grille baissée, le mur est là où il a toujours été.
-  s.rect(-57, -2, 34.6, 36, 12); s.rect(2, 57, 34.6, 36, 12); s.rect(-57, -9.3, 36, 57, 12); s.rect(2.3, 57, 36, 57, 12); gallerySolids(s, PASSAGES.forge, ORIGIN.forge);
+  s.rect(-57, -2, 34.6, 36, 12); s.rect(2, 57, 34.6, 36, 12); s.rect(-57, -9.3, 36, 57, 12); s.rect(2.3, 57, 36, 57, 12); gallerySolids(s, PASSAGES.forge, ORIGIN.forge); yardSolid(s, 'forge');
   s.box(0, SEUIL + 0.15, 4, 0.3, 0, 6.5, -5, { name: 'seuil', ghost: true }); s.toggle('seuil', false);
   // La grande porte : ouverte dans la première disposition, celle de la veille et de l'exercice.
   s.box(PORTE.at[0], PORTE.at[1], PORTE.width, PORTE.depth, 0, 9, -5, { name: GATE }); s.toggle(GATE, false);

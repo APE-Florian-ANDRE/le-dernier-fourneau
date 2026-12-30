@@ -17,6 +17,8 @@ import { buildMasonry } from './masonry';
 import { BELLS, FIRE, HALF, heightAt, PLAN, REACH, SHAFT, solids, START, surfaceAt } from './plan';
 import { bellName, WELL } from './rule';
 import { Well } from './well';
+import { raiseWorks } from '../build/ouvrages';
+import { bellWork } from './ouvrage';
 
 /** Ciel net, bleu très sombre : la seule nuit sans nuages. La lune garde la force des autres, les coups se lisent pareil. */
 export const CLEAR: SkyState = { ...NIGHT, zenith: 0x060e22, horizon: 0x22375f, glow: 0x5c7cb4, stars: 1.5, clouds: 0.12, sun: [-0.52, 0.6, 0.5], sunPower: 2.5, hemiSky: 0x7893cc, fog: 0x253a60, density: 0.0088, haze: 0x243859 };
@@ -53,6 +55,6 @@ export async function createShaft(ctx: Ctx, o: BuildOptions = {}): Promise<Level
   const bells = new Bells(st, BELLS); st.ticks.push((dt) => bells.update(dt));
   st.shown.push((piece, state) => { if (piece === WELL) well.set(state > 0); else for (let i = 0; i < BELLS.length; i++) if (piece === bellName(i)) bells.set(i, state); });
   const feu: Interactable = { id: 'feu', label: 'Allumer le feu de veille', position: FIRE.clone(), radius: 3, hidden: true };
-  const level = await st.finish(PLAN.gates, [feu], { ...st.rule(PLAN), noCast: ['galerie_lampe', 'lampe', 'laiton', 'cuvelage'], gateNames: PLAN.gateNames });
+  const level = await st.finish(PLAN.gates, [feu, raiseWorks(st, 'cloche', bellWork)], { ...st.rule(PLAN), noCast: ['galerie_lampe', 'lampe', 'laiton', 'cuvelage'], gateNames: PLAN.gateNames });
   return nightSky(st, level, CLEAR, LAST);
 }
