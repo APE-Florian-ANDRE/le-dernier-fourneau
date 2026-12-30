@@ -42,6 +42,7 @@ import { guestDue, sideDue, LEAVES, taleLines, type Tale } from './tale';
 import { KNOWN, NAMES, RENOWN, type NameId } from './noms';
 import { namesFor, VEILLEE_FROM, voicesOf, type Memory, type Voice } from './veillee';
 import { keepTrait, pickTrait, rootOf, TRAITS, wear, wornTrait } from './traits';
+import { FORK, step, takeFork, wornFork } from './fourches';
 import { openVoie, pickVoie, trialOf, voieOf, wornVoie } from './voies';
 import { CHOICES, isChoice, type ChoiceId, type Chosen } from './choices';
 import { FeatWatch, FEATS } from './feats';
@@ -469,7 +470,7 @@ export class ProgressImpl implements GameProgress {
 
   private recompute(): void {
     const { upgrades, equipped, gearLevels } = this.profile;
-    const input: StatsInput = { hero: this.hero, run: this.run, upgrades, equipped, gearLevels, blessed: this.blessed, boons: inHand(this.profile, this.hero, this.boons), mods: this.rules, surge: this.surge, arts: wornArts(this.profile, this.hero), voie: wornVoie(this.profile, this.hero), trait: wornTrait(this.profile, this.hero), kept: rootOf(this.profile, this.hero), pli: this.borrowed ?? wornPli(this.profile, this.hero), appui: wornAppui(this.profile, this.hero), scar: scarStat(this.profile, this.hero), tour: tourOf(this.profile, this.hero), noire: this.run.noire ?? keptNoire(this.profile, this.hero), skill: passOf(this.profile, this.hero), grave: graveOf(this.profile, this.hero) };
+    const input: StatsInput = { hero: this.hero, run: this.run, upgrades, equipped, gearLevels, blessed: this.blessed, boons: inHand(this.profile, this.hero, this.boons), mods: this.rules, surge: this.surge, arts: wornArts(this.profile, this.hero), voie: wornVoie(this.profile, this.hero), fork: wornFork(this.profile, this.hero), trait: wornTrait(this.profile, this.hero), kept: rootOf(this.profile, this.hero), pli: this.borrowed ?? wornPli(this.profile, this.hero), appui: wornAppui(this.profile, this.hero), scar: scarStat(this.profile, this.hero), tour: tourOf(this.profile, this.hero), noire: this.run.noire ?? keptNoire(this.profile, this.hero), skill: passOf(this.profile, this.hero), grave: graveOf(this.profile, this.hero) };
     computeStats(this.cached, input);
     const p = arsenalPower(input);
     this.arsenal?.setPower(p.damage, p.area);
@@ -485,6 +486,7 @@ export class ProgressImpl implements GameProgress {
     // Rien n'est écrit ici : un onglet oublié en pleine veille effacerait ce qu'un autre vient d'encaisser. `endRun` sauvegarde.
     const tier = openTiers(p, h);
     if (tier > had) this.ctx.bus.emit('art:open', { hero: h, tier });
+    if (step(p, h)) this.tell(FORK.title, FORK.news);
     if (wear(p, h)) this.tell('Ce trait tient à vous', 'Au village, vous pourrez le garder pour toujours, dans la maîtrise.');
   }
   setArt(h: HeroId, id: ArtId): boolean {
@@ -515,6 +517,7 @@ export class ProgressImpl implements GameProgress {
   get ember(): NoireId | null { return noireDue(this.profile, this.hero); }
   settleEmber(keep: boolean): boolean { if (this.inRun || !settle(this.profile, this.hero, keep)) return false; this.recompute(); this.save(); return true; }
   mend(way: 0 | 1): boolean { if (this.inRun || !mend(this.profile, this.hero, way)) return false; this.recompute(); this.save(); return true; }
+  setFork(h: HeroId, side: 0 | 1): boolean { if (this.inRun || !takeFork(this.profile, h, side)) return false; this.recompute(); this.save(); return true; }
   setVoie(h: HeroId, id: VoieId): boolean { if (this.inRun || !pickVoie(this.profile, h, id)) return false; this.recompute(); this.save(); return true; }
   setTrait(h: HeroId, id: TraitId): boolean { if (this.inRun || !pickTrait(this.profile, h, id)) return false; this.recompute(); this.save(); return true; }
   takePass(): boolean { const { relay: who } = this; if (!who || !takePass(this.profile, who, this.hero)) return false; this.recompute(); this.save(); return true; }

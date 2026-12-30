@@ -14,6 +14,7 @@ import { isSaison, type SaisonId } from './saisons';
 import { cleanWinters, type Winter } from './hivers';
 import { cleanAppuis } from './appui';
 import { cleanPlis } from './pli';
+import { cleanForks } from './fourches';
 import { VOIES } from './voies';
 import { CHOICE_IDS, type Chosen } from './choices';
 import { emptyRecord } from './daily';
@@ -158,7 +159,7 @@ export function cleanSave(v: unknown): SaveData {
   cleanLessons(profile, raw.learned, HERO_IDS);
   if (isObj(raw.voies)) for (const h of HERO_IDS) {
     const v = raw.voies[h]; if (!isObj(v)) continue; const mine = VOIES[h].map((k) => k.id), { open } = v, got = Array.isArray(open) ? mine.filter((k) => open.includes(k)) : [];
-    const worn = got.find((k) => k === v.worn), trial = mine.find((k) => k === v.trial && !got.includes(k)); profile.voies[h] = { open: got, ...(worn && { worn }), ...(trial && { trial }) };
+    const worn = got.find((k) => k === v.worn), trial = mine.find((k) => k === v.trial && !got.includes(k)); profile.voies[h] = { open: got, ...(worn && { worn }), ...(trial && { trial }), ...cleanForks(v, got) };
   }
   const { traits } = raw; if (Array.isArray(traits)) profile.traits = TRAIT_IDS.filter((t) => traits.includes(t));
   if (isObj(raw.bent)) for (const h of HERO_IDS) { const t = profile.traits.find((k) => k === (raw.bent as Raw)[h]); if (t) profile.bent[h] = t; }

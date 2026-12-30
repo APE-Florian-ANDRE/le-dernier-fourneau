@@ -179,6 +179,43 @@ describe('voies', () => {
   });
 });
 
+describe('voies partagées', () => {
+  const walk = (h: HeroId, v: VoieId, fork?: 0 | 1) => { const a = arena(h); a.st.voie = v; if (fork !== undefined) a.st.fork = fork; return a; };
+  const doomed = (a: ReturnType<typeof arena>, x: number, z: number): FakeFoe => { const f = a.at(x, z, 10); Object.defineProperty(f, 'finishable', { get: () => f.alive }); return f; };
+  it('Rempart : plus loin, ou tout contre en repoussant', () => {
+    const go = (fork?: 0 | 1) => { const a = walk('brenna', 'rempart', fork), near = a.at(1.2, -1), far = a.at(0, -4.8), s = vi.spyOn(far, 'stagger'); a.guard(0.08); expect(a.hero.receiveHit(a.hurt())).toBe('parried'); return [s.mock.calls.length, a.hits(near).filter((h) => h.push.length() > 3).length]; };
+    expect(go()).toEqual([0, 0]); expect(go(0)).toEqual([1, 0]); expect(go(1)).toEqual([0, 1]);
+  });
+  it('Fer de lance : chanceler ou reprendre son souffle', () => {
+    const go = (fork?: 0 | 1) => { const a = walk('brenna', 'fer_de_lance', fork), f = a.at(0, -4.6), n = vi.spyOn(f, 'stagger'); key('KeyW'); key('ShiftLeft'); a.run(0.4); a.slash('left'); key('KeyW', false); key('ShiftLeft', false); return { n: n.mock.calls.length, hit: a.hits(f).length, breath: a.hero.stamina }; };
+    const plain = go(), rest = go(1); expect(plain).toMatchObject({ n: 1, hit: 1 }); expect(go(0)).toMatchObject({ n: 1, hit: 1 }); expect(rest).toMatchObject({ n: 0, hit: 1 }); expect(rest.breath).toBeGreaterThan(plain.breath + 5);
+  });
+  it('Séisme : loin et bref, ou près et long', () => {
+    const go = (fork?: 0 | 1) => { const a = walk('oric', 'seisme', fork); doomed(a, 0, -1.6); const l = [a.at(2.2, -2.4), a.at(0, -7.6)].map((f) => vi.spyOn(f, 'stagger')); a.slash('down'); return l.map((s) => (s.mock.calls as unknown as number[][])[0]?.[0] ?? 0); };
+    expect(go()).toEqual([1, 0]); expect(go(0)).toEqual([0.6, 0.6]); expect(go(1)).toEqual([2, 0]);
+  });
+  it('Enclume : il en ébranle d’autres, ou il ouvre une riposte sans reculer', () => {
+    const go = (fork?: 0 | 1) => { const a = walk('oric', 'enclume', fork), f = a.at(0, -1.5), by = a.at(1.4, -1.8), s = vi.spyOn(by, 'stagger'); a.guard(0.8); expect(a.hero.receiveHit(a.hurt({ sourceId: f.id, amount: 24, dir: a.hero.guard.dir }))).toBe('blocked'); const push = a.hits(f).map((h) => h.push.length()); button(2, false); a.slash('left'); return { by: s.mock.calls.length, push, crit: a.hits(f).at(-1)?.crit === true }; };
+    expect(go()).toMatchObject({ by: 0, push: [6] }); expect(go(0)).toMatchObject({ by: 1, push: [3] }); expect(go(1)).toMatchObject({ by: 0, push: [], crit: true });
+  });
+  it('Pied volant : deux traits, ou un seul lourd qui se fait attendre', () => {
+    const go = (fork?: 0 | 1) => { const a = walk('sifa', 'volante', fork), f = a.at(0, -6), o = a.at(1.5, -7), dodge = (): void => { key('Space'); a.run(0.03); key('Space', false); a.hero.receiveHit(a.hurt({ sourceId: f.id, from: f.position })); a.run(1.6); }; dodge(); const one = [a.hits(f).length, a.hits(o).length, a.hits(f)[0]!.amount] as const; dodge(); return [...one, a.hits(f).length] as const; };
+    const plain = go(), two = go(0), big = go(1); expect(plain.slice(0, 2)).toEqual([1, 0]); expect(plain[3]).toBe(2); expect(two.slice(0, 2)).toEqual([1, 1]); expect(two[2]).toBeLessThan(plain[2]); expect(big[2]).toBeCloseTo(plain[2] * 2, 0); expect(big[3]).toBe(1);
+  });
+  it('Fauche : deux tours au lieu d’un, ou plus de temps', () => {
+    const go = (wait: number, fork?: 0 | 1) => { const a = walk('ilse', 'faucheuse', fork); doomed(a, 0, -2.2); a.slash('left'); const back = a.at(0, 1.9); a.run(wait); a.slash('left'); a.slash('right'); return a.hits(back).length; };
+    expect(go(0)).toBe(1); expect(go(0, 1)).toBe(2); expect(go(5)).toBe(0); expect(go(5, 0)).toBe(1); expect(go(5, 1)).toBe(0);
+  });
+  it('Halage : une riposte qui attend, ou ceux d’à côté ébranlés', () => {
+    const go = (wait: number, fork?: 0 | 1) => { const a = walk('ilse', 'haleuse', fork), f = a.at(0, -6), by = a.at(2.2, 0.8), s = vi.spyOn(by, 'stagger'); key('KeyE'); a.run(0.05); key('KeyE', false); a.run(1 + wait); f.position.set(0, 0, -2.4); a.slash('left'); return [a.hits(f).at(-1)!.crit === true, s.mock.calls.length]; };
+    expect(go(0)).toEqual([true, 0]); expect(go(1.4)).toEqual([false, 0]); expect(go(1.4, 0)).toEqual([true, 0]); expect(go(0, 1)).toEqual([false, 1]);
+  });
+  it('Franc-tir : deux traits hâtés, ou du souffle', () => {
+    const go = (fork?: 0 | 1) => { const a = walk('sifa', 'tireuse', fork); a.at(0, -5); a.hero.pitch = Math.atan2(new FakeFoe(a.ctx.bus, 0, 0, 1).height * 0.93 - 1.5, 5); const draw = (): number => { button(0); a.run(0.2); const d = a.hero.draw; a.run(0.8); button(0, false); a.run(1.2); a.hero.pitch = -0.12; return d; }; draw(); return [draw(), draw(), draw()] as const; };
+    const plain = go(), two = go(0), held = go(1); expect(plain[1]).toBeCloseTo(plain[2], 2); expect(two[0]).toBeLessThan(plain[0]); expect(two[1]).toBeGreaterThan(two[2] + 0.08); expect(two[1]).toBeCloseTo(two[0], 2); expect(held[0]).toBeLessThan(plain[0]); expect(held[1]).toBeCloseTo(held[2], 2);
+  });
+});
+
 describe('règles', () => {
   const setup = () => { const { ctx } = fakeWorld(), store = new MemoryStore(), p = createGameProgress(ctx, store), open = vi.fn(); ctx.bus.on('art:open', open); return { ctx, store, p, open, hold: (h: HeroId, n: number) => { p.startRun(h); for (let i = 0; i < n; i++) ctx.bus.emit('wave:end', { index: i }); p.endRun(false, 1); } }; };
   it('trois paliers de deux, vingt-quatre gestes distincts, une contrepartie chacun, aucun chiffre', () => {

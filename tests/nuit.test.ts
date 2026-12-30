@@ -90,7 +90,7 @@ function play(hero: HeroId, night: number, seed: number, god: boolean, bought: R
   if (REAL && !god) { level = bareLevel(ctx, GROUNDS[(ENV['LIEU'] as NightPlace | undefined) ?? spec.place]); level.seal!('seuil', true); }
   progress = new ProgressImpl(ctx, new MemoryStore()); progress.arm(new Arsenal(ctx, progress.run)); Object.assign(progress.profile.upgrades, bought);
   if (WORN) { progress.profile.gear.push(...Object.values(DRESS)); Object.assign(progress.profile.equipped, DRESS); for (const id of Object.values(DRESS)) progress.profile.gearLevels[id] = WORN; }
-  if (voie) progress.profile.voies[hero] = { open: [voie], worn: voie };
+  if (voie) progress.profile.voies[hero] = { open: [voie], worn: voie, ...(ENV['FOURCHE'] && { n: { [voie]: 30 }, fork: { [voie]: Number(ENV['FOURCHE']) as 0 | 1 } }) };
   if (trempe) progress.village.boons.push(trempe);
   if (arts.length) { progress.profile.held[hero] = 99; for (const a of arts) if (!progress.setArt(hero, a)) throw new Error(`geste refusé : ${a}`); }
   if (ENV['PLI']) progress.profile.plis[hero] = { n: { [ENV['PLI']]: 50 }, on: ENV['PLI'] as PliId };

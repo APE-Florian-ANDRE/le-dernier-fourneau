@@ -170,3 +170,14 @@ export const VOIE = {
   volante: { damage: 0.8, power: 0.75 },
   /** Secondes pour s'en servir. */ faucheuse: 4, haleuse: 1.5,
 };
+/** Les deux façons de suivre chaque voie, `game/fourches.ts` les raconte. Ce qui n'est pas dit reste celui de la voie. */
+export const FOURCHE = {
+  rempart: [{ radius: 5.5, stagger: 0.5 }, { radius: 2.2, stagger: 0.8, push: 6 }],
+  fer_de_lance: { step: 5.5, breath: 12 },
+  seisme: [{ radius: 6.5, stagger: 0.6 }, { radius: 3, stagger: 2 }],
+  enclume: { push: 3, around: { radius: 2.4, stagger: 0.6 }, riposte: 1.2 },
+  /** Part du temps de tension. */ tireuse: { twice: 0.65, held: 0.7, breath: 10 },
+  /** Dégâts, force, et secondes entre deux traits lourds. */ volante: { twin: { damage: 0.55, power: 0.75 }, heavy: { damage: 1.6, power: 1 }, rest: 8 },
+  /** Secondes pour s'en servir, et part de l'allonge. */ faucheuse: { long: 9, reach: 0.88, twice: 2.6 },
+  haleuse: { long: 3, around: { radius: 3.4, stagger: 0.8 } },
+} as const;

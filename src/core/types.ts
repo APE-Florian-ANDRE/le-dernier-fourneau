@@ -265,7 +265,7 @@ export interface HeroStats {
   damage: number; reach: number; swingTime: number; parryWindow: number; guardEfficiency: number;
   runCost: number; flaming: boolean; skillCooldown: number;
   /** Gestes de maîtrise portés, de nuit et à l'exercice. Absent en arène : les duels restent à armes égales. */ arts?: readonly ArtId[];
-  /** Voie portée, avec le geste qu'elle ajoute. Absente en arène. */ voie?: VoieId;
+  /** Voie portée, avec le geste qu'elle ajoute. Absente en arène. */ voie?: VoieId; /** Façon gardée de la suivre, une fois partagée. */ fork?: 0 | 1;
   /** Arme trouvée en route, maniée cette nuit : elle change la silhouette de l'arme en main. */ arm?: ArmId;
   /** Pli pris à force de se battre d'une même façon. Absent en arène. */ pli?: PliId; /** Appui : l'esquive apprise dans un sens. Absent en arène. */ appui?: StepWay;
   /** Cicatrice : ce que cette sorte de Sourds inflige et encaisse, en multiplicateurs. Absente en arène. */ scar?: { readonly kind: FoeKind; readonly hurts: number; readonly deals: number };
@@ -412,6 +412,7 @@ export interface Progress {
   /** Prend l'appui offert à ce héros, ou rend l'esquive ordinaire ; faux si rien ne change, ou pendant une nuit. */ setAppui(h: HeroId, way: StepWay | null): boolean;
   /** Se défait du pli de ce héros ; faux s'il n'en a pas, ou pendant une nuit. */ unfold(h: HeroId): boolean;
   /** Accepte l'épreuve d'une voie, la porte ou la quitte ; jamais pendant une nuit. */ setVoie(h: HeroId, id: VoieId): boolean;
+  /** Garde pour toujours l'une des deux façons de suivre sa voie. */ setFork(h: HeroId, side: 0 | 1): boolean;
   /** Porte un trait, ou le retire ; jamais pendant une nuit. */ setTrait(h: HeroId, id: TraitId): boolean;
   /** Apprend du héros croisé sur le chemin sa compétence ; faux s'il ne peut pas la montrer. */ takePass(): boolean; /** S'en sert, ou reprend la sienne. */ flipPass(h: HeroId): boolean;
   /** Apprend du héros croisé sur le chemin le geste qu'il porte ; faux s'il n'a rien à enseigner. */ learn(id: ArtId): boolean;
@@ -446,7 +447,7 @@ export interface Profile { version: 1; gold: number; hero: HeroId; nightsWon: nu
   /** Sourds abattus par chaque héros, et le nom gravé sur son arme. */ graves: Partial<Record<HeroId, { n: Partial<Record<FoeKind, number>>; on?: Grave }>>;
   /** Compétence apprise d'un autre héros ; `on` : il s'en sert. À lire par `passOf` et `learntPass`. */ passes: Partial<Record<HeroId, { by: HeroId; on: boolean }>>;
   /** Geste appris d'un autre héros, pour toujours, à la place du premier palier. À lire par `lessonOf`. */ learned: Partial<Record<HeroId, ArtId>>;
-  /** Voies ouvertes, celle que l'on porte, et l'épreuve acceptée. À lire par `wornVoie`. */ voies: Partial<Record<HeroId, { open: VoieId[]; worn?: VoieId; trial?: VoieId }>>;
+  /** Voies ouvertes, celle que l'on porte, et l'épreuve acceptée. À lire par `wornVoie`. */ voies: Partial<Record<HeroId, { open: VoieId[]; worn?: VoieId; trial?: VoieId; /** Vagues tenues en suivant chacune. */ n?: Partial<Record<VoieId, number>>; /** Façon gardée de chacune. */ fork?: Partial<Record<VoieId, 0 | 1>> }>>;
   /** Traits reçus en route, et celui de chaque héros. À lire par `wornTrait`. */ traits: TraitId[]; bent: Partial<Record<HeroId, TraitId>>;
   /** Vagues tenues avec le trait porté, puis celui que l'on a gardé pour toujours. À lire par `rootOf`. */ roots: Partial<Record<HeroId, { n: number; kept?: TraitId }>>;
   /** Suites de quêtes : rang atteint, avancement et état, par personnage. */

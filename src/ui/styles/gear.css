@@ -239,6 +239,7 @@
 .lf .ar-fold { display: flex; flex-wrap: wrap; align-items: baseline; gap: .1rem .7rem; font-style: normal; }
 .lf .page-h:has(+ .ar-lines) { margin-bottom: 0; }
 .lf .ar-fold[hidden] { display: none; }
+.lf .ar-way { flex-basis: 100%; }
 .lf .ar-fold .ink { padding: .05rem .5rem; font-size: .92rem; }
 .lf .ar-twin { padding: .1rem .5rem; font-size: .92rem; font-weight: 400; white-space: nowrap; }
 .lf .ar-twin[aria-pressed="true"] { color: var(--oxide); text-decoration: underline; text-underline-offset: .25em; }

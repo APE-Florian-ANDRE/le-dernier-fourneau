@@ -13,6 +13,7 @@ import { GRAVE, graveOf, HOWS } from '../../game/gravure';
 import { formOf, REFONTE } from '../../game/refonte';
 import { TOUR, tourOf, WHATS, WHENS } from '../../game/tour';
 import { canKeep, ROOT, rootOf, suits, TRAITS, wornFor, wornTrait } from '../../game/traits';
+import { FORK, FORK_WAVES, FORKS, forkDue, forkOn, walked } from '../../game/fourches';
 import { VOIE_ARTS, VOIE_WAVES, VOIES, leaning, voieState, type VoieState } from '../../game/voies';
 import type { ScreenEnv, ScreenView } from '../data';
 import { digit } from '../data';
@@ -25,10 +26,10 @@ const PATH: Record<VoieState, string> = { scellee: 'Scellée', gestes: '', libre
 
 export function artsScreen(env: ScreenEnv): ScreenView {
   const p = env.progress.profile, still = env.night().on;
-  let hero: HeroId = p.hero, cards: HTMLElement[] = [], sure = false;
-  const body = h('div', { class: 'ar-tiers' }), sub = h('p', null), fold = h('p', { class: 'ar-fold' }), step = h('p', { class: 'ar-fold', 'data-appui': '' }), scar = h('p', { class: 'ar-fold', 'data-scar': '' }), grave = h('p', { class: 'ar-fold', 'data-grave': '' }), forme = h('p', { class: 'ar-fold', 'data-forme': '' }), knack = h('p', { class: 'ar-fold', 'data-tour': '' }), pass = h('p', { class: 'ar-fold', 'data-pass': '' }), ember = h('p', { class: 'ar-fold', 'data-noire': '' }), marks = h('div', { class: 'ar-marks' });
+  let hero: HeroId = p.hero, cards: HTMLElement[] = [], sure = false; /** Façon de suivre sa voie que l'on s'apprête à garder. */ let split: 0 | 1 | null = null;
+  const body = h('div', { class: 'ar-tiers' }), sub = h('p', null), fork = h('p', { class: 'ar-fold', 'data-fork': '' }), fold = h('p', { class: 'ar-fold' }), step = h('p', { class: 'ar-fold', 'data-appui': '' }), scar = h('p', { class: 'ar-fold', 'data-scar': '' }), grave = h('p', { class: 'ar-fold', 'data-grave': '' }), forme = h('p', { class: 'ar-fold', 'data-forme': '' }), knack = h('p', { class: 'ar-fold', 'data-tour': '' }), pass = h('p', { class: 'ar-fold', 'data-pass': '' }), ember = h('p', { class: 'ar-fold', 'data-noire': '' }), marks = h('div', { class: 'ar-marks' });
   const first = (id: HeroId): string => heroOf(id).name.split(' ')[0]!;
-  const tabs = HEROES.map((x) => h('button', { class: 'ink', type: 'button', 'data-hero': x.id, onclick: () => { hero = x.id; sure = false; paint(); } }, first(x.id)));
+  const tabs = HEROES.map((x) => h('button', { class: 'ink', type: 'button', 'data-hero': x.id, onclick: () => { hero = x.id; sure = false; split = null; paint(); } }, first(x.id)));
   const pick = (id: ArtId): void => { if (!still && env.progress.setArt(hero, id)) { paint(); body.querySelector<HTMLElement>(`[data-art="${id}"]`)?.focus(); } };
   const pair = (tier: 0 | 1): void => { if (!still && env.progress.setTwin(hero, tier)) again(`[data-twin="${tier}"]`); };
   const unfold = (): void => { if (!still && env.progress.unfold(hero)) again(`[data-hero="${hero}"]`); };
@@ -36,6 +37,8 @@ export function artsScreen(env: ScreenEnv): ScreenView {
   const turn = (): void => { if (!still && env.progress.flipPass(hero)) again('[data-pass-flip]'); };
   const again = (sel: string): void => { paint(); el.querySelector<HTMLElement>(sel)?.focus(); };
   const follow = (id: VoieId): void => { if (!still && env.progress.setVoie(hero, id)) again(`[data-voie="${id}"]`); };
+  /** Sans retour, comme le trait gardé : le premier appui prévient. */
+  const part = (side: 0 | 1): void => { if (still) return; if (split !== side) { split = side; again(`[data-side="${side}"]`); return; } split = null; const id = forkDue(p, hero); if (env.progress.setFork(hero, side)) again(`[data-voie="${id}"]`); };
   const bend = (id: TraitId): void => { if (!still && env.progress.setTrait(hero, id)) { sure = false; again(`[data-trait="${id}"]`); } };
   /** Sans retour : le premier appui prévient, le second garde. */
   const keep = (): void => { if (still) return; if (!sure) { sure = true; again('[data-keep]'); return; } sure = false; const id = wornTrait(p, hero); if (env.progress.keepTrait(hero)) again(`[data-trait="${id}"]`); };
@@ -45,11 +48,11 @@ export function artsScreen(env: ScreenEnv): ScreenView {
     return h('section', { class: `ar-tier ar-path${shut ? ' ar-shut' : ''}`, 'aria-label': 'Votre voie' },
       h('h2', null, 'Votre voie', h('span', { class: 'jr-state' }, shut ? icon('lock') : null, shut ? `${held} vagues sur ${VOIE_WAVES}` : '')),
       ...VOIES[hero].map((v, i) => {
-        const side = i as 0 | 1, st = voieState(p, hero, side), n = cards.length + 1, on = st === 'portee' || st === 'epreuve' || st === 'endormie';
+        const side = i as 0 | 1, st = voieState(p, hero, side), n = cards.length + 1, on = st === 'portee' || st === 'epreuve' || st === 'endormie', cut = forkOn(p, hero, v.id), way = cut === null ? null : FORKS[v.id][cut], gone = st === 'portee' ? walked(p, hero, v.id) : 0;
         const need = st === 'gestes' || st === 'endormie' ? `Il faut ${VOIE_ARTS} de ces gestes : ${ARTS[hero].slice(lessonOf(p, hero) ? 1 : 0).map((t) => t.arts[side].name).join(', ')}. Vous en portez ${leaning(p, hero, side)}.` : st === 'libre' || st === 'epreuve' ? `Épreuve : ${v.trial}` : '';
         const c = h('button', { class: 'ar-card', type: 'button', 'data-voie': v.id, 'aria-pressed': String(on), 'aria-disabled': String(still || st === 'scellee' || st === 'gestes'), onclick: () => follow(v.id) },
           h('span', { class: 'ar-name' }, key(String(n)), h('strong', null, v.name), h('span', { class: 'jr-state' }, st === 'portee' ? icon('check') : null, shut ? '' : PATH[st])),
-          h('span', { class: 'ar-text' }, v.text), h('span', { class: 'ar-cost' }, v.cost), need ? h('span', { class: 'ar-need' }, need) : null);
+          h('span', { class: 'ar-text' }, v.text), h('span', { class: 'ar-cost' }, v.cost), way ? h('span', { class: 'ar-text' }, h('strong', null, way.name), ' ', way.text, ' ', h('span', { class: 'ar-cost' }, way.cost)) : gone > 0 && gone < FORK_WAVES ? h('span', { class: 'ar-cost' }, `${gone} vagues sur ${FORK_WAVES}`) : null, need ? h('span', { class: 'ar-need' }, need) : null);
         cards.push(c);
         return c;
       }));
@@ -77,6 +80,8 @@ export function artsScreen(env: ScreenEnv): ScreenView {
     // L'esquive que les pieds préfèrent : offerte, prise, ou rendue. Une offre passe devant celle que l'on porte.
     const on = wornAppui(p, hero), offer = still ? null : offeredAppui(p, hero), way = offer ?? on; step.hidden = !way;
     if (way) { const a = APPUIS[way]; step.replaceChildren(h('strong', null, `${offer ? APPUI.offer : APPUI.title} : ${a.name}`), h('span', { title: a.from }, a.text), h('span', { class: 'ar-cost' }, a.cost), offer && on ? h('span', null, APPUI.now) : '', still ? '' : h('button', { class: 'ink', type: 'button', onclick: () => tread(offer) }, offer ? (on ? APPUI.swap : APPUI.take) : APPUI.leave)); }
+    const due = still ? null : forkDue(p, hero); fork.hidden = !due;
+    if (due) fork.replaceChildren(h('strong', null, FORK.title), h('span', null, FORK.once), ...FORKS[due].map((f, i) => h('span', { class: 'ar-way' }, h('button', { class: 'ink', type: 'button', 'data-side': String(i), onclick: () => part(i as 0 | 1) }, split === i ? FORK.sure : f.name), ' ', f.text, ' ', h('span', { class: 'ar-cost' }, f.cost))));
     const mark = scarOf(p, hero), raw = woundOf(p, hero); scar.hidden = !mark && !raw;
     if (mark) scar.replaceChildren(h('strong', null, mark.name), h('span', null, MARKS_LEFT[mark.kind]!), h('span', null, mark.text), h('span', { class: 'ar-cost' }, mark.cost));
     else if (raw) scar.replaceChildren(h('strong', null, 'Une blessure ouverte'), h('span', null, MARKS_LEFT[raw]!), h('span', null, 'La rebouteuse peut la fermer, au village.'));
@@ -120,7 +125,7 @@ export function artsScreen(env: ScreenEnv): ScreenView {
   const el = h('section', { class: 'scr ledger', 'aria-label': 'Maîtrise' },
     h('div', { class: 'page wide' },
       h('header', { class: 'page-h split' }, h('div', null, h('h1', null, 'Maîtrise'), sub), h('div', { class: 'ar-heroes', role: 'group', 'aria-label': 'Héros' }, ...tabs)),
-      h('div', { class: 'page-h ar-lines' }, fold, step, pass, forme, grave, knack, ember, scar),
+      h('div', { class: 'page-h ar-lines' }, fork, fold, step, pass, forme, grave, knack, ember, scar),
       body, marks, foot));
   paint();
   return {

@@ -13,13 +13,14 @@ import { PLIS, wornPli } from './pli';
 import { formOf } from './refonte';
 import { tourOf, WHATS, WHENS } from './tour';
 import { rootOf, TRAITS, wornTrait } from './traits';
+import { FORKS, wornFork } from './fourches';
 import { VOIES, wornVoie } from './voies';
 
 export interface Mark { what: string; /** Ce qu'il en a fait, une chose par entrée ; vide : pas encore. */ names: string[]; /** Ce qui la fait venir. */ how: string; /** Où elle se voit sur lui. */ seen?: string }
 interface Part { seen?: string; what: string; how: string; read(p: Profile, h: HeroId): (string | null | undefined | false)[] }
 const PARTS: readonly Part[] = [
   { what: 'Gestes', how: 'Tenez des vagues avec ce héros, puis choisissez dans la maîtrise.', read: (p, h) => { const worn = wornArts(p, h), l = lessonOf(p, h); return ARTS[h].flatMap((t) => t.arts).filter((a) => worn.includes(a.id) && a.id !== l?.id).map((a) => a.name); } },
-  { what: 'Voie', seen: 'Un ruban de laine au poignet droit.', how: 'Des gestes du même côté y mènent, puis une épreuve d’une nuit.', read: (p, h) => { const id = wornVoie(p, h); return [VOIES[h].find((v) => v.id === id)?.name]; } },
+  { what: 'Voie', seen: 'Un ruban de laine au poignet droit.', how: 'Des gestes du même côté y mènent, puis une épreuve d’une nuit.', read: (p, h) => { const id = wornVoie(p, h), f = wornFork(p, h); return [VOIES[h].find((v) => v.id === id)?.name, id && f !== null && FORKS[id][f].name]; } },
   { what: 'Pli', how: 'Le geste que vous faites le plus finit par vous marquer.', read: (p, h) => { const id = wornPli(p, h); return [id && PLIS[id].name]; } },
   { what: 'Appui', how: 'Vos esquives disent de quel côté vont vos pieds.', read: (p, h) => { const id = wornAppui(p, h); return [id && APPUIS[id].name]; } },
   { what: 'Traits', seen: 'Un bracelet tressé au poignet gauche, pour celui que vous gardez.', how: 'Ils se gagnent sur le chemin, selon ce que vous y faites.', read: (p, h) => [...new Set([rootOf(p, h), wornTrait(p, h)])].map((id) => id && TRAITS[id].name) },
