@@ -7,6 +7,7 @@ import { STRIKES, wornStrike } from './frappe';
 import { SERIES, wornSerie } from './serie';
 import { BRINKS, wornBrink } from './sursaut';
 import { WAITS, wornWait } from './attente';
+import { temperOf, TEMPERS } from './temperament';
 import { APPUIS, wornAppui } from './appui';
 import { APT_FROM, ATTR_IDS, ATTRS, rankOf } from './corps';
 import { ARTS, wornArts } from './arts';
@@ -41,6 +42,7 @@ const PARTS: readonly Part[] = [
   { what: 'Coup de grâce', how: 'Achevez des Sourds : la situation où vous le faites finit par compter.', read: (p, h) => { const id = wornEnd(p, h); return [id && ENDS[id].name]; } },
   { what: 'Enchaînement', how: 'Deux coups que vous portez souvent l’un après l’autre finissent par se répondre.', read: (p, h) => { const id = wornSerie(p, h); return [id && SERIES[id].name]; } },
   { what: 'Attente', how: 'L’endroit où la vague vous trouve finit par compter.', read: (p, h) => { const id = wornWait(p, h); return [id && WAITS[id].name]; } },
+  { what: 'Tempérament', how: 'Les gestes que vous prenez finissent par aller dans le même sens.', read: (p, h) => { const t = temperOf(p, h); return [t && `${TEMPERS[t.id].name} : ${t.way.name}`]; } },
   { what: 'Sursaut', how: 'Ce que vous faites quand un coup vous laisse presque à terre finit par vous relever.', read: (p, h) => { const id = wornBrink(p, h); return [id && BRINKS[id].name]; } },
   { what: 'Arme à l’ordre', how: 'L’arme de l’arsenal que vous nourrissez le plus finit par vous obéir.', read: (p, h) => { const o = wornOrder(p, h); return [o && WEAPON_NAME[o.id], o && SIGNALS[o.by].name]; } },
   { what: 'Traits', seen: 'Un bracelet tressé au poignet gauche, pour celui que vous gardez.', how: 'Ils se gagnent sur le chemin, selon ce que vous y faites.', read: (p, h) => [...new Set([rootOf(p, h), wornTrait(p, h)])].map((id) => id && TRAITS[id].name) },

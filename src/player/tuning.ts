@@ -120,6 +120,11 @@ export const FRAPPE = { cote: { many: 2, extra: 0.33 }, haut: { more: 1.35, less
 /** Attentes (`game/attente.ts` dit le prix). `near` : mètres du feu, ou de la porte ; `time` : durée ; `burn` : secondes de feu par coup ; `breath` : ce qui reste du souffle qui revient ; `stagger` : chancellement du premier coup ; `hurt` : ce que pèsent les coups reçus. */
 export const ATTENTE = { feu: { near: 5, time: 24, burn: 3, breath: 0.7 }, porte: { near: 11, time: 15, stagger: 0.9, hurt: 1.25 } } as const;
 /** Sursauts (`game/sursaut.ts` dit le prix). `under` : part de vie sous laquelle on est presque à terre ; `watch` : secondes où compte la première réaction ; `time` : durée. `each`, `most` : part de vie rendue par coup, et en tout ; `guard`, `power` : ce qui reste de la garde et des coups ; `breath` : souffle gardé. */
+/** Tempéraments. `rendu` : part de la vie perdue à reprendre, en tant de coups. `retenu` : secondes sans frapper, et délai où un coup suit l'autre. Voir `temperament.ts`. */
+export const TEMPER = {
+  slow: 0.6, rendu: { time: 3, share: 0.5, blows: 2, guard: 0.8 }, retenu: { calm: 3, rush: 1.1, cost: 1.33 },
+  racine: { still: 0.7, hurt: 0.8, stamina: 0.5, dodge: 1.33 }, delie: { time: 1.2, upkeep: 1.8 }, ailleurs: { time: 1.5, more: 1.25, still: 1.5, less: 0.88 }, pose: { time: 0.9, parry: 1.8, again: 1.5, cost: 1.5 },
+} as const;
 export const SURSAUT = { under: 0.33, watch: 4, tete: { time: 6, each: 0.03, most: 0.15, guard: 0.5 }, mur: { time: 5, wide: 1, power: 0.5 }, large: { time: 3, radius: 4, push: 6, stagger: 0.5, breath: 0.5 } } as const;
 /** Enchaînements (`game/serie.ts` dit le prix). `blade`, `arrow` : secondes après un coup qui a touché où le suivant compte ; `wait` : entre deux ; `toll` et nombres seuls : part de souffle. */
 export const SERIE = { blade: 1.5, arrow: 2.6, wait: 4, va: { push: 2.2, toll: 1.25 }, croix: { stagger: 1, toll: 1.5 }, pointe: 1.5, retrait: 1.5, relais: { stagger: 1, toll: 1.4 }, dague: 2 } as const;

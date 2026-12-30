@@ -125,6 +125,7 @@ function play(hero: HeroId, night: number, seed: number, god: boolean, bought: R
   if (ENV['SERIE']) { progress.profile.series[hero] = { n: { [ENV['SERIE']]: 200 }, on: ENV['SERIE'] as SerieWay }; progress.setHero(hero); }
   // Poste tenu quand la vague s'annonce, sans l'attente apprise ; avec elle si la valeur finit par « + ».
   const stand = ENV['POSTE']?.replace('+', '') as 'feu' | 'porte' | undefined, habit = ENV['POSTE']?.endsWith('+') ? stand : ENV['APPEL'] === '+' ? 'appel' : undefined; if (habit) { progress.profile.attentes[hero] = { n: { [habit]: 20 }, on: habit }; progress.setHero(hero); }
+  if (ENV['TEMPER']) { const own = ctx.stats; ctx.stats = () => Object.assign(own(), { temper: ENV['TEMPER'] }); }
   if (ENV['SURSAUT']) { progress.profile.sursauts[hero] = { n: { [ENV['SURSAUT']]: 20 }, on: ENV['SURSAUT'] as BrinkWay }; progress.setHero(hero); }
   if (ENV['FRAPPE']) { progress.profile.frappes[hero] = { n: { [ENV['FRAPPE']]: 300 }, on: ENV['FRAPPE'] as StrikeWay }; progress.setHero(hero); }
   if (ENV['ACCENT']) { progress.profile.accents[hero] = { n: { [ENV['ACCENT']]: 20 }, on: ENV['ACCENT'] as SkillUse }; progress.setHero(hero); }

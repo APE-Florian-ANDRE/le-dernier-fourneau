@@ -25,6 +25,7 @@ import { setStrike, strike, wornStrike } from './frappe';
 import { chain, setSerie, wornSerie } from './serie';
 import { setBrink, survive, wornBrink } from './sursaut';
 import { setWait, waited, wornWait } from './attente';
+import { takeTemper, wornTemper } from './temperament';
 import { aptsOf, CORPS, corpsDue, shift, shiftsOf, STAND } from './corps';
 import { setAppui, tread, wornAppui } from './appui';
 import { feed, setOrder, wornOrder } from './ordre';
@@ -534,7 +535,7 @@ export class ProgressImpl implements GameProgress {
 
   private recompute(): void {
     const { upgrades, equipped, gearLevels } = this.profile;
-    const input: StatsInput = { hero: this.hero, run: this.run, upgrades, equipped, gearLevels, blessed: this.blessed, boons: inHand(this.profile, this.hero, this.boons), mods: this.rules, surge: this.surge, arts: wornArts(this.profile, this.hero), voie: wornVoie(this.profile, this.hero), fork: wornFork(this.profile, this.hero), trait: wornTrait(this.profile, this.hero), kept: rootOf(this.profile, this.hero), pli: this.borrowed ?? wornPli(this.profile, this.hero), appui: wornAppui(this.profile, this.hero), accent: wornAccent(this.profile, this.hero), elan: wornFlow(this.profile, this.hero), frappe: wornStrike(this.profile, this.hero), fin: wornEnd(this.profile, this.hero), serie: wornSerie(this.profile, this.hero), sursaut: wornBrink(this.profile, this.hero), attente: wornWait(this.profile, this.hero), corps: shiftsOf(this.profile, this.hero), apts: aptsOf(this.profile, this.hero), scar: scarStat(this.profile, this.hero), tour: tourOf(this.profile, this.hero), botte: botteOf(this.profile, this.hero), noire: this.run.noire ?? keptNoire(this.profile, this.hero), skill: passOf(this.profile, this.hero), grave: graveOf(this.profile, this.hero) };
+    const input: StatsInput = { hero: this.hero, run: this.run, upgrades, equipped, gearLevels, blessed: this.blessed, boons: inHand(this.profile, this.hero, this.boons), mods: this.rules, surge: this.surge, arts: wornArts(this.profile, this.hero), voie: wornVoie(this.profile, this.hero), fork: wornFork(this.profile, this.hero), trait: wornTrait(this.profile, this.hero), kept: rootOf(this.profile, this.hero), pli: this.borrowed ?? wornPli(this.profile, this.hero), appui: wornAppui(this.profile, this.hero), accent: wornAccent(this.profile, this.hero), elan: wornFlow(this.profile, this.hero), frappe: wornStrike(this.profile, this.hero), fin: wornEnd(this.profile, this.hero), serie: wornSerie(this.profile, this.hero), sursaut: wornBrink(this.profile, this.hero), attente: wornWait(this.profile, this.hero), temper: wornTemper(this.profile, this.hero), corps: shiftsOf(this.profile, this.hero), apts: aptsOf(this.profile, this.hero), scar: scarStat(this.profile, this.hero), tour: tourOf(this.profile, this.hero), botte: botteOf(this.profile, this.hero), noire: this.run.noire ?? keptNoire(this.profile, this.hero), skill: passOf(this.profile, this.hero), grave: graveOf(this.profile, this.hero) };
     computeStats(this.cached, input);
     // Une écuelle d'avoine avant la nuit, ou des mains qui font mal. Pas au défi du jour.
     const { brasier } = this.village.tale; if (brasier && !this.trial) { if (brasier.tonneaux !== undefined) this.cached.maxStamina += BLAZE_PAY.stamina; if (brasier.sore) this.cached.maxHp -= BLAZE_PAY.sore; }
@@ -595,6 +596,7 @@ export class ProgressImpl implements GameProgress {
   get ember(): NoireId | null { return noireDue(this.profile, this.hero); }
   settleEmber(keep: boolean): boolean { if (this.inRun || !settle(this.profile, this.hero, keep)) return false; this.recompute(); this.save(); return true; }
   mend(way: 0 | 1): boolean { if (this.inRun || !mend(this.profile, this.hero, way)) return false; this.recompute(); this.save(); return true; }
+  setTemper(h: HeroId, side: 0 | 1): boolean { if (this.inRun || !takeTemper(this.profile, h, side)) return false; this.recompute(); this.save(); return true; }
   setFork(h: HeroId, side: 0 | 1): boolean { if (this.inRun || !takeFork(this.profile, h, side)) return false; this.recompute(); this.save(); return true; }
   setVoie(h: HeroId, id: VoieId): boolean { if (this.inRun || !pickVoie(this.profile, h, id)) return false; this.recompute(); this.save(); return true; }
   setTrait(h: HeroId, id: TraitId): boolean { if (this.inRun || !pickTrait(this.profile, h, id)) return false; this.recompute(); this.save(); return true; }

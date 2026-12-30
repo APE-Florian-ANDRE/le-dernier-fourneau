@@ -286,7 +286,7 @@ export interface HeroStats {
   /** Gestes de maîtrise portés, de nuit et à l'exercice. Absent en arène : les duels restent à armes égales. */ arts?: readonly ArtId[];
   /** Voie portée, avec le geste qu'elle ajoute. Absente en arène. */ voie?: VoieId; /** Façon gardée de la suivre, une fois partagée. */ fork?: 0 | 1;
   /** Arme trouvée en route, maniée cette nuit : elle change la silhouette de l'arme en main. */ arm?: ArmId;
-  /** Pli pris à force de se battre d'une même façon. Absent en arène. */ pli?: PliId; /** Appui : l'esquive apprise dans un sens. Absent en arène. */ appui?: StepWay; /** Accent de la compétence, selon le moment où on la lance. Absent en arène. */ accent?: SkillUse; /** Élan changé, selon ce qui l'arrêtait. Absent en arène. */ elan?: FlowWay; /** Frappe apprise. Absente en arène. */ frappe?: StrikeWay; /** Coup de grâce appris. Absent en arène. */ fin?: EndWay; /** Enchaînement appris. Absent en arène. */ serie?: SerieWay; /** Sursaut appris. Absent en arène. */ sursaut?: BrinkWay; /** Attente apprise. Absente en arène. */ attente?: WaitWay;
+  /** Pli pris à force de se battre d'une même façon. Absent en arène. */ pli?: PliId; /** Appui : l'esquive apprise dans un sens. Absent en arène. */ appui?: StepWay; /** Accent de la compétence, selon le moment où on la lance. Absent en arène. */ accent?: SkillUse; /** Élan changé, selon ce qui l'arrêtait. Absent en arène. */ elan?: FlowWay; /** Frappe apprise. Absente en arène. */ frappe?: StrikeWay; /** Coup de grâce appris. Absent en arène. */ fin?: EndWay; /** Enchaînement appris. Absent en arène. */ serie?: SerieWay; /** Sursaut appris. Absent en arène. */ sursaut?: BrinkWay; /** Attente apprise. Absente en arène. */ attente?: WaitWay; /** Tempérament éveillé. Absent en arène. */ temper?: TemperRule;
   /** Aptitudes ouvertes par les attributs renforcés deux fois. Absentes en arène. */ apts?: readonly AttrId[];
   /** Cicatrice : ce que cette sorte de Sourds inflige et encaisse, en multiplicateurs. Absente en arène. */ scar?: { readonly kind: FoeKind; readonly hurts: number; readonly deals: number };
   /** Geste que les Sourds ont appris d'un guetteur. Absent en arène. */ wary?: Shown;
@@ -326,6 +326,9 @@ export type EndWay = 'foule' | 'ecart' | 'peine' | 'suite';
 export type SerieWay = 'va' | 'croix' | 'pointe' | 'retrait' | 'relais' | 'dague';
 /** Presque à terre : frapper, se protéger, ou s'écarter. */
 export type BrinkWay = 'tete' | 'mur' | 'large';
+/** Ce que disent les gestes pris, et ce que le héros en fait. */
+export type TemperId = 'ardent' | 'tenace' | 'vif';
+export type TemperRule = 'rendu' | 'retenu' | 'racine' | 'delie' | 'ailleurs' | 'pose';
 /** Quand la vague arrive : près du feu, devant sa porte, ou appelée. */
 export type WaitWay = 'feu' | 'porte' | 'appel';
 /** Attributs d'un héros, que l'on renforce ou que l'on cède. */
@@ -469,6 +472,7 @@ export interface Progress {
   /** Donne un signal à l'arme qui s'offre, en change, ou la laisse agir seule ; mêmes règles. */ setOrder(h: HeroId, id: OrderId | null, by?: Signal): boolean;
   /** Se défait du pli de ce héros ; faux s'il n'en a pas, ou pendant une nuit. */ unfold(h: HeroId): boolean;
   /** Accepte l'épreuve d'une voie, la porte ou la quitte ; jamais pendant une nuit. */ setVoie(h: HeroId, id: VoieId): boolean;
+  /** Assume son tempérament, ou le prend à rebours, pour toujours. */ setTemper(h: HeroId, side: 0 | 1): boolean;
   /** Garde pour toujours l'une des deux façons de suivre sa voie. */ setFork(h: HeroId, side: 0 | 1): boolean;
   /** Porte un trait, ou le retire ; jamais pendant une nuit. */ setTrait(h: HeroId, id: TraitId): boolean;
   /** Apprend du héros croisé sur le chemin sa compétence ; faux s'il ne peut pas la montrer. */ takePass(): boolean; /** S'en sert, ou reprend la sienne. */ flipPass(h: HeroId): boolean;
@@ -500,6 +504,7 @@ export interface Profile { version: 1; gold: number; hero: HeroId; nightsWon: nu
   /** Façon de frapper de chaque héros, et la frappe qu'il a prise. À lire par `wornStrike` et `offeredStrike`. */ frappes: Partial<Record<HeroId, { n: Partial<Record<StrikeWay, number>>; on?: StrikeWay }>>;
   /** Façon d'achever de chaque héros, et le coup de grâce qu'il a pris. À lire par `wornEnd` et `offeredEnd`. */ fins: Partial<Record<HeroId, { n: Partial<Record<EndWay, number>>; on?: EndWay }>>;
   /** Coups que chaque héros enchaîne, et l'enchaînement qu'il a pris. À lire par `wornSerie` et `offeredSerie`. */ series: Partial<Record<HeroId, { n: Partial<Record<SerieWay, number>>; on?: SerieWay }>>;
+  /** Le tempérament de chaque héros, et ce qu'il en a fait. */ tempers: Partial<Record<HeroId, { id: TemperId; side: 0 | 1 }>>;
   /** Où chaque héros attend la vague, et l'attente qu'il a prise. À lire par `wornWait` et `offeredWait`. */ attentes: Partial<Record<HeroId, { n: Partial<Record<WaitWay, number>>; on?: WaitWay }>>;
   /** Ce que chaque héros fait presque à terre, et le sursaut qu'il a pris. À lire par `wornBrink` et `offeredBrink`. */ sursauts: Partial<Record<HeroId, { n: Partial<Record<BrinkWay, number>>; on?: BrinkWay }>>;
   /** Ce qui arrête l'élan de chaque héros, et celui qu'il a pris. À lire par `wornFlow` et `offeredFlow`. */ elans: Partial<Record<HeroId, { n: Partial<Record<FlowWay, number>>; on?: FlowWay }>>;
