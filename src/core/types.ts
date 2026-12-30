@@ -269,6 +269,7 @@ export interface HeroStats {
   /** Voie portée, avec le geste qu'elle ajoute. Absente en arène. */ voie?: VoieId; /** Façon gardée de la suivre, une fois partagée. */ fork?: 0 | 1;
   /** Arme trouvée en route, maniée cette nuit : elle change la silhouette de l'arme en main. */ arm?: ArmId;
   /** Pli pris à force de se battre d'une même façon. Absent en arène. */ pli?: PliId; /** Appui : l'esquive apprise dans un sens. Absent en arène. */ appui?: StepWay; /** Accent de la compétence, selon le moment où on la lance. Absent en arène. */ accent?: SkillUse;
+  /** Aptitudes ouvertes par les attributs renforcés deux fois. Absentes en arène. */ apts?: readonly AttrId[];
   /** Cicatrice : ce que cette sorte de Sourds inflige et encaisse, en multiplicateurs. Absente en arène. */ scar?: { readonly kind: FoeKind; readonly hurts: number; readonly deals: number };
   /** Tour de main composé par le joueur. Absent en arène. */ tour?: Tour;
   /** Compétence apprise d'un autre héros, à la place de la sienne. Absente en arène. */ skill?: HeroId;
@@ -293,6 +294,8 @@ export type VoieId = 'rempart' | 'fer_de_lance' | 'seisme' | 'enclume' | 'tireus
 export type StepWay = 'avant' | 'cote' | 'arriere';
 /** Moment où l'on lance sa compétence : entouré, blessé, ou avant d'être en peine. */
 export type SkillUse = 'foule' | 'peine' | 'entree';
+/** Attributs d'un héros, que l'on renforce ou que l'on cède. */
+export type AttrId = 'coffre' | 'souffle' | 'bras' | 'pied' | 'garde';
 export type PliId = 'parade' | 'esquive' | 'visage' | 'bourrade' | 'coup';
 /** Tour de main : le moment, et ce qu'il déclenche. `turn` : le retour au village où il a été montré. */
 export type TourWhen = 'parade' | 'esquive' | 'bourrade' | 'coup' | 'blessure';
@@ -413,6 +416,7 @@ export interface Progress {
   /** Porte les deux gestes d'un palier, contre le dernier ; ou y renonce. */ setTwin(h: HeroId, tier: 0 | 1): boolean;
   /** Pli prêté au héros mené, jusqu'au retour au village. */ readonly borrowed: PliId | null;
   /** Prend l'appui offert à ce héros, ou rend l'esquive ordinaire ; faux si rien ne change, ou pendant une nuit. */ setAppui(h: HeroId, way: StepWay | null): boolean;
+  /** Renforce un attribut de ce héros et en cède un autre, pour toujours ; faux s'il n'y a rien à changer. */ setCorps(h: HeroId, up: AttrId, down: AttrId): boolean;
   /** Prend l'accent offert à la compétence de ce héros, ou s'en défait ; mêmes règles. */ setAccent(h: HeroId, use: SkillUse | null): boolean;
   /** Se défait du pli de ce héros ; faux s'il n'en a pas, ou pendant une nuit. */ unfold(h: HeroId): boolean;
   /** Accepte l'épreuve d'une voie, la porte ou la quitte ; jamais pendant une nuit. */ setVoie(h: HeroId, id: VoieId): boolean;
@@ -443,6 +447,7 @@ export interface Profile { version: 1; gold: number; hero: HeroId; nightsWon: nu
   /** Maîtrise : vagues tenues avec chaque héros, et gestes choisis. À lire par `wornArts`. */ held: Partial<Record<HeroId, number>>; arts: Partial<Record<HeroId, ArtId[]>>;
   /** Gestes retenus par le corps de chaque héros, et le pli qu'ils ont marqué. À lire par `wornPli`. */ plis: Partial<Record<HeroId, { n: Partial<Record<PliId, number>>; on?: PliId }>>;
   /** Esquives de chaque héros, par sens, et l'appui qu'il a pris. À lire par `wornAppui` et `offeredAppui`. */ appuis: Partial<Record<HeroId, { n: Partial<Record<StepWay, number>>; on?: StepWay }>>;
+  /** Attributs renforcés puis cédés, dans l'ordre. */ corps: Partial<Record<HeroId, (readonly [AttrId, AttrId])[]>>;
   /** Moments où chaque héros lance sa compétence, et l'accent qu'il lui a donné. À lire par `wornAccent` et `offeredAccent`. */ accents: Partial<Record<HeroId, { n: Partial<Record<SkillUse, number>>; on?: SkillUse }>>;
   /** Tour de main de chaque héros. */ tours: Partial<Record<HeroId, Tour>>;
   /** Braises noires prises, et la dernière. `kept` : gardée pour toujours, ou rendue au feu. À lire par `game/noires.ts`. */ noires: Partial<Record<HeroId, { n: number; last: NoireId; kept?: boolean }>>;

@@ -11,7 +11,7 @@ export interface Winter { hero: HeroId; name: NameId; tale: Tale; chosen: Chosen
 /** Au-delà, le plus ancien s'oublie. */
 export const WINTERS = 12;
 export const KEEPS: Readonly<Record<Keep, { say: string; stays: string; goes: string }>> = {
-  mains: { say: 'Garder vos mains', stays: 'La maîtrise des quatre héros reste : gestes, voies, traits, plis, appuis, accents, cicatrices et tours de main.', goes: 'L’or, les pièces, la matière, les trouvailles et les améliorations vont au village.' },
+  mains: { say: 'Garder vos mains', stays: 'La maîtrise des quatre héros reste : attributs, gestes, voies, traits, plis, appuis, accents, cicatrices et tours de main.', goes: 'L’or, les pièces, la matière, les trouvailles et les améliorations vont au village.' },
   affaires: { say: 'Garder vos affaires', stays: 'L’or, les pièces, la matière, les trouvailles et les améliorations restent.', goes: 'Les quatre héros oublient leur maîtrise. Ils pourront en apprendre une autre.' },
 };
 export const PAGE = {
@@ -24,7 +24,7 @@ export const PAGE = {
 } as const;
 export const winterName = (w: Pick<Winter, 'name'>): string => NAMES[w.name].name;
 
-const HANDS = (): Pick<Profile, 'held' | 'arts' | 'voies' | 'twin' | 'plis' | 'appuis' | 'accents' | 'scars' | 'tours' | 'noires' | 'passes' | 'learned' | 'traits' | 'bent' | 'roots'> => ({ held: {}, arts: {}, voies: {}, twin: {}, plis: {}, appuis: {}, accents: {}, scars: {}, tours: {}, noires: {}, passes: {}, learned: {}, traits: [], bent: {}, roots: {} });
+const HANDS = (): Pick<Profile, 'held' | 'arts' | 'voies' | 'twin' | 'plis' | 'appuis' | 'accents' | 'corps' | 'scars' | 'tours' | 'noires' | 'passes' | 'learned' | 'traits' | 'bent' | 'roots'> => ({ held: {}, arts: {}, voies: {}, twin: {}, plis: {}, appuis: {}, accents: {}, corps: {}, scars: {}, tours: {}, noires: {}, passes: {}, learned: {}, traits: [], bent: {}, roots: {} });
 const GOODS = (): Pick<Profile, 'gold' | 'upgrades' | 'gear' | 'equipped' | 'gearLevels' | 'shards' | 'matter' | 'curios' | 'graves' | 'refaites'> => ({ graves: {}, refaites: {}, gold: 0, upgrades: {}, gear: [], equipped: {}, gearLevels: {}, shards: 0, matter: { fer: 0, cuir: 0, resine: 0 }, curios: [] });
 /** Ce qui repart de zéro dans la partie du joueur ; le reste ne bouge pas. */
 export const cleared = (keep: Keep): Partial<Profile> => ({ nightsWon: 0, quests: {}, oaths: {}, ...(keep === 'mains' ? GOODS() : HANDS()) });

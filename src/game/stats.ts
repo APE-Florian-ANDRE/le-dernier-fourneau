@@ -8,6 +8,7 @@ import { HOWS } from './gravure';
 import { NOIRES } from './noires';
 import { ACCENTS } from './accent';
 import { APPUIS } from './appui';
+import { applyCorps, type Shift } from './corps';
 import { PLIS } from './pli';
 import { WHATS } from './tour';
 import { TRAITS } from './traits';
@@ -16,12 +17,12 @@ import { voieOf } from './voies';
 /** Ce que les ensembles complets réveillent en plein combat : coups embrasés, vivacité, palier d'élan. */
 export interface Surge { flame: boolean; swift: boolean; tier: number; /** Feu d'expédition : -1 mort, 1 tout près d'un feu vif. */ fire?: -1 | 0 | 1 }
 export interface StatsInput { hero: HeroId; run: RunState; upgrades: Record<string, number>; equipped: Profile['equipped']; gearLevels: Profile['gearLevels']; blessed: boolean; boons?: readonly BoonId[];
-  /** Règles de la nuit. */ mods?: Readonly<NightMods>; surge?: Readonly<Surge>; /** Gestes de maîtrise portés. */ arts?: readonly ArtId[]; /** Voie et trait portés. */ voie?: VoieId | null; /** Façon de la suivre. */ fork?: 0 | 1 | null; trait?: TraitId | null; /** Trait gardé pour toujours. */ kept?: TraitId | null; /** Pli du corps. */ pli?: PliId | null; /** Esquive apprise. */ accent?: HeroStats['accent'] | null; appui?: HeroStats['appui'] | null; /** Cicatrice fermée. */ scar?: HeroStats['scar']; /** Tour de main. */ tour?: HeroStats['tour'] | null; /** Braise noire, de la nuit ou gardée. */ noire?: NoireId | null; /** Compétence d'un autre. */ skill?: HeroId | null; /** Arme gravée. */ grave?: HeroStats['grave'] | null }
+  /** Règles de la nuit. */ mods?: Readonly<NightMods>; surge?: Readonly<Surge>; /** Gestes de maîtrise portés. */ arts?: readonly ArtId[]; /** Voie et trait portés. */ voie?: VoieId | null; /** Façon de la suivre. */ fork?: 0 | 1 | null; trait?: TraitId | null; /** Trait gardé pour toujours. */ kept?: TraitId | null; /** Pli du corps. */ pli?: PliId | null; /** Attributs changés, et les aptitudes qu'ils ouvrent. */ corps?: readonly Shift[]; apts?: HeroStats['apts']; /** Esquive apprise. */ accent?: HeroStats['accent'] | null; appui?: HeroStats['appui'] | null; /** Cicatrice fermée. */ scar?: HeroStats['scar']; /** Tour de main. */ tour?: HeroStats['tour'] | null; /** Braise noire, de la nuit ou gardée. */ noire?: NoireId | null; /** Compétence d'un autre. */ skill?: HeroId | null; /** Arme gravée. */ grave?: HeroStats['grave'] | null }
 
 /** Recalcule tout dans `out`, objet stable que le joueur peut garder en référence. */
 export function computeStats(out: HeroStats, i: StatsInput): HeroStats {
   Object.assign(out, HERO_BASE[i.hero]);
-  if (i.arts?.length) out.arts = i.arts; else delete out.arts; if (i.voie) out.voie = i.voie; else delete out.voie; if (i.voie && typeof i.fork === 'number') out.fork = i.fork; else delete out.fork; if (i.pli) out.pli = i.pli; else delete out.pli; if (i.appui) out.appui = i.appui; else delete out.appui; if (i.accent) out.accent = i.accent; else delete out.accent; if (i.scar) out.scar = i.scar; else delete out.scar; if (i.tour) out.tour = i.tour; else delete out.tour; if (i.skill) { out.skill = i.skill; out.skillCooldown = HERO_BASE[i.skill].skillCooldown; } else delete out.skill; if (i.grave) out.grave = i.grave; else delete out.grave; delete out.arm; delete out.trempe;
+  if (i.arts?.length) out.arts = i.arts; else delete out.arts; if (i.voie) out.voie = i.voie; else delete out.voie; if (i.voie && typeof i.fork === 'number') out.fork = i.fork; else delete out.fork; if (i.pli) out.pli = i.pli; else delete out.pli; if (i.appui) out.appui = i.appui; else delete out.appui; if (i.accent) out.accent = i.accent; else delete out.accent; if (i.scar) out.scar = i.scar; else delete out.scar; if (i.apts?.length) out.apts = i.apts; else delete out.apts; if (i.tour) out.tour = i.tour; else delete out.tour; if (i.skill) { out.skill = i.skill; out.skillCooldown = HERO_BASE[i.skill].skillCooldown; } else delete out.skill; if (i.grave) out.grave = i.grave; else delete out.grave; delete out.arm; delete out.trempe;
   if (i.equipped.mains) out.hands = i.equipped.mains; else delete out.hands;
   if (i.kept) out.kept = i.kept; else delete out.kept; if (i.noire) out.noire = i.noire; else delete out.noire;
   const b = sumBonus(i.upgrades, i.equipped, i.gearLevels);
@@ -43,7 +44,7 @@ export function computeStats(out: HeroStats, i: StatsInput): HeroStats {
   out.guardEfficiency *= 1 + b.guard;
   out.skillCooldown *= 1 - b.skill;
   out.flaming = i.run.weapons.some((k) => k.unique === 'lame_mere_fonte') || (s?.flame === true && on('fondeur'));
-  if (i.voie) voieOf(i.voie).apply(out); if (i.kept) TRAITS[i.kept].apply(out); if (i.trait) TRAITS[i.trait].apply(out); if (i.pli) PLIS[i.pli].apply(out); if (i.appui) APPUIS[i.appui].apply(out); if (i.accent) out.skillCooldown *= ACCENTS[i.skill ?? i.hero][i.accent].wait ?? 1; if (i.tour) WHATS[i.tour.what].apply(out); if (i.noire) NOIRES[i.noire].apply(out); if (i.grave) HOWS[i.grave.how].apply(out); out.armor = Math.min(ARMOR_CAP, out.armor);
+  if (i.corps) applyCorps(out, i.corps); if (i.voie) voieOf(i.voie).apply(out); if (i.kept) TRAITS[i.kept].apply(out); if (i.trait) TRAITS[i.trait].apply(out); if (i.pli) PLIS[i.pli].apply(out); if (i.appui) APPUIS[i.appui].apply(out); if (i.accent) out.skillCooldown *= ACCENTS[i.skill ?? i.hero][i.accent].wait ?? 1; if (i.tour) WHATS[i.tour.what].apply(out); if (i.noire) NOIRES[i.noire].apply(out); if (i.grave) HOWS[i.grave.how].apply(out); out.armor = Math.min(ARMOR_CAP, out.armor);
   if (i.blessed) applyBlessing(out);
   for (const b of i.boons ?? []) BOONS[b].apply(out);
   // Les niveaux donnent des demi-points : les jauges restent entières.

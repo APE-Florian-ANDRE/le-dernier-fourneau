@@ -40,6 +40,14 @@ const text = (sel: string): string => root.querySelector(sel)?.textContent ?? ''
 const click = (sel: string): void => { const b = root.querySelector(sel); expect(b, sel).not.toBeNull(); b!.click(); };
 beforeEach(() => { El.active = null; });
 
+describe('le corps', () => {
+  it('deux choix et une confirmation ; on peut changer d’avis ; ensuite la ligne le dit', async () => {
+    await open(3); const p = progress.profile, bar = (): El => root.querySelectorAll('[data-corps]').at(-1)!, press1 = (id: string): void => { const b = bar().querySelector(`[data-attr="${id}"]`); expect(b, id).not.toBeNull(); b!.click(); }, again = (): void => { ui.show('play'); ui.show('maitrise'); };
+    p.hero = 'oric'; again(); expect(bar().hidden).toBe(true); p.held.oric = 25; again(); expect(bar().hidden).toBe(true); const lv = ctx.level(); ctx.level = () => Object.assign(Object.create(lv) as typeof lv, { id: 'village' }); again(); expect(bar().textContent).toContain('Votre corps change');
+    press1('bras'); expect(bar().textContent).toContain('Renforcé deux fois, il ouvrirait une aptitude.'); expect(bar().querySelector('[data-attr="bras"]')).toBeNull(); press1('reprendre'); press1('bras'); press1('pied'); expect(p.corps).toEqual({}); press1('garder'); expect(p.corps.oric).toEqual([['bras', 'pied']]);
+    expect(bar().querySelector('[data-attr="pied"]')).toBeNull(); press1('bras'); expect(bar().textContent).toContain('Il s’ouvre une aptitude.'); press1('garde'); press1('garder'); expect(bar().textContent).toContain('Bras +2'); expect(bar().textContent).toContain('Geste qui pèse'); expect(bar().querySelector('button')).toBeNull();
+  });
+});
 describe('accent de la compétence', () => {
   it('offert dans la maîtrise, pris, remplacé, rendu ; rien pendant une nuit ; le bilan le nomme', async () => {
     await open(3); const p = progress.profile, bar = (): El => root.querySelectorAll('[data-accent]').at(-1)!, press1 = (): void => bar().querySelector('button')!.click(); p.hero = 'oric'; ui.show('maitrise'); expect(bar().hidden).toBe(true);

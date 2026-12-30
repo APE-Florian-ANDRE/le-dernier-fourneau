@@ -167,6 +167,8 @@ export const TOUR = {
   /** Secondes où le prochain coup ne fait rien. */ ecorce: 3.5,
   /** Secondes gagnées sur la compétence. */ reprise: 4,
 } as const;
+/** Aptitudes ouvertes par un attribut renforcé deux fois. `rest` : secondes avant qu'un second souffle revienne. `wide` : part arrêtée du mauvais côté. */
+export const APT = { souffle: { back: 0.25, rest: 90 }, bras: { radius: 3, stagger: 0.7 }, pied: 5, wide: 0.85 } as const;
 /** Arme gravée au nom d'une espèce. Le prix est dans `game/gravure.ts`. */
 export const GRAVE = { effroi: 0.9, moisson: { breath: 12, heal: 2 }, deroute: { radius: 4, stagger: 0.8 } } as const;
 export const VOIE = {

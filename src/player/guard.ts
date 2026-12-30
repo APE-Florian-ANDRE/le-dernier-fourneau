@@ -6,7 +6,7 @@ export interface DefenseState {
   dodging: boolean; guardUp: boolean; guardDir: Dir;
   /** Secondes depuis que la garde est levée ; Infinity si cette levée ne peut pas parer. */
   guardAge: number;
-  parryWindow: number; guardEfficiency: number; armor: number;
+  parryWindow: number; guardEfficiency: number; armor: number; /** Part arrêtée du mauvais côté, si elle n'est pas l'ordinaire. */ wide?: number;
 }
 export interface Defense { result: HitResult; damage: number; stamina: number; sameSide: boolean }
 
@@ -39,6 +39,6 @@ export function resolveDefense(
   const eff = s.guardEfficiency > 0 ? s.guardEfficiency : 1;
   out.result = 'blocked';
   out.stamina = (STAMINA.blockBase + amount * STAMINA.blockPerDamage) / eff;
-  if (!same) out.damage = full * (1 - Math.min(0.9, GUARD.wrongSide * eff));
+  if (!same) out.damage = full * (1 - Math.min(0.9, (s.wide ?? GUARD.wrongSide) * eff));
   return out;
 }

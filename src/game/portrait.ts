@@ -1,7 +1,8 @@
-/** Le portrait d'un héros : treize choses qui peuvent le changer, celles qu'il porte déjà, et ce qui fait venir les autres. Texte et données ; l'écran le montre, l'image le garde. */
+/** Le portrait d'un héros : quatorze choses qui peuvent le changer, celles qu'il porte déjà, et ce qui fait venir les autres. Texte et données ; l'écran le montre, l'image le garde. */
 import type { HeroId, Profile } from '../core/types';
 import { accentCard, wornAccent } from './accent';
 import { APPUIS, wornAppui } from './appui';
+import { APT_FROM, ATTR_IDS, ATTRS, rankOf } from './corps';
 import { ARTS, wornArts } from './arts';
 import { scarOf } from './cicatrices';
 import { BOONS } from './errands';
@@ -20,6 +21,7 @@ import { VOIES, wornVoie } from './voies';
 export interface Mark { what: string; /** Ce qu'il en a fait, une chose par entrée ; vide : pas encore. */ names: string[]; /** Ce qui la fait venir. */ how: string; /** Où elle se voit sur lui. */ seen?: string }
 interface Part { seen?: string; what: string; how: string; read(p: Profile, h: HeroId): (string | null | undefined | false)[] }
 const PARTS: readonly Part[] = [
+  { what: 'Corps', how: 'Tenez des vagues avec ce héros : il renforcera un attribut, et en cédera un autre.', read: (p, h) => ATTR_IDS.filter((id) => rankOf(p, h, id) > 0).map((id) => (rankOf(p, h, id) >= APT_FROM ? ATTRS[id].apt.name : ATTRS[id].name)) },
   { what: 'Gestes', how: 'Tenez des vagues avec ce héros, puis choisissez dans la maîtrise.', read: (p, h) => { const worn = wornArts(p, h), l = lessonOf(p, h); return ARTS[h].flatMap((t) => t.arts).filter((a) => worn.includes(a.id) && a.id !== l?.id).map((a) => a.name); } },
   { what: 'Voie', seen: 'Un ruban de laine au poignet droit.', how: 'Des gestes du même côté y mènent, puis une épreuve d’une nuit.', read: (p, h) => { const id = wornVoie(p, h), f = wornFork(p, h); return [VOIES[h].find((v) => v.id === id)?.name, id && f !== null && FORKS[id][f].name]; } },
   { what: 'Pli', how: 'Le geste que vous faites le plus finit par vous marquer.', read: (p, h) => { const id = wornPli(p, h); return [id && PLIS[id].name]; } },
