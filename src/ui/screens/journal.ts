@@ -12,6 +12,8 @@ import { digit, questOf } from '../data';
 import { h, key } from '../dom';
 import { icon } from '../icons';
 import { heroOf, VILLAGERS } from '../names';
+import { PORTRAIT } from '../../game/portrait';
+import { portraitPanel } from './portrait';
 
 type Who = (typeof VILLAGERS)[number];
 const FOLK: Record<FolkId, string> = { ...NPC_NAME, ...NEIGHBOUR_NAME }, SITE = 'https://ape-florian-andre.github.io/le-dernier-fourneau/';
@@ -92,6 +94,8 @@ export function journalScreen(env: ScreenEnv): ScreenView {
       h('button', { class: 'ink jr-copy', type: 'button', onclick: story }, PAGE.no));
     detail.scrollTop = 0; detail.querySelector<HTMLElement>(`[data-keep="${sure ?? 'mains'}"]`)?.focus({ preventScroll: true });
   };
+  /** Ce que ce héros est devenu. */
+  function face(): void { for (const r of rows) r.setAttribute('aria-pressed', 'false'); portraitPanel(env, detail, story, SITE); }
   /** Ce que le chemin a donné à vivre, et ce que l'on y a répondu. */
   function story(): void {
     for (const r of rows) r.setAttribute('aria-pressed', 'false');
@@ -102,7 +106,7 @@ export function journalScreen(env: ScreenEnv): ScreenView {
       try { await navigator.clipboard.writeText([text, SITE].join('\n\n')); say.textContent = 'Copié. L’histoire est à vous, racontez-la.'; } catch { say.textContent = 'La copie a été refusée.'; }
       say.scrollIntoView({ block: 'nearest' });
     };
-    detail.replaceChildren(h('p', { class: 'jr-who' }, 'Sur le chemin'), h('h2', null, legend ? legend.name : 'Votre aventure'), ...(legend ? [h('p', { class: 'jr-step' }, legend.told)] : []),
+    detail.replaceChildren(h('p', { class: 'jr-who' }, 'Sur le chemin'), h('h2', null, legend ? legend.name : 'Votre aventure'), ...(legend ? [h('p', { class: 'jr-step' }, legend.told)] : []), h('button', { class: 'ink', type: 'button', 'data-portrait': '', onclick: face }, PORTRAIT.open, key('P')),
       ...told.flatMap((t) => [h('p', { class: 'jr-goal' }, h('b', null, TOLD[t.state]), h('span', null, t.title)), h('p', { class: 'jr-done' }, t.text)]),
       h('p', { class: 'jr-hint' }, told.length ? 'Ce que vous avez choisi ne se choisit pas deux fois.' : 'Rien pour l’instant. Le chemin de la montagne n’est pas toujours désert.'),
       ...(legend ? [h('p', { class: 'jr-who' }, 'Ce que l’on raconte de vous'), ...legend.voices.flatMap((v) => [h('p', { class: 'jr-from' }, FOLK[v.who]), h('blockquote', { class: 'jr-text' }, v.text)]), h('button', { class: 'ink jr-copy', type: 'button', onclick: () => { void copy(); } }, 'Copier votre histoire'), say] : []),
@@ -133,6 +137,7 @@ export function journalScreen(env: ScreenEnv): ScreenView {
       if (code === 'KeyM') { env.openArts(); return true; }
       if (code === 'KeyT') { pockets(); return true; }
       if (code === 'KeyA') { story(); return true; }
+      if (code === 'KeyP') { face(); return true; }
       if (code === 'KeyF') { env.openFeats(); return true; }
       if (code === 'Escape' || code === 'KeyJ') { env.back(); return true; }
       return false;

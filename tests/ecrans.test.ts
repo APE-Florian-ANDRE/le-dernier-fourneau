@@ -141,6 +141,10 @@ describe('retour à l’écran d’origine', () => {
 });
 
 describe('journal et bilan', () => {
+  it('le portrait : la touche P, les quatre héros, ce qui manque, et le retour', async () => {
+    await open(2); progress.profile.plis = { brenna: { n: {}, on: 'parade' } }; progress.setHero('brenna'); ui.show('journal'); press('KeyP'); expect(root.querySelectorAll('[data-mark]')).toHaveLength(1); expect(text('.po-count')).toContain('Une seule trace'); expect(text('.jr-detail')).toContain('Ce qui peut encore arriver');
+    click('[data-face="oric"]'); expect(root.querySelectorAll('[data-mark]')).toHaveLength(0); expect(text('.po-count')).toContain('blanche'); expect(progress.profile.hero).toBe('brenna'); click('[data-back]'); expect(root.querySelector('[data-portrait]')).not.toBeNull(); click('[data-portrait]'); expect(root.querySelectorAll('[data-mark]')).toHaveLength(1);
+  });
   it('montre la quête à rendre d’abord, avec le lieu', async () => {
     const q = (o: Partial<QuestView>): QuestView => ({ id: 'x', npc: 'maud', title: 'Titre', text: 'Parole', goalText: 'But', count: 0, goal: 3, reward: '25 or', state: 'active', step: 1, steps: 4, ...o });
     await open(1, { quests: () => [q({}), q({ npc: 'lise', state: 'faite', title: 'Vieille' }), q({ npc: 'lise', state: 'prete', title: 'Neuve', count: 3, step: 2 })] });

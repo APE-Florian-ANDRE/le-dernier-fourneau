@@ -153,6 +153,10 @@
 .lf .jr-who { font-style: italic; color: var(--ink-2); }
 .lf .jr-detail h2 { font-size: 1.8rem; font-weight: 600; line-height: 1.15; }
 .lf .jr-copy { margin-top: 1.2rem; }
+.lf .po-head { display: grid; grid-template-columns: 1fr 9rem; gap: 1rem; align-items: center; margin-top: .6rem; }
+.lf .po-arms { width: 9rem; height: 9rem; object-fit: contain; }
+.lf .jr-goal i { font-style: normal; }
+.lf .jr-goal i + i::before { content: " · "; }
 .lf .jr-done + .ink { margin-top: .9rem; }
 .lf .jr-from { margin-top: 1rem; font-weight: 600; }
 .lf .jr-from + .jr-text { margin-top: .15rem; }

@@ -22,7 +22,7 @@ Le jeu a un combat validé, un village, cinq arènes de nuit reliées à pied, u
 | Village | 6 personnages, quêtes, coffres, équipement, établi | Un village qui change avec les victoires |
 | Arène | 8 champions, Coupe à quatre combats, entraînement, duel par code, serveur hébergé | Classement |
 | Accès | Couleurs contrastées, sang, secousses, balancement, manette, touches au choix, anglais | Relecture de l’anglais |
-| Technique | 1 711 essais, couverture tenue au-dessus de 80 % par GitHub, bancs de mesure, applications | Signature, mises à jour |
+| Technique | 1 716 essais, couverture tenue au-dessus de 80 % par GitHub, bancs de mesure, applications | Signature, mises à jour |
 
 ## Ce qui ne change pas
 
@@ -136,6 +136,7 @@ Règle : un choix ferme une porte et en ouvre une autre. Aucun gain sans prix.
 - **Fait** : l’appui (`appui.ts`). L’esquive était le seul geste qui n’évoluait jamais. Le sens que l’on prend le plus souvent offre maintenant le sien, à prendre ou à laisser, avec son prix. Mesuré sur 144 nuits par réglage, avec un robot qui n’en joue pas exprès : 110 en avant, 108 de côté, 118 en arrière, contre 111 sans. À voir avec de vrais joueurs : si le pas qui entre se prend pour traverser un groupe, ou seulement pour fuir.
 - **Fait** : Suie (`suie.ts`, `road/suie.ts`, `voyageurs/suie.ts`). Le chien de Tobin se laissait caresser, et rien n’en sortait. Caressé à deux retours différents, il quitte maintenant Tobin un soir de départ et suit le héros sur le chemin. Une seule chose à lui apprendre : chercher, et il déterre de la matière à chaque départ, mais ses pattes réveillent de plus loin ; garder, et il tient les Sourds du chemin un par un, mais plus personne ne dort à son approche ; ou rentrer. Le modèle a gagné un galop et un clip où il creuse. À voir avec des joueurs : pensent-ils à le caresser sans qu’on le leur dise ?
 - **Fait** : les imprévus de lieu (`lieux.ts`). Les quêtes surprises de la nuit étaient les mêmes partout. Chaque arène a maintenant la sienne, qui oblige à se servir de ce qu’elle a de particulier : trois Sourds pendant que la herse est baissée, un mur de neige laissé à leurs traits, trois trappes claquées, un plancher rompu, deux Sourds le temps d’une volée de cloche. Ce qu’elle use ne revient pas avant l’aube : la saisir, c’est s’en priver pour la suite. Première version de la neige écartée après mesure (garder tous les murs debout) : au robot, un mur ne tombe que dans une vague sur sept, elle se gagnait sans y penser. À voir avec des joueurs : deux Sourds en quatre secondes de cloche, est-ce tenable pour Oric ?
+- **Fait** : le portrait (`portrait.ts`, `ui/screens/portrait.ts`, `ui/portrait.ts`). Douze choses peuvent changer un héros, et aucune page ne les montrait ensemble. Le journal (touche P) dit maintenant ce que chaque héros porte, et ce qui fait venir le reste. Une image à garder réunit le tout avec ses armes : deux joueurs peuvent comparer. À voir avec des joueurs : la liste de ce qui manque donne-t-elle envie, ou gâche-t-elle la surprise ?
 - **Fait** : chaque voie ajoute un geste, et ne chiffre plus que son prix. Mesuré par `VOIE=1 npx vitest run tests/nuit.test.ts -t voies`. Séisme et Fauche semblent un peu moins payantes que les autres sous la main du robot, à confirmer avec des joueurs.
 
 ### 1.4 « La Fosse ouverte » : l'arène en société

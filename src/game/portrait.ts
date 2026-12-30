@@ -1,0 +1,39 @@
+/** Le portrait d'un héros : douze choses qui peuvent le changer, celles qu'il porte déjà, et ce qui fait venir les autres. Texte et données ; l'écran le montre, l'image le garde. */
+import type { HeroId, Profile } from '../core/types';
+import { APPUIS, wornAppui } from './appui';
+import { ARTS, wornArts } from './arts';
+import { scarOf } from './cicatrices';
+import { BOONS } from './errands';
+import { pageOf } from './foebook';
+import { graveOf, HOWS } from './gravure';
+import { lessonOf } from './lecons';
+import { cleanHands, EMBER, keptNoire, NOIRES } from './noires';
+import { learntPass } from './passes';
+import { PLIS, wornPli } from './pli';
+import { formOf } from './refonte';
+import { tourOf, WHATS, WHENS } from './tour';
+import { rootOf, TRAITS, wornTrait } from './traits';
+import { VOIES, wornVoie } from './voies';
+
+export interface Mark { what: string; /** Ce qu'il en a fait, une chose par entrée ; vide : pas encore. */ names: string[]; /** Ce qui la fait venir. */ how: string }
+interface Part { what: string; how: string; read(p: Profile, h: HeroId): (string | null | undefined | false)[] }
+const PARTS: readonly Part[] = [
+  { what: 'Gestes', how: 'Tenez des vagues avec ce héros, puis choisissez dans la maîtrise.', read: (p, h) => { const worn = wornArts(p, h), l = lessonOf(p, h); return ARTS[h].flatMap((t) => t.arts).filter((a) => worn.includes(a.id) && a.id !== l?.id).map((a) => a.name); } },
+  { what: 'Voie', how: 'Des gestes du même côté y mènent, puis une épreuve d’une nuit.', read: (p, h) => { const id = wornVoie(p, h); return [VOIES[h].find((v) => v.id === id)?.name]; } },
+  { what: 'Pli', how: 'Le geste que vous faites le plus finit par vous marquer.', read: (p, h) => { const id = wornPli(p, h); return [id && PLIS[id].name]; } },
+  { what: 'Appui', how: 'Vos esquives disent de quel côté vont vos pieds.', read: (p, h) => { const id = wornAppui(p, h); return [id && APPUIS[id].name]; } },
+  { what: 'Traits', how: 'Ils se gagnent sur le chemin, selon ce que vous y faites.', read: (p, h) => [...new Set([rootOf(p, h), wornTrait(p, h)])].map((id) => id && TRAITS[id].name) },
+  { what: 'Tour de main', how: 'Brémond en montre un à qui a tenu assez de vagues.', read: (p, h) => { const t = tourOf(p, h); return [t && `${WHENS[t.on].text} : ${WHATS[t.what].text}`]; } },
+  { what: 'Leçon', how: 'Un autre de vos héros, croisé sur le chemin, peut l’enseigner.', read: (p, h) => [lessonOf(p, h)?.name] },
+  { what: 'Compétence apprise', how: 'Un autre de vos héros peut vous montrer la sienne.', read: (p, h) => [learntPass(p, h)?.name] },
+  { what: 'Arme refaite', how: 'Tenez des nuits avec les armes plantées au bord du chemin.', read: (p, h) => { const id = formOf(p, h); return [id && BOONS[id].name]; } },
+  { what: 'Arme gravée', how: 'Maud lit sur le fil ceux que vous avez le plus abattus.', read: (p, h) => { const g = graveOf(p, h); return [g && `${HOWS[g.how].name} : ${pageOf(g.kind).name}`]; } },
+  { what: 'Braise noire', how: 'Reprenez de ces cartes qui donnent beaucoup et prennent quelque chose.', read: (p, h) => { const id = keptNoire(p, h); return [id ? NOIRES[id].name : cleanHands(p, h) && EMBER.clean]; } },
+  { what: 'Cicatrice', how: 'Perdre une nuit laisse une trace. La rebouteuse la ferme.', read: (p, h) => [scarOf(p, h)?.name] },
+];
+export const MARKS = PARTS.length;
+export const marksOn = (p: Profile, h: HeroId): Mark[] => PARTS.map(({ what, how, read }) => ({ what, how, names: read(p, h).filter((n): n is string => !!n) }));
+export const PORTRAIT = {
+  one: 'Une seule trace, pour l’instant.', open: 'Votre portrait', none: 'Cette page est encore blanche. Tout reste à choisir.', full: 'Il ne reste rien à écrire sur cette page.',
+  more: 'Ce qui peut encore arriver', save: 'Garder l’image', ready: 'Image prête, au format PNG.', failed: 'L’image n’a pas pu être faite.', back: 'Revenir à votre aventure',
+} as const;
