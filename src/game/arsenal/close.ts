@@ -16,12 +16,12 @@ export class MistHorn implements ArsenalWeapon {
   private wait = 2; private pulses = 0; private next = 0;
   constructor(private readonly kit: ArsenalKit) {}
   update(dt: number, _time: number, level: number, unique: boolean): number {
-    const interval = at(HORN.interval, level) * (unique ? DEEP.rest : 1);
+    const interval = at(HORN.interval, level) * (unique ? DEEP.rest : 1) * this.kit.rest;
     this.wait = Math.max(-3, this.wait - dt);
-    if (this.wait <= 0) {
+    if (this.wait <= 0 && this.kit.free) {
       const p = this.kit.ctx.player();
-      // Deux ennemis au contact, ou un seul si le cor attend depuis longtemps ou que le héros faiblit.
-      const need = this.wait < -2.5 || p.hp < this.kit.ctx.stats().maxHp * 0.4 ? 1 : 2;
+      // Deux ennemis au contact, ou un seul s'il en reçoit l'ordre, si le cor attend depuis longtemps ou que le héros faiblit.
+      const need = this.kit.called || this.wait < -2.5 || p.hp < this.kit.ctx.stats().maxHp * 0.4 ? 1 : 2;
       if (this.kit.count(p.position, PRESSED) >= need) {
         this.wait = interval;
         if (unique) { this.pulses = DEEP.pulses; this.next = 0; } else this.sound(level, p.position, 1, 1);
@@ -91,12 +91,12 @@ export class BurningChains implements ArsenalWeapon {
   }
 
   update(dt: number, time: number, level: number, unique: boolean): number {
-    const rest = at(CHAIN.rest, level) * (unique ? ROUND.rest : 1); const spin = SPIN * (unique ? ROUND.spin : 1);
+    const rest = at(CHAIN.rest, level) * (unique ? ROUND.rest : 1) * this.kit.rest; const spin = SPIN * (unique ? ROUND.spin : 1);
     const p = this.kit.ctx.player().position; const R = at(CHAIN.radius, level) * this.kit.area * (unique ? ROUND.radius : 1); const n = at(CHAIN.count, level);
     if (this.left <= 0) {
       this.wait -= dt;
       // Inutile de tourner dans le vide : on attend qu'un ennemi approche.
-      if (this.wait <= 0 && this.kit.count(p, R + 2.5) > 0) {
+      if (this.wait <= 0 && this.kit.free && this.kit.count(p, R + 2.5) > 0) {
         this.left = at(CHAIN.active, level); this.last.clear(); this.build();
         this.kit.fire('chaines', p, R, this.left, unique ? 'forge' : undefined);
       }

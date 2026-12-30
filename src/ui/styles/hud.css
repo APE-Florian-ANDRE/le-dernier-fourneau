@@ -99,6 +99,7 @@
 .lf .slot-i { position: absolute; inset: .25rem .4rem .6rem; display: block; color: var(--bone); }
 .lf .slot-i .ic { display: block; width: 100%; height: 100%; }
 .lf .slot.w .slot-i { color: #ffb870; }
+.lf .slot.w.told { border-color: var(--melt-1); border-radius: 0 .9rem 0 .9rem; }
 .lf .veil-i { position: absolute; inset: 0; background: rgb(6 5 4 / .74); transform: scaleY(0); transform-origin: 50% 0; will-change: transform; }
 .lf .pips { position: absolute; left: 0; right: 0; bottom: .17rem; display: flex; justify-content: center; gap: .14rem; }
 .lf .pips i { width: .3rem; height: .3rem; background: var(--bone); opacity: .25; }

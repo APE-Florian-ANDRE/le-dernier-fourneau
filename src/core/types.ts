@@ -26,6 +26,8 @@ export type DoorId = 'portail' | NightPlace;
 export type TenantId = 'aubin' | 'mathurin' | 'thecle';
 export type WayfarerId = 'hughes' | 'thecle' | 'lise' | 'tobin' | 'aubin' | 'mathurin' | 'releve';
 export type WeaponId = 'arme_heros' | 'javelots' | 'braseros' | 'cor_de_brume' | 'chaines' | 'carreaux';
+/** Arme de l'arsenal que l'on peut commander, et le geste qui la fait partir. */
+export type OrderId = Exclude<WeaponId, 'arme_heros'>; export type Signal = 'parade' | 'esquive' | 'mort';
 export type GiftId = 'souffle' | 'cuir_bouilli' | 'coeur' | 'pas_leger' | 'poing' | 'allonge';
 export type UniqueId = 'lame_mere_fonte' | 'coulee_vive' | 'pluie_de_pointes' | 'cor_des_profondeurs' | 'ronde_de_fer' | 'tir_de_barrage';
 export type NpcId = 'maud' | 'anselin' | 'lise' | 'tobin';
@@ -387,11 +389,11 @@ export interface NightDirector {
 
 /** Braises noires : beaucoup, et un prix, le temps d'une nuit. Les quatre dernières n'appartiennent qu'à un héros. */
 export type NoireId = 'faim' | 'hate' | 'croute' | 'fievre' | 'cendre' | 'plomb' | 'corde' | 'hampe';
-export interface Card { kind: 'weapon' | 'gift' | 'unique' | 'noire'; id: WeaponId | GiftId | UniqueId | NoireId; name: string; text: string; /** Ce qu'elle prend : les braises noires seulement. */ cost?: string; level: number; lastSlot: boolean }
+export interface Card { kind: 'weapon' | 'gift' | 'unique' | 'noire'; id: WeaponId | GiftId | UniqueId | NoireId; name: string; text: string; /** Ce qu'elle prend : les braises noires seulement. */ cost?: string; /** Signal qu'elle attendra, si le héros la commande. */ signal?: Signal; level: number; lastSlot: boolean }
 export interface RunState {
   level: number; xp: number; xpNext: number; gold: number; kills: number; time: number;
   weapons: { id: WeaponId; level: number; unique?: UniqueId; cooldown01: number }[];
-  gifts: { id: GiftId; level: number }[]; rerolls: number; banishes: number; /** Braise noire prise cette nuit. */ noire?: NoireId;
+  gifts: { id: GiftId; level: number }[]; rerolls: number; banishes: number; /** Braise noire prise cette nuit. */ noire?: NoireId; /** Arme qui attend un geste, cette nuit. */ ordre?: { id: OrderId; by: Signal };
 }
 export interface Progress {
   readonly run: RunState; readonly profile: Profile;
@@ -419,6 +421,7 @@ export interface Progress {
   /** Prend l'appui offert à ce héros, ou rend l'esquive ordinaire ; faux si rien ne change, ou pendant une nuit. */ setAppui(h: HeroId, way: StepWay | null): boolean;
   /** Renforce un attribut de ce héros et en cède un autre, pour toujours ; faux s'il n'y a rien à changer. */ setCorps(h: HeroId, up: AttrId, down: AttrId): boolean;
   /** Prend l'accent offert à la compétence de ce héros, ou s'en défait ; mêmes règles. */ setAccent(h: HeroId, use: SkillUse | null): boolean;
+  /** Donne un signal à l'arme qui s'offre, en change, ou la laisse agir seule ; mêmes règles. */ setOrder(h: HeroId, id: OrderId | null, by?: Signal): boolean;
   /** Se défait du pli de ce héros ; faux s'il n'en a pas, ou pendant une nuit. */ unfold(h: HeroId): boolean;
   /** Accepte l'épreuve d'une voie, la porte ou la quitte ; jamais pendant une nuit. */ setVoie(h: HeroId, id: VoieId): boolean;
   /** Garde pour toujours l'une des deux façons de suivre sa voie. */ setFork(h: HeroId, side: 0 | 1): boolean;
@@ -448,6 +451,7 @@ export interface Profile { version: 1; gold: number; hero: HeroId; nightsWon: nu
   /** Maîtrise : vagues tenues avec chaque héros, et gestes choisis. À lire par `wornArts`. */ held: Partial<Record<HeroId, number>>; arts: Partial<Record<HeroId, ArtId[]>>;
   /** Gestes retenus par le corps de chaque héros, et le pli qu'ils ont marqué. À lire par `wornPli`. */ plis: Partial<Record<HeroId, { n: Partial<Record<PliId, number>>; on?: PliId }>>;
   /** Esquives de chaque héros, par sens, et l'appui qu'il a pris. À lire par `wornAppui` et `offeredAppui`. */ appuis: Partial<Record<HeroId, { n: Partial<Record<StepWay, number>>; on?: StepWay }>>;
+  /** Armes de l'arsenal nourries par chaque héros, et celle qu'il commande. À lire par `wornOrder` et `offeredOrder`. */ ordres: Partial<Record<HeroId, { n: Partial<Record<OrderId, number>>; on?: OrderId; by?: Signal }>>;
   /** Attributs renforcés puis cédés, dans l'ordre. */ corps: Partial<Record<HeroId, (readonly [AttrId, AttrId])[]>>;
   /** Moments où chaque héros lance sa compétence, et l'accent qu'il lui a donné. À lire par `wornAccent` et `offeredAccent`. */ accents: Partial<Record<HeroId, { n: Partial<Record<SkillUse, number>>; on?: SkillUse }>>;
   /** Tour de main de chaque héros. */ tours: Partial<Record<HeroId, Tour>>;
@@ -466,7 +470,7 @@ export interface Profile { version: 1; gold: number; hero: HeroId; nightsWon: nu
 export interface ShopItem { id: string; name: string; text: string; price: number; level: number; max: number }
 export interface ChestLoot { id: string; name: string; text: string; rarity: 'commun' | 'rare' | 'précieux'; slot?: GearSlot; /** Éclats rendus par un doublon. */ shards?: number }
 export interface VillageEvent { id: VillageEventId; speaker: string; text: string; choices: string[] }
-export interface NightReport { won: boolean; night: number; time: number; kills: number; level: number; gold: number; record: boolean; /** Voie que cette nuit vient d'ouvrir. */ voie?: string; /** Accent qui vient de s'offrir. */ accent?: SkillUse; /** Ce que la vague de trop a donné. */ rappel?: readonly [string, string]; /** Pli que cette nuit vient de marquer. */ pli?: PliId; /** Appui que cette nuit vient d'offrir. */ appui?: StepWay; /** Celui qui vient de faire tomber le héros a pris son arme, ou l'a gardée. */ dette?: 'prise' | 'gardee'; /** Quête propre au héros dont la nuit est faite : son titre. */ signe?: string; /** Quête de l'hiver faite cette nuit : son titre. */ conte?: string; /** Braise noire portée cette nuit ; `lit` : elle ne s'est pas éteinte. */ noire?: { id: NoireId; lit: boolean }; hint?: string;
+export interface NightReport { won: boolean; night: number; time: number; kills: number; level: number; gold: number; record: boolean; /** Voie que cette nuit vient d'ouvrir. */ voie?: string; /** Accent qui vient de s'offrir. */ accent?: SkillUse; /** Arme qui vient de s'offrir à l'ordre. */ ordre?: OrderId; /** Ce que la vague de trop a donné. */ rappel?: readonly [string, string]; /** Pli que cette nuit vient de marquer. */ pli?: PliId; /** Appui que cette nuit vient d'offrir. */ appui?: StepWay; /** Celui qui vient de faire tomber le héros a pris son arme, ou l'a gardée. */ dette?: 'prise' | 'gardee'; /** Quête propre au héros dont la nuit est faite : son titre. */ signe?: string; /** Quête de l'hiver faite cette nuit : son titre. */ conte?: string; /** Braise noire portée cette nuit ; `lit` : elle ne s'est pas éteinte. */ noire?: { id: NoireId; lit: boolean }; hint?: string;
   /** Avis du tableau accepté avant la nuit. */ contract?: { text: string; done: boolean; gold: number };
   /** Ferveur de la nuit et première fois qu'elle est tenue. */ heat?: number; heatRecord?: boolean;
   /** Éclats gagnés. */ shards?: number; /** Veille sans fin : vagues tenues. */ vigil?: number; /** Expédition : feux tenus. */ trip?: { held: number; of: number }; daily?: NightOutcomeDaily;

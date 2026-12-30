@@ -40,6 +40,18 @@ const text = (sel: string): string => root.querySelector(sel)?.textContent ?? ''
 const click = (sel: string): void => { const b = root.querySelector(sel); expect(b, sel).not.toBeNull(); b!.click(); };
 beforeEach(() => { El.active = null; });
 
+describe('l’arme à l’ordre', () => {
+  it('s’offre, reçoit un signal, en change, puis se libère ; rien ne se touche pendant la nuit', async () => {
+    await open(3); const p = progress.profile, bar = (): El => root.querySelectorAll('[data-ordre]').at(-1)!, tap = (sel: string): void => { const b = bar().querySelector(sel); expect(b, sel).not.toBeNull(); b!.click(); }, again = (): void => { ui.show('play'); ui.show('maitrise'); };
+    p.hero = 'oric'; again(); expect(bar().hidden).toBe(true); p.ordres.oric = { n: { chaines: 24, javelots: 4 } }; const lv = ctx.level(); ctx.level = () => Object.assign(Object.create(lv) as typeof lv, { id: 'village' }); again();
+    expect(bar().textContent).toContain('Une arme de l’arsenal vous connaît : Chaînes ardentes'); tap('[data-signal="esquive"]'); expect(p.ordres.oric).toMatchObject({ on: 'chaines', by: 'esquive' }); expect(bar().textContent).toContain('Arme à l’ordre');
+    tap('[data-signal="parade"]'); expect(p.ordres.oric).toMatchObject({ on: 'chaines', by: 'parade' }); tap('[data-free]'); expect(p.ordres.oric).toEqual({ n: { chaines: 24, javelots: 4 } });
+  });
+  it('sa carte dit quel geste elle attend', async () => {
+    await open(3); ui.show('cards', { cards: [{ kind: 'weapon', id: 'javelots', name: 'Javelots', text: 'x', level: 1, lastSlot: false, signal: 'mort' }] }); expect(text('.plate')).toContain('Elle attend que votre arme abatte un Sourd.');
+  });
+});
+
 describe('le corps', () => {
   it('deux choix et une confirmation ; on peut changer d’avis ; ensuite la ligne le dit', async () => {
     await open(3); const p = progress.profile, bar = (): El => root.querySelectorAll('[data-corps]').at(-1)!, press1 = (id: string): void => { const b = bar().querySelector(`[data-attr="${id}"]`); expect(b, id).not.toBeNull(); b!.click(); }, again = (): void => { ui.show('play'); ui.show('maitrise'); };

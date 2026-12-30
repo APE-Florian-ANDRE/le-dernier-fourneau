@@ -18,6 +18,7 @@ import { FORK, FORK_WAVES, FORKS, forkDue, forkOn, walked } from '../../game/fou
 import { VOIE_ARTS, VOIE_WAVES, VOIES, leaning, voieState, type VoieState } from '../../game/voies';
 import type { ScreenEnv, ScreenView } from '../data';
 import { corpsLine } from './corps';
+import { orderLine } from './ordre';
 import { digit } from '../data';
 import { h, key } from '../dom';
 import { icon } from '../icons';
@@ -40,6 +41,7 @@ export function artsScreen(env: ScreenEnv): ScreenView {
   const turn = (): void => { if (!still && env.progress.flipPass(hero)) again('[data-pass-flip]'); };
   const again = (sel: string): void => { paint(); el.querySelector<HTMLElement>(sel)?.focus(); };
   const corps = corpsLine(env, still, (sel) => again(sel.startsWith('[data-attr') ? `[data-corps] ${sel}` : sel));
+  const order = orderLine(env, still, again);
   const follow = (id: VoieId): void => { if (!still && env.progress.setVoie(hero, id)) again(`[data-voie="${id}"]`); };
   /** Sans retour, comme le trait gardé : le premier appui prévient. */
   const part = (side: 0 | 1): void => { if (still) return; if (split !== side) { split = side; again(`[data-side="${side}"]`); return; } split = null; const id = forkDue(p, hero); if (env.progress.setFork(hero, side)) again(`[data-voie="${id}"]`); };
@@ -86,7 +88,7 @@ export function artsScreen(env: ScreenEnv): ScreenView {
     if (way) { const a = APPUIS[way]; step.replaceChildren(h('strong', null, `${offer ? APPUI.offer : APPUI.title} : ${a.name}`), h('span', { title: a.from }, a.text), h('span', { class: 'ar-cost' }, a.cost), offer && on ? h('span', null, APPUI.now) : '', still ? '' : h('button', { class: 'ink', type: 'button', onclick: () => tread(offer) }, offer ? (on ? APPUI.swap : APPUI.take) : APPUI.leave)); }
     const has = wornAccent(p, hero), fresh = still ? null : offeredAccent(p, hero), use = fresh ?? has; tone.hidden = !use;
     if (use) { const a = accentCard(p, hero, use); tone.replaceChildren(h('strong', null, `${fresh ? ACCENT_TEXT.offer : ACCENT_TEXT.title} : ${a.name}`), h('span', { title: ACCENT_FROM[use] }, a.text), h('span', { class: 'ar-cost' }, a.cost), fresh && has ? h('span', null, ACCENT_TEXT.now) : '', still ? '' : h('button', { class: 'ink', type: 'button', onclick: () => speak(fresh) }, fresh ? (has ? ACCENT_TEXT.swap : ACCENT_TEXT.take) : ACCENT_TEXT.leave)); }
-    corps.paint(hero);
+    corps.paint(hero); order.paint(hero);
     const due = still ? null : forkDue(p, hero); fork.hidden = !due;
     if (due) fork.replaceChildren(h('strong', null, FORK.title), h('span', null, FORK.once), ...FORKS[due].map((f, i) => h('span', { class: 'ar-way' }, h('button', { class: 'ink', type: 'button', 'data-side': String(i), onclick: () => part(i as 0 | 1) }, split === i ? FORK.sure : f.name), ' ', f.text, ' ', h('span', { class: 'ar-cost' }, f.cost))));
     const mark = scarOf(p, hero), raw = woundOf(p, hero); scar.hidden = !mark && !raw;
@@ -132,7 +134,7 @@ export function artsScreen(env: ScreenEnv): ScreenView {
   const el = h('section', { class: 'scr ledger', 'aria-label': 'Maîtrise' },
     h('div', { class: 'page wide' },
       h('header', { class: 'page-h split' }, h('div', null, h('h1', null, 'Maîtrise'), sub), h('div', { class: 'ar-heroes', role: 'group', 'aria-label': 'Héros' }, ...tabs)),
-      h('div', { class: 'page-h ar-lines' }, corps.el, fork, fold, step, pass, tone, forme, grave, knack, ember, scar),
+      h('div', { class: 'page-h ar-lines' }, corps.el, fork, fold, order.el, step, pass, tone, forme, grave, knack, ember, scar),
       body, marks, foot));
   paint();
   return {

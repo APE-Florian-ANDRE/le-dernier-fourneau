@@ -1,4 +1,4 @@
-/** Une habitude : le jeu compte de quelle façon un héros fait un geste ; la plus fréquente s'offre, et on la prend ou non. `appui.ts` et `accent.ts` s'en servent. */
+/** Une habitude : le jeu compte de quelle façon un héros fait un geste ; la plus fréquente s'offre, et on la prend ou non. `appui.ts`, `accent.ts` et `ordre.ts` s'en servent. */
 import type { HeroId } from '../core/types';
 
 export interface Habit<W extends string> { n: Partial<Record<W, number>>; on?: W }

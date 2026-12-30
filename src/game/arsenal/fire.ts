@@ -36,9 +36,9 @@ export class Braziers implements ArsenalWeapon {
   constructor(private readonly kit: ArsenalKit) {}
 
   update(dt: number, time: number, level: number, unique: boolean): number {
-    const interval = at(FIRE.interval, level);
+    const interval = at(FIRE.interval, level) * this.kit.rest;
     this.wait -= dt;
-    if (this.wait <= 0) this.wait = this.drop(level, unique) ? interval : 0.3;
+    if (this.wait <= 0) this.wait = !this.kit.free ? 0 : this.drop(level, unique) ? interval : 0.3;
     for (let i = 0; i < this.zones.length; i++) this.burn(this.zones[i] as Zone, dt, time);
     return Math.min(1, Math.max(0, this.wait / interval));
   }

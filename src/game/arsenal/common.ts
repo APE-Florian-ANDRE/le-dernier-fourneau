@@ -10,6 +10,8 @@ export interface HitExtra { fear?: number; burn?: number; stagger?: number; kind
 /** Accès commun des six armes au monde, avec les multiplicateurs de la progression. */
 export class ArsenalKit {
   damage = 1;
+  /** Ce que l'arme en cours tient de l'ordre reçu : dégâts, attente, et le droit de partir. `called` : le héros vient de donner le signal. Posés par `Arsenal.update` avant chaque arme. */
+  boost = 1; rest = 1; free = true; called = false;
   area = 1;
   readonly group = new THREE.Group();
   constructor(readonly ctx: Ctx) { this.group.name = 'arsenal'; }
@@ -20,7 +22,7 @@ export class ArsenalKit {
     const len = Math.hypot(px, pz) || 1;
     // Ces vecteurs partent dans les événements : on en crée de neufs, un coup n'est pas une boucle chaude.
     foe.takeHit({
-      amount: amount * this.damage, dir: 'up', kind: extra.kind ?? 'area', source: 'arsenal',
+      amount: amount * this.damage * this.boost, dir: 'up', kind: extra.kind ?? 'area', source: 'arsenal',
       point: new THREE.Vector3(foe.position.x, foe.position.y + foe.height * 0.6, foe.position.z),
       push: new THREE.Vector3((px / len) * force, 0, (pz / len) * force),
       ...(extra.fear !== undefined ? { fear: extra.fear } : null),

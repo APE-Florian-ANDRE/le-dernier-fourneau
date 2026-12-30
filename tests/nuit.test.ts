@@ -6,7 +6,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { AssetLibrary } from '../src/core/assets';
 import { EventBus } from '../src/core/events';
 import { mulberry32 } from '../src/core/math';
-import type { AttrId, ArmId, Renown, NightPlace, ArtId, Ctx, DailyPlan, FoeKind, FoeSystem, HeroId, NpcId, OathId, PlayerSystem, TourWhat, TourWhen, NoireId, PliId, SkillUse, StepWay, TraitId, Progress, QuestView, NightSpec, TrempeId, VoieId, GraveHow } from '../src/core/types';
+import type { OrderId, Signal, AttrId, ArmId, Renown, NightPlace, ArtId, Ctx, DailyPlan, FoeKind, FoeSystem, HeroId, NpcId, OathId, PlayerSystem, TourWhat, TourWhen, NoireId, PliId, SkillUse, StepWay, TraitId, Progress, QuestView, NightSpec, TrempeId, VoieId, GraveHow } from '../src/core/types';
 import { Companion, createDirector, createFoes, NIGHTS, VIGIL_SPEC } from '../src/foes';
 import { Cibles, type Aim } from '../src/game/cibles';
 import { Arsenal } from '../src/game/arsenal';
@@ -47,6 +47,7 @@ class Mouse extends Event { button: number; movementX: number; movementY: number
  * PASSE=oric : la compétence d'un autre héros (game/passes.ts).
  * NOIRE=faim : une braise noire gardée pour toujours (game/noires.ts).
  * SAISON=gel : quel hiver l'on vit (game/saisons.ts) ; gel:0 ou gel:1, sa quête une fois tranchée ; gel:q, promise.
+ * ORDRE=javelots:parade : cette arme n'agit qu'à ce geste (parade, esquive ou mort).
  * AVOINE=1 : l'écuelle d'avoine sauvée du feu ; AVOINE=2, avec les mains brûlées de la première nuit.
  * BOCAL=1 : le remède de la rebouteuse, au premier répit.
  * CORPS=bras:pied,bras:coffre : attributs renforcés, puis cédés.
@@ -100,6 +101,7 @@ function play(hero: HeroId, night: number, seed: number, god: boolean, bought: R
   if (arts.length) { progress.profile.held[hero] = 99; for (const a of arts) if (!progress.setArt(hero, a)) throw new Error(`geste refusé : ${a}`); }
   if (ENV['PLI']) progress.profile.plis[hero] = { n: { [ENV['PLI']]: 50 }, on: ENV['PLI'] as PliId };
   if (ENV['CORPS']) { progress.profile.corps[hero] = ENV['CORPS'].split(',').map((s) => s.split(':') as [AttrId, AttrId]); progress.setHero(hero); }
+  if (ENV['ORDRE']) { const [on, by] = ENV['ORDRE'].split(':') as [OrderId, Signal]; progress.profile.ordres[hero] = { n: { [on]: 30 }, on, by }; }
   if (ENV['AVOINE']) { progress.village.tale.brasier = { turn: 0, tonneaux: 0, ...(ENV['AVOINE'] === '2' ? { sore: true as const } : {}) }; progress.setHero(hero); }
   if (ENV['BOCAL']) progress.village.tale.pillards = { turn: 0, simples: 0 };
   if (ENV['ACCENT']) { progress.profile.accents[hero] = { n: { [ENV['ACCENT']]: 20 }, on: ENV['ACCENT'] as SkillUse }; progress.setHero(hero); }

@@ -1,4 +1,4 @@
-/** Le portrait d'un héros : quatorze choses qui peuvent le changer, celles qu'il porte déjà, et ce qui fait venir les autres. Texte et données ; l'écran le montre, l'image le garde. */
+/** Le portrait d'un héros : quinze choses qui peuvent le changer, celles qu'il porte déjà, et ce qui fait venir les autres. Texte et données ; l'écran le montre, l'image le garde. */
 import type { HeroId, Profile } from '../core/types';
 import { accentCard, wornAccent } from './accent';
 import { APPUIS, wornAppui } from './appui';
@@ -11,7 +11,9 @@ import { graveOf, HOWS } from './gravure';
 import { lessonOf } from './lecons';
 import { cleanHands, EMBER, keptNoire, NOIRES } from './noires';
 import { learntPass } from './passes';
+import { SIGNALS, wornOrder } from './ordre';
 import { PLIS, wornPli } from './pli';
+import { WEAPON_NAME } from './cards';
 import { formOf } from './refonte';
 import { tourOf, WHATS, WHENS } from './tour';
 import { rootOf, TRAITS, wornTrait } from './traits';
@@ -27,6 +29,7 @@ const PARTS: readonly Part[] = [
   { what: 'Pli', how: 'Le geste que vous faites le plus finit par vous marquer.', read: (p, h) => { const id = wornPli(p, h); return [id && PLIS[id].name]; } },
   { what: 'Appui', how: 'Vos esquives disent de quel côté vont vos pieds.', read: (p, h) => { const id = wornAppui(p, h); return [id && APPUIS[id].name]; } },
   { what: 'Accent', how: 'Le moment où vous lancez votre compétence finit par la changer.', read: (p, h) => { const id = wornAccent(p, h); return [id && accentCard(p, h, id).name]; } },
+  { what: 'Arme à l’ordre', how: 'L’arme de l’arsenal que vous nourrissez le plus finit par vous obéir.', read: (p, h) => { const o = wornOrder(p, h); return [o && WEAPON_NAME[o.id], o && SIGNALS[o.by].name]; } },
   { what: 'Traits', seen: 'Un bracelet tressé au poignet gauche, pour celui que vous gardez.', how: 'Ils se gagnent sur le chemin, selon ce que vous y faites.', read: (p, h) => [...new Set([rootOf(p, h), wornTrait(p, h)])].map((id) => id && TRAITS[id].name) },
   { what: 'Tour de main', how: 'Brémond en montre un à qui a tenu assez de vagues.', read: (p, h) => { const t = tourOf(p, h); return [t && `${WHENS[t.on].text} : ${WHATS[t.what].text}`]; } },
   { what: 'Leçon', how: 'Un autre de vos héros, croisé sur le chemin, peut l’enseigner.', read: (p, h) => [lessonOf(p, h)?.name] },

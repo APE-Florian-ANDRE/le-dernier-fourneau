@@ -21,9 +21,10 @@ export class Javelins implements ArsenalWeapon {
     this.pool = new ProjectilePool(kit, 'javelin', () => kit.ctx.assets.spawn('w_javelot').root, 28);
   }
   update(dt: number, _time: number, level: number, unique: boolean): number {
-    const interval = at(JAV.interval, level);
+    const interval = at(JAV.interval, level) * this.kit.rest;
     this.wait -= dt;
-    if (this.wait <= 0 && !this.volley(level, unique)) this.wait = 0.25;
+    if (this.wait <= 0 && !this.kit.free) this.wait = 0;
+    else if (this.wait <= 0 && !this.volley(level, unique)) this.wait = 0.25;
     else if (this.wait <= 0) this.wait += interval;
     if (this.rain > 0 && (this.rain -= dt) <= 0) this.fall(level);
     this.pool.update(dt);
@@ -83,10 +84,10 @@ export class RampartShooters implements ArsenalWeapon {
     this.off = kit.ctx.bus.on('foe:hit', (e) => { if (e.source === 'hero') { this.marked = e.foe; this.hold = BARRAGE.memory; } });
   }
   update(dt: number, _time: number, level: number, unique: boolean): number {
-    const interval = at(BOLT.interval, level);
+    const interval = at(BOLT.interval, level) * this.kit.rest;
     this.wait -= dt;
     if (this.hold > 0) this.hold -= dt; else this.marked = null;
-    if (this.wait <= 0) this.wait = (unique ? this.barrage(level) : this.shoot(level)) ? interval : 0.3;
+    if (this.wait <= 0) this.wait = !this.kit.free ? 0 : (unique ? this.barrage(level) : this.shoot(level)) ? interval : 0.3;
     this.pool.update(dt);
     return Math.min(1, Math.max(0, this.wait / interval));
   }
@@ -125,7 +126,7 @@ export class RampartShooters implements ArsenalWeapon {
         const next = this.kit.nearest(f.position, BARRAGE.spread, this.picked, false);
         if (next) { f = next; left = f.hp; } else left = Infinity;
       }
-      left -= damage * this.kit.damage;
+      left -= damage * this.kit.damage * this.kit.boost;
       this.loose(f, level, damage, n);
       if (!n) this.kit.fire('carreaux', from, 0.5, 0.2, 'forge');
     }

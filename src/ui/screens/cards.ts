@@ -1,5 +1,6 @@
 import type { Card } from '../../core/types';
 import { EMBER } from '../../game/noires';
+import { SIGNALS } from '../../game/ordre';
 import type { ScreenEnv, ScreenView } from '../data';
 import { asCards, digit } from '../data';
 import { h, key } from '../dom';
@@ -36,6 +37,7 @@ export function cardsScreen(env: ScreenEnv, data: unknown): ScreenView {
       h('span', { class: 'plate-l' }, level(c)),
       c.kind !== 'unique' && c.kind !== 'noire' && h('span', { class: 'rivets', 'aria-hidden': 'true' }, ...[1, 2, 3, 4, 5].map((n) => h('i', { class: n < c.level ? 'on' : n === c.level ? 'new' : '' }))),
       h('span', { class: 'plate-t' }, c.text),
+      c.signal && h('span', { class: 'plate-w' }, SIGNALS[c.signal].card),
       c.cost && h('span', { class: 'plate-c' }, c.cost),
       c.lastSlot && h('span', { class: 'plate-w' }, c.kind === 'weapon' ? 'Prend votre dernier emplacement d’arme' : 'Prend votre dernier emplacement de don'),
       h('span', { class: 'plate-key' }, key(String(i + 1)), h('span', { class: 'v-take' }, 'Prendre'), h('span', { class: 'v-ban' }, 'Bannir'))));

@@ -8,13 +8,15 @@ class Slot {
   readonly el: HTMLElement;
   private art = h('span', { class: 'slot-i' });
   private veil: ScaleCell;
-  private id: IconId | '' = ''; private level = -1; private last = 0;
+  private id: IconId | '' = ''; private level = -1; private last = 0; private told = false;
   constructor(cls: string) {
     const v = h('i', { class: 'veil-i' });
     this.veil = new ScaleCell(v, 'Y');
     this.el = h('div', { class: `slot ${cls} empty` }, this.art, v, h('span', { class: 'pips' }, ...[1, 2, 3, 4, 5].map(() => h('i', null))));
   }
-  set(id: IconId | '', level: number, cooldown: number): void {
+  /** `told` : l'arme attend un geste du héros. */
+  set(id: IconId | '', level: number, cooldown: number, told = false): void {
+    if (told !== this.told) { this.told = told; this.el.classList.toggle('told', told); }
     if (id !== this.id) {
       this.id = id;
       this.art.replaceChildren(...(id ? [icon(id)] : []));
@@ -50,7 +52,7 @@ export class Kit {
     const run = this.progress.run, st = this.ctx.stats(), sk = this.ctx.player().skill;
     for (let i = 0; i < 4; i++) {
       const w = run.weapons[i], g = run.gifts[i];
-      this.weapons[i]!.set(w ? (w.unique ?? w.id) : '', w ? w.level : 0, w && w.id !== 'arme_heros' ? w.cooldown01 : 0);
+      this.weapons[i]!.set(w ? (w.unique ?? w.id) : '', w ? w.level : 0, w && w.id !== 'arme_heros' ? w.cooldown01 : 0, !!w && w.id === run.ordre?.id);
       this.gifts[i]!.set(g ? g.id : '', g ? g.level : 0, 0);
     }
     const who = st.skill ?? st.hero; if (who !== this.hero) { this.hero = who; this.skillArt.replaceChildren(icon(`skill_${who}`)); this.name.set(skillName(st)); }

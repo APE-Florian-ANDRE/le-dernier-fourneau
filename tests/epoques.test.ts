@@ -17,7 +17,7 @@ function lost(was: unknown, now: unknown, at = ''): string[] {
 const reopen = (text: string): { store: MemoryStore; now: Raw } => { const store = new MemoryStore(); store.setItem(SAVE_KEY, text); const s = loadSave(store); expect(writeSave(store, s)).toBe(true); return { store, now: JSON.parse(store.getItem(SAVE_KEY)!) as Raw }; };
 
 describe('parties d’époque', () => {
-  it('il y en a une par forme connue', () => expect(files.length).toBeGreaterThanOrEqual(41));
+  it('il y en a une par forme connue', () => expect(files.length).toBeGreaterThanOrEqual(42));
   for (const f of files) it(`${f.slice(14, -5)} : rien ne se perd, et relire ne change plus rien`, () => {
     const text = texts[f]!, { store, now } = reopen(text);
     expect(lost(JSON.parse(text), now)).toEqual([]); expect(readSave(text)).not.toBeNull(); expect(reopen(store.getItem(SAVE_KEY)!).now).toEqual(now);

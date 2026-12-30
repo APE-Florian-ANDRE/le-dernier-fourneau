@@ -44,6 +44,9 @@ const GIFT_TEXT: Record<GiftId, string> = {
 /** À l'arc, l'allonge ne porte pas plus loin la main : elle presse le trait. */
 const BOW_LEVEL_3 = 'Dégâts +15 %, traits plus rapides.', BOW_ALLONGE = 'Traits 8 % plus rapides et plus tendus, portée de l’arsenal +7 %.';
 
+/** À l'ordre, ces deux-là n'agissent plus d'elles-mêmes : leur première carte ne doit pas dire le contraire. */
+const TOLD: Partial<Record<WeaponId, string>> = { javelots: 'Un javelot part vers le Sourd le plus proche.', cor_de_brume: 'Le cor repousse et terrifie ceux qui vous serrent.' };
+
 const isWeapon = (id: CardKey): id is WeaponId => (WEAPON_IDS as readonly string[]).includes(id);
 const isGift = (id: CardKey): id is GiftId => (GIFT_IDS as readonly string[]).includes(id);
 export const weaponLevel = (run: RunState, id: WeaponId): number => run.weapons.find((w) => w.id === id)?.level ?? 0;
@@ -60,7 +63,7 @@ export function makeCard(run: RunState, id: WeaponId | GiftId, hero: HeroId): Ca
     const level = weaponLevel(run, id) + 1, bow = hero === 'sifa' && id === 'arme_heros' && level === 3;
     return {
       kind: 'weapon', id, level, name: id === 'arme_heros' ? HERO_WEAPON_NAME[hero] : WEAPON_NAME[id],
-      text: bow ? BOW_LEVEL_3 : WEAPON_TEXT[id][Math.min(level, MAX_LEVEL) - 1] ?? '', lastSlot: level === 1 && run.weapons.length === MAX_WEAPONS - 1,
+      text: bow ? BOW_LEVEL_3 : (level === 1 && run.ordre?.id === id ? TOLD[id] : undefined) ?? WEAPON_TEXT[id][Math.min(level, MAX_LEVEL) - 1] ?? '', lastSlot: level === 1 && run.weapons.length === MAX_WEAPONS - 1, ...(run.ordre?.id === id && { signal: run.ordre.by }),
     };
   }
   const level = giftLevel(run, id) + 1;
@@ -116,8 +119,8 @@ export function drawCards(run: RunState, hero: HeroId, rng: () => number, o: Dra
     if (fresh.length >= count - cards.length) rest = fresh;
   }
   const push = (e: Entry | null) => { if (e) cards.push(makeCard(run, e.id, hero)); };
-  // Tôt dans la nuit, toujours une nouvelle arme : l'arsenal doit démarrer.
-  if (run.weapons.length < 2 && cards.length < count) push(take(rest, rng, (e) => e.weapon && !e.owned));
+  // Tôt dans la nuit, toujours une nouvelle arme : l'arsenal doit démarrer. Celle que l'on commande passe devant.
+  if (run.weapons.length < 2 && cards.length < count) push(take(rest, rng, (e) => e.id === run.ordre?.id && !e.owned) ?? take(rest, rng, (e) => e.weapon && !e.owned));
   // Ensuite, toujours au moins un renforcement de ce que l'on possède.
   else if (run.weapons.length + run.gifts.length >= 3 && cards.length < count) push(take(rest, rng, (e) => e.owned));
   while (cards.length < count) {

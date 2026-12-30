@@ -3,7 +3,7 @@ import { turns } from '../core/weather';
 import { HOURS } from './hours';
 import { stream } from '../core/math';
 import { NEUTRAL } from '../core/mods';
-import type { SkillUse, FoeKind, NoireId, PliId, Renown, TenantId, TrempeId, ArmId, AttrId, ArtId, FolkId, TaleLine, TourWhat, TourWhen, TraitId, VoieId, Card, ChestLoot, Ctx, DailyPlan, DailyView, Foe, GearSetId, GearState, HeroId, HeroStats, Look, CurioId, Matters, NightMods, NightReport, OathId, OathView, Profile, Progress, QuestView, RecipeView, RunState, ShopItem, VillageEvent, GraveHow, StepWay, WaveSpec } from '../core/types';
+import type { OrderId, Signal, SkillUse, FoeKind, NoireId, PliId, Renown, TenantId, TrempeId, ArmId, AttrId, ArtId, FolkId, TaleLine, TourWhat, TourWhen, TraitId, VoieId, Card, ChestLoot, Ctx, DailyPlan, DailyView, Foe, GearSetId, GearState, HeroId, HeroStats, Look, CurioId, Matters, NightMods, NightReport, OathId, OathView, Profile, Progress, QuestView, RecipeView, RunState, ShopItem, VillageEvent, GraveHow, StepWay, WaveSpec } from '../core/types';
 import type { Arsenal } from './arsenal';
 import { BANISHES, ELITE_GOLD, GOLD_BY_KIND, HERO_BASE, NIGHT_COUNT, REROLLS, nightBonus, xpToNext } from './balance';
 import { computeMods, isOath, nightShards, oathRank, oathViews, VIGIL, VIGIL_PAYS, vigilGold, vigilShards } from './challenge';
@@ -19,6 +19,7 @@ import { RAID, RAID_PAY, raidWord, type Bag } from './pillards';
 import { setAccent, speak, wornAccent } from './accent';
 import { aptsOf, CORPS, corpsDue, shift, shiftsOf, STAND } from './corps';
 import { setAppui, tread, wornAppui } from './appui';
+import { feed, setOrder, wornOrder } from './ordre';
 import { crease, smooth, wornPli } from './pli';
 import { letterDue, letterText, PACT_TRAIT, pactKept, pactLine } from './pacte';
 import { CONTE_GOAL, conteLine, CONTES, finOf } from './contes';
@@ -274,7 +275,7 @@ export class ProgressImpl implements GameProgress {
     this.trial = daily ?? null; this.draws = 0;
     this.hero = hero; this.profile.hero = hero;
     this.arsenal?.clear();
-    this.strip();
+    this.strip(); const told = daily ? null : wornOrder(this.profile, this.hero); if (told) this.run.ordre = told;
     const free = !daily && cleanHands(this.profile, this.hero) ? CLEAN : 0;
     this.run.rerolls = REROLLS + sumBonus(this.profile.upgrades).reroll + free;
     this.run.banishes = BANISHES + free;
@@ -299,7 +300,7 @@ export class ProgressImpl implements GameProgress {
     this.save();
   }
 
-  private strip(): void { delete this.run.noire; Object.assign(this.run, emptyRun()); this.run.weapons.push({ id: 'arme_heros', level: 1, cooldown01: 0 }); }
+  private strip(): void { delete this.run.noire; delete this.run.ordre; Object.assign(this.run, emptyRun()); this.run.weapons.push({ id: 'arme_heros', level: 1, cooldown01: 0 }); }
   bare(): void { if (this.inRun) return; this.arsenal?.clear(); this.strip(); this.recompute(); }
 
   endRun(won: boolean, night: number): NightOutcome {
@@ -366,6 +367,7 @@ export class ProgressImpl implements GameProgress {
       const fold = trial ? null : crease(p, this.hero, l); if (fold) report.pli = fold;
       const step = trial ? null : tread(p, this.hero, l.steps); if (step) report.appui = step;
       const tone = trial ? null : speak(p, this.hero, l.uses); if (tone) report.accent = tone;
+      const arm = trial || !this.counted ? null : feed(p, this.hero, this.run.weapons); if (arm) report.ordre = arm;
       const { noire } = this.run; if (noire) report.noire = { id: noire, lit: burnt(p, this.hero, noire) };
       const own = v.tale.propre?.[this.hero]; if (own?.step === 'promis' && this.book.reached.includes(OWN_GOAL)) { own.step = 'tenu'; report.signe = OWN[this.hero].title; }
       const { conte } = v.tale; if (conte?.step === 'promis' && v.saison && this.book.reached.includes(CONTE_GOAL)) { conte.step = 'tenu'; report.conte = CONTES[v.saison].title; }
@@ -520,6 +522,7 @@ export class ProgressImpl implements GameProgress {
   setTwin(h: HeroId, tier: 0 | 1): boolean { if (this.inRun || !pickTwin(this.profile, h, tier)) return false; this.recompute(); this.save(); return true; }
   setCorps(h: HeroId, up: AttrId, down: AttrId): boolean { if (this.inRun || !shift(this.profile, h, up, down)) return false; this.recompute(); this.save(); return true; }
   setAccent(h: HeroId, use: SkillUse | null): boolean { if (this.inRun || !setAccent(this.profile, h, use)) return false; this.recompute(); this.save(); return true; }
+  setOrder(h: HeroId, id: OrderId | null, by?: Signal): boolean { if (this.inRun || !setOrder(this.profile, h, id, by)) return false; this.save(); return true; }
   setAppui(h: HeroId, way: StepWay | null): boolean { if (this.inRun || !setAppui(this.profile, h, way)) return false; this.recompute(); this.save(); return true; }
   unfold(h: HeroId): boolean { if (this.inRun || !smooth(this.profile, h)) return false; this.recompute(); this.save(); return true; }
   get tourOpen(): boolean | null { return this.inRun || !tourReady(this.profile, this.hero) ? null : tourFree(this.profile, this.hero, this.village.turn); }
