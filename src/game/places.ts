@@ -10,6 +10,7 @@ import type { Ctx, FoeKind, HeroId, Level, LevelId, Look, ModelId, NeighbourId, 
 import { NIGHTS } from '../foes/nights';
 import { createLevel } from '../world';
 import { goodsOf } from '../world/village/logis';
+import { councilModels } from '../world/village/conseil';
 import { tracesModels } from '../world/village/indices';
 import { OUT } from '../world/village/revival';
 import { LOAF_MODEL, SLAG_MODEL } from './balance';
@@ -90,7 +91,7 @@ export class Places {
 
   /** Un chef qui n'est pas de ce lieu y attend : celui du dernier feu d'une expédition. */ guest: { id: LevelId; kind: FoeKind } | null = null;
   /** Modèles que cette partie emporte partout : la fonte de la lame. */ private get own(): readonly ModelId[] { return [...(this.ctx.chosen?.()['maud_6'] === 0 ? ['p_coulee' as const] : []), ...(this.ctx.guest?.() ? ['n_mathurin' as const] : [])]; }
-  private extra(id: LevelId): readonly ModelId[] { if (id === 'village') { const who = this.ctx.tenant?.(); return [...(who ? goodsOf(who) : this.ctx.keyed?.() ? ['p_cle' as const] : []), ...(this.ctx.inquiry?.() ? tracesModels : [])]; } if (id === 'chemin') return [...(this.ctx.relay?.() ?? []).map((r): ModelId => `d_${r.hero}`), ...(this.ctx.spied?.() ? ['f_lanterne' as const] : [])]; return this.guest?.id === id ? [`f_${this.guest.kind}` as ModelId, 'p_coulee'] : []; }
+  private extra(id: LevelId): readonly ModelId[] { if (id === 'village') { const who = this.ctx.tenant?.(); return [...(who ? goodsOf(who) : this.ctx.keyed?.() ? ['p_cle' as const] : []), ...(this.ctx.inquiry?.() ? tracesModels : []), ...(this.ctx.council?.() ? councilModels : [])]; } if (id === 'chemin') return [...(this.ctx.relay?.() ?? []).map((r): ModelId => `d_${r.hero}`), ...(this.ctx.spied?.() ? ['f_lanterne' as const] : [])]; return this.guest?.id === id ? [`f_${this.guest.kind}` as ModelId, 'p_coulee'] : []; }
   /** Sourds à préparer dans ce lieu, invité compris. */
   kinds(id: LevelId): readonly FoeKind[] { return this.guest?.id === id ? [...kindsAt(id), this.guest.kind] : kindsAt(id); }
 
@@ -217,13 +218,13 @@ export class Places {
     if (loose) camera.removeFromParent();
   }
 
-  /** Rend un lieu : son monde d'abord, puis les modèles dont plus personne ne se sert. `next` : celui qui vient. Chaque arrêt est une étape. */
+  /** Rend un lieu : son monde d'abord, puis les modèles dont plus personne ne se sert, ni les objets du moment (clé, traces, table). `next` : celui qui vient. Chaque arrêt est une étape. */
   private *undo(room: Room, next?: LevelId): Generator<void> {
     const { level, id } = room; room.level = null; room.state = 'absent';
     if (this.here === room) this.here = null;
     if (room.crewed) { room.crewed = false; this.crew.release(id); this.balance(); yield; }
     if (level) { level.sleep?.(); level.group.removeFromParent(); dropSkeletons(level.group); yield; level.dispose(); yield; }
-    const kept = [this.here, this.next].filter((r): r is Room => !!r && r !== room && !r.gone).map((r) => r.id), keep = new Set([...HERO, ...this.own, ...[...kept, ...(next ? [next] : [])].flatMap(modelsOf)]);
+    const kept = [this.here, this.next].filter((r): r is Room => !!r && r !== room && !r.gone).flatMap((r) => [...modelsOf(r.id), ...r.extra]), keep = new Set<ModelId>([...HERO, ...this.own, ...kept, ...(next ? [...modelsOf(next), ...this.extra(next)] : [])]);
     for (const m of [...modelsOf(id), ...room.extra]) if (!keep.has(m)) { this.library.release([m]); yield; }
     const { hero, look } = this.worn(); this.library.strip(armsOf(hero), look);
     this.renderer.renderLists.dispose();

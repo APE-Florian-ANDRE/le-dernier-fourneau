@@ -25,6 +25,7 @@ import { recallWave } from '../src/game/rappel';
 import { Mountain } from '../src/game/mountain';
 import type { WeatherId } from '../src/core/weather';
 import { FIRE as CLOCHE_FIRE } from '../src/world/cloche/plan';
+import { Flambee } from '../src/game/flambee';
 import { Fireside, restOf } from '../src/game/fireside';
 import { TRIP, tripOf, type HaltId } from '../src/game/expedition';
 import { TREMPE_IDS } from '../src/game/errands';
@@ -126,6 +127,7 @@ function play(hero: HeroId, night: number, seed: number, god: boolean, bought: R
   if (ENV['ACCENT']) { progress.profile.accents[hero] = { n: { [ENV['ACCENT']]: 20 }, on: ENV['ACCENT'] as SkillUse }; progress.setHero(hero); }
   if (ENV['APPUI']) { progress.profile.appuis[hero] = { n: { [ENV['APPUI']]: 40 }, on: ENV['APPUI'] as StepWay }; progress.setHero(hero); }
   if (ENV['SAISON']) { const [id, did] = ENV['SAISON'].split(':'), v = progress.village as VillageMemory; v.saison = id as SaisonId; if (did) v.tale.conte = did === 'q' ? { step: 'promis' } : { step: 'dit', did: Number(did) as 0 | 1 }; }
+  if (ENV['BOIS']) { const w = Number(ENV['BOIS']) as 0 | 1; progress.village.tale.conseil = { turn: 0, vote: w, out: w }; }
   if (ENV['BOTTE']) { progress.profile.bottes[hero] = ENV['BOTTE']; progress.setHero(hero); }
   if (ENV['TOUR']) { const [on, what] = ENV['TOUR'].split(':'); progress.profile.tours[hero] = { on: on as TourWhen, what: what as TourWhat, turn: 0 }; progress.setHero(hero); }
   if (ENV['FORME']) { const kept = ENV['FORME'] as ArmId; progress.profile.refaites[hero] = { n: 2, tried: [kept], kept }; progress.setHero(hero); }
@@ -173,10 +175,11 @@ function play(hero: HeroId, night: number, seed: number, god: boolean, bought: R
   ctx.bus.on('boss:start', () => { fight.from = t; });
   ctx.bus.on('foe:windup', (e) => { if (e.foe.kind === 'sonneur') fight.windups[e.kind] = (fight.windups[e.kind] ?? 0) + 1; });
   const dt = 1 / 60; let t = 0; let cards = 0; const kindle = (p: NightPlace): void => { const [x, z] = HEARTHS[p]; level.interactables = [{ id: 'feu', label: '', position: new THREE.Vector3(ORIGIN[p][0] + x, 0, ORIGIN[p][1] + z), radius: p === 'forge' ? 4.2 : 3 }]; }; if (trip) kindle(spec.place); const legs: { t: number; hp: number; heat: number }[] = []; const fire = new Fireside(ctx, (k) => progress.warmth(k)); if (trip) fire.start(true);
+  const blaze = new Flambee(ctx); if (progress.wood === 0) { if (!trip) kindle(spec.place); blaze.start(true); }
   while (!seen.won && !seen.dead && t < (night === VIGIL_SPEC.index ? 3600 : trip ? 3000 : 1500)) {
     t += dt; clock += dt;
     if (STRUCK && rule && foes.aliveCount() > 3) level.targets?.find((x) => x.enabled)?.struck();
-    level.update(dt, t); player.update(dt, t); director.update(dt, t); if (director.parting) director.hasten(); rule?.step(dt, t); if (dared && director.ripe) ring.open(dt); ring.step(dt); director.halted = ring.state !== 'loin'; if (betray && Math.floor(t) !== Math.floor(t - dt)) { const f = foes.list.find((x) => x.alive && x.mild && !x.tag); if (f) { betray--; f.takeHit({ amount: 1, dir: 'left', kind: 'light', source: 'hero', point: f.position.clone(), push: new THREE.Vector3() }); } } mountain.step(dt); if (trip) { if (trip.heat !== undefined) { fire.heat = trip.heat; } fire.step(dt); if (ENV['SOIN']) { const at = level.interactables[0]!.position; if (fire.heat < 0.5) bot.post = at; else if (fire.heat > 0.95) bot.post = null; } } foes.update(dt, t); if (ENV['RENFORT']) mate.step(dt, t); progress.update(dt, t); pickups.update(dt, t); bot.step(dt);
+    level.update(dt, t); player.update(dt, t); director.update(dt, t); if (director.parting) director.hasten(); rule?.step(dt, t); if (dared && director.ripe) ring.open(dt); ring.step(dt); director.halted = ring.state !== 'loin'; if (betray && Math.floor(t) !== Math.floor(t - dt)) { const f = foes.list.find((x) => x.alive && x.mild && !x.tag); if (f) { betray--; f.takeHit({ amount: 1, dir: 'left', kind: 'light', source: 'hero', point: f.position.clone(), push: new THREE.Vector3() }); } } mountain.step(dt); blaze.step(dt); if (progress.wood === 0 && !trip) bot.post = blaze.lit && player.hp < progress.stats().maxHp * 0.95 ? level.interactables.find((i) => i.id === 'feu')!.position : null; if (trip) { if (trip.heat !== undefined) { fire.heat = trip.heat; } fire.step(dt); if (ENV['SOIN']) { const at = level.interactables[0]!.position; if (fire.heat < 0.5) bot.post = at; else if (fire.heat > 0.95) bot.post = null; } } foes.update(dt, t); if (ENV['RENFORT']) mate.step(dt, t); progress.update(dt, t); pickups.update(dt, t); bot.step(dt);
     const chief = foes.list.find((f) => f.kind === 'sonneur'); if (chief) { fight.hp = chief.hp / chief.maxHp; if ((chief as unknown as { state: string }).state === 'stagger') fight.open += dt; }
     seen.peak = Math.max(seen.peak, foes.aliveCount());
     while (cards < seen.levels) { const c = bot.choose(progress.draw()); if (c) progress.pick(c); cards++; }
@@ -190,7 +193,7 @@ function play(hero: HeroId, night: number, seed: number, god: boolean, bought: R
     }
     if (![player.position.x, player.position.z, player.hp].every(Number.isFinite)) throw new Error(`valeur invalide à ${t.toFixed(1)} s`);
   }
-  fire.stop(); const wave = director.wave; bot.enable(false); player.setControl(false);
+  fire.stop(); blaze.stop(); const wave = director.wave; bot.enable(false); player.setControl(false);
   if (ENV['COUPS']) console.log(`COUPS ${hero} ${night} ${JSON.stringify(blows)} ${JSON.stringify(ends)} ${JSON.stringify(pairs)}`);
   const report = progress.endRun(seen.won, trip ? TRIP.code : night);
   if (ENV['RENFORT'] && BILAN) console.log('PRISES', news['tient'] ?? 0, mate.left, news['part'] ? 'part' : 'debout'); mate.stop(); ring.stop(); knell.stop(); mountain.stop(); director.stop(); foes.clear(); pickups.dispose(); progress.dispose(); player.dispose();

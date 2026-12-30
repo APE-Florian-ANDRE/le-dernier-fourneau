@@ -72,6 +72,14 @@ describe('ralenti bref', () => {
   });
 });
 
+describe('le village refait sur place', () => {
+  it('garde les objets du moment qu’il montre encore, et rend ceux qu’il ne montre plus', async () => {
+    const { AssetLibrary } = await import('../src/core/assets'), gone: string[] = [], spy = vi.spyOn(AssetLibrary.prototype, 'release').mockImplementation((ids) => { gone.push(...ids); }), p = game.progress, again = async (): Promise<void> => { gone.length = 0; game.places.current().stale = () => true; await game.places.load('village', () => undefined); };
+    p.profile.nightsWon = 4; expect(p.table).not.toBeNull(); expect(p.theft).toBe(true); await again(); await again(); expect(gone).not.toContain('p_conseil'); expect(gone).not.toContain('p_tronc');
+    p.village.tale.conseil = { turn: -1, vote: 0, out: 0 }; expect(p.table).toBeNull(); await again(); expect(gone).toContain('p_conseil'); expect(gone).toContain('p_caillou'); expect(gone).not.toContain('p_tronc'); spy.mockRestore();
+  });
+});
+
 describe('nuit tenue, nuit gagnée', () => {
   type Hand = { cards: Parameters<Game['pick']>[0][] };
   /** Joue la nuit 1 jusqu'à l'instant où le jour se lève. */

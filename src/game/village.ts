@@ -4,6 +4,7 @@ import type { TourWhen, Ctx, FolkId, NpcId, QuestView, Ui, FoeKind } from '../co
 import { NIGHTS, VIGIL_SPEC } from '../foes/nights';
 import { CURIO_SHRUG, curioById, priceFor } from './curios';
 import { MARKS_LEFT, MEND, MENDS, REBOUTEUSE, type Way } from './cicatrices';
+import { COUNCIL, VOTE, VOTERS, type Wood } from './conseil';
 import { CASE, CLUES, hushed, isSuspect, PEOPLE, type Suspect } from './enquete';
 import { bonusText, CHEST_GEAR, gearById } from './economy';
 import { CHOICES, isChoice } from './choices';
@@ -40,6 +41,7 @@ export class VillageTalk {
   private visits = { anselin: 0, tobin: 0, bench: 0, stall: 0, dog: 0, odile: 0 };
   /** Qui a déjà parlé de la dernière nuit, à ce retour. */
   private readonly told = new Set<Teller>();
+  /** Le compte des cailloux, quand le dernier sera tombé. */ private verdict: { left: number; say: () => void } | null = null;
   /** Le vol a été annoncé. */ private robbed = false;
   /** La clé de la maison vide a été annoncée. */ private keyed = false; /** La lettre des pierres aussi. */ private lettered = false; /** Et la promesse tenue. */ private praised = false; /** Et la braise qui ne s'éteint plus. */ private warned = false;
   /** Le feu de ce retour. */ private readonly fire: Incendie;
@@ -47,7 +49,7 @@ export class VillageTalk {
   private turn = -1; /** Retour où la veillée a été annoncée. */ private called = -1; /** Durée restante de la dernière annonce. */ private quiet = 0; /** On a laissé filer la journée : on prévient quand le rond est fait. */ private waiting = false;
   constructor(private readonly ctx: Ctx, private readonly progress: GameProgress, private readonly ui: Ui, private readonly freeMouse: () => void, private readonly seat: (at: THREE.Vector3, yaw: number) => void, private readonly arena: () => void = () => undefined, /** Laisse filer la journée jusqu'à cette heure. */ private readonly wait: (hour: number) => void = () => undefined, /** Les Sourds entrent au village ; faux si ce n'est pas l'heure. */ private readonly alarm: () => boolean = () => false) { this.fire = new Incendie(ctx, progress, (t, l, s) => this.note(t, l, s), (n, t, c) => this.menuAs(n, t, c)); }
   /** On quitte le village : le feu, lui, n'attend pas. */
-  leave(): void { this.fire.leave(); }
+  leave(): void { this.fire.leave(); this.verdict = null; }
 
   /** À chaque arrivée : les billes déjà ramassées ne reparaissent pas, la nuit perdue ne se retente plus d'ici. */
   tidy(): void {
@@ -102,6 +104,7 @@ export class VillageTalk {
   /** Une nuit tenue de plus : on dit ce que le village y a gagné, dès que rien d'autre ne parle. */
   rise(dt = 0): void {
     this.quiet -= dt; if (this.fire.burning) { this.fire.step(dt); return; }
+    if (this.verdict) { this.verdict.left -= dt; if (this.verdict.left > 0) return; const { say } = this.verdict; this.verdict = null; say(); return; }
     const n = this.progress.takeRisen();
     if (n) { this.note('Val-Tison se relève', n >= RISEN_LINES.length && this.progress.tenant ? RISEN_LAST : RISEN_LINES[Math.min(n, RISEN_LINES.length) - 1]!, 6); return; }
     if (this.waiting && atFire(this.ctx.hour?.() ?? 0) && this.gathered()) { this.waiting = false; this.note('Au foyer', 'Le rond est fait. Il reste une place.', 5); return; }
@@ -110,6 +113,7 @@ export class VillageTalk {
     if (this.fire.start() || this.alarm()) return;
     if (this.called !== this.progress.village.turn && this.progress.profile.nightsWon >= VEILLEE_FROM && this.progress.veillee) { this.called = this.progress.village.turn; this.note('Ce soir, au foyer', 'Tout Val-Tison veille pour vous. Allez au feu quand vous voudrez.', 6); return; }
     if (!this.robbed && this.progress.theft && !this.progress.village.tale.enquete) { this.robbed = true; this.note(CASE.title, CASE.news, 6); return; }
+    if (this.progress.voting && !this.progress.village.tale.conseil) { this.progress.convene(); this.note(VOTE.title, VOTE.news, 7); return; }
     const { pacte } = this.progress.village.tale;
     if (pacte?.kept && !this.praised) { this.praised = true; this.note(TRAITS[PACT_TRAIT[pacte.way]].name, LETTER.kept[pacte.way], 6); return; }
     if (!this.lettered && this.progress.letter) { this.lettered = true; this.note(LETTER.who, LETTER.news, 6); return; }
@@ -151,6 +155,7 @@ export class VillageTalk {
       case 'enclume': this.anvil(); break;
       case 'etal': this.note('L’étal', STALL_LINES[this.visits.stall++ % STALL_LINES.length]!, 5); break;
       case 'logis': this.tenant(); break;
+      case 'conseil': this.council(); break;
       case 'chien': this.ctx.bus.emit('hero:gesture', { what: 'reach' }); this.ctx.bus.emit('village:act', { what: 'pat' }); this.pat(); break;
       case 'mannequin': this.ctx.bus.emit('hero:gesture', { what: 'reach' }); this.open('gear', {}); break;
       default: this.spot(id);
@@ -298,7 +303,28 @@ export class VillageTalk {
   }
   /** Boutique ou coffre : ouverts aussitôt, sauf s'il y a une quête à proposer ou à rendre. */
   /** On a de quoi montrer : une réplique de plus, chez tout le monde. `back` : retour au personnage. */
-  private oddments(npc: FolkId, back: () => void): Reply[] { return [...this.promise(npc, back), ...this.theft(npc, back), ...this.mail(npc, back), ...this.trinkets(npc, back), ...(npc === 'maud' ? [...this.graving(back), ...this.recasting(back)] : [])]; }
+  private oddments(npc: FolkId, back: () => void): Reply[] { return [...this.ballot(npc, back), ...this.promise(npc, back), ...this.theft(npc, back), ...this.mail(npc, back), ...this.trinkets(npc, back), ...(npc === 'maud' ? [...this.graving(back), ...this.recasting(back)] : [])]; }
+  /** Son avis sur le bois ; on peut essayer de l'en faire changer, deux fois en tout. */
+  private ballot(npc: FolkId, back: () => void): Reply[] {
+    const { progress } = this; if (!progress.voting || (isSuspect(npc) && this.mute(npc))) return []; const kid = npc === 'tobin', v = VOTERS[npc], bye: Reply = [VOTE.back, back];
+    return [[kid ? VOTE.aboutTobin : VOTE.about, () => {
+      progress.convene(); const c = progress.village.tale.conseil, said = v.lean[progress.leaning(npc)]; if (c?.swayed?.includes(npc)) { this.menu(npc, v.with, [bye]); return; } if (c?.tries?.includes(npc)) { this.menu(npc, [said, v.no].join('\n'), [bye]); return; }
+      if ((c?.tries?.length ?? 0) >= COUNCIL.tries) { this.menu(npc, [said, VOTE.tired].join('\n'), [bye]); return; }
+      this.menu(npc, said, [[kid ? VOTE.turnTobin : VOTE.turn, () => { const yes = progress.sway(npc); if (yes !== null) this.menu(npc, yes ? v.yes : v.no, [[VOTE.thanks, back]]); }], bye]);
+    }]];
+  }
+  /** La table : poser son caillou, puis accepter le compte ou passer outre. */
+  private council(): void {
+    const { progress } = this; if (this.verdict) return; if (!progress.voting) { this.note(VOTE.table, VOTE.done, 5); return; } progress.convene();
+    const vote = (w: Wood) => (): void => {
+      const out = progress.drop(w); if (out === null) return; this.ctx.bus.emit('hero:gesture', { what: 'reach' }); const count = [VOTE.tally[progress.table![0]]!, VOTE.goes[out], VOTE.rules[out]];
+      this.verdict = { left: COUNCIL.count, say: () => {
+        if (out === w) { this.menuAs(VOTE.table, count.join('\n'), [[VOTE.bow]]); return; }
+        this.menuAs(VOTE.table, [...count, VOTE.lost, VOTE.price].join('\n'), [[VOTE.bow], [VOTE.force[w], () => { if (progress.force()) this.note(VOTE.forced, VOTE.forcedLine, 6); }]]);
+      } };
+    };
+    this.menuAs(VOTE.table, [VOTE.ask, ...VOTE.rules].join('\n'), [[VOTE.choices[0], vote(0)], [VOTE.choices[1], vote(1)], [VOTE.choices[2], () => this.note(VOTE.title, VOTE.listen, 7)]]);
+  }
   /** La parole : la personne la plus proche la propose, une seule fois par aventure. */
   private promise(npc: FolkId, back: () => void): Reply[] {
     const { progress } = this; if (progress.suitor !== npc || (isSuspect(npc) && this.mute(npc))) return [];

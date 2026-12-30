@@ -92,7 +92,7 @@ export interface GameEvents {
   'interact:near': { id: string; label: string } | null;
   'interact:use': { id: string };
   /** Un geste du village vient d'aboutir : son et particules. */
-  'village:act': { what: 'well' | 'hearth' | 'knock' | 'marble' | 'board' | 'sit' | 'gift' | 'ring' | 'pat' };
+  'village:act': { what: 'well' | 'hearth' | 'knock' | 'marble' | 'board' | 'sit' | 'gift' | 'ring' | 'pat' | 'pebble' };
   /** Vie du village, à entendre d'où elle vient : causerie, rire, air fredonné, corbeaux qui s'envolent. */
   'village:life': { what: 'murmure' | 'rire' | 'fredon' | 'envol' | 'corbeau' | 'chien' | 'gratte'; who?: import('./types').FolkId; at: { x: number; y: number; z: number } };
   /** Petit message sans panneau, au village. */

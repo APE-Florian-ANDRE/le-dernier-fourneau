@@ -49,7 +49,7 @@ export type ModelId =
   | 'p_gradin' | 'p_banniere' | 'p_gong'
   | 'n_maud' | 'n_anselin' | 'n_lise' | 'n_tobin'
   /** Croisés sur la route, et la bourse perdue. */
-  | 'n_hughes' | 'n_thecle' | 'p_bourse' | 'p_ferraille' | 'p_cuir' | 'p_resine' | 'p_sac' | `p_${CurioId}` | 'n_odile' | 'n_bremond' | 'n_aubin' | 'n_mathurin' | 'n_blaise' | 'p_masque' | 'p_role' | 'p_fer' | 'p_fleche' | 'p_croc' | 'p_pioche' | 'p_visage' | 'p_lettre' | 'p_lampe_mine' | 'p_lampe_guet' | 'p_tronc' | 'p_pas' | 'p_chiffon' | 'p_fournee'
+  | 'n_hughes' | 'n_thecle' | 'p_bourse' | 'p_ferraille' | 'p_cuir' | 'p_resine' | 'p_sac' | `p_${CurioId}` | 'n_odile' | 'n_bremond' | 'n_aubin' | 'n_mathurin' | 'n_blaise' | 'p_masque' | 'p_role' | 'p_fer' | 'p_fleche' | 'p_croc' | 'p_pioche' | 'p_visage' | 'p_lettre' | 'p_lampe_mine' | 'p_lampe_guet' | 'p_tronc' | 'p_pas' | 'p_chiffon' | 'p_conseil' | 'p_caillou' | 'p_fournee'
   /** Pièces que l'on frappe : trappe de la nuit 3, cloche de la nuit 5. */
   | 'p_trappe' | 'p_cloche'
   /** Bêtes du village ; le corbeau a un corps posé et un corps en vol. */
@@ -130,7 +130,7 @@ export interface Ctx {
   /** Réponses données aux personnages (game/choices.ts) : le village en garde la trace. */
   chosen?: () => Readonly<Record<string, number | undefined>>;
   /** Ouvrages bâtis dans les arènes ; null au défi du jour, où tous les lieux se valent. */ works?: () => Works | null;
-  /** Qui habite la maison de l'entrée. */ tenant?: () => TenantId | null; /** Sa clé attend sur la porte. */ keyed?: () => boolean; /** La caisse des avis a disparu, et l'on cherche encore. */ inquiry?: () => boolean; /** Ce que le feu a laissé de la charrette et des tonneaux ; null : il n'a pas pris. */ ashes?: () => readonly [0 | 1 | null, 0 | 1 | null] | null;
+  /** Qui habite la maison de l'entrée. */ tenant?: () => TenantId | null; /** Sa clé attend sur la porte. */ keyed?: () => boolean; /** La caisse des avis a disparu, et l'on cherche encore. */ inquiry?: () => boolean; /** La table du conseil : cailloux de la jatte noire, puis de la claire ; null : rangée. */ council?: () => readonly [number, number] | null; /** Ce que le feu a laissé de la charrette et des tonneaux ; null : il n'a pas pris. */ ashes?: () => readonly [0 | 1 | null, 0 | 1 | null] | null;
   /** Les Sourds sont dans le village : chacun se met près du feu, sauf Maud si on lui a confié la forge. */ alarm?: () => AlarmWay | null; /** Le soufflet et le grand coffre sont encore à terre. */ broken?: () => readonly [boolean, boolean];
   /** Qui attend le héros au puits, en ce moment. */ meeting?: () => FolkId | null;
   /** Tirage donné à une partie qui n'en a pas. Absent : toutes se ressemblent, comme aux essais. */ lot?: () => number;
@@ -263,7 +263,7 @@ export interface RoadDog {
 /** Choses de la route et des arènes avec lesquelles on interagit. */
 export type RoadSpot = 'feu' | 'ouvrage' | `passant:${WayfarerId}` | `butin:${string}`;
 /** Choses du village avec lesquelles on interagit ; les suffixes numérotent les maisons, bancs et billes du plan. */
-export type VillageSpot = 'portail' | 'puits' | 'foyer' | 'tableau' | 'enclume' | 'mannequin' | 'arene' | 'etal' | 'chien' | 'logis' | `banc:${number}` | `porte:${number}` | `bille:${number}` | `oeuvre:${string}` | `indice:${number}` | `brasier:${number}`;
+export type VillageSpot = 'portail' | 'puits' | 'foyer' | 'tableau' | 'enclume' | 'mannequin' | 'arene' | 'etal' | 'chien' | 'logis' | 'conseil' | `banc:${number}` | `porte:${number}` | `bille:${number}` | `oeuvre:${string}` | `indice:${number}` | `brasier:${number}`;
 /** `prop` : objet à cacher une fois ramassé. */
 /** Un pas marqué d'avance dans la neige : où, vers où, quel pied, et s'il traîne. */
 export interface TrailStep { readonly x: number; readonly z: number; readonly dx: number; readonly dz: number; readonly left: boolean; readonly drag: boolean }

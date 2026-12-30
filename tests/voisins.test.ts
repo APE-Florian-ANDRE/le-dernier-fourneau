@@ -15,7 +15,7 @@ import { fakeWorld, MemoryStore } from './aide';
 
 type Talk = { speaker: string; text: string; choices: string[]; onChoice(i: number): void };
 function village(won: number) {
-  const { ctx } = fakeWorld(), store = new MemoryStore(), p = createGameProgress(ctx, store), shown: Talk[] = [], notes: string[] = []; p.profile.nightsWon = won; ctx.bus.on('village:note', (e) => notes.push(e.line));
+  const { ctx } = fakeWorld(), store = new MemoryStore(), p = createGameProgress(ctx, store), shown: Talk[] = [], notes: string[] = []; p.profile.nightsWon = won; p.village.tale.conseil = { turn: 0, vote: 0, out: 0, said: ['lise', 'bremond'] }; ctx.bus.on('village:note', (e) => notes.push(e.line));
   const talk = new VillageTalk(ctx, p, { show: (_s: Screen, d: unknown) => { shown.push(d as Talk); } } as unknown as Ui, () => undefined, () => undefined), last = () => shown.at(-1)!;
   return { ctx, store, p, notes, last, use: (id: string) => talk.use(id as Interactable['id']), choose: (re: RegExp) => { const i = last().choices.findIndex((c) => re.test(c)); expect(i, String(re)).toBeGreaterThanOrEqual(0); last().onChoice(i); } };
 }

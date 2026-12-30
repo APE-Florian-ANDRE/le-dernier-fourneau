@@ -7,6 +7,7 @@ import { Companion, createDirector, PACE, Ring, VIGIL_SPEC, type Foes, type Hold
 import { Band } from '../game/band';
 import { FLOW } from '../game/balance';
 import { TRIP } from '../game/expedition';
+import { Flambee } from '../game/flambee';
 import { Fireside } from '../game/fireside';
 import { Knell } from '../game/knell';
 import { Mountain } from '../game/mountain';
@@ -26,7 +27,7 @@ export class NightMode implements GameMode<NightOrder> {
   private night: NightSpec | null = null;
   /** Avancée du ciel vers l'aube : elle glisse, elle ne saute pas d'une vague à l'autre. */ private watch = 0;
   /** Règle de l'arène, ou celle de la veille. */ private rule: PlaceRule | null = null;
-  /** Le temps qu'il fait, quand il s'en mêle. */ private readonly mountain: Mountain; private readonly knell: Knell; /** Mathurin, quand il est monté. */ private readonly mate: Companion; /** Le feu, pendant une expédition. */ private readonly fire: Fireside;
+  /** Le temps qu'il fait, quand il s'en mêle. */ private readonly mountain: Mountain; private readonly knell: Knell; /** Mathurin, quand il est monté. */ private readonly mate: Companion; /** Le feu, pendant une expédition. */ private readonly fire: Fireside; /** Le bois du village, au feu de veille. */ private readonly blaze: Flambee;
   /** Ils font cercle. */ private readonly ring: Ring;
   private levelUps = 0;
   private cardDelay = 0;
@@ -43,7 +44,7 @@ export class NightMode implements GameMode<NightOrder> {
   constructor(private readonly host: GameHost) {
     this.listen();
     this.band = new Band(host.ctx, host.progress);
-    this.director = createDirector(host.ctx); this.mountain = new Mountain(host.ctx); this.knell = new Knell(host.ctx, () => (this.night?.daily ? undefined : host.progress.village.chosen.glas)); this.mate = new Companion(host.ctx, (what) => this.mated(what)); this.ring = new Ring(host.ctx); this.fire = new Fireside(host.ctx, (k) => host.progress.warmth(k), () => host.progress.village.chosen.maud_6 === 1);
+    this.director = createDirector(host.ctx); this.mountain = new Mountain(host.ctx); this.knell = new Knell(host.ctx, () => (this.night?.daily ? undefined : host.progress.village.chosen.glas)); this.mate = new Companion(host.ctx, (what) => this.mated(what)); this.ring = new Ring(host.ctx); this.blaze = new Flambee(host.ctx); this.fire = new Fireside(host.ctx, (k) => host.progress.warmth(k), () => host.progress.village.chosen.maud_6 === 1);
   }
   get foes(): Foes { return this.band.foes; }
   /** Le bilan affiché est celui d'une nuit gagnée. */ get tenue(): boolean { return this.won; }
@@ -63,7 +64,7 @@ export class NightMode implements GameMode<NightOrder> {
     level.seal?.('seuil', true); if (onFoot) host.ctx.bus.emit('place:gate', { at: level.doors?.[0]?.at ?? level.spawn.position, shut: true });
     // L'écran d'abord : l'interface se remet à zéro avant d'entendre night:start.
     host.ui.show('play');
-    level.hearth?.(1); if (spec.leg) this.fire.start(spec.leg.n === 0);
+    level.hearth?.(1); if (spec.leg) this.fire.start(spec.leg.n === 0); this.blaze.start(!spec.daily && progress.wood === 0);
     this.director.start(spec);
     // La veille a sa propre règle.
     level.rule?.stop(); level.vigil?.stop(); this.rule = (spec.next ? level.vigil : level.rule) ?? null; this.rule?.start(); if (!spec.next) this.mountain.start(); this.knell.start(!going, !!spec.next);
@@ -74,7 +75,7 @@ export class NightMode implements GameMode<NightOrder> {
     if (progress.inRun && this.night) progress.endRun(false, codeOf(this.night));
     this.director.stop(); this.band.tidy(); this.host.ctx.level().seal?.('seuil', false);
     // Nuit tenue : le lieu reste tel qu'il a fini ; Trek le remet en ordre quand on en est sorti.
-    if (!this.won) this.rule?.stop(); this.rule = null; this.mountain.stop(); this.fire.stop(); this.knell.stop(); this.mate.stop(); this.ring.stop();
+    if (!this.won) this.rule?.stop(); this.rule = null; this.mountain.stop(); this.fire.stop(); this.blaze.stop(); this.knell.stop(); this.mate.stop(); this.ring.stop();
     this.night = null; this.levelUps = 0; this.cardDelay = 0; this.settled = this.held = this.rescue = this.rising = false;
     this.offer(false);
   }
@@ -83,7 +84,7 @@ export class NightMode implements GameMode<NightOrder> {
   tidy(): void { this.band.tidy(); }
 
   step(dt: number, time: number): void {
-    this.director.update(dt, time); this.rule?.step(dt, time); this.mountain.step(dt); this.fire.step(dt);
+    this.director.update(dt, time); this.rule?.step(dt, time); this.mountain.step(dt); this.fire.step(dt); this.blaze.step(dt);
     if (this.host.ctx.settings.hours) this.host.ctx.level().setWatch?.(this.watch = damp(this.watch, this.night?.leg ? (this.night.leg.n + this.director.progress) / this.night.leg.of : this.director.progress, 0.12, dt));
     if (this.host.progress.dared && this.director.ripe) this.ring.open(dt); this.ring.step(dt); this.director.halted = this.ring.state !== 'loin';
     this.foes.update(dt, time); this.mate.step(dt, time);
