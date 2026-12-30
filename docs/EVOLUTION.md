@@ -22,7 +22,7 @@ Le jeu a un combat validé, un village, cinq arènes de nuit reliées à pied, u
 | Village | 6 personnages, quêtes, coffres, équipement, établi | Un village qui change avec les victoires |
 | Arène | 8 champions, Coupe à quatre combats, entraînement, duel par code, serveur hébergé | Classement |
 | Accès | Couleurs contrastées, sang, secousses, balancement, manette, touches au choix, anglais | Relecture de l’anglais |
-| Technique | 2 057 essais, couverture tenue au-dessus de 80 % par GitHub, bancs de mesure, applications | Signature, mises à jour |
+| Technique | 2 064 essais, couverture tenue au-dessus de 80 % par GitHub, bancs de mesure, applications | Signature, mises à jour |
 
 ## Ce qui ne change pas
 
@@ -164,6 +164,7 @@ Règle : un choix ferme une porte et en ouvre une autre. Aucun gain sans prix.
 - **Fait** : le marcheur (`marcheur.ts`, joué par `marche.ts`). Après deux ou trois nuits, Maud ou Lise, selon la partie, se lève en dormant et va frapper contre le pilier du portail. De près, un pas trop vif réveille ; sans bruit, on arrive avec elle, et quelque chose répond du fond de la galerie. Réveillée, elle travaille la nuit et laisse un peu de fer ou de cuir ; si l’on laisse répondre, les Sourds montent moins nombreux mais par toutes les portes ; si l’on prend sa main, chaque vague n’a plus qu’une porte. Une seule nuit pour le voir. Au banc : 115 nuits tenues sur 144 si l’on répond, 107 si on la ramène, 111 sans rien.
 - **Fait** : le tempérament (`temperament.ts`, joué par `player/temperament.ts`). Neuf gestes d’un héros évoluaient chacun de leur côté, sans rien se devoir. Chacun penche maintenant d’un côté : fougueux, tenace ou vif. À quatre gestes du même côté, on assume ce tempérament ou on le prend à rebours, une seule fois par héros, six règles en tout, chacune avec son prix. Il s’endort si l’on change trop de gestes, et se réveille avec eux. Au banc : de 105 à 114 nuits tenues sur 144 selon la règle, 111 sans. À voir avec des joueurs : choisissent-ils leurs gestes en pensant à lui ?
 - **Fait** : le sac du veilleur (`sac.ts`, joué par `besace.ts`). La première quête unique qui se décide au milieu d’une nuit. Après une vague, une besace scellée paraît au bord de la place, dans l’une des cinq arènes, et la vague suivante marchera dessus. Portée fermée jusqu’à l’aube, elle coupe un peu le souffle, puis laisse une lampe au feu de veille : à qui y revient à bout de forces, elle fait reculer les Sourds, une fois par nuit. Ouverte au feu, au répit, elle soigne et nourrit, et la lampe se brise. Tomber avec elle n’écrit rien : elle reparaît. Au banc : 102 nuits tenues sur 144 en la portant, 106 en l’ouvrant, 109 avec la lampe, 111 sans rien ; le robot ne se replie pas vers le feu, la lampe vaut donc sans doute plus pour un joueur. À voir avec des joueurs : ont-ils le temps d’aller la chercher ?
+- **Fait** : le renoncement (`game/renonce.ts`, joué par `player/renonce.ts`) : un héros aguerri peut abandonner un geste de base, et la touche fait autre chose. Sans garde, un instant qui pare tout coup venu de face ; sans esquive, un ancrage qui encaisse et ouvre une riposte ; sans compétence, des ondes gagnées par les ripostes et les coups de grâce. On peut reprendre son geste une seule fois. Robot, 144 nuits par choix : 111, 101 et 101, contre 111 sans renoncement.
 - **Fait** : chaque voie ajoute un geste, et ne chiffre plus que son prix. Mesuré par `VOIE=1 npx vitest run tests/nuit.test.ts -t voies`. Séisme et Fauche semblent un peu moins payantes que les autres sous la main du robot, à confirmer avec des joueurs.
 
 ### 1.4 « La Fosse ouverte » : l'arène en société
@@ -220,7 +221,7 @@ Chacune est de taille P et peut se glisser entre deux chantiers.
 | Équilibre | Garder les bancs, mais trancher avec des joueurs | Toujours |
 | Taille du code | Environ 21 600 lignes : pas de nouveau lieu sans partager le code des nuits | 1.2 |
 | Signature | Certificats Apple et Windows, payants, avant toute diffusion large | Avant la page publique |
-| Sauvegarde | **Fait** : soixante et une parties écrites par le code de leur époque (`tests/sauvegardes`), relues sans perte à chaque essai. En ajouter une quand la forme change | Chaque version |
+| Sauvegarde | **Fait** : soixante-deux parties écrites par le code de leur époque (`tests/sauvegardes`), relues sans perte à chaque essai. En ajouter une quand la forme change | Chaque version |
 | Mesures de jeu | Seulement avec accord du joueur, sans identité | 1.1 |
 
 ## Équilibre : ce que l'on sait et ce que l'on ignore

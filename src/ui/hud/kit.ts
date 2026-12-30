@@ -55,10 +55,10 @@ export class Kit {
       this.weapons[i]!.set(w ? (w.unique ?? w.id) : '', w ? w.level : 0, w && w.id !== 'arme_heros' ? w.cooldown01 : 0, !!w && w.id === run.ordre?.id);
       this.gifts[i]!.set(g ? g.id : '', g ? g.level : 0, 0);
     }
-    const who = st.skill ?? st.hero; if (who !== this.hero) { this.hero = who; this.skillArt.replaceChildren(icon(`skill_${who}`)); this.name.set(skillName(st)); }
+    const who = sk.waves !== undefined ? 'onde' : st.skill ?? st.hero; if (who !== this.hero) { this.hero = who; this.skillArt.replaceChildren(icon(who === 'onde' ? 'skill_oric' : `skill_${who}`)); this.name.set(who === 'onde' ? 'Onde' : skillName(st)); }
     const ready = sk.cooldown <= 0 && sk.active <= 0;
     this.skillVeil.set(st.skillCooldown > 0 ? sk.cooldown / st.skillCooldown : 0);
-    this.skillTime.set(sk.active > 0 || sk.cooldown <= 0 ? '' : Math.ceil(sk.cooldown));
+    this.skillTime.set(sk.waves !== undefined ? sk.waves || '' : sk.active > 0 || sk.cooldown <= 0 ? '' : Math.ceil(sk.cooldown));
     this.active.set(sk.active > 0); this.wait.set(!ready && sk.active <= 0);
     if (ready && !this.wasReady) burst(this.skillEl, [{ transform: 'scale(1.2)', opacity: 0.5 }, { transform: 'scale(1)', opacity: 1 }], 280);
     this.wasReady = ready;

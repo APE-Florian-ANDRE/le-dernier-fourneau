@@ -1,5 +1,5 @@
 /** Maîtrise : trois paliers de deux gestes, puis la voie où ils mènent, et les traits rapportés du chemin. Se choisit au calme, se change quand on veut ; se lit pendant la nuit. */
-import type { ArtId, HeroId, FlowWay, SkillUse, StepWay, StrikeWay, EndWay, SerieWay, BrinkWay, WaitWay, TraitId, VoieId } from '../../core/types';
+import type { ArtId, RenonceId, HeroId, FlowWay, SkillUse, StepWay, StrikeWay, EndWay, SerieWay, BrinkWay, WaitWay, TraitId, VoieId } from '../../core/types';
 import { ART_WAVES, ARTS, canTwin, openTiers, TWIN_WAVES, twinOf, wornArts } from '../../game/arts';
 import { FROM, left as lost, lessonOf } from '../../game/lecons';
 import { MARKS_LEFT, scarOf, woundOf } from '../../game/cicatrices';
@@ -21,6 +21,7 @@ import { formOf, REFONTE } from '../../game/refonte';
 import { botteCost, botteOf, botteText, REVANCHE } from '../../game/revanche';
 import { TOUR, tourOf, WHATS, WHENS } from '../../game/tour';
 import { canKeep, ROOT, rootOf, suits, TRAITS, wornFor, wornTrait } from '../../game/traits';
+import { canRenounce, RENONCE, RENONCE_IDS, renonceOf, RENONCES } from '../../game/renonce';
 import { TEMPER, temperDue, temperNear, temperOf, TEMPERS } from '../../game/temperament';
 import { FORK, FORK_WAVES, FORKS, forkDue, forkOn, walked } from '../../game/fourches';
 import { VOIE_ARTS, VOIE_WAVES, VOIES, leaning, voieState, type VoieState } from '../../game/voies';
@@ -40,10 +41,10 @@ const ROWS = 4;
 
 export function artsScreen(env: ScreenEnv): ScreenView {
   const p = env.progress.profile, still = env.night().on;
-  let hero: HeroId = p.hero, cards: HTMLElement[] = [], sure = false; /** Façon de suivre sa voie que l'on s'apprête à garder. */ let split: 0 | 1 | null = null; /** Ce que l'on s'apprête à faire de son tempérament. */ let nature: 0 | 1 | null = null;
-  const body = h('div', { class: 'ar-tiers' }), sub = h('p', null), fork = h('p', { class: 'ar-fold', 'data-fork': '' }), temper = h('p', { class: 'ar-fold', 'data-temper': '' }), choice = h('p', { class: 'ar-fold', 'data-nature': '' }), fold = h('p', { class: 'ar-fold' }), step = h('p', { class: 'ar-fold', 'data-appui': '' }), tone = h('p', { class: 'ar-fold', 'data-accent': '' }), surge = h('p', { class: 'ar-fold', 'data-elan': '' }), edge = h('p', { class: 'ar-fold', 'data-frappe': '' }), last = h('p', { class: 'ar-fold', 'data-fin': '' }), chain = h('p', { class: 'ar-fold', 'data-serie': '' }), brink = h('p', { class: 'ar-fold', 'data-sursaut': '' }), wait = h('p', { class: 'ar-fold', 'data-attente': '' }), scar = h('p', { class: 'ar-fold', 'data-scar': '' }), grave = h('p', { class: 'ar-fold', 'data-grave': '' }), forme = h('p', { class: 'ar-fold', 'data-forme': '' }), knack = h('p', { class: 'ar-fold', 'data-tour': '' }), botte = h('p', { class: 'ar-fold', 'data-botte': '' }), pass = h('p', { class: 'ar-fold', 'data-pass': '' }), ember = h('p', { class: 'ar-fold', 'data-noire': '' }), marks = h('div', { class: 'ar-marks' });
+  let hero: HeroId = p.hero, cards: HTMLElement[] = [], sure = false; /** Façon de suivre sa voie que l'on s'apprête à garder. */ let split: 0 | 1 | null = null; /** Ce que l'on s'apprête à faire de son tempérament. */ let nature: 0 | 1 | null = null; /** Le geste que l'on s'apprête à laisser, ou à reprendre. */ let loss: RenonceId | 'retour' | null = null, muse = false;
+  const body = h('div', { class: 'ar-tiers' }), sub = h('p', null), fork = h('p', { class: 'ar-fold', 'data-fork': '' }), temper = h('p', { class: 'ar-fold', 'data-temper': '' }), choice = h('p', { class: 'ar-fold', 'data-nature': '' }), less = h('p', { class: 'ar-fold', 'data-renonce': '' }), fold = h('p', { class: 'ar-fold' }), step = h('p', { class: 'ar-fold', 'data-appui': '' }), tone = h('p', { class: 'ar-fold', 'data-accent': '' }), surge = h('p', { class: 'ar-fold', 'data-elan': '' }), edge = h('p', { class: 'ar-fold', 'data-frappe': '' }), last = h('p', { class: 'ar-fold', 'data-fin': '' }), chain = h('p', { class: 'ar-fold', 'data-serie': '' }), brink = h('p', { class: 'ar-fold', 'data-sursaut': '' }), wait = h('p', { class: 'ar-fold', 'data-attente': '' }), scar = h('p', { class: 'ar-fold', 'data-scar': '' }), grave = h('p', { class: 'ar-fold', 'data-grave': '' }), forme = h('p', { class: 'ar-fold', 'data-forme': '' }), knack = h('p', { class: 'ar-fold', 'data-tour': '' }), botte = h('p', { class: 'ar-fold', 'data-botte': '' }), pass = h('p', { class: 'ar-fold', 'data-pass': '' }), ember = h('p', { class: 'ar-fold', 'data-noire': '' }), marks = h('div', { class: 'ar-marks' });
   const first = (id: HeroId): string => heroOf(id).name.split(' ')[0]!;
-  const tabs = HEROES.map((x) => h('button', { class: 'ink', type: 'button', 'data-hero': x.id, onclick: () => { hero = x.id; sure = false; split = nature = null; spread = false; corps.clear(); paint(); } }, first(x.id)));
+  const tabs = HEROES.map((x) => h('button', { class: 'ink', type: 'button', 'data-hero': x.id, onclick: () => { hero = x.id; sure = false; split = nature = loss = null; muse = false; spread = false; corps.clear(); paint(); } }, first(x.id)));
   const pick = (id: ArtId): void => { if (!still && env.progress.setArt(hero, id)) { paint(); body.querySelector<HTMLElement>(`[data-art="${id}"]`)?.focus(); } };
   const pair = (tier: 0 | 1): void => { if (!still && env.progress.setTwin(hero, tier)) again(`[data-twin="${tier}"]`); };
   const unfold = (): void => { if (!still && env.progress.unfold(hero)) again(`[data-hero="${hero}"]`); };
@@ -61,7 +62,7 @@ export function artsScreen(env: ScreenEnv): ScreenView {
   const corps = corpsLine(env, still, (sel) => again(sel.startsWith('[data-attr') ? `[data-corps] ${sel}` : sel));
   const order = orderLine(env, still, again);
   /** Les acquis, dans l'ordre de la page. Au-delà de quelques lignes, ils se rangent pour laisser la place aux gestes ; ce qui attend un choix reste en vue. */
-  const settled = [temper, fold, order.el, step, pass, tone, surge, edge, chain, last, brink, wait, forme, grave, knack, botte, ember, scar], held = h('p', { class: 'ar-fold', 'data-held': '' }); let spread = false;
+  const settled = [temper, less, fold, order.el, step, pass, tone, surge, edge, chain, last, brink, wait, forme, grave, knack, botte, ember, scar], held = h('p', { class: 'ar-fold', 'data-held': '' }); let spread = false;
   const tuck = (): void => {
     const on = settled.filter((l) => !l.hidden), many = on.length > ROWS || (!choice.hidden && on.length > 1), done = on.filter((l) => !l.dataset['due']);
     for (const l of settled) l.classList.toggle('ar-tucked', many && !spread && done.includes(l));
@@ -72,6 +73,7 @@ export function artsScreen(env: ScreenEnv): ScreenView {
   /** Sans retour, comme le trait gardé : le premier appui prévient. */
   const part = (side: 0 | 1): void => { if (still) return; if (split !== side) { split = side; again(`[data-side="${side}"]`); return; } split = null; const id = forkDue(p, hero); if (env.progress.setFork(hero, side)) again(`[data-voie="${id}"]`); };
   const settle = (side: 0 | 1): void => { if (still) return; if (nature !== side) { nature = side; again(`[data-temper-side="${side}"]`); return; } nature = null; if (env.progress.setTemper(hero, side)) { again(`[data-hero="${hero}"]`); temper.classList.remove('ar-tucked'); } };
+  const forgo = (what: RenonceId | null): void => { if (still) return; const ask = what ?? 'retour'; if (loss !== ask) { loss = ask; again(`[data-forgo="${ask}"]`); return; } loss = null; if (env.progress.setRenonce(hero, what)) { again(`[data-hero="${hero}"]`); less.classList.remove('ar-tucked'); } };
   const bend = (id: TraitId): void => { if (!still && env.progress.setTrait(hero, id)) { sure = false; again(`[data-trait="${id}"]`); } };
   /** Sans retour : le premier appui prévient, le second garde. */
   const keep = (): void => { if (still) return; if (!sure) { sure = true; again('[data-keep]'); return; } sure = false; const id = wornTrait(p, hero); if (env.progress.keepTrait(hero)) again(`[data-trait="${id}"]`); };
@@ -131,6 +133,9 @@ export function artsScreen(env: ScreenEnv): ScreenView {
     if (born) choice.replaceChildren(h('strong', null, `${TEMPER.title} : ${TEMPERS[born].name}`), h('span', null, TEMPERS[born].from), h('span', null, TEMPER.once), ...TEMPERS[born].ways.map((f, i) => h('span', { class: 'ar-way' }, h('button', { class: 'ink', type: 'button', 'data-temper-side': String(i), onclick: () => settle(i as 0 | 1) }, nature === i ? TEMPER.sure : TEMPER.ways[i]!), ' ', h('strong', null, f.name), ' ', f.text, ' ', h('span', { class: 'ar-cost' }, f.cost))));
     if (kept) temper.replaceChildren(h('strong', null, `${TEMPER.title} : ${kept.way.name}`), h('span', { title: TEMPERS[kept.id].from }, kept.way.text), h('span', { class: 'ar-cost' }, kept.way.cost), kept.awake ? '' : h('span', null, TEMPER.asleep));
     else if (near) temper.replaceChildren(h('strong', null, `${TEMPER.near} : ${TEMPERS[near].name}`), h('span', null, TEMPERS[near].from), h('span', null, TEMPER.more));
+    const left = renonceOf(p, hero), able2 = !still && canRenounce(p, hero); less.hidden = !left && !able2; less.dataset['due'] = loss ? '1' : '';
+    if (left) less.replaceChildren(h('strong', null, `${RENONCE.title} : ${RENONCES[left].name}`), h('span', null, RENONCES[left].text), h('span', { class: 'ar-cost' }, RENONCES[left].cost), still ? '' : h('button', { class: 'ink', type: 'button', 'data-forgo': 'retour', onclick: () => forgo(null) }, loss === 'retour' ? RENONCE.last : RENONCE.back));
+    else if (able2) less.replaceChildren(h('strong', null, RENONCE.offer), h('span', null, RENONCE.once), h('button', { class: 'ink', type: 'button', 'data-muse': '', 'aria-expanded': String(muse), onclick: () => { muse = !muse; loss = null; again('[data-muse]'); } }, muse ? RENONCE.leave : RENONCE.think), ...(muse ? RENONCE_IDS : []).map((id) => h('span', { class: 'ar-way' }, h('button', { class: 'ink', type: 'button', 'data-forgo': id, onclick: () => forgo(id) }, loss === id ? RENONCE.sure : RENONCE.take), ' ', h('strong', null, RENONCES[id].name), ' ', RENONCES[id].text, ' ', h('span', { class: 'ar-cost' }, RENONCES[id].cost))));
     const mark = scarOf(p, hero), raw = woundOf(p, hero); scar.hidden = !mark && !raw;
     if (mark) scar.replaceChildren(h('strong', null, mark.name), h('span', null, MARKS_LEFT[mark.kind]!), h('span', null, mark.text), h('span', { class: 'ar-cost' }, mark.cost));
     else if (raw) scar.replaceChildren(h('strong', null, 'Une blessure ouverte'), h('span', null, MARKS_LEFT[raw]!), h('span', null, 'La rebouteuse peut la fermer, au village.'));

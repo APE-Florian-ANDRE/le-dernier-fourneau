@@ -6,7 +6,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { AssetLibrary } from '../src/core/assets';
 import { EventBus } from '../src/core/events';
 import { mulberry32 } from '../src/core/math';
-import type { BellRule, KnockRule, Foe, FolkId, OrderId, Signal, AttrId, ArmId, Renown, NightPlace, ArtId, Ctx, DailyPlan, FoeKind, FoeSystem, HeroId, NpcId, OathId, PlayerSystem, TourWhat, TourWhen, NoireId, PliId, FlowWay, StrikeWay, EndWay, SerieWay, BrinkWay, WaitWay, SkillUse, StepWay, TraitId, Progress, QuestView, NightSpec, TrempeId, VoieId, GraveHow } from '../src/core/types';
+import type { BellRule, RenonceId, KnockRule, Foe, FolkId, OrderId, Signal, AttrId, ArmId, Renown, NightPlace, ArtId, Ctx, DailyPlan, FoeKind, FoeSystem, HeroId, NpcId, OathId, PlayerSystem, TourWhat, TourWhen, NoireId, PliId, FlowWay, StrikeWay, EndWay, SerieWay, BrinkWay, WaitWay, SkillUse, StepWay, TraitId, Progress, QuestView, NightSpec, TrempeId, VoieId, GraveHow } from '../src/core/types';
 import { Companion, Ring, createDirector, createFoes, NIGHTS, VIGIL_SPEC } from '../src/foes';
 import { Cibles, type Aim } from '../src/game/cibles';
 import { Arsenal } from '../src/game/arsenal';
@@ -129,6 +129,7 @@ function play(hero: HeroId, night: number, seed: number, god: boolean, bought: R
   const stand = ENV['POSTE']?.replace('+', '') as 'feu' | 'porte' | undefined, habit = ENV['POSTE']?.endsWith('+') ? stand : ENV['APPEL'] === '+' ? 'appel' : undefined; if (habit) { progress.profile.attentes[hero] = { n: { [habit]: 20 }, on: habit }; progress.setHero(hero); }
   if (ENV['TEMPER']) { const own = ctx.stats; ctx.stats = () => Object.assign(own(), { temper: ENV['TEMPER'] }); }
   if (ENV['SURSAUT']) { progress.profile.sursauts[hero] = { n: { [ENV['SURSAUT']]: 20 }, on: ENV['SURSAUT'] as BrinkWay }; progress.setHero(hero); }
+  if (ENV['RENONCE']) { progress.profile.renonces[hero] = { what: ENV['RENONCE'] as RenonceId }; progress.setHero(hero); }
   if (ENV['FRAPPE']) { progress.profile.frappes[hero] = { n: { [ENV['FRAPPE']]: 300 }, on: ENV['FRAPPE'] as StrikeWay }; progress.setHero(hero); }
   if (ENV['ACCENT']) { progress.profile.accents[hero] = { n: { [ENV['ACCENT']]: 20 }, on: ENV['ACCENT'] as SkillUse }; progress.setHero(hero); }
   if (ENV['APPUI']) { progress.profile.appuis[hero] = { n: { [ENV['APPUI']]: 40 }, on: ENV['APPUI'] as StepWay }; progress.setHero(hero); }
