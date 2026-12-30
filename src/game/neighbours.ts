@@ -1,5 +1,5 @@
 /** Ce que disent les voisins sortis de chez eux. Brémond répond à une seule question par retour : à soi de choisir laquelle. Texte pur. */
-import type { WeatherId } from '../core/weather';
+import type { SkyPick, WeatherId } from '../core/weather';
 import { FOG_SIGHT } from '../core/weather';
 import type { NeighbourId } from '../core/types';
 import { OUT } from '../world/village/revival';
@@ -22,13 +22,13 @@ export const BREMOND_DONE = 'Je vous ai dit ce que j’entendais. Revenez après
 
 /** Le temps ne lui coûte rien : il le dit à qui veut. Tout se vérifie dans `mountain.ts`. Null : la montagne garde son air d'origine. */
 export const SKY_ASK = 'Et la montagne, cette nuit ?';
-const SKY: Readonly<Record<Exclude<WeatherId, 'calme'>, string>> = {
+const SKY: Readonly<Record<SkyPick, string>> = {
   neige: 'La neige pèse sur les corniches. Quand un bloc part, le sol se marque d’abord. Sortez du cercle, et laissez-y ceux qui vous suivent.',
   vent: 'Ça va souffler fort. Quand vous l’entendez siffler, levez votre garde et plantez vos pieds. Eux ne savent pas faire.',
   brume: `Une brume à couper à la pelle. Leurs tireurs n’y verront pas à ${FOG_SIGHT} mètres. Ils viendront plus près. À vous d’en profiter.`,
   clair: 'Rien. Le gel tient tout. Cette nuit, il n’y aura que vous et eux.',
 };
-export const skyLine = (w: WeatherId): string | null => (w === 'calme' ? null : SKY[w]);
+export const skyLine = (w: WeatherId): string | null => (w === 'calme' || w === 'tourmente' ? null : SKY[w]);
 /** Les trois questions, dans l'ordre des réponses. */
 export const MINE_ASK = ['Par où viendront-ils ?', 'Qui faut-il craindre ?', 'Que vaut le terrain ?'] as const;
 /** Nuits 2 à 5. Tout se vérifie dans foes/nights.ts et docs/CHEMINS.md. */

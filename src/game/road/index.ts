@@ -24,6 +24,7 @@ import { SUIE } from '../suie';
 import { Restes } from './restes';
 import { Guetteur } from './guetteur';
 import { Suivi } from './suivi';
+import { Tourmente } from './tourmente';
 import { Pillards } from './pillards';
 import { Braises } from './braises';
 import { Eboulis } from './eboulis';
@@ -80,12 +81,12 @@ class Life implements RoadLife {
   /** Ceux qui rentrent dès qu'on ne les voit plus. */ private readonly leaving = new Map<Who, At>();
   private planted = false; /** L'astuce du pas léger, déjà dite sur ce trajet. */ private hinted = false; private lodes: Lode[] = [];
   /** Ce que les Sourds tombés ont laissé, tant qu'on ne l'a pas pris. */ private readonly spoils = new Map<string, { at: At; what: Lode['what']; n: number }>();
-  /** Celui qui suit, au retour. */ private readonly suivi: Suivi; private readonly recits: Recits; private readonly signes: Signes; private readonly mathurin: Mathurin; private readonly restes: Restes; private readonly releve: Releve; private readonly hiver: Hiver; private readonly lampes: Lampes; private readonly corneille: Corneille; private readonly suie: Compagnon; private readonly pillards: Pillards; private readonly braises: Braises; private readonly guetteur: Guetteur;
+  /** Celui qui suit, au retour. */ private readonly suivi: Suivi; /** La neige qui se referme. */ private readonly tourmente: Tourmente; private readonly recits: Recits; private readonly signes: Signes; private readonly mathurin: Mathurin; private readonly restes: Restes; private readonly releve: Releve; private readonly hiver: Hiver; private readonly lampes: Lampes; private readonly corneille: Corneille; private readonly suie: Compagnon; private readonly pillards: Pillards; private readonly braises: Braises; private readonly guetteur: Guetteur;
   /** Celui qui se lève des pierres. */ private readonly under: Guet; private readonly eboulis: Eboulis;
   constructor(private readonly host: RoadHost) {
     this.guet = new Guet(host.ctx, () => host.band(), (rank, kind, at) => this.spoil(rank, kind, at)); this.lone = new Guet(host.ctx, () => host.band()); this.under = new Guet(host.ctx, () => host.band(), () => this.eboulis.fell());
     const around: Around = { show: (id, at, which) => this.show(id, at, which), say: (speaker, text) => host.open({ speaker, text }), took: (id, rare) => this.took(id, rare), foes: () => this.guet.some, asleep: () => this.guet.asleep, awake: () => this.guet.awake || this.lone.awake || this.under.awake, beds: () => SPOTS.foes[this.side], scorch: () => this.guet.scorch() };
-    this.suivi = new Suivi(host, around); this.recits = new Recits(host, around); this.signes = new Signes(host, around); this.mathurin = new Mathurin(host, around); this.restes = new Restes(host, around); this.releve = new Releve(host, around); this.hiver = new Hiver(host, around); this.lampes = new Lampes(host, around); this.corneille = new Corneille(host, around); this.suie = new Compagnon(host, around, [this.guet, this.lone]); this.pillards = new Pillards(host, around); this.braises = new Braises(host, around); this.guetteur = new Guetteur(host, this.guet); this.eboulis = new Eboulis(host, around, this.under);
+    this.suivi = new Suivi(host, around); this.tourmente = new Tourmente(host, around); this.recits = new Recits(host, around); this.signes = new Signes(host, around); this.mathurin = new Mathurin(host, around); this.restes = new Restes(host, around); this.releve = new Releve(host, around); this.hiver = new Hiver(host, around); this.lampes = new Lampes(host, around); this.corneille = new Corneille(host, around); this.suie = new Compagnon(host, around, [this.guet, this.lone]); this.pillards = new Pillards(host, around); this.braises = new Braises(host, around); this.guetteur = new Guetteur(host, this.guet); this.eboulis = new Eboulis(host, around, this.under);
   }
   get awake(): boolean { return this.guet.awake || this.lone.awake || this.under.awake || this.pillards.chased || this.guetteur.chased; }
   private show(id: RoadSpot, at: At | null, which?: ArmId | HeroId): void { this.host.ctx.level().road?.show(id, at, which); }
@@ -109,13 +110,13 @@ class Life implements RoadLife {
     // Lise monte à l'aube voir le feu d'une nuit tenue ; Tobin suit le héros jusqu'à la première lanterne. Le reste du temps, ils sont au village.
     this.show('passant:lise', !out && !goal && won >= 1 ? SPOTS.lise : null); this.show('passant:tobin', out && goal && won >= 1 ? SPOTS.tobin : null);
     this.show('butin:lumignon', null); this.show('butin:bourse', progress.looted('bourse') ? null : this.purse);
-    this.lay(); this.corneille.enter(out && goal !== null, won, this.lying()); this.suie.enter(out && goal !== null, won, this.corneille.calls || (won >= LAMPS_FROM && !progress.village.tale.lampes)); const busy = this.corneille.calls || this.suie.comes || (won >= LAMPS_FROM && !progress.village.tale.lampes); this.pillards.enter(out && goal !== null, won, busy); this.braises.enter(out && goal !== null, won, busy || this.pillards.here); this.guetteur.enter(out && goal !== null, won, busy || this.pillards.here || this.braises.here, this.side); this.eboulis.enter(out && goal !== null, won, busy || this.pillards.here || this.braises.here || this.guetteur.here);
+    this.lay(); this.corneille.enter(out && goal !== null, won, this.lying()); this.suie.enter(out && goal !== null, won, this.corneille.calls || (won >= LAMPS_FROM && !progress.village.tale.lampes)); const busy = this.corneille.calls || this.suie.comes || (won >= LAMPS_FROM && !progress.village.tale.lampes); this.pillards.enter(out && goal !== null, won, busy); this.braises.enter(out && goal !== null, won, busy || this.pillards.here); this.guetteur.enter(out && goal !== null, won, busy || this.pillards.here || this.braises.here, this.side); this.eboulis.enter(out && goal !== null, won, busy || this.pillards.here || this.braises.here || this.guetteur.here); this.tourmente.enter(out && goal !== null && !goal.leg && !goal.daily && !goal.next, won, busy || this.pillards.here || this.braises.here || this.guetteur.here || this.eboulis.here, this.side);
     // Le tout premier départ : une phrase dit où mène le chemin ; ensuite, on connaît la route.
     if (out && goal && won === 0 && !progress.profile.seenGuide) ctx.bus.emit('village:note', { title: goal.name, line: 'Suivez le chemin. Le feu de veille vous attend au bout.', time: 6 });
     NIGHT_PLACES.forEach((id, i) => this.show(`butin:jeton:${id}`, progress.looted(`jeton:${id}`) ? null : TOKENS[i]!));
   }
   spared(): void {
-    this.recits.fallen(); this.guetteur.leave(); this.suivi.leave(); this.guet.sated(); this.lone.sated(); this.under.sated(); const { progress, ctx } = this.host;
+    this.recits.fallen(); this.guetteur.leave(); this.suivi.leave(); this.tourmente.reset(); this.guet.sated(); this.lone.sated(); this.under.sated(); const { progress, ctx } = this.host;
     if (guarded(progress.village.tale.lampes)) { ctx.bus.emit('village:note', { title: 'Vous vous relevez', time: 6, line: LAMPS.saved }); return; }
     const { purse, matter } = progress.robbed(); this.show('butin:bourse', null);
     ctx.bus.emit('village:note', { title: 'Vous vous relevez', time: 6, line: matter ? purse ? 'Les Sourds sont partis. Ils ont pris la bourse, et la moitié de votre matière.' : 'Les Sourds sont partis, avec la moitié de votre matière.' : purse ? 'Les Sourds sont partis, et la bourse avec eux.' : 'Les Sourds vous ont fouillé, puis ils sont partis. Vous n’aviez rien pour eux.' });
@@ -183,7 +184,7 @@ class Life implements RoadLife {
   /** Derrière les Sourds s'il y en a, sinon à l'écart. */
   private get purse(): At { return !this.mathurin.cleared && troop(this.spec, this.now.won).length ? SPOTS.purse[this.side] : SPOTS.alone; }
   step(dt: number): void {
-    this.guet.step(dt); this.lone.step(dt); this.under.step(dt); this.eboulis.step(dt); this.hush(); this.recits.step(dt); this.signes.step(); this.hiver.step(); this.lampes.step(); this.corneille.step(dt); this.suie.step(dt); this.pillards.step(); this.braises.step(dt); this.guetteur.step(dt); this.suivi.step(dt); if (!this.leaving.size) return;
+    this.guet.step(dt); this.lone.step(dt); this.under.step(dt); this.eboulis.step(dt); this.hush(); this.recits.step(dt); this.signes.step(); this.hiver.step(); this.lampes.step(); this.corneille.step(dt); this.suie.step(dt); this.pillards.step(); this.braises.step(dt); this.guetteur.step(dt); this.suivi.step(dt); this.tourmente.step(dt); if (!this.leaving.size) return;
     const p = this.host.ctx.player().position; for (const [who, [x, z]] of this.leaving) if (Math.hypot(p.x - ORIGIN.chemin[0] - x, p.z - ORIGIN.chemin[1] - z) > GONE) { this.leaving.delete(who); this.show(`passant:${who}`, null); }
   }
   /** Dit une fois par trajet, au premier dormeur en vue : on peut passer sans le réveiller. */
@@ -191,11 +192,11 @@ class Life implements RoadLife {
     if (this.hinted || this.awake || !(this.guet.dozing || this.lone.dozing)) return; this.hinted = true; if (this.suie.growls) { this.host.ctx.bus.emit('village:note', { title: SUIE.growl, time: 6, line: SUIE.growlLine }); return; }
     this.host.ctx.bus.emit('village:note', { title: 'Ça dort, par là', time: 6, line: controls.device === 'manette' ? 'Poussez à peine le stick : à pas légers, ils ne sentiront rien.' : `Tenez ${hint('doux')} pour marcher à pas légers : ils ne sentiront rien.` });
   }
-  leave(): void { this.suivi.leave(); this.lampes.leave(); this.corneille.leave(); this.suie.leave(); this.pillards.leave(); this.braises.leave(); this.guetteur.leave(); this.guet.leave(); this.lone.leave(); this.under.sated(); this.under.leave(); this.eboulis.leave(); this.host.ctx.bus.emit('road:trail', { steps: [] }); }
+  leave(): void { this.suivi.leave(); this.tourmente.leave(); this.lampes.leave(); this.corneille.leave(); this.suie.leave(); this.pillards.leave(); this.braises.leave(); this.guetteur.leave(); this.guet.leave(); this.lone.leave(); this.under.sated(); this.under.leave(); this.eboulis.leave(); this.host.ctx.bus.emit('road:trail', { steps: [] }); }
 
   use(id: RoadSpot): void {
     // On ne cause pas avec un Sourd dans le dos.
-    if (id.startsWith('butin:')) this.take(id); else if (!this.awake) { if (id === 'passant:aubin') this.recits.talk(); else if (id === 'passant:mathurin') this.mathurin.talk(); else if (id === 'passant:blaise') this.eboulis.talk(); else if (id === 'passant:releve') { this.braises.drop(); this.releve.talk(); } else this.talk(id.slice(8) as Who); }
+    if (id.startsWith('butin:')) this.take(id); else if (!this.awake) { if (id === 'passant:thecle' && this.tourmente.lost) this.tourmente.talk(); else if (id === 'passant:aubin') this.recits.talk(); else if (id === 'passant:mathurin') this.mathurin.talk(); else if (id === 'passant:blaise') this.eboulis.talk(); else if (id === 'passant:releve') { this.braises.drop(); this.releve.talk(); } else this.talk(id.slice(8) as Who); }
   }
   private take(id: RoadSpot): void {
     const { progress } = this.host, loot = id.slice(6); if (loot === 'lumignon' || progress.looted(loot)) return;

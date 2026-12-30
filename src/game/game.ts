@@ -375,6 +375,7 @@ export class Game implements GameHost {
   /* ---------- événements ---------- */
   private listen(): void {
     const b = this.ctx.bus;
+    b.on('road:storm', (e) => { this.storm = e.on; });
     b.on('hitstop', (e) => this.warp.hitstop(e.ms));
     b.on('slowmo', (e) => { if (!this.mode?.shared) this.warp.slowmo(e.rate, e.time); });
 
@@ -472,7 +473,9 @@ export class Game implements GameHost {
   }
 
   /** Le ciel du village annonce la nuit qui vient. La toute première garde l'air calme : elle s'apprend. */
+  /** La tourmente ferme le chemin. */ private storm = false;
   private sky(): WeatherId {
+    if (this.storm && this.ctx.level().id === 'chemin') return 'tourmente';
     const { progress } = this, { seed } = progress.mods(), { village } = progress;
     return !this.ctx.settings.weather ? 'calme' : seed ? weatherOf(seed) : village.tale.lien?.ciel ? village.tale.lien.ciel : village.saison === 'blanc' ? whiteAt(village.sky + village.lot, village.tale.conte?.did) : progress.profile.nightsWon || village.winters.length ? weatherAt(fateOf(progress.village, progress.village.sky)) : 'calme';
   }

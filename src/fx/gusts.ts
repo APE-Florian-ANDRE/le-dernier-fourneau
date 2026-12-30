@@ -6,7 +6,7 @@ import { M } from './recipes';
 import type { Tracks } from './tracks';
 
 /** Secondes entre deux rafales, selon le temps qu'il fait ; sans entrée, l'air ne lève rien. */
-const EVERY: Readonly<Partial<Record<WeatherId, readonly [number, number]>>> = { vent: [5, 9], neige: [14, 24], calme: [16, 30] };
+const EVERY: Readonly<Partial<Record<WeatherId, readonly [number, number]>>> = { tourmente: [3, 6], vent: [5, 9], neige: [14, 24], calme: [16, 30] };
 /** Même sens que les flocons du ciel. */
 const WX = WIND.x, WZ = WIND.z;
 /** Mètres et secondes : départ en amont, vitesse et largeur du front, durée, demi-largeur gardée libre devant l'œil, distance à un Sourd. */

@@ -52,6 +52,7 @@ void main(){
   gl_FragColor = vec4(c, 1.);
 }`;
 const cA = new THREE.Color(), cB = new THREE.Color(), tmp = new THREE.Vector3(), eye = new THREE.Vector3(), fwd = new THREE.Vector3(), right = new THREE.Vector3(), up = new THREE.Vector3();
+/** La neige qui vole, de nuit. */ const PALE = 0x7c89a8;
 const HEX = ['zenith', 'horizon', 'glow', 'sunColor', 'hemiSky', 'hemiGround', 'fog', 'rim', 'haze'] as const;
 const NUM = ['stars', 'clouds', 'disc', 'sunPower', 'hemiPower', 'env', 'density', 'rimPower'] as const;
 /** Ciel intermédiaire entre deux états qui ont le même astre, écrit dans `out`. */
@@ -152,6 +153,8 @@ export class Atmosphere {
     if (u.uMoon.value > 0) (u.uDisc.value as THREE.Color).multiplyScalar(1 - 0.6 * air.veil); else (u.uDisc.value as THREE.Color).multiplyScalar(1 - air.veil);
     const m = this.mountains.mat.uniforms; (m.uSun.value as THREE.Vector3).copy(this.dir); (m.uSunCol.value as THREE.Color).copy(this.sun.color).multiplyScalar(this.sun.intensity);
     (m.uSky.value as THREE.Color).copy(this.hemi.color).multiplyScalar(this.hemi.intensity * 0.32); blend(m.uHaze.value as THREE.Color, a.haze, b.haze, e);
+    if (air.white > 0) { this.fog.color.lerp(cB.setHex(PALE), air.white); for (const c of [u.uZen, u.uHor, u.uGlow, m.uHaze]) (c.value as THREE.Color).lerp(this.fog.color, air.white); (u.uDisc.value as THREE.Color).multiplyScalar(1 - air.white); }
+    this.mountains.mat.visible = air.white < 0.9;
     if (this.from && this.left > 0) this.soften(this.from);
     if (this.scene) this.scene.environmentIntensity = this.envPower;
   }

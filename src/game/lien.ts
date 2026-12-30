@@ -1,7 +1,7 @@
 /** Le lien : à force de services rendus, une personne du village offre sa parole. Une seule par aventure, et chacune change une règle, avec son prix. Règles et textes, sans décor. */
 import { stream } from '../core/math';
 import type { FolkId, NpcId, OrderId, TaleLine, TrempeId } from '../core/types';
-import type { WeatherId } from '../core/weather';
+import type { SkyPick } from '../core/weather';
 import { OUT } from '../world/village/revival';
 import { CHOICES, CHOICE_IDS, type Chosen } from './choices';
 import { TREMPE_IDS } from './errands';
@@ -9,7 +9,7 @@ import { ORDER_IDS } from './ordre';
 import type { Mail } from './lettres';
 
 export const FOLK: readonly FolkId[] = ['maud', 'anselin', 'lise', 'tobin', 'odile', 'bremond'];
-export type SkyPick = Exclude<WeatherId, 'calme'>;
+export type { SkyPick };
 export const SKIES: readonly SkyPick[] = ['clair', 'neige', 'brume', 'vent'];
 export interface Bond {
   /** Trouvailles données sans rien demander, à la bonne personne. */ dons?: Partial<Record<FolkId, number>>;

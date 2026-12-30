@@ -167,6 +167,8 @@ export interface GameEvents {
   /** Elle est vendue ; `right` : à la bonne personne. */ 'curio:sold': { id: import('./types').CurioId; gold: number; right: boolean };
   /** Une rafale lève la neige autour du héros, pour `time` secondes. */ 'air:gust': { time: number; /** Bourrasque de nuit : elle pousse. */ strong?: boolean };
   /** Des pas déjà là quand on arrive, en coordonnées du monde ; une liste vide les efface. */ 'road:trail': { steps: readonly import('./types').TrailStep[] };
+  /** La neige se referme sur le chemin, ou se lève. */ 'road:storm': { on: boolean };
+  /** Trois coups sur une échelle, dans la neige. */ 'road:tap': { at: import('three').Vector3 };
   /** Trois coups contre le pilier du portail ; `own` : ceux du dormeur, sinon la réponse, au fond de la galerie. */ 'village:knock': { at: import('three').Vector3; own: boolean };
   /** Un coup sous des pierres ; `own` : celui du héros. */ 'road:knock': { at: import('three').Vector3; own: boolean };
   /** On vient de se baisser pour prendre quelque chose, là. */ 'road:take': { at: import('three').Vector3; rare: boolean };

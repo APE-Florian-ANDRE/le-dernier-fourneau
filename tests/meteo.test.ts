@@ -47,7 +47,8 @@ describe('lisibilité', () => {
     }
   });
   it('sur la terrasse, un Sourd à 15 m garde 85 % de son contraste, la moitié à l’autre bout', () => {
-    for (const state of [NIGHT, LATE]) for (const id of ALL) { const s = sky(state, DAWN); s.at.tune(WEATHER[id]); const seen = (d: number): number => Math.exp(-((s.fog() * d) ** 2)); expect(seen(15), id).toBeGreaterThan(0.85); expect(seen(37), id).toBeGreaterThan(0.5); s.at.dispose(); }
+    // La tourmente ne tombe que sur le chemin (`Game.sky`) : on ne s'y bat pas une nuit.
+    for (const state of [NIGHT, LATE]) for (const id of ALL.filter((w) => w !== 'tourmente')) { const s = sky(state, DAWN); s.at.tune(WEATHER[id]); const seen = (d: number): number => Math.exp(-((s.fog() * d) ** 2)); expect(seen(15), id).toBeGreaterThan(0.85); expect(seen(37), id).toBeGreaterThan(0.5); s.at.dispose(); }
   });
   it('les aurores : par nuit claire seulement, et plus rien au jour', () => {
     const glow = (state: SkyState, id: WeatherId, k = 0): number => { const s = sky(state, DAWN); s.at.set(k); s.at.tune(WEATHER[id]); const m = (s.at.group.getObjectByName('ciel') as THREE.Mesh).material as THREE.ShaderMaterial, n = m.uniforms.uAurora!.value as number; s.at.dispose(); return n; };
