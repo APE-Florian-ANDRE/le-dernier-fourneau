@@ -58,6 +58,8 @@ export class Director implements NightDirector {
   constructor(private ctx: Ctx) {
     ctx.bus.on('foe:yield', (e) => { if (e.state === 'parti') this.favour = ctx.renown?.() ?? null; });
     ctx.bus.on('foe:death', (e) => { if (e.foe.yielded) { this.paused = ctx.forgiven?.() ? this.wave : Infinity; this.favour = this.only = null; ctx.bus.emit('foe:yield', { foe: e.foe, state: 'abattu' }); } });
+    // Battu seul à seul : ceux qui n'étaient pas encore entrés repartent avec les autres.
+    ctx.bus.on('night:circle', (e) => { if (e.state === 'tenu') { this.queue.length = this.head; this.halted = false; } });
     // À l'instant même de sa chute : dans la même image, un trait déjà parti pourrait encore toucher.
     ctx.bus.on('foe:death', (e) => { if (e.foe === this.boss) this.quell(); });
     // Un imprévu qui court : il compte dans la vague, qui attend sa chute ou sa sortie.
@@ -82,13 +84,14 @@ export class Director implements NightDirector {
   }
 
   stop(): void {
-    this.state = 'idle'; this.parting = this.asked = false; this.night = null; this.plan = null; this.boss = this.guest = null;
+    this.halted = false; this.state = 'idle'; this.parting = this.asked = false; this.night = null; this.plan = null; this.boss = this.guest = null;
     this.queue.length = 0; this.head = 0; this.t = 0;
   }
 
   update(dt: number, _time?: number): void {
     const n = this.night;
     if (!n || this.state === 'idle' || this.state === 'done' || dt <= 0) return;
+    if (this.halted && this.state === 'wave') return;
     this.t += dt;
     if (this.state === 'respite') this.respite(n);
     else if (this.state === 'wave') this.fight(n);
@@ -104,7 +107,7 @@ export class Director implements NightDirector {
   }
   /** Secondes qu'un appel ferait gagner en pleine vague ; 0 s'il serait refusé. */
   get ahead(): number {
-    if (this.state !== 'wave' || this.head >= this.queue.length || this.guest?.alive) return 0;
+    if (this.state !== 'wave' || this.halted || this.head >= this.queue.length || this.guest?.alive) return 0;
     const gain = this.queue[this.head].at - PACE.callLead - this.t;
     // Sous la milliseconde, ce n'est que l'arrondi de l'appel précédent.
     return gain > 1e-3 && this.ctx.foes().aliveCount() <= PACE.callAlive ? gain : 0;
@@ -121,6 +124,10 @@ export class Director implements NightDirector {
     this.announce();
     return true;
   }
+
+  /** Un cercle s'est formé : plus personne n'entre, et le temps de la vague attend. */ halted = false;
+  /** La moitié de la vague est entrée. */
+  get ripe(): boolean { return this.state === 'wave' && this.head * 2 >= this.queue.length && !this.asked && !this.guest?.alive; }
 
   private rest(n: NightSpec, seconds: number): void {
     this.plan = n.next ? n.next(this.wave) : n.waves[this.wave] ?? null;
@@ -186,6 +193,7 @@ export class Director implements NightDirector {
       const e = this.queue[this.head++], at = this.rule(n)?.entry?.(e.kind, gate, this.ctx.player().position) ?? gate, hard = n.hardness * (n.next ? vigilHardness(this.wave) : (1 + this.wave * PACE.waveRamp) * (this.asked ? CALLBACK.hard : 1));
       const foe = e.elite ? (foes as Foes).spawn(e.kind, at, hard, true) : foes.spawn(e.kind, at, hard);
       if (this.detour && !isChief(e.kind)) (foe as FoeUnit).hurried = true;
+      if (this.head === 1 && !n.next && !isChief(e.kind) && this.ctx.saluted?.()) (foe as FoeUnit).salute();
       // Veille : le chef passe au milieu d'une vague, et la nuit continue après lui.
       if (isChief(e.kind)) { this.guest = foe; this.ctx.bus.emit('boss:start', { foe, name: SPECS[e.kind].name }); }
     }

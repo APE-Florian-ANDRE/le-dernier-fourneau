@@ -139,6 +139,7 @@ export interface Ctx {
   /** Un homme sans masque peut entrer cette nuit : son modèle doit être là. */ guest?: () => boolean;
   /** Ce que les Sourds savent du héros, une fois son nom donné au village ; null avant, et au défi du jour. */ renown?: () => Renown | null;
   /** Abattre celui qui s'est arrêté n'empêche plus les autres de s'arrêter. */ forgiven?: () => boolean;
+  /** Le premier entré de chaque vague attend le coup du héros. */ saluted?: () => boolean;
   /** Vague que l'on peut rappeler au bout de cette nuit ; null presque toujours. */ recall?: (night: number) => { wave: WaveSpec; title: string; line: string } | null;
 }
 
@@ -387,7 +388,8 @@ export interface Foe {
   readonly elite?: EliteId | null;
   /** Il a reconnu le héros et ne se bat plus ; `mild` aussi. */ readonly yielded?: boolean;
   /** Il porte l'arme du héros, et n'attaque que défié. */ readonly claims?: boolean;
-  /** Désigné par un imprévu : l'arsenal ne le blesse pas, c'est au héros de choisir quand il tombe. `presse` : son jumeau vient de tomber. */ tag?: 'jumeau' | 'presse' | 'temoin';
+  /** Désigné par un imprévu : l'arsenal ne le blesse pas, c'est au héros de choisir quand il tombe. `presse` : son jumeau vient de tomber. */ tag?: 'jumeau' | 'presse' | 'temoin' | 'duel';
+  /** Il attend que le héros frappe le premier : rien d'autre ne le blesse. */ readonly polite?: boolean;
   /** Pillard : il s'enfuit avec un sac. */ readonly bearer?: boolean; /** Il ne se bat pas : la vague ne l'attend pas, et seul un coup du héros le blesse. */ readonly mild?: boolean;
   /** Chancelant et assez affaibli : une attaque du héros l'achève (mise à mort). Jamais vrai pour le chef. */
   readonly finishable?: boolean;

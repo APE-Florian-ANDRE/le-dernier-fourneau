@@ -71,7 +71,7 @@ export class Companion {
   private pick(): Foe | null {
     const { list } = this.ctx.foes(), hero = this.ctx.player().position; let best: Foe | null = null, far: number = HOLD.seek;
     for (let i = 0; i < list.length; i++) {
-      const f = list[i]!; if (!f.alive || f.mild || f.bearer || f.elite || SPECS[f.kind].mass > HOLD.mass || f.height < HOLD.tall || distXZ(f.position, hero) > HOLD.near) continue;
+      const f = list[i]!; if (!f.alive || f.mild || f.bearer || f.elite || f.polite || f.tag === 'duel' || SPECS[f.kind].mass > HOLD.mass || f.height < HOLD.tall || distXZ(f.position, hero) > HOLD.near) continue;
       const d = distXZ(f.position, this.position); if (d < far) { far = d; best = f; }
     }
     return best;

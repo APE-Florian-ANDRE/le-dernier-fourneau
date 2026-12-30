@@ -6,8 +6,8 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { AssetLibrary } from '../src/core/assets';
 import { EventBus } from '../src/core/events';
 import { mulberry32 } from '../src/core/math';
-import type { FolkId, OrderId, Signal, AttrId, ArmId, Renown, NightPlace, ArtId, Ctx, DailyPlan, FoeKind, FoeSystem, HeroId, NpcId, OathId, PlayerSystem, TourWhat, TourWhen, NoireId, PliId, FlowWay, StrikeWay, EndWay, SkillUse, StepWay, TraitId, Progress, QuestView, NightSpec, TrempeId, VoieId, GraveHow } from '../src/core/types';
-import { Companion, createDirector, createFoes, NIGHTS, VIGIL_SPEC } from '../src/foes';
+import type { Foe, FolkId, OrderId, Signal, AttrId, ArmId, Renown, NightPlace, ArtId, Ctx, DailyPlan, FoeKind, FoeSystem, HeroId, NpcId, OathId, PlayerSystem, TourWhat, TourWhen, NoireId, PliId, FlowWay, StrikeWay, EndWay, SkillUse, StepWay, TraitId, Progress, QuestView, NightSpec, TrempeId, VoieId, GraveHow } from '../src/core/types';
+import { Companion, Ring, createDirector, createFoes, NIGHTS, VIGIL_SPEC } from '../src/foes';
 import { Cibles, type Aim } from '../src/game/cibles';
 import { Arsenal } from '../src/game/arsenal';
 import { Bot } from '../src/game/bot';
@@ -56,6 +56,7 @@ class Mouse extends Event { button: number; movementX: number; movementY: number
  * BOCAL=1 : le remède de la rebouteuse, au premier répit.
  * CORPS=bras:pied,bras:coffre : attributs renforcés, puis cédés.
  * COUPS=1 : compte les coups de chaque nuit, par façon.
+ * CERCLE=tenu : à l'avant-dernière vague, le cercle se forme et l'on y répond, tenu, trahi ou refus. SALUT=1 : le premier entré de chaque vague attend un coup.
  * FIN=foule : le coup de grâce pris, foule, ecart, peine ou suite.
  * FRAPPE=cote : la frappe prise, cote, haut, estoc, plein ou vif.
  * ELAN=sang : l'élan pris, sang, attente ou sommet.
@@ -137,6 +138,13 @@ function play(hero: HeroId, night: number, seed: number, god: boolean, bought: R
   player = createPlayer(ctx, new EventTarget() as unknown as HTMLElement); foes = createFoes(ctx);
   const glas = ENV['GLAS'] ? (Number(ENV['GLAS']) as 0 | 1) : undefined; if (glas !== undefined) ctx.chosen = () => ({ glas });
   if (ENV['RAPPEL']) { ctx.recall = (n) => { const wave = recallWave(n); return wave && { wave, title: '', line: '' }; }; let on = false; ctx.bus.on('night:recall', (e) => { if (e.state === 'prise') { on = true; console.log('RAPPEL offre', hero, night); } }); ctx.bus.on('player:death', () => { if (on) console.log('RAPPEL tombe', hero, night); }); }
+  if (ENV['SALUT']) ctx.saluted = () => true;
+  // Le robot ne lit pas : on décide pour lui dès que le cercle se forme.
+  const ring = new Ring(ctx); let dared = false; if (ENV['CERCLE']) {
+    ctx.bus.on('wave:start', (e) => { dared = e.index === e.total - 2 && e.index > 0; });
+    ctx.bus.on('night:circle', (e) => { if (BILAN) console.log('CERCLE', e.state, hero, night); const hit = (f: Foe): void => { f.takeHit({ amount: 1, dir: 'left', kind: 'light', source: 'hero', point: f.position.clone(), push: new THREE.Vector3() }); }; if (e.state === 'offre') { dared = false; if (ENV['CERCLE'] === 'tenu') hit(e.foe); else if (ENV['CERCLE'] === 'trahi') betray = 2; } });
+  }
+  let betray = 0;
   const director = createDirector(ctx), mountain = new Mountain(ctx), knell = new Knell(ctx, () => glas);
   const news: Record<string, number> = {}, mate = new Companion(ctx, (w) => { news[w] = (news[w] ?? 0) + 1; }); const pickups = new Pickups(ctx, (n) => progress.addXp(n));
   ctx.bus.on('wave:end', () => pickups.callAll()); ctx.bus.on('night:dawn', () => pickups.callAll());
@@ -164,7 +172,7 @@ function play(hero: HeroId, night: number, seed: number, god: boolean, bought: R
   while (!seen.won && !seen.dead && t < (night === VIGIL_SPEC.index ? 3600 : trip ? 3000 : 1500)) {
     t += dt; clock += dt;
     if (STRUCK && rule && foes.aliveCount() > 3) level.targets?.find((x) => x.enabled)?.struck();
-    level.update(dt, t); player.update(dt, t); director.update(dt, t); if (director.parting) director.hasten(); rule?.step(dt, t); mountain.step(dt); if (trip) { if (trip.heat !== undefined) { fire.heat = trip.heat; } fire.step(dt); if (ENV['SOIN']) { const at = level.interactables[0]!.position; if (fire.heat < 0.5) bot.post = at; else if (fire.heat > 0.95) bot.post = null; } } foes.update(dt, t); if (ENV['RENFORT']) mate.step(dt, t); progress.update(dt, t); pickups.update(dt, t); bot.step(dt);
+    level.update(dt, t); player.update(dt, t); director.update(dt, t); if (director.parting) director.hasten(); rule?.step(dt, t); if (dared && director.ripe) ring.open(dt); ring.step(dt); director.halted = ring.state !== 'loin'; if (betray && Math.floor(t) !== Math.floor(t - dt)) { const f = foes.list.find((x) => x.alive && x.mild && !x.tag); if (f) { betray--; f.takeHit({ amount: 1, dir: 'left', kind: 'light', source: 'hero', point: f.position.clone(), push: new THREE.Vector3() }); } } mountain.step(dt); if (trip) { if (trip.heat !== undefined) { fire.heat = trip.heat; } fire.step(dt); if (ENV['SOIN']) { const at = level.interactables[0]!.position; if (fire.heat < 0.5) bot.post = at; else if (fire.heat > 0.95) bot.post = null; } } foes.update(dt, t); if (ENV['RENFORT']) mate.step(dt, t); progress.update(dt, t); pickups.update(dt, t); bot.step(dt);
     const chief = foes.list.find((f) => f.kind === 'sonneur'); if (chief) { fight.hp = chief.hp / chief.maxHp; if ((chief as unknown as { state: string }).state === 'stagger') fight.open += dt; }
     seen.peak = Math.max(seen.peak, foes.aliveCount());
     while (cards < seen.levels) { const c = bot.choose(progress.draw()); if (c) progress.pick(c); cards++; }
@@ -181,7 +189,7 @@ function play(hero: HeroId, night: number, seed: number, god: boolean, bought: R
   fire.stop(); const wave = director.wave; bot.enable(false); player.setControl(false);
   if (ENV['COUPS']) console.log(`COUPS ${hero} ${night} ${JSON.stringify(blows)} ${JSON.stringify(ends)}`);
   const report = progress.endRun(seen.won, trip ? TRIP.code : night);
-  if (ENV['RENFORT'] && BILAN) console.log('PRISES', news['tient'] ?? 0, mate.left, news['part'] ? 'part' : 'debout'); mate.stop(); knell.stop(); mountain.stop(); director.stop(); foes.clear(); pickups.dispose(); progress.dispose(); player.dispose();
+  if (ENV['RENFORT'] && BILAN) console.log('PRISES', news['tient'] ?? 0, mate.left, news['part'] ? 'part' : 'debout'); mate.stop(); ring.stop(); knell.stop(); mountain.stop(); director.stop(); foes.clear(); pickups.dispose(); progress.dispose(); player.dispose();
   return { ...seen, legs, fight: { ...fight, time: t - fight.from }, t, wave, report, armes: progress.run.weapons.map((w) => `${w.unique ?? w.id}${w.level}`), dons: progress.run.gifts.map((g) => `${g.id}${g.level}`) };
 }
 

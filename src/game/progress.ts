@@ -42,6 +42,7 @@ import { SAISONS, seasoned, type SaisonId } from './saisons';
 import { cleared, WINTERS, type Keep } from './hivers';
 import { botteOf, botteCost, botteText, BOTTES, grudgeOf, grudgeWord, settleStake, stakesOf } from './revanche';
 import { learnTour, tourFree, tourLine, tourOf, tourReady } from './tour';
+import { CIRCLE, CIRCLE_SAID, circleFrom, circleWave } from './cercle';
 import { lootOf, RECALL, RECALL_SAID, recallNews, recallNight, recallWave, type RecallEnd, type RecallNow } from './rappel';
 import { avisShard, billDue, forgeFavour, gathered, hostOf, meetHour, pending, STORIES, type Host } from './rendezvous';
 import { culprit, openCase, payFor, readClue, REFILL, type Suspect } from './enquete';
@@ -121,7 +122,7 @@ export interface GameProgress extends Progress {
   /** Ouvrages bâtis dans les arènes. */ readonly works: Works; /** Bâtit l'ouvrage `way` de ce lieu, une fois pour toutes ; faux si la nuit n'est pas tenue, si c'est fait, ou si la matière manque. */ raise(place: NightPlace, way: WorkWay): boolean;
   /** Change la mémoire des rencontres, donne un trait s'il y en a un, et sauvegarde. */ retell(change: (t: Tale) => void, trait?: TraitId): void;
   /** La veillée des noms est due à ce héros ; null sinon. */ readonly veillee: Veillee | null; /** Reçoit l'un des deux noms proposés, une fois pour toutes. */ christen(id: NameId): void;
-  /** Ce que les Sourds savent du héros, pendant une nuit. */ readonly renown: Renown | null; /** Un mort ne condamne plus les suivants. */ readonly forgiven: boolean;
+  /** Ce que les Sourds savent du héros, pendant une nuit. */ readonly renown: Renown | null; /** Un mort ne condamne plus les suivants. */ readonly forgiven: boolean; /** Le premier entré attend le coup du héros. */ readonly saluted: boolean; /** Dans cette vague, l'un d'eux peut le vouloir seul. */ readonly dared: boolean;
   /** Qui habite la maison de l'entrée ; qui en demande la clé, vide si elle est donnée ou s'il est trop tôt. */ readonly tenant: TenantId | null; /** La clé est sur la porte. */ readonly keyed: boolean; readonly askers: readonly TenantId[];
   /** La lettre laissée sous les pierres par l'hiver d'avant ; null : rien, ou déjà lue. */ readonly letter: string | null; promise(way: 0 | 1): boolean;
   /** Un hiver recommence, et l'on n'a pas dit lequel. */ readonly seasonDue: boolean; setSeason(id: SaisonId): boolean;
@@ -240,7 +241,7 @@ export class ProgressImpl implements GameProgress {
     this.book = new QuestBook(ctx.bus, this.profile, () => this.inRun);
     this.owed = this.redeem();
     this.off.push(
-      ctx.bus.on('wave:start', (e) => { if (this.recalled) return; this.tempt(e.index, e.total); this.welcome(e.index, e.total); this.summon(e.index, e.total); }), ctx.bus.on('foe:spared', (e) => { if (e.foe.claims) this.letBe(); else this.spare(); }), ctx.bus.on('foe:yield', (e) => this.halted(e.state)), ctx.bus.on('wave:end', () => { if (this.cibles) this.rule(this.cibles.end()); else if (this.chance?.place) this.miss(true); else if (this.chance?.sans) this.seize(); else this.miss(); }), ctx.bus.on('foe:escape', () => { if (this.chance?.goal.on === 'thief') this.miss(); }), ctx.bus.on('quest:progress', (e) => { if (e.id === SURPRISE && e.ready) this.seize(); }),
+      ctx.bus.on('wave:start', (e) => { if (this.recalled) return; this.tempt(e.index, e.total); this.welcome(e.index, e.total); this.summon(e.index, e.total); this.dare(e.index, e.total); }), ctx.bus.on('night:circle', (e) => this.circled(e.state)), ctx.bus.on('foe:spared', (e) => { if (e.foe.claims) this.letBe(); else this.spare(); }), ctx.bus.on('foe:yield', (e) => this.halted(e.state)), ctx.bus.on('wave:end', () => { if (this.cibles) this.rule(this.cibles.end()); else if (this.chance?.place) this.miss(true); else if (this.chance?.sans) this.seize(); else this.miss(); }), ctx.bus.on('foe:escape', () => { if (this.chance?.goal.on === 'thief') this.miss(); }), ctx.bus.on('quest:progress', (e) => { if (e.id === SURPRISE && e.ready) this.seize(); }),
       ctx.bus.on('wave:start', (e) => { if (this.inRun && e.total <= 0) this.vigilId ||= Date.now(); }),
       ctx.bus.on('wave:end', () => { this.stand(); this.soothe(); this.eat(); this.noteVigil(); this.train(); if (this.recalled === 'prise') { this.recalled = 'repris'; this.tell(RECALL_SAID.won, lootOf(this.village.lot).back); } }),
       ctx.bus.on('night:recall', (e) => { if (e.state === 'offre') { this.recalled = 'offre'; this.dawnAt = this.run.time; } else if (e.state === 'prise') this.recalled = 'prise'; }),
@@ -289,7 +290,7 @@ export class ProgressImpl implements GameProgress {
     return wave && { wave, title: RECALL_SAID.title, line: `${lootOf(lot).line} ${RECALL_SAID.ask}` };
   }
   startRun(hero: HeroId, daily?: DailyPlan, trip = false): void {
-    this.recalled = null; this.soothed = this.sliced = false;
+    this.recalled = null; this.soothed = this.sliced = this.dared = false;
     this.closeTrip(); this.trip = trip ? { held: 0, gold: 0, shards: 0, study: false, heat: 1 } : null;
     this.trial = daily ?? null; this.draws = 0;
     this.hero = hero; this.profile.hero = hero;
@@ -694,7 +695,19 @@ export class ProgressImpl implements GameProgress {
     const t = TRAITS.main_lourde; this.retell((k) => { k.doux = { step: 'abattu', turn: this.village.road.turn }; }, 'main_lourde');
     this.tell(`Trait : ${t.name}`, ['Il n’avait rien dans les mains.', t.text, t.cost].join(' '));
   }
-  get renown(): Renown | null { const id = this.village.tale.noms?.[this.hero]; return id && this.inRun && !this.trial && !closed(this.village.tale.restes) ? RENOWN[id] : null; }
+  dared = false;
+  /** Une seule chose à la fois : jamais dans la vague d'un imprévu, d'une dette ou d'une visite. */
+  private dare(index: number, waves: number): void {
+    const { tale, lot } = this.village; this.dared = this.inRun && !this.trial && !this.trip && !tale.cercle && this.profile.nightsWon >= circleFrom(lot) && index === circleWave(waves)
+      && !this.chance && index !== this.claimWave(waves) && !(this.guest && index === this.guestWave(waves));
+  }
+  private circled(state: keyof typeof CIRCLE_SAID): void {
+    this.dared = false; if (!this.inRun) return;
+    if (state === 'tenu' || state === 'trahi' || state === 'refus') { if (state === 'tenu') this.profile.shards += CIRCLE.shards; this.retell((t) => { t.cercle = { did: state }; }); }
+    const [title, line] = CIRCLE_SAID[state]; this.ctx.bus.emit('village:note', { title, line, time: state === 'offre' ? 10 : 5 });
+  }
+  get saluted(): boolean { return this.inRun && !this.trial && !this.trip && this.village.tale.cercle?.did === 'tenu'; }
+  get renown(): Renown | null { const id = this.village.tale.noms?.[this.hero]; return id && this.village.tale.cercle?.did !== 'trahi' && this.inRun && !this.trial && !closed(this.village.tale.restes) ? RENOWN[id] : null; }
   get forgiven(): boolean { return forgiven(this.village.tale.restes); }
   /** Le dernier de la vague s'est arrêté, ou l'on sait ce qu'il devient. */
   private halted(state: 'pose' | 'parti' | 'abattu'): void {

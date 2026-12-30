@@ -96,7 +96,7 @@ export class RampartShooters implements ArsenalWeapon {
     let best: Foe | null = null; let score = 0;
     for (let i = 0; i < list.length; i++) {
       const f = list[i] as Foe;
-      if (!f.alive || f.mild || this.picked.includes(f)) continue;
+      if (!f.alive || f.mild || f.polite || this.picked.includes(f)) continue;
       const s = THREAT[f.kind] / (1 + Math.sqrt(distSq(f.position, p)) / 14);
       if (s > score) { score = s; best = f; }
     }
@@ -109,7 +109,7 @@ export class RampartShooters implements ArsenalWeapon {
     let best: Foe | null = null, score = 0.9;
     for (let i = 0; i < list.length; i++) {
       const f = list[i] as Foe, dx = f.position.x - p.position.x, dz = f.position.z - p.position.z, d = Math.hypot(dx, dz);
-      if (!f.alive || f.mild || d > BARRAGE.aim) continue;
+      if (!f.alive || f.mild || f.polite || d > BARRAGE.aim) continue;
       const k = (dx * fx + dz * fz) / (d || 1);
       if (k > score) { score = k; best = f; }
     }

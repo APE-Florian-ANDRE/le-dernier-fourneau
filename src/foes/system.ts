@@ -48,7 +48,7 @@ export class Foes implements FoeSystem, Pack {
   get list(): readonly Foe[] { return this.units; }
   aliveCount(): number {
     let n = 0;
-    for (const u of this.units) if (u.alive && (!u.mild || u.quits > 0)) n++;
+    for (const u of this.units) if (u.alive && (!u.mild || u.quits > 0 || u.circle === 1)) n++;
     return n + this.queue.length;
   }
 
@@ -104,7 +104,7 @@ export class Foes implements FoeSystem, Pack {
     const hero = this.ctx.player(); if (this.queue.length || !hero.alive) return null;
     for (const u of this.units) {
       if (!u.alive || u.mild) continue;
-      const d = distXZ(u.position, hero.position); if (u.elite || u.bearer || u.claims || u.tag === 'presse' || u.state !== 'move' || !u.seesHero || !YIELD.kinds.includes(u.kind) || d < YIELD.near || d > YIELD.far) return null;
+      const d = distXZ(u.position, hero.position); if (u.elite || u.bearer || u.claims || u.polite || u.tag === 'presse' || u.state !== 'move' || !u.seesHero || !YIELD.kinds.includes(u.kind) || d < YIELD.near || d > YIELD.far) return null;
       u.yieldTo(); this.ctx.bus.emit('foe:yield', { foe: u, state: 'pose' }); return u;
     }
     return null;
