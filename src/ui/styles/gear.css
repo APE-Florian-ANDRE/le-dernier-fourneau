@@ -245,6 +245,10 @@
 .lf .ar-twin[aria-pressed="true"] { color: var(--oxide); text-decoration: underline; text-underline-offset: .25em; }
 .lf .page-h:has(+ .ar-tiers) { margin-bottom: .4rem; }
 .lf .ar-tier h2 .jr-state { font-size: .92rem; font-weight: 400; white-space: nowrap; }
+/* Palier fermé : le nom reste d'un trait, le compte passe à la ligne plutôt que chez le voisin. */
+.lf .ar-shut { grid-template-columns: minmax(0, 1fr); }
+.lf .ar-shut h2 { white-space: nowrap; }
+.lf .ar-shut h2 .jr-state { min-width: 0; white-space: normal; text-wrap: balance; text-align: right; line-height: 1.15; }
 .lf .ar-card { display: flex; flex-direction: column; gap: .3rem; min-height: 8rem; padding: .6rem .8rem; border-top: 1px solid var(--rule); text-align: left; }
 .lf .ar-card:hover, .lf .ar-card[aria-pressed="true"] { background: var(--paper-hi); }
 .lf .ar-card[aria-pressed="true"] { box-shadow: inset .3rem 0 0 var(--oxide); }

@@ -1,12 +1,19 @@
 /** Halage d'Ilse : la chaîne part droit devant, s'accroche à ceux qu'elle croise, et les ramène au bout du fer. */
 import * as THREE from 'three';
 import { isChief } from '../core/chief';
-import type { Ctx, Foe } from '../core/types';
+import type { Ctx, Foe, SkillUse } from '../core/types';
 import { Chain } from './chain';
 import { blow } from './combo';
 import { bearing } from './guard';
-import { HAUL } from './tuning';
+import { ACCENT, HAUL } from './tuning';
 
+/** Ce que fait la prise. `far` : part de la portée ordinaire. */
+export interface Grip { damage: number; stagger: number; far?: number }
+/** La même prise, avec l'accent du héros. */
+export function clasp({ damage, stagger }: Grip, use?: SkillUse): Grip {
+  const a = ACCENT.chaine;
+  return use === 'foule' ? { damage: damage * a.foule.damage, stagger: stagger * a.foule.stagger } : use === 'entree' ? { damage, stagger: stagger * a.entree.stagger, far: a.entree.reach } : { damage, stagger };
+}
 export type Cast = 'droit' | 'rafle' | 'treuil';
 const from = new THREE.Vector3(), to = new THREE.Vector3(), fist = new THREE.Vector3(), head = new THREE.Vector3();
 
@@ -18,7 +25,7 @@ export interface HaulHooks {
 
 export class Haul {
   private stage: 'off' | 'windup' | 'out' | 'pull' | 'back' = 'off';
-  private t = 0; private cast: Cast = 'droit'; /** Où finissent les prises : au bout de l'arme. */ private near: number = HAUL.near; private grip: { damage: number; stagger: number } = HAUL;
+  private t = 0; private cast: Cast = 'droit'; /** Où finissent les prises : au bout de l'arme. */ private near: number = HAUL.near; private grip: Grip = HAUL;
   private dx = 0; private dz = -1; private yaw = 0;
   /** Chemin fait par le grappin, et là où il s'arrête. */ private run = 0; private stop = 0;
   private readonly at = new THREE.Vector3();
@@ -32,7 +39,7 @@ export class Haul {
   /** Treuil : c'est elle que la chaîne emporte, vers ce point. Null sinon. */
   get winch(): THREE.Vector3 | null { return this.stage === 'pull' && this.cast === 'treuil' && this.held[0] ? this.held[0].position : null; }
   /** `wait` : temps d'armement ; un champion le laisse voir plus longtemps. */
-  begin(cast: Cast, wait: number = HAUL.windup, near: number = HAUL.near, grip: { damage: number; stagger: number } = HAUL): void { this.cast = cast; this.near = near; this.grip = grip; this.stage = 'windup'; this.t = HAUL.windup - wait; this.held.length = 0; }
+  begin(cast: Cast, wait: number = HAUL.windup, near: number = HAUL.near, grip: Grip = HAUL): void { this.cast = cast; this.near = near; this.grip = grip; this.stage = 'windup'; this.t = HAUL.windup - wait; this.held.length = 0; }
 
   update(dt: number, feet: THREE.Vector3, yaw: number, damage: number): void {
     if (this.stage === 'off') return;
@@ -40,7 +47,7 @@ export class Haul {
     if (this.stage === 'windup') {
       if (this.t < HAUL.windup) return;
       this.stage = 'out'; this.t = 0; this.run = 0; this.yaw = yaw; this.dx = -Math.sin(yaw); this.dz = -Math.cos(yaw);
-      this.at.copy(feet); this.stop = this.cast === 'rafle' ? HAUL.sweep.range : this.free(HAUL.range);
+      this.at.copy(feet); this.stop = this.cast === 'rafle' ? HAUL.sweep.range : this.free(HAUL.range * (this.grip.far ?? 1));
       this.hooks.thrown();
     }
     if (this.stage === 'out') { if (this.cast === 'rafle') this.sweep(damage); else this.fly(dt, damage); }
@@ -78,11 +85,11 @@ export class Haul {
   /** Rafle : la chaîne balaie de gauche à droite, à bout de bras. */
   private sweep(damage: number): void {
     const s = HAUL.sweep, k = Math.min(1, this.t / s.time), edge = s.half * (1 - 2 * k), list = this.ctx.foes().list;
-    this.run = s.range;
+    const range = s.range * (this.grip.far ?? 1); this.run = range;
     for (let n = 0; n < list.length && this.held.length < s.most; n++) {
       const f = list[n]!; if (!f.alive || this.held.includes(f)) continue;
       const a = bearing(this.at.x, this.at.z, this.yaw, f.position.x, f.position.z), d = Math.hypot(f.position.x - this.at.x, f.position.z - this.at.z);
-      if (d - f.radius > s.range || Math.abs(a) > s.half || a < edge || !this.sees(f)) continue;
+      if (d - f.radius > range || Math.abs(a) > s.half || a < edge || !this.sees(f)) continue;
       this.take(f, damage);
     }
     if (k >= 1) { if (this.held.length) this.tense(); else { this.stage = 'back'; this.t = 0; } }

@@ -4,11 +4,11 @@ import { isChief } from '../core/chief';
 import type { DuelAnim } from '../core/duel';
 import { faceKill } from '../core/visage';
 import type { GameEvents } from '../core/events';
-import type { ArtId, Ctx, Dir, Foe, HeroEmote, HeroId, HeroStats, HitResult, IncomingHit, Look, OutgoingHit, PlayerSystem, PliId, StepWay, TourWhen, TrempeId, VoieId } from '../core/types';
+import type { ArtId, Ctx, Dir, Foe, HeroEmote, HeroId, HeroStats, HitResult, IncomingHit, Look, OutgoingHit, PlayerSystem, PliId, SkillUse, StepWay, TourWhen, TrempeId, VoieId } from '../core/types';
 import { HUSH } from '../core/hush';
 import { clamp } from '../core/math';
 import { modsOf } from '../core/mods';
-import { AnvilStrike, APPEL, FAILLE, FRACAS, SLAM } from './anvil';
+import { accented, AnvilStrike, APPEL, FAILLE, FRACAS, SLAM } from './anvil';
 import { Arrows, type ArrowHit } from './arrows';
 import { BowMachine, arrowDamage, arrowReach, arrowSpeed } from './bow';
 import { CameraRig } from './camerarig';
@@ -19,13 +19,13 @@ import { PlayerInput } from './input';
 import { Interactor } from './interact';
 import { Movement, type MoveIntent } from './movement';
 import { Shove } from './shove';
-import { Haul } from './haul';
+import { clasp, Haul } from './haul';
 import { THROW_TIME } from './spear';
 import { Lungs } from './lungs';
 import { Stamina } from './stamina';
 import { chill, Striker } from './strike';
 import { SwingMachine, type SwingKind } from './swing';
-import { APPUI, AIM, ART, GRAVE, PLI, TOUR, TREMPE, FOURCHE, VOIE, BOW, BUFFER, CHASE, COMBO, EXECUTE, GUARD, HAUL, HARD_TARGET, HITSTOP_MAX, LUNGE, MOVE, PERFECT, SHOVE, SKILL, STAMINA, STEADY, WEAPONS, type WeaponTuning } from './tuning';
+import { ACCENT, APPUI, AIM, ART, GRAVE, PLI, TOUR, TREMPE, FOURCHE, VOIE, BOW, BUFFER, CHASE, COMBO, EXECUTE, GUARD, HAUL, HARD_TARGET, HITSTOP_MAX, LUNGE, MOVE, PERFECT, SHOVE, SKILL, STAMINA, STEADY, WEAPONS, type WeaponTuning } from './tuning';
 import { ViewModel, type ViewState } from './viewmodel';
 
 /** Distance au banc, en mètres, après laquelle le héros est tout à fait debout. */
@@ -144,11 +144,12 @@ export class Hero implements PlayerSystem {
     this.arrows = new Arrows(ctx, (h) => this.arrowHit(h));
     this.anvil = new AnvilStrike(ctx, () => { this.shake(0.75); ctx.bus.emit('hitstop', { ms: 60 }); }, (first, foe, finished, at) => {
       if (first) this.combo.gain(COMBO.hit);
+      if (this.tone('oric') === 'peine') { this.breath.refund(ACCENT.onde.peine.breath); if (first) this.art('accent_peine', 1); }
       if (finished) this.execute(foe, at);
     });
     this.haul = new Haul(ctx, {
       thrown: () => this.shake(0.2), hand: (out) => this.view.fist(out),
-      caught: (first, count) => { this.shake(0.35); ctx.bus.emit('hitstop', { ms: 55 }); this.combo.gain(COMBO.hit * Math.min(3, count)); if (this.forks('haleuse', 1)) this.jolt('haleuse', this.position, FOURCHE.haleuse.around); else if ((this.walks('haleuse') && !(this.forks('haleuse', 0) && count > 1)) || (this.id ?? ctx.stats().hero) !== 'ilse') { this.riposte = Math.max(this.riposte, this.forks('haleuse', 0) ? FOURCHE.haleuse.long : VOIE.haleuse); this.art('haleuse', 0.5, first.position); } ctx.bus.emit('player:chain', { what: 'prise', at: first.position.clone() }); },
+      caught: (first, count) => { this.shake(0.35); ctx.bus.emit('hitstop', { ms: 55 }); this.combo.gain(COMBO.hit * Math.min(3, count)); if (this.tone('ilse') === 'peine') { this.heal(ACCENT.chaine.peine * count); this.art('accent_peine', 1); } if (this.forks('haleuse', 1)) this.jolt('haleuse', this.position, FOURCHE.haleuse.around); else if ((this.walks('haleuse') && !(this.forks('haleuse', 0) && count > 1)) || (this.id ?? ctx.stats().hero) !== 'ilse') { this.riposte = Math.max(this.riposte, this.forks('haleuse', 0) ? FOURCHE.haleuse.long : VOIE.haleuse); this.art('haleuse', 0.5, first.position); } ctx.bus.emit('player:chain', { what: 'prise', at: first.position.clone() }); },
       touched: (foe, finished, at) => { if (finished) this.execute(foe, at); },
     });
     this.crash = new AnvilStrike(ctx, () => this.shake(0.3), (_first, foe, finished, at) => { if (finished) this.execute(foe, at); });
@@ -282,6 +283,7 @@ export class Hero implements PlayerSystem {
   private tempered(id: TrempeId): boolean { return this.ctx.stats().trempe === id; }
   private fork<T>(id: VoieId, ways: readonly [NoInfer<T>, NoInfer<T>], plain: T): T { const s = this.ctx.stats(); return s.voie === id && s.fork !== undefined ? ways[s.fork] : plain; }
   private art(id: GameEvents['player:art']['id'], radius: number, at: THREE.Vector3 = this.position): void { this.ctx.bus.emit('player:art', { id, at: at.clone(), radius }); }
+  /** Accent de la compétence portée, si c'est celle-là. */ private tone(id: HeroId): SkillUse | undefined { const s = this.ctx.stats(); return (s.skill ?? this.id ?? s.hero) === id ? s.accent : undefined; }
   private endRally(): void { this.skill.active = 0; this.breath.free = false; }
   private shake(power: number): void { this.ctx.bus.emit('shake', { power }); }
 
@@ -354,7 +356,7 @@ export class Hero implements PlayerSystem {
     this.seat = Math.min(this.seat, 1 - u * u * (3 - 2 * u));
     if (u >= 1) { this.sitting = false; this.seat = 0; }
   }
-  private power(): number { return (this.breath.free ? SKILL.rallyDamage : 1) * this.combo.damage; }
+  private power(): number { return (this.breath.free && this.tone('brenna') !== 'peine' ? SKILL.rallyDamage : 1) * this.combo.damage; }
 
   /** Dépense si le héros a du souffle, sinon signale le refus. */
   private pay(cost: number): boolean {
@@ -469,7 +471,7 @@ export class Hero implements PlayerSystem {
     this.art('enclume', 0.6);
   }
   /** Tout ce qui se tient près de ce point, et en vue, chancelle, sauf le chef. */
-  private jolt(id: 'defi' | 'rempart' | 'seisme' | 'enclume' | 'haleuse' | 'grave_deroute', at: THREE.Vector3, { radius, stagger, push }: Jolt, skip = -1): void {
+  private jolt(id: 'defi' | 'rempart' | 'seisme' | 'enclume' | 'haleuse' | 'grave_deroute' | 'accent_foule', at: THREE.Vector3, { radius, stagger, push }: Jolt, skip = -1): void {
     const list = this.ctx.foes().list;
     for (let n = 0; n < list.length; n++) {
       const f = list[n];
@@ -579,25 +581,36 @@ export class Hero implements PlayerSystem {
     const own = this.id ?? st.hero, id = st.skill ?? own; if (own === 'sifa') this.bow.cancel();
     this.skill.cooldown = st.skillCooldown;
     this.swing.cancel(); this.shove.cancel(); this.lower(); this.queued = null; this.holding = false; this.shovePress = 0;
-    let duration: number = SKILL.anvilWindup;
+    let duration: number = SKILL.anvilWindup; const { accent } = st, use = this.moment(st);
     if (id === 'brenna') {
       const defi = this.has('defi');
       duration = this.skill.active = defi ? ART.defi.time : this.has('serment') ? ART.serment.time : SKILL.rallyTime;
+      if (accent === 'foule') { duration = this.skill.active *= ACCENT.cri.foule.time; this.jolt('accent_foule', this.position, ACCENT.cri.foule); }
+      else if (accent === 'peine') { this.heal(st.maxHp * ACCENT.cri.peine); this.art('accent_peine', 1); }
+      else if (accent === 'entree') duration = this.skill.active *= ACCENT.cri.entree;
       if (defi) this.jolt('defi', this.position, ART.defi);
       this.breath.free = true; this.breath.exhausted = false;
       this.view.castSkill(0.55, id); this.brieve('skill', 0.55); this.shake(0.3);
-    } else if (id === 'oric') { this.anvil.begin(this.has('faille') ? FAILLE : this.has('appel') ? APPEL : SLAM); this.view.castSkill(0.75, id); }
-    else if (id === 'ilse') { duration = HAUL.windup; this.haul.begin(this.has('rafle') ? 'rafle' : this.has('treuil') ? 'treuil' : 'droit', HAUL.windup, HAUL.near * WEAPONS[own].reach / WEAPONS.ilse.reach, own === 'ilse' ? HAUL : HAUL.lent); this.view.castSkill(THROW_TIME, id); this.brieve('skill', THROW_TIME); }
-    else { duration = 0.4; this.view.castSkill(0.4, id); this.volley(st); this.brieve('skill', 0.4); }
-    this.ctx.bus.emit('player:skill', { name: SKILL.names[id], duration });
+    } else if (id === 'oric') { this.anvil.begin(accented(this.has('faille') ? FAILLE : this.has('appel') ? APPEL : SLAM, accent)); this.view.castSkill(0.75, id); }
+    else if (id === 'ilse') { duration = HAUL.windup; this.haul.begin(this.has('rafle') ? 'rafle' : this.has('treuil') ? 'treuil' : 'droit', HAUL.windup, HAUL.near * WEAPONS[own].reach / WEAPONS.ilse.reach, clasp(own === 'ilse' ? HAUL : HAUL.lent, accent)); this.view.castSkill(THROW_TIME, id); this.brieve('skill', THROW_TIME); }
+    else { duration = 0.4; this.view.castSkill(0.4, id); this.volley(st, accent); this.brieve('skill', 0.4); if (accent === 'peine') { this.move.startDodge(0, -1, this.yaw); this.art('accent_peine', 1); } }
+    this.ctx.bus.emit('player:skill', { name: SKILL.names[id], duration, use });
   }
-  private volley(st: HeroStats): void {
+  /** À quel moment la compétence part : la blessure passe avant la foule. */
+  private moment(st: HeroStats): SkillUse {
+    if (this.hp < st.maxHp * ACCENT.low) return 'peine'; const list = this.ctx.foes().list; let near = 0;
+    for (let n = 0; n < list.length; n++) { const f = list[n]!; if (f.alive && Math.hypot(f.position.x - this.position.x, f.position.z - this.position.z) - f.radius < ACCENT.near) near++; }
+    return near >= ACCENT.many ? 'foule' : 'entree';
+  }
+  private volley(st: HeroStats, accent?: SkillUse): void {
+    const v = accent === 'foule' || accent === 'entree' ? ACCENT.volee[accent] : { count: 1, share: 1 };
     if (this.has('couronne')) {
-      for (let n = 0; n < ART.couronne.count; n++) this.loose(st, BOW.volleyDraw, n / ART.couronne.count * Math.PI * 2, false, null, ART.couronne.damage, Math.min(0, this.pitch) * 0.3 - 0.03);
+      const count = Math.round(ART.couronne.count * v.count);
+      for (let n = 0; n < count; n++) this.loose(st, BOW.volleyDraw, n / count * Math.PI * 2, false, null, ART.couronne.damage * v.share, Math.min(0, this.pitch) * 0.3 - 0.03);
       this.art('couronne', 2);
     } else {
-      const half = (BOW.volleyCount - 1) / 2, step = this.has('faisceau') ? ART.faisceau : BOW.volleyStep;
-      for (let n = 0; n < BOW.volleyCount; n++) this.loose(st, BOW.volleyDraw, (n - half) * step);
+      const count = Math.round(BOW.volleyCount * v.count), half = (count - 1) / 2, step = this.has('faisceau') ? ART.faisceau : BOW.volleyStep;
+      for (let n = 0; n < count; n++) this.loose(st, BOW.volleyDraw, (n - half) * step, false, null, v.share);
     }
     this.view.loosed(1.5); this.shake(0.22);
   }

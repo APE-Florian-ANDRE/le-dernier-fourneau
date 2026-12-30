@@ -113,6 +113,14 @@ export const HAUL = {
   sweep: { half: 0.8, range: 5.2, time: 0.24, most: 6 }, winch: { speed: 8.2, near: 2.1 },
   /** En duel : élan donné à celui qui est pris, et temps d'armement en plus d'un champion, pour qu'on ait celui de s'écarter. */ duel: 15, warn: 0.28,
 };
+/** Accents de la compétence (`game/accent.ts` dit le prix). `near`, `many`, `low` : ce qui fait dire « entouré » et « blessé ». */
+export const ACCENT = {
+  near: 5.5, many: 3, low: 0.4,
+  cri: { foule: { radius: 3.8, stagger: 0.5, push: 6, time: 0.67 }, peine: 0.14, entree: 0.6 },
+  onde: { foule: { radius: 1.35, damage: 0.67 }, peine: { push: 0.3, breath: 10 }, entree: { radius: 0.8, damage: 1.45, stagger: 1.3 } },
+  volee: { foule: { count: 1.4, share: 0.8 }, entree: { count: 0.6, share: 1.6 } },
+  chaine: { foule: { damage: 0.5, stagger: 1.6 }, peine: 4, entree: { reach: 1.35, stagger: 0.8 } },
+} as const;
 /** Gestes de maîtrise. Aucun ne touche aux réglages ci-dessus : sans maîtrise, rien ne change. */
 export const ART = {
   /** Part de la force du héros qu'emporte un carreau renvoyé. */

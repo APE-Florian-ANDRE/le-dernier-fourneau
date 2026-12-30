@@ -40,6 +40,15 @@ const text = (sel: string): string => root.querySelector(sel)?.textContent ?? ''
 const click = (sel: string): void => { const b = root.querySelector(sel); expect(b, sel).not.toBeNull(); b!.click(); };
 beforeEach(() => { El.active = null; });
 
+describe('accent de la compétence', () => {
+  it('offert dans la maîtrise, pris, remplacé, rendu ; rien pendant une nuit ; le bilan le nomme', async () => {
+    await open(3); const p = progress.profile, bar = (): El => root.querySelectorAll('[data-accent]').at(-1)!, press1 = (): void => bar().querySelector('button')!.click(); p.hero = 'oric'; ui.show('maitrise'); expect(bar().hidden).toBe(true);
+    p.accents.oric = { n: { foule: 20 } }; ui.show('play'); ui.show('maitrise'); expect(bar().hidden).toBe(true); const lv = ctx.level(); ctx.level = () => Object.assign(Object.create(lv) as typeof lv, { id: 'village' }); ui.show('play'); ui.show('maitrise'); expect(bar().textContent).toContain('Votre compétence prend un accent : L’onde large'); press1(); expect(p.accents.oric!.on).toBe('foule'); expect(bar().querySelector('button')!.textContent).toBe('Revenir à la compétence ordinaire');
+    p.accents.oric!.n = { peine: 40 }; ui.show('play'); ui.show('maitrise'); expect(bar().textContent).toContain('Il remplacerait celui que vous avez.'); press1(); expect(p.accents.oric!.on).toBe('peine'); press1(); expect(p.accents.oric!.on).toBeUndefined();
+    ui.show('report', { won: true, night: 2, time: 300, kills: 50, level: 9, gold: 70, record: false, hint: '', accent: 'entree' } as never); expect(root.textContent).toContain('Accent : L’onde lourde.');
+  });
+});
+
 describe('registre des nuits', () => {
   it('l’expédition : au registre après quatre nuits, trois feux nommés ; son bilan ne propose pas de la retenter', async () => {
     await open(3); ui.show('nights'); press('KeyX'); expect(started).toEqual([]);

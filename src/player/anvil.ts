@@ -1,8 +1,8 @@
 /** Coup d'enclume d'Oric : armement, choc au sol, onde qui renverse à mesure qu'elle passe. */
 import * as THREE from 'three';
-import type { Ctx, Foe } from '../core/types';
+import type { Ctx, Foe, SkillUse } from '../core/types';
 import { blow } from './combo';
-import { ART, SKILL } from './tuning';
+import { ACCENT, ART, SKILL } from './tuning';
 
 const from = new THREE.Vector3(), to = new THREE.Vector3();
 /** Une onde : cercle autour du choc, ou couloir de demi-largeur `lane` droit devant. `push` négatif : elle ramène. */
@@ -10,6 +10,12 @@ export interface Slam { windup: number; ahead: number; radius: number; speed: nu
 export const SLAM: Slam = { windup: SKILL.anvilWindup, ahead: 0.9, radius: SKILL.anvilRadius, speed: SKILL.anvilSpeed, damage: SKILL.anvilDamage, push: SKILL.anvilPush, stagger: SKILL.anvilStagger };
 export const FAILLE: Slam = { ...SLAM, radius: 12, speed: 24, lane: 1.2 };
 export const APPEL: Slam = { ...SLAM, push: -SKILL.anvilPush };
+/** La même onde, avec l'accent du héros. */
+export function accented(s: Slam, use?: SkillUse): Slam {
+  const a = ACCENT.onde;
+  return use === 'foule' ? { ...s, radius: s.radius * a.foule.radius, damage: s.damage * a.foule.damage } : use === 'peine' ? { ...s, push: s.push * a.peine.push }
+    : use === 'entree' ? { ...s, radius: s.radius * a.entree.radius, damage: s.damage * a.entree.damage, stagger: s.stagger * a.entree.stagger } : s;
+}
 /** Fin d'un coup porté de haut en bas : courte, elle bouscule plus qu'elle ne blesse. */
 export const FRACAS: Slam = { windup: 0, ahead: ART.fracas.ahead, radius: 2.6, speed: 14, damage: 0.3, push: 4, stagger: 0.45 };
 
