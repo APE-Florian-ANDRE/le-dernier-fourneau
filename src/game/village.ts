@@ -22,6 +22,7 @@ import { inPocket } from './lettres';
 import { BACK, FLAMES, GIVEN, HAND, HOUSE, HOUSE_ASK, HOUSE_NAME, HOUSE_NEWS, HOUSE_ONCE, HOUSE_OPEN, HOUSE_WAIT, LEAVE, MARKS, NO_THANKS, PILES, RISEN_LAST, SHARE, TENANT, WALL } from './logis';
 import { NAMES as EPITHETS, type NameId } from './noms';
 import type { GameProgress } from './progress';
+import { Incendie } from './incendie';
 import { BILL, MEET, STORIES } from './rendezvous';
 import { atFire, EVENING, VEILLEE_FROM } from './veillee';
 import { questGear, questTitle } from './quests';
@@ -40,9 +41,12 @@ export class VillageTalk {
   private readonly told = new Set<Teller>();
   /** Le vol a été annoncé. */ private robbed = false;
   /** La clé de la maison vide a été annoncée. */ private keyed = false; /** La lettre des pierres aussi. */ private lettered = false; /** Et la promesse tenue. */ private praised = false; /** Et la braise qui ne s'éteint plus. */ private warned = false;
+  /** Le feu de ce retour. */ private readonly fire: Incendie;
   /** On a laissé filer la journée jusqu'au rendez-vous. */ private awaited = false;
   private turn = -1; /** Retour où la veillée a été annoncée. */ private called = -1; /** Durée restante de la dernière annonce. */ private quiet = 0; /** On a laissé filer la journée : on prévient quand le rond est fait. */ private waiting = false;
-  constructor(private readonly ctx: Ctx, private readonly progress: GameProgress, private readonly ui: Ui, private readonly freeMouse: () => void, private readonly seat: (at: THREE.Vector3, yaw: number) => void, private readonly arena: () => void = () => undefined, /** Laisse filer la journée jusqu'à cette heure. */ private readonly wait: (hour: number) => void = () => undefined) {}
+  constructor(private readonly ctx: Ctx, private readonly progress: GameProgress, private readonly ui: Ui, private readonly freeMouse: () => void, private readonly seat: (at: THREE.Vector3, yaw: number) => void, private readonly arena: () => void = () => undefined, /** Laisse filer la journée jusqu'à cette heure. */ private readonly wait: (hour: number) => void = () => undefined) { this.fire = new Incendie(ctx, progress, (t, l, s) => this.note(t, l, s), (n, t, c) => this.menuAs(n, t, c)); }
+  /** On quitte le village : le feu, lui, n'attend pas. */
+  leave(): void { this.fire.leave(); }
 
   /** À chaque arrivée : les billes déjà ramassées ne reparaissent pas, la nuit perdue ne se retente plus d'ici. */
   tidy(): void {
@@ -96,12 +100,13 @@ export class VillageTalk {
   }
   /** Une nuit tenue de plus : on dit ce que le village y a gagné, dès que rien d'autre ne parle. */
   rise(dt = 0): void {
-    this.quiet -= dt;
+    this.quiet -= dt; if (this.fire.burning) { this.fire.step(dt); return; }
     const n = this.progress.takeRisen();
     if (n) { this.note('Val-Tison se relève', n >= RISEN_LINES.length && this.progress.tenant ? RISEN_LAST : RISEN_LINES[Math.min(n, RISEN_LINES.length) - 1]!, 6); return; }
     if (this.waiting && atFire(this.ctx.hour?.() ?? 0) && this.gathered()) { this.waiting = false; this.note('Au foyer', 'Le rond est fait. Il reste une place.', 5); return; }
     // Une fois par retour, quand plus rien d'autre ne s'affiche.
     if (this.quiet > 0) return;
+    if (this.fire.start()) return;
     if (this.called !== this.progress.village.turn && this.progress.profile.nightsWon >= VEILLEE_FROM && this.progress.veillee) { this.called = this.progress.village.turn; this.note('Ce soir, au foyer', 'Tout Val-Tison veille pour vous. Allez au feu quand vous voudrez.', 6); return; }
     if (!this.robbed && this.progress.theft && !this.progress.village.tale.enquete) { this.robbed = true; this.note(CASE.title, CASE.news, 6); return; }
     const { pacte } = this.progress.village.tale;
@@ -127,7 +132,7 @@ export class VillageTalk {
 
   use(id: string): void {
     const { profile, village } = this.progress;
-    this.freshen(); if ((id === 'puits' || id === this.progress.meeting) && this.rendezvous()) return;
+    this.freshen(); if (this.fire.use(id)) return; if ((id === 'puits' || id === this.progress.meeting) && this.rendezvous()) return;
     switch (id) {
       // Un rabais ou un coffre offert s'annoncent d'abord : la nouvelle attend la visite suivante.
       case 'maud': this.trade('maud', (village.discount ? null : this.news('maud')) ?? maudLine(profile.nightsWon, village.discount)); break;

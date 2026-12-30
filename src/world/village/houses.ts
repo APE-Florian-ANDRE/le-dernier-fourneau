@@ -106,13 +106,18 @@ function square(k: Kit, r: Revival): void {
       if (j % 2) { const g = new THREE.PlaneGeometry(0.34, 0.5, 1, 1), pp = g.attributes.position as THREE.BufferAttribute; pp.setX(2, -0.04); pp.setX(3, 0.04); k.add(j % 4 === 1 ? 'toile' : 'toile_ocre', g, place(p[0], p[1] - 0.26, p[2], Math.atan2(-(e - b), c - a))); } }
   });
 }
+/** Bâche du chariot d'Anselin, à part : elle peut brûler. */
+export function tarpaulin(mat: THREE.Material): THREE.Mesh {
+  const g = roughen(new THREE.CylinderGeometry(0.95, 0.95, 2.4, 14, 5, true, -Math.PI / 2, Math.PI), 0.05, 2, 3); g.applyMatrix4(place(0, 1.45, 0, 0, -Math.PI / 2));
+  const m = new THREE.Mesh(g, mat); m.position.set(WAGON.x, 0, WAGON.z); m.rotation.y = WAGON.ry; m.castShadow = m.receiveShadow = true; m.name = 'bache'; return m;
+}
 function boardAndWagon(k: Kit): void {
   k.area('place').from(place(BOARD.x, 0, BOARD.z, BOARD.ry));
   for (const s of [-1, 1]) k.beam('rondins', [s * 1.1, 0, 0], [s * 1.1, 2.6, 0], 0.17); k.box('bois', 2.1, 1.3, 0.08, 0, 1.55, 0); for (const s of [-1, 1]) k.box('tavaillons', 2.8, 0.07, 0.5, 0, 2.66, s * 0.2, 0, 0, s * 0.55).box('neige', 2.8, 0.14, 0.48, 0, 2.77, s * 0.2, 0, 0.03, s * 0.55);
   ([[-0.62, 1.75, 0.5, 0.62, 0.05], [0.02, 1.62, 0.55, 0.42, -0.04], [0.62, 1.8, 0.42, 0.55, 0.07], [-0.3, 1.18, 0.42, 0.3, -0.06], [0.5, 1.2, 0.5, 0.34, 0.03]] as const).forEach(([x, y, w, h, r]) => k.box('papier', w, h, 0.012, x, y, 0.05, 0, 0, 0, r).box('fer', 0.03, 0.03, 0.03, x, y + h * 0.42, 0.06));
   k.beam('toile', [-0.62, 1.75, 0.07], [0.02, 1.62, 0.07], 0.014).beam('toile', [0.02, 1.62, 0.07], [0.62, 1.85, 0.07], 0.014);
-  // Bâche du chariot d'Anselin
-  k.from(place(WAGON.x, 0, WAGON.z, WAGON.ry)); const g = new THREE.CylinderGeometry(0.95, 0.95, 2.4, 14, 5, true, -Math.PI / 2, Math.PI); k.add('toile_ocre', roughen(g, 0.05, 2, 3), place(0, 1.45, 0, 0, -Math.PI / 2)); for (const z of [-1.15, 0, 1.15]) k.add('rondins', new THREE.TorusGeometry(0.96, 0.03, 5, 16, Math.PI), place(0, 1.45, z)); k.from(null);
+  // Arceaux du chariot d'Anselin
+  k.from(place(WAGON.x, 0, WAGON.z, WAGON.ry)); for (const z of [-1.15, 0, 1.15]) k.add('rondins', new THREE.TorusGeometry(0.96, 0.03, 5, 16, Math.PI), place(0, 1.45, z)); k.from(null);
 }
 function portal(k: Kit): void {
   const y = heightAt(PORTAL.x, PORTAL.z); k.area('portail').from(place(PORTAL.x, y - 0.3, PORTAL.z));

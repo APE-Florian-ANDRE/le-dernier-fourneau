@@ -14,6 +14,7 @@ import { openTiers, pickArt, pickTwin, wornArts, passOf } from './arts';
 import { mend, scarStat, wound, woundLine, woundOf } from './cicatrices';
 import { HOLDS } from './renfort';
 import { GLAS_FROM, glasLine } from './glas';
+import { BLAZE_PAY, blazeDue, blazeWord, type Blaze } from './brasier';
 import { RAID, RAID_PAY, raidWord, type Bag } from './pillards';
 import { setAccent, speak, wornAccent } from './accent';
 import { aptsOf, CORPS, corpsDue, shift, shiftsOf, STAND } from './corps';
@@ -92,6 +93,7 @@ export interface GameProgress extends Progress {
   /** Ajoute de la matière prise en route, une fois par `id` et par tour. */ takeMatter(id: string, got: Partial<Matters>): boolean;
   /** Tombé en route : la bourse du tour est perdue, et la moitié de la matière. */ robbed(): { purse: boolean; matter: boolean };
   /** Rend (0) ou garde (1) le sac d'un pillard ; faux si c'est déjà fait. */ sack(b: Bag, did: 0 | 1): boolean;
+  /** Le feu peut prendre au village, à ce retour. */ readonly blazing: boolean; /** Ce qu'il en a laissé, pour le décor. */ readonly ashes: readonly [0 | 1 | null, 0 | 1 | null] | null; /** Les deux feux sont finis : on retient ce qui est sauf. */ quench(b: Omit<Blaze, 'turn'>): void;
   /** Vide le nid de la corneille (0), ou y laisse une pièce (1). */ nest(did: 0 | 1): void;
   /** Range une trouvaille ; false si le sac en est plein. */ takeCurio(id: CurioId): boolean;
   /** La vend à quelqu'un. L'or reçu, ou 0. */ sellCurio(id: CurioId, who: FolkId): number;
@@ -367,7 +369,7 @@ export class ProgressImpl implements GameProgress {
       const { noire } = this.run; if (noire) report.noire = { id: noire, lit: burnt(p, this.hero, noire) };
       const own = v.tale.propre?.[this.hero]; if (own?.step === 'promis' && this.book.reached.includes(OWN_GOAL)) { own.step = 'tenu'; report.signe = OWN[this.hero].title; }
       const { conte } = v.tale; if (conte?.step === 'promis' && v.saison && this.book.reached.includes(CONTE_GOAL)) { conte.step = 'tenu'; report.conte = CONTES[v.saison].title; }
-      if (this.counted) { this.add(gathered(v.tale.billet, v.lot)); if (pending(v.tale.billet)) v.tale.billet = { turn: v.turn, missed: true }; v.used = []; v.turn++; this.cast(); v.news = report.contract?.done ? 'avis' : kept ? 'tenue' : 'perdue'; } else v.used = v.used.filter((u) => u === 'cadeau');
+      if (this.counted) { delete v.tale.brasier?.sore; this.add(gathered(v.tale.billet, v.lot)); if (pending(v.tale.billet)) v.tale.billet = { turn: v.turn, missed: true }; v.used = []; v.turn++; this.cast(); v.news = report.contract?.done ? 'avis' : kept ? 'tenue' : 'perdue'; } else v.used = v.used.filter((u) => u === 'cadeau');
       if (died && this.counted && !trial && !trip) {
         const mine = this.claim && this.struck === this.holder ? this.claim : null, debt = fell(v.tale.dette?.[this.hero], l.killer, v.turn, mine);
         if (debt) { (v.tale.dette ??= {})[this.hero] = debt; report.dette = mine ? 'gardee' : 'prise'; }
@@ -490,6 +492,8 @@ export class ProgressImpl implements GameProgress {
     const { upgrades, equipped, gearLevels } = this.profile;
     const input: StatsInput = { hero: this.hero, run: this.run, upgrades, equipped, gearLevels, blessed: this.blessed, boons: inHand(this.profile, this.hero, this.boons), mods: this.rules, surge: this.surge, arts: wornArts(this.profile, this.hero), voie: wornVoie(this.profile, this.hero), fork: wornFork(this.profile, this.hero), trait: wornTrait(this.profile, this.hero), kept: rootOf(this.profile, this.hero), pli: this.borrowed ?? wornPli(this.profile, this.hero), appui: wornAppui(this.profile, this.hero), accent: wornAccent(this.profile, this.hero), corps: shiftsOf(this.profile, this.hero), apts: aptsOf(this.profile, this.hero), scar: scarStat(this.profile, this.hero), tour: tourOf(this.profile, this.hero), noire: this.run.noire ?? keptNoire(this.profile, this.hero), skill: passOf(this.profile, this.hero), grave: graveOf(this.profile, this.hero) };
     computeStats(this.cached, input);
+    // Une écuelle d'avoine avant la nuit, ou des mains qui font mal. Pas au défi du jour.
+    const { brasier } = this.village.tale; if (brasier && !this.trial) { if (brasier.tonneaux !== undefined) this.cached.maxStamina += BLAZE_PAY.stamina; if (brasier.sore) this.cached.maxHp -= BLAZE_PAY.sore; }
     const p = arsenalPower(input);
     this.arsenal?.setPower(p.damage, p.area);
     const b = sumBonus(upgrades, equipped, gearLevels);
@@ -574,7 +578,7 @@ export class ProgressImpl implements GameProgress {
   legend(): { name: string; told: string; voices: Voice[] } | null { const id = this.village.tale.noms?.[this.hero]; return id ? { name: NAMES[id].name, told: NAMES[id].told, voices: voicesOf(this.memory) } : null; }
   tale(): TaleLine[] { const w = woundLine(this.profile, this.hero), l = taleLines(this.village.tale, this.village.road.turn, this.hero, this.village.lot); const g = glasLine(this.village.chosen.glas), t = tourLine(this.profile, this.hero), m = graveLine(this.profile, this.hero), r = refonteLine(this.profile, this.hero), n = pactLine(this.before, this.village.chosen, this.village.tale.pacte); const c = conteLine(this.village.saison, this.village.tale.conte); const e = noireLine(this.profile, this.hero); return [...(c ? [c] : []), ...(e ? [e] : []), ...(n ? [n] : []), ...(w ? [w] : []), ...(t ? [t] : []), ...(m ? [m] : []), ...(r ? [r] : []), ...l, ...(g ? [g] : [])]; }
   word(who: FolkId): string | null {
-    const own = this.village.tale.propre?.[this.hero], d = OWN[this.hero]; if (own?.step !== 'dit' || own.said || d.who !== who) { const w = pileWord(this.village.tale.restes, who) ?? raidWord(this.village.tale.pillards, who); if (w) this.save(); return w; }
+    const own = this.village.tale.propre?.[this.hero], d = OWN[this.hero]; if (own?.step !== 'dit' || own.said || d.who !== who) { const w = pileWord(this.village.tale.restes, who) ?? raidWord(this.village.tale.pillards, who) ?? blazeWord(this.village.tale.brasier, who); if (w) this.save(); return w; }
     own.said = true; this.save(); return d.answers[own.did ?? 0].word;
   }
   post(who: FolkId): { text: string; gold: number } | null {
@@ -669,6 +673,9 @@ export class ProgressImpl implements GameProgress {
     if (this.soothed || !this.inRun || this.trial || this.village.tale.pillards?.simples !== 0) return; this.soothed = true; const h = this.ctx.player(); if (!h.alive || h.hp >= this.cached.maxHp) return;
     h.heal(this.cached.maxHp * RAID_PAY.balm); this.tell(RAID.balm, RAID.balmLine);
   }
+  get blazing(): boolean { return !this.inRun && blazeDue(this.village.tale.brasier, this.village.lot, this.profile.nightsWon); }
+  get ashes(): readonly [0 | 1 | null, 0 | 1 | null] | null { const { brasier: b } = this.village.tale; return b ? [b.chariot ?? null, b.tonneaux ?? null] : null; }
+  quench(b: Omit<Blaze, 'turn'>): void { this.retell((t) => { t.brasier ??= { turn: this.village.turn, ...b }; }, b.sore && 'mains_brulees'); this.recompute(); }
   sack(b: Bag, did: 0 | 1): boolean {
     const { pillards: r } = this.village.tale; if (this.inRun || !r || r[b] !== undefined) return false; r[b] = did;
     if (b === 'outils' && did === 0) this.village.freeChests += RAID_PAY.chests; else if (b === 'simples' && did === 1) { this.profile.gold += RAID_PAY.gold; this.ctx.bus.emit('road:loot', { id: 'besace', gold: RAID_PAY.gold, shards: 0 }); }
@@ -711,7 +718,7 @@ export class ProgressImpl implements GameProgress {
   }
 
   setHour(h: number): void { if (turns(this.village.hour, h)) this.village.sky++; this.village.hour = h; }
-  chestPrice(): number { return this.village.freeChests > 0 ? 0 : reforgeable(this.profile).length ? Math.round((REFORGE_COST * (1 - this.discount())) / 5) * 5 : chestCost(this.profile.gear.length, this.discount()); }
+  chestPrice(): number { const off = this.discount() + (this.village.tale.brasier?.chariot === undefined ? 0 : BLAZE_PAY.chest); return this.village.freeChests > 0 ? 0 : reforgeable(this.profile).length ? Math.round((REFORGE_COST * (1 - off)) / 5) * 5 : chestCost(this.profile.gear.length, off); }
 
   openChest(): ChestLoot | null {
     const price = this.chestPrice();

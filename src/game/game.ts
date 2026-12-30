@@ -90,7 +90,7 @@ export class Game implements GameHost {
       level: () => this.places.current(), player: () => this.player, foes: () => this.mode?.foes ?? NOBODY,
       stats: () => this.mode?.stats?.() ?? this.progress.stats(),
       rng: () => this.random(),
-      mods: () => this.progress.mods(), won: () => this.progress.profile.nightsWon, chosen: () => (this.progress.village.winters.length ? { ...this.progress.village.chosen, hivers: 0 } : this.progress.village.chosen), guest: () => this.progress.guest || this.progress.maybeBeside, relay: () => this.progress.pair, tenant: () => this.progress.tenant, keyed: () => this.progress.keyed, inquiry: () => this.progress.theft, lot: () => 1 + Math.floor(Math.random() * LOTS), renown: () => this.progress.renown, forgiven: () => this.progress.forgiven,
+      mods: () => this.progress.mods(), won: () => this.progress.profile.nightsWon, chosen: () => (this.progress.village.winters.length ? { ...this.progress.village.chosen, hivers: 0 } : this.progress.village.chosen), guest: () => this.progress.guest || this.progress.maybeBeside, relay: () => this.progress.pair, tenant: () => this.progress.tenant, keyed: () => this.progress.keyed, inquiry: () => this.progress.theft, ashes: () => this.progress.ashes, lot: () => 1 + Math.floor(Math.random() * LOTS), renown: () => this.progress.renown, forgiven: () => this.progress.forgiven,
       meeting: () => this.progress.meeting, recall: (n) => this.progress.recallable(n),
       hour: () => (this.ctx.settings.hours ? this.progress.village.hour : HOURS.still),
       weather: () => this.sky(),

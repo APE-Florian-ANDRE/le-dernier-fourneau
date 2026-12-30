@@ -149,6 +149,12 @@ export function worldCues(k: Kit): { update(dt: number): void; dispose(): void }
   const ui = (n: SoundName, gain = 1, rate = 1) => voices.play(n, { bus: 'ui', gain, rate, gap: 0.045, spread: 0.03, prio: 3 });
   off.push(bus.on('ui:click', () => { ui('ui_clic'); }));
   off.push(bus.on('ui:hover', () => { ui('ui_survol'); }));
+  let crackle = 0;
+  off.push(bus.on('village:fire', ({ at, heat, wet }) => {
+    if (wet) { voices.play('chuintement', { at, gain: 1.5, reach: 8, prio: 3, gap: 0, send: 0.4 }); return; }
+    // Le feu s'entend de loin : c'est lui qui dit où courir.
+    if (heat > 0 && crackle++ % 3 === 0) voices.play('embrasement', { at, reach: 12, gain: 0.5 + heat * 0.6, rate: 0.75, gap: 0.3, max: 2, prio: 2, spread: 0.08 });
+  }));
   off.push(bus.on('interact:near', (e) => { if (e) ui('ui_survol', 1.4, 0.8); }));
   off.push(bus.on('village:act', ({ what }) => {
     switch (what) {

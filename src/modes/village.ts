@@ -48,7 +48,7 @@ export class VillageMode implements GameMode<VillageOrder> {
     this.due = GREET; this.walkingIn = onFoot;
     host.ui.show('play');
   }
-  leave(): void { /* rien à ranger */ }
+  leave(): void { this.talk.leave(); }
   /** L'accueil attend que le joueur ait la main : rien ne se perd derrière un écran. */
   step(dt: number): void {
     this.approach(dt);

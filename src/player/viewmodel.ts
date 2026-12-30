@@ -31,6 +31,8 @@ export interface ViewState {
 }
 const CLIP: Record<Dir, ArmsClip> = { left: 'Swing_Left', right: 'Swing_Right', up: 'Swing_Up', down: 'Swing_Down' };
 const PUSH: Record<Dir, readonly [number, number]> = { left: [-1, 0], right: [1, 0], up: [0, 1], down: [0, -1] };
+/** Prise de l'anse au-dessus du fond du seau, et anse en travers du regard. */
+const PAIL = { grip: 0.573, turn: 0.35 }, plumb = new THREE.Quaternion(), turned = new THREE.Quaternion();
 const tip = new THREE.Vector3(), base = new THREE.Vector3(), hand = new THREE.Vector3(), v = new THREE.Vector3();
 const inv = new THREE.Matrix4(), rel = new THREE.Matrix4(), qa = new THREE.Quaternion(), qb = new THREE.Quaternion();
 const goalR = newPose(), goalL = newPose(), home = newPose(), box = new THREE.Box3(), euler = new THREE.Euler();
@@ -101,6 +103,7 @@ export class ViewModel {
   /** Mains nues à l'écran ; au village, inspecter son arme la sort un instant. */
   private bare = false;
   private armed = false;
+  /** Le seau porté au village, et la part de la main qui le tient. */ private pail: ModelInstance | null = null; private load = 0; private loaded = false;
   /** Lance : main avant le long de la hampe, et ce que tient cette main. */ private slide = 0.44; private readonly palm = new THREE.Object3D();
   /** Oric et Ilse : part de la main gauche hors du manche. */
   private freed = 0;
@@ -233,6 +236,18 @@ export class ViewModel {
     // La Volée part sans corde bandée au préalable : la main se pose sur la corde tirée, pas à l'origine de l'arc.
     if (this.hero === 'sifa' && as === 'sifa') this.nock.position.set(0, NOCK.y, NOCK.rest + NOCK.draw * BOW.volleyDraw);
   }
+  /** Prend un seau plein, ou le vide. */
+  carry(on: boolean): void {
+    this.loaded = on; if (!on || this.pail || !this.arms) return;
+    this.pail = this.ctx.assets.spawn('p_seau_plein'); this.pail.root.name = 'hero_pail'; this.pail.root.traverse((o) => { o.castShadow = false; o.frustumCulled = false; }); this.held.add(this.pail.root);
+  }
+  /** Il pend toujours d'aplomb sous la main, où que l'on regarde. */
+  private hang(right: Pose): void {
+    if (!this.pail) return; const { root } = this.pail; root.visible = this.bare && this.load > 0.02; if (!root.visible) return;
+    this.ctx.camera.getWorldQuaternion(plumb); const yaw = Math.atan2(2 * (plumb.w * plumb.y + plumb.x * plumb.z), 1 - 2 * (plumb.y * plumb.y + plumb.x * plumb.x));
+    root.quaternion.copy(plumb.invert()).multiply(turned.setFromAxisAngle(tip.set(0, 1, 0), yaw + PAIL.turn));
+    root.position.copy(right.p).addScaledVector(tip.set(0, 1, 0).applyQuaternion(root.quaternion), -PAIL.grip);
+  }
   act(what: HeroGesture): void {
     this.hush();
     const t = this.gestureAge, long = GESTURE[what];
@@ -313,6 +328,7 @@ export class ViewModel {
     this.rig.visible = this.held.visible = this.lower < 0.97;
     this.hold = Math.max(0, this.hold - dt);
     this.skillFor = Math.max(0, this.skillFor - dt); this.skill += dt;
+    this.load = damp(this.load, this.loaded ? 1 : 0, this.loaded ? 9 : 14, dt);
     this.gestureAge += dt; this.blendAge += dt; this.twang += dt; this.ring += dt; this.bash += dt;
     this.shift.update(dt); this.turn.update(dt);
     this.breath = (this.breath + dt) % 1000;
@@ -400,6 +416,7 @@ export class ViewModel {
       const right = side === 1, sign = right ? 1 : -1, f = this.fists[side], step = Math.cos(a) * sign;
       copyPose(goalR, FIST.rest);
       goalR.p.z -= step * wide; goalR.p.y += Math.abs(step) * wide * 0.35 + (s.running ? 0.05 * s.pace : 0) + Math.sin(this.breath * 1.7) * 0.003;
+      if (right && this.load > 0) mixPose(goalR, goalR, FIST.pail, this.load);
       if (g === 'warm' || g === 'drink') {
         // Le geste monte, se tient, puis redescend.
         const hold = Math.min(1, Math.min(t, long - t) / RAISE), e = hold <= 0 ? 0 : hold * hold * (3 - 2 * hold);
@@ -415,7 +432,7 @@ export class ViewModel {
       }
       if (blend < 1) mixPose(goalR, this.start[side], goalR, blend);
       copyPose(this.shown[side], goalR);
-      f.position.copy(goalR.p); f.quaternion.copy(goalR.q);
+      f.position.copy(goalR.p); f.quaternion.copy(goalR.q); if (right) this.hang(goalR);
       if (!right) { f.position.x *= -1; f.quaternion.set(f.quaternion.x, -f.quaternion.y, -f.quaternion.z, f.quaternion.w); }
       else if (tool) { tool.quaternion.copy(f.quaternion); tool.position.copy(f.position).addScaledVector(tip.set(0, 1, 0).applyQuaternion(f.quaternion), -0.08); }
     }
@@ -555,11 +572,11 @@ export class ViewModel {
   private unload(): void {
     this.marks.clear();
     // Géométries et matériaux des modèles appartiennent à la bibliothèque : on ne libère que nos clones.
-    for (const m of [this.nocked, this.weapon, this.off, this.tool, this.arms]) {
+    for (const m of [this.nocked, this.weapon, this.off, this.tool, this.pail, this.arms]) {
       if (!m) continue;
       m.mixer.stopAllAction(); m.mixer.uncacheRoot(m.root); m.root.removeFromParent(); dropSkeletons(m.root);
     }
-    this.weapon = this.off = this.nocked = this.tool = this.arms = null; this.armL = this.armR = null; this.flex = null; this.nock.removeFromParent();
+    this.weapon = this.off = this.nocked = this.tool = this.pail = this.arms = null; this.loaded = false; this.load = 0; this.armL = this.armR = null; this.flex = null; this.nock.removeFromParent();
     this.fallback?.dispose(); this.fallback = null;
     this.rig.clear(); this.held.clear();
   }

@@ -47,6 +47,7 @@ class Mouse extends Event { button: number; movementX: number; movementY: number
  * PASSE=oric : la compétence d'un autre héros (game/passes.ts).
  * NOIRE=faim : une braise noire gardée pour toujours (game/noires.ts).
  * SAISON=gel : quel hiver l'on vit (game/saisons.ts) ; gel:0 ou gel:1, sa quête une fois tranchée ; gel:q, promise.
+ * AVOINE=1 : l'écuelle d'avoine sauvée du feu ; AVOINE=2, avec les mains brûlées de la première nuit.
  * BOCAL=1 : le remède de la rebouteuse, au premier répit.
  * CORPS=bras:pied,bras:coffre : attributs renforcés, puis cédés.
  * ACCENT=foule : l'accent de la compétence, foule, peine ou entree.
@@ -99,6 +100,7 @@ function play(hero: HeroId, night: number, seed: number, god: boolean, bought: R
   if (arts.length) { progress.profile.held[hero] = 99; for (const a of arts) if (!progress.setArt(hero, a)) throw new Error(`geste refusé : ${a}`); }
   if (ENV['PLI']) progress.profile.plis[hero] = { n: { [ENV['PLI']]: 50 }, on: ENV['PLI'] as PliId };
   if (ENV['CORPS']) { progress.profile.corps[hero] = ENV['CORPS'].split(',').map((s) => s.split(':') as [AttrId, AttrId]); progress.setHero(hero); }
+  if (ENV['AVOINE']) { progress.village.tale.brasier = { turn: 0, tonneaux: 0, ...(ENV['AVOINE'] === '2' ? { sore: true as const } : {}) }; progress.setHero(hero); }
   if (ENV['BOCAL']) progress.village.tale.pillards = { turn: 0, simples: 0 };
   if (ENV['ACCENT']) { progress.profile.accents[hero] = { n: { [ENV['ACCENT']]: 20 }, on: ENV['ACCENT'] as SkillUse }; progress.setHero(hero); }
   if (ENV['APPUI']) { progress.profile.appuis[hero] = { n: { [ENV['APPUI']]: 40 }, on: ENV['APPUI'] as StepWay }; progress.setHero(hero); }

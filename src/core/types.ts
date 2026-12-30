@@ -56,7 +56,7 @@ export type ModelId =
   | 'm_bande' | 'm_ruban' | 'm_bracelet' | 'm_braise' | 'm_virole'
   | 'p_mannequin' | 'p_enclume' | 'p_coffre' | 'p_brasero' | 'p_soufflet' | 'p_tonneau' | 'p_charrette' | 'p_ratelier' | 'p_etal'
   /** Ouvrages laissés au village par les réponses du héros. */
-  | 'p_aieule' | 'p_poche' | 'p_memorial' | 'p_cairn' | 'p_lanterne' | 'p_ruban' | 'p_wagonnet' | 'p_glas' | 'p_traineau' | 'p_seau' | 'p_moule' | 'p_tambour' | 'p_jalon' | 'p_nid'
+  | 'p_aieule' | 'p_poche' | 'p_memorial' | 'p_cairn' | 'p_lanterne' | 'p_ruban' | 'p_wagonnet' | 'p_glas' | 'p_traineau' | 'p_seau' | 'p_seau_plein' | 'p_moule' | 'p_tambour' | 'p_jalon' | 'p_nid'
   /** Terrier que le Fouisseur ouvre en sortant du sol. */
   | 'p_terrier'
   /** Prises au sol : éclat de scorie et miche. */
@@ -125,7 +125,7 @@ export interface Ctx {
   /** Temps qu'il fait ; absent : calme. */ weather?: () => WeatherId;
   /** Réponses données aux personnages (game/choices.ts) : le village en garde la trace. */
   chosen?: () => Readonly<Record<string, number | undefined>>;
-  /** Qui habite la maison de l'entrée. */ tenant?: () => TenantId | null; /** Sa clé attend sur la porte. */ keyed?: () => boolean; /** La caisse des avis a disparu, et l'on cherche encore. */ inquiry?: () => boolean;
+  /** Qui habite la maison de l'entrée. */ tenant?: () => TenantId | null; /** Sa clé attend sur la porte. */ keyed?: () => boolean; /** La caisse des avis a disparu, et l'on cherche encore. */ inquiry?: () => boolean; /** Ce que le feu a laissé de la charrette et des tonneaux ; null : il n'a pas pris. */ ashes?: () => readonly [0 | 1 | null, 0 | 1 | null] | null;
   /** Qui attend le héros au puits, en ce moment. */ meeting?: () => FolkId | null;
   /** Tirage donné à une partie qui n'en a pas. Absent : toutes se ressemblent, comme aux essais. */ lot?: () => number;
   /** Celui qui attend sur le chemin et celui que l'on mène : leurs corps doivent être là. Vide s'il n'y a personne. */ relay?: () => readonly { hero: HeroId; look: Look | null }[];
@@ -225,6 +225,7 @@ export interface Level {
   setDawn(k: number): void;
   /** Avancée de la nuit avant l'aube, de 0 à 1 : la lune baisse et le ciel pâlit. */
   setWatch?(k: number): void;
+  /** Village : la charrette et les tonneaux, où le feu peut prendre. 0 noyé, 1 étouffé à mains nues, null perdu. */ blaze?: { readonly at: readonly [THREE.Vector3, THREE.Vector3]; done(i: 0 | 1, how: 0 | 1 | null): void };
   /** Force du feu de veille, de 0 (des braises) à 1. */
   hearth?(k: number): void;
   update(dt: number, time: number): void;
@@ -252,11 +253,11 @@ export interface RoadDog {
 /** Choses de la route et des arènes avec lesquelles on interagit. */
 export type RoadSpot = 'feu' | `passant:${WayfarerId}` | `butin:${string}`;
 /** Choses du village avec lesquelles on interagit ; les suffixes numérotent les maisons, bancs et billes du plan. */
-export type VillageSpot = 'portail' | 'puits' | 'foyer' | 'tableau' | 'enclume' | 'mannequin' | 'arene' | 'etal' | 'chien' | 'logis' | `banc:${number}` | `porte:${number}` | `bille:${number}` | `oeuvre:${string}` | `indice:${number}`;
+export type VillageSpot = 'portail' | 'puits' | 'foyer' | 'tableau' | 'enclume' | 'mannequin' | 'arene' | 'etal' | 'chien' | 'logis' | `banc:${number}` | `porte:${number}` | `bille:${number}` | `oeuvre:${string}` | `indice:${number}` | `brasier:${number}`;
 /** `prop` : objet à cacher une fois ramassé. */
 /** Un pas marqué d'avance dans la neige : où, vers où, quel pied, et s'il traîne. */
 export interface TrailStep { readonly x: number; readonly z: number; readonly dx: number; readonly dz: number; readonly left: boolean; readonly drag: boolean }
-export interface Interactable { id: FolkId | VillageSpot | RoadSpot; label: string; position: THREE.Vector3; radius: number; /** Absent pour l'instant : ni invite ni touche. */ hidden?: boolean; prop?: THREE.Object3D; /** Place assise, ou pied de l'escalier d'où l'on ressort : où se poser et vers où regarder. */ seat?: { at: THREE.Vector3; yaw: number } }
+export interface Interactable { id: FolkId | VillageSpot | RoadSpot; label: string; position: THREE.Vector3; radius: number; /** Absent pour l'instant : ni invite ni touche. */ hidden?: boolean; /** Passe avant ses voisins. */ urgent?: boolean; prop?: THREE.Object3D; /** Place assise, ou pied de l'escalier d'où l'on ressort : où se poser et vers où regarder. */ seat?: { at: THREE.Vector3; yaw: number } }
 
 /** Valeurs finales du héros, recalculées par la progression ; lues par le joueur. */
 /** `clemence` : on le sait patient. `crainte` : on le redoute. `partage` : on lui doit quelque chose. */
@@ -283,7 +284,7 @@ export type TrempeId = 'trempe_eau' | 'trempe_huile' | 'trempe_braise' | 'trempe
 /** Armes trouvées en route : un avantage, un défaut, une nuit. */
 export type ArmId = 'arme_lourde' | 'arme_limee' | 'arme_longue' | 'arme_epaisse';
 /** Traits laissés par les rencontres du chemin ; un seul porté par héros. */
-export type TraitId = 'pas_de_guet' | 'sang_froid' | 'dos_tourne' | 'fer_brise' | 'face_vallee' | 'masque_garde' | 'main_lourde' | 'arme_reprise' | 'arme_laissee'
+export type TraitId = 'mains_brulees' | 'pas_de_guet' | 'sang_froid' | 'dos_tourne' | 'fer_brise' | 'face_vallee' | 'masque_garde' | 'main_lourde' | 'arme_reprise' | 'arme_laissee'
   /* laissés par la quête propre à chaque héros */ | 'trois_lattes' | 'garde_relevee' | 'marque_tenue' | 'fer_refondu' | 'signe_tenu' | 'fleche_reprise' | 'croc_laisse' | 'corde_renouee'
   /* la lettre d'un autre hiver */ | 'memes_pas' | 'chemin_neuf'
   /* le rendez-vous au puits */ | 'carnet_porte' | 'oreille_pretee' | 'lecon_donnee';

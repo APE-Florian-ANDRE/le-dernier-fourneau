@@ -6,7 +6,7 @@ import { groundMesh, Mountains } from '../build/terrain';
 import { moltenMaterial } from '../fire/flames';
 import { commonMaterials, Stage, type BuildOptions } from '../stage';
 import { noiseTexture } from '../tex/surfaces';
-import { buildVillage, chimney, treeGeometry } from './houses';
+import { buildVillage, chimney, tarpaulin, treeGeometry } from './houses';
 import { Beasts } from './beasts';
 import { NOON, Villagers } from './npcs';
 import { chimneysAt } from './routine';
@@ -19,6 +19,8 @@ import { revival } from './revival';
 import { FOOT, walkAt, BARRELS, behindPorch, BENCHES, benchTurn, BOARD, CAVE, CHEST, doorstep, HALF, heightAt, HEARTH, HOUSES, INNER_TREES, local, MANNEQUIN, MARBLES_AT, PORCH, PORCH_BANNERS, PORTAL, RACK, REACH, SMITHY, snowAt, solids, STALL, spawn, stairwell, surfaceAt, TREES, WAGON, WELL } from './plan';
 
 
+/** Les deux tonneaux d'avoine, parmi ceux du plan. */
+const OATS: readonly number[] = [2, 3];
 /** Maille du sol proche. */
 const STEP = 0.68;
 /** Rebouche ce que les mailles retirées sous le porche découvrent derrière son mur. */
@@ -76,6 +78,10 @@ export async function createVillage(ctx: Ctx, o: BuildOptions = {}): Promise<Lev
   st.props.put('p_ratelier', [{ x: RACK.x, y: heightAt(RACK.x, RACK.z), z: RACK.z, ry: RACK.ry }]); st.props.put('p_banniere', PORCH_BANNERS.map(([x, z]) => ({ x, y: heightAt(x, z), z, ry: PORCH.ry })));
   await st.pace.rest(); st.props.put('p_charrette', [{ x: WAGON.x, y: 0, z: WAGON.z, ry: WAGON.ry }]); st.props.put('p_coffre', [{ x: CHEST.x, y: 0, z: CHEST.z, ry: CHEST.ry }]);
   st.props.put('p_tonneau', BARRELS.map(([x, z]) => ({ x, y: heightAt(x, z), z, ry: x * 3 })));
+  // Le feu : la bâche part avec la charrette, ou dans les mains qui l'arrachent.
+  const tarp = tarpaulin(m.get('toile_ocre')); st.group.add(tarp); let ashes = JSON.stringify(ctx.ashes?.() ?? null);
+  const after = (i: 0 | 1, how: 0 | 1 | null): void => { if (i === 0 && how !== 0) tarp.visible = false; if (how === null) { if (i === 0) st.props.char('p_charrette', [0]); else st.props.char('p_tonneau', OATS); } };
+  { const past = ctx.ashes?.(); if (past) for (const i of [0, 1] as const) after(i, past[i]); }
   for (const { deed } of deeds) st.props.put(deed.works[0]!.prop, deed.works.map((w) => ({ x: w.x, y: groundOf(w), z: w.z, ry: w.ry, scale: w.scale })));
   for (const id of new Set(goods.map((g) => g.prop))) st.props.put(id, goods.filter((g) => g.prop === id).map((g) => ({ x: g.x, y: heightAt(g.x, g.z), z: g.z, ry: g.ry, scale: g.scale })));
   for (const t of traces) st.props.put(t.prop, [{ x: t.x, y: heightAt(t.x, t.z) - (t.sink ?? 0), z: t.z, ry: t.ry }]);
@@ -99,12 +105,16 @@ export async function createVillage(ctx: Ctx, o: BuildOptions = {}): Promise<Lev
     ...BENCHES.map((b, i): Interactable => { const [x, z] = local({ x: b[0], z: b[1], ry: benchTurn(b[0], b[1]) }, 0, 0.64); return { ...spot(`banc:${i}`, 'S’asseoir', b, 1.15), seat: { at: new THREE.Vector3(x, heightAt(x, z), z), yaw: benchTurn(b[0], b[1]) + Math.PI } }; }), ...HOUSES.map((_h, i) => spot(`porte:${i}`, 'Frapper à la porte', doorstep(i), 1.5)), ...marbles, ...(now.stall ? [spot('etal', 'Regarder l’étal', local(STALL, 0, 0.7), STALL.reach)] : []),
     ...deeds.flatMap(({ id, deed }) => (deed.look ? [spot(`oeuvre:${id}` as DeedSpot, deed.look.label, [deed.look.x, deed.look.z], deed.look.radius)] : [])),
   ];
+  const [bx1, bz1] = BARRELS[OATS[0]!]!, [bx2, bz2] = BARRELS[OATS[1]!]!, oats = [(bx1 + bx2) / 2, (bz1 + bz2) / 2] as const, hot = (n: number, label: string, at: readonly [number, number], radius: number): Interactable => ({ ...spot(`brasier:${n}`, label, at, radius), hidden: true, urgent: true });
+  const fires = [hot(0, 'Remplir le seau', [WELL.x, WELL.z], 2.5), hot(1, 'Jeter l’eau sur la charrette', [WAGON.x, WAGON.z], 3), hot(2, 'Jeter l’eau sur les tonneaux', oats, 2.6), hot(3, 'Arracher la bâche à mains nues', [WAGON.x, WAGON.z], 3), hot(4, 'Étouffer le feu à mains nues', oats, 2.6)];
   // Une fois l'affaire close, les traces restent jusqu'au retour suivant, sans plus rien proposer.
   const clues = traces.map((t, i) => spot(`indice:${i}`, CLUE_LABELS[i]!, [t.x, t.z], t.radius)); if (clues.length) st.ticks.push(() => { for (const c of clues) c.hidden = !ctx.inquiry!(); });
-  const level = await st.finish({}, [...clues, ...folk.interactables, ...beasts.interactables, ...(guest ? [guest.spot] : []), ...spots, { ...spot('arene', 'Entrer dans la Fosse aux étincelles', arena, PORCH.reach), position: new THREE.Vector3(arena[0], walkAt(arena[0], arena[1]), arena[1]), seat: { at: new THREE.Vector3(arena[0], walkAt(arena[0], arena[1]), arena[1]), yaw: PORCH.ry + Math.PI } }, { id: 'portail', label: 'Prendre le chemin de la montagne', position: new THREE.Vector3(PORTAL.x, heightAt(0, PORTAL.z + 1.4), PORTAL.z + 1.4), radius: 3 }], { noCast: ['lampe', 'fenetre', 'braise', 'glace', 'galerie_lampe'] });
+  const level = await st.finish({}, [...clues, ...fires, ...folk.interactables, ...beasts.interactables, ...(guest ? [guest.spot] : []), ...spots, { ...spot('arene', 'Entrer dans la Fosse aux étincelles', arena, PORCH.reach), position: new THREE.Vector3(arena[0], walkAt(arena[0], arena[1]), arena[1]), seat: { at: new THREE.Vector3(arena[0], walkAt(arena[0], arena[1]), arena[1]), yaw: PORCH.ry + Math.PI } }, { id: 'portail', label: 'Prendre le chemin de la montagne', position: new THREE.Vector3(PORTAL.x, heightAt(0, PORTAL.z + 1.4), PORTAL.z + 1.4), radius: 3 }], { noCast: ['lampe', 'fenetre', 'braise', 'glace', 'galerie_lampe'] });
   // Les habitants bougent : ils ne sont pas dans les murs, mais on ne leur passe pas au travers.
   const walls = level.resolve; level.resolve = (pos, radius) => { walls(pos, radius); if (shove(bodies, pos, radius)) walls(pos, radius); };
   const base = level.dispose; level.dispose = () => { guest?.dispose(); folk.dispose(); beasts.dispose(); base(); };
-  level.stale = () => (ctx.won?.() ?? 5) !== won || (ctx.tenant?.() ?? null) !== who || (ctx.inquiry?.() ?? false) !== (traces.length > 0) || JSON.stringify(ctx.chosen?.() ?? {}) !== told;
+  const lit: { at: [THREE.Vector3, THREE.Vector3]; ends: [0 | 1 | null, 0 | 1 | null] } = { at: [new THREE.Vector3(WAGON.x, 1.35, WAGON.z), new THREE.Vector3(oats[0], heightAt(...oats) + 0.95, oats[1])], ends: [null, null] };
+  level.blaze = { at: lit.at, done: (i, how) => { lit.ends[i] = how; ashes = JSON.stringify(lit.ends); after(i, how); } };
+  level.stale = () => JSON.stringify(ctx.ashes?.() ?? null) !== ashes || (ctx.won?.() ?? 5) !== won || (ctx.tenant?.() ?? null) !== who || (ctx.inquiry?.() ?? false) !== (traces.length > 0) || JSON.stringify(ctx.chosen?.() ?? {}) !== told;
   return level;
 }

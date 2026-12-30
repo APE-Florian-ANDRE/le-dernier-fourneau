@@ -5,7 +5,7 @@ import type { Foe } from '../core/types';
 import type { FxKit } from './kit';
 import { M } from './recipes';
 
-interface Zone { left: number; span: number; x: number; y: number; z: number; r: number; flames: number; embers: number; smoke: number }
+interface Zone { /** Hauteur des langues : 1 au ras du sol, plus pour un feu du décor, qui fume noir. */ tall: number; left: number; span: number; x: number; y: number; z: number; r: number; flames: number; embers: number; smoke: number }
 interface Shot { e: GameEvents['projectile'] | null; last: THREE.Vector3; seen: boolean }
 interface Torch { foe: Foe | null; left: number; x: number; z: number; vx: number; vz: number; flames: number; embers: number; smoke: number }
 interface Fuse { foe: Foe | null; left: number; span: number; acc: number }
@@ -14,7 +14,7 @@ const TORCH = 0.6;
 const now = new THREE.Vector3();
 
 export class Fires {
-  private readonly zones: Zone[] = Array.from({ length: 14 }, () => ({ left: 0, span: 1, x: 0, y: 0, z: 0, r: 1, flames: 0, embers: 0, smoke: 0 }));
+  private readonly zones: Zone[] = Array.from({ length: 14 }, () => ({ tall: 1, left: 0, span: 1, x: 0, y: 0, z: 0, r: 1, flames: 0, embers: 0, smoke: 0 }));
   private readonly shots: Shot[] = Array.from({ length: 56 }, () => ({ e: null, last: new THREE.Vector3(), seen: false }));
   private readonly torches: Torch[] = Array.from({ length: 28 }, () => ({ foe: null, left: 0, x: 0, z: 0, vx: 0, vz: 0, flames: 0, embers: 0, smoke: 0 }));
   private readonly fuses: Fuse[] = Array.from({ length: 6 }, () => ({ foe: null, left: 0, span: 1, acc: 0 }));
@@ -25,10 +25,18 @@ export class Fires {
     const k = this.kit;
     let z = this.zones[0];
     for (const c of this.zones) { if (c.left <= 0) { z = c; break; } if (c.left < z.left) z = c; }
-    z.left = z.span = duration; z.x = at.x; z.y = at.y; z.z = at.z; z.r = r; z.flames = z.embers = z.smoke = 0;
+    z.tall = 1; z.left = z.span = duration; z.x = at.x; z.y = at.y; z.z = at.z; z.r = r; z.flames = z.embers = z.smoke = 0;
     k.matter.emit(M.fireBed, at.x, at.y + 0.05, at.z, 0, 0, 0, r * 2.15, duration);
     k.matter.emit(M.shockFire, at.x, at.y + 0.07, at.z, 0, 0, 0, r * 2.2);
     for (let i = k.n(26); i > 0; i--) k.matter.emit(M.ember, at.x, at.y + 0.3, at.z, k.r(-2.6, 2.6), k.r(1, 4), k.r(-2.6, 2.6), k.r(0.8, 1.6), k.r(0.5, 1.1));
+  }
+  /** Un feu du décor, redit tant qu'il brûle : il grossit sur place. À zéro, il meurt ; mouillé, il part en vapeur. */
+  keep(at: THREE.Vector3, heat: number, wet: boolean): void {
+    const k = this.kit; let z = this.zones.find((c) => c.left > 0 && c.x === at.x && c.z === at.z) ?? null;
+    if (wet) for (let i = k.n(16); i > 0; i--) k.matter.emit(M.fog, at.x + k.r(-0.8, 0.8), at.y + k.r(-0.2, 0.5), at.z + k.r(-0.8, 0.8), k.r(-0.3, 0.3), k.r(0.8, 1.8), k.r(-0.3, 0.3), k.r(0.8, 1.4), k.r(0.7, 1.1));
+    if (heat <= 0) { if (z) z.left = Math.min(z.left, wet ? 0.25 : 0.5); return; }
+    if (!z) { z = this.zones.find((c) => c.left <= 0) ?? this.zones[0]!; z.flames = z.embers = z.smoke = 0; z.x = at.x; z.y = at.y; z.z = at.z; }
+    z.left = z.span = 4; z.r = 0.6 + heat * 0.6; z.tall = 1.5 + heat * 1.3;
   }
   chains(r: number, duration: number): void {
     const k = this.kit, q = k.ctx.player().position;
@@ -97,15 +105,16 @@ export class Fires {
       if (z.left <= 0) continue;
       z.left -= dt;
       const life = Math.min(1, z.left / 0.8), area = z.r * z.r;
-      z.flames += dt * 9.5 * area * d * life; z.embers += dt * 3 * area * d * life; z.smoke += dt * 0.8 * area * d * life;
+      z.flames += dt * (z.tall > 1 ? 26 : 9.5) * area * d * life; z.embers += dt * 3 * area * d * life; z.smoke += dt * (z.tall > 1 ? 6 * d * life : 0.8 * area * d * life);
       for (; z.flames >= 1; z.flames--) {
         const f = Math.sqrt(k.r()), a = k.r(0, 6.283), r = z.r * 0.92 * f;
-        m.emit(M.flame, z.x + Math.cos(a) * r, z.y + 0.12, z.z + Math.sin(a) * r, k.r(-0.2, 0.2), k.r(0.3, 0.9), k.r(-0.2, 0.2), k.r(0.7, 1.25) * (1.25 - f * 0.6), k.r(0.7, 1.25));
+        m.emit(M.flame, z.x + Math.cos(a) * r, z.y + 0.12, z.z + Math.sin(a) * r, k.r(-0.2, 0.2), k.r(0.3, 0.9) * z.tall, k.r(-0.2, 0.2), k.r(0.7, 1.25) * (1.25 - f * 0.6) * z.tall, k.r(0.7, 1.25));
       }
       for (; z.embers >= 1; z.embers--) {
         const a = k.r(0, 6.283), r = z.r * Math.sqrt(k.r());
         m.emit(M.ember, z.x + Math.cos(a) * r, z.y + 0.15, z.z + Math.sin(a) * r, k.r(-0.6, 0.6), k.r(0.6, 2.2), k.r(-0.6, 0.6), k.r(0.5, 1.1), k.r(0.6, 1.3));
       }
+      if (z.tall > 1) for (; z.smoke >= 1; z.smoke--) m.emit(M.soot, z.x + k.r(-0.5, 0.5) * z.r, z.y + 0.6 * z.tall, z.z + k.r(-0.5, 0.5) * z.r, k.r(-0.2, 0.3), k.r(1.2, 2.2), k.r(-0.2, 0.2), k.r(1, 1.6), k.r(1.3, 2));
       for (; z.smoke >= 1; z.smoke--) m.emit(M.smoke, z.x + k.r(-0.5, 0.5) * z.r, z.y + 0.9, z.z + k.r(-0.5, 0.5) * z.r, k.r(-0.2, 0.2), 0.7, k.r(-0.2, 0.2), k.r(0.7, 1.2), k.r(0.7, 1.1));
       const dx = z.x - hero.x, dz = z.z - hero.z;
       k.fireGlow(z.x, z.y + 0.9, z.z, life * (6 + z.r * 5) / (1 + (dx * dx + dz * dz) / 220));
