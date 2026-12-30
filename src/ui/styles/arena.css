@@ -97,3 +97,22 @@
 .lf .vs-mid i { width: .22rem; height: 9rem; background: linear-gradient(var(--melt-2), var(--melt-0)); transform-origin: 50% 100%; animation: vs-pour .5s ease-out .2s both; }
 .lf .vs-mid i:last-child { background: linear-gradient(var(--melt-0), var(--melt-2)); transform-origin: 50% 0; }
 @keyframes vs-pour { from { transform: scaleY(0); } }
+/* La revanche : la mise prend la place des colonnes. */
+.lf .rival.again .rival-s { color: var(--melt-1); }
+.lf .pit-bet { flex: 1; display: grid; grid-template-columns: 1fr 1.3fr; align-content: start; gap: 1.4rem 2rem; min-height: 0; overflow-y: auto; width: 100%; max-width: 72rem; margin: 0 auto; }
+.lf .pit-bet > header { grid-column: 1 / -1; }
+.lf .pit-bet > header { display: flex; align-items: center; gap: 1.2rem; }
+.lf .pit-bet > header .ic { flex: none; width: 3rem; height: 3rem; color: var(--melt-1); }
+.lf .pit-bet > header p { font-style: italic; }
+.lf .pit-bet h3 { margin-bottom: .5rem; font-size: 1.1rem; font-weight: 600; color: var(--ash); }
+.lf .bet-his, .lf .bet-mine { display: flex; flex-direction: column; }
+.lf .bet-his { gap: .5rem; }
+.lf .bet-his { align-self: start; padding: 0 1.2rem 1rem; border-left: .25rem solid var(--melt-1); background: rgb(0 0 0 / .35); }
+.lf .bet-his > p, .lf .bet-his > .pit-row { margin-top: .8rem; }
+.lf .bet-his strong, .lf .bet strong { font-size: 1.22rem; font-weight: 600; }
+.lf .bet-his small, .lf .bet small { font-size: 1rem; font-style: italic; color: var(--ash); }
+.lf .bet { display: flex; flex-direction: column; gap: .15rem; padding: .5rem .8rem; border-top: 1px solid var(--iron-3); text-align: left; }
+.lf .bet small { margin-left: auto; font-weight: 400; }
+.lf .bet:focus-visible { outline-offset: -.2rem; }
+.lf .bet strong { display: flex; align-items: center; gap: .6rem; }
+.lf .bet:hover, .lf .bet:focus { background: #3a1a0c; }

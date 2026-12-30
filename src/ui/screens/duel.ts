@@ -1,6 +1,7 @@
 /** Bilan d'un duel : issue, score, gain, revanche. En Coupe : trempe au choix, puis combat suivant. */
 import type { DuelReport } from '../../core/duel';
 import type { ScreenEnv, ScreenView } from '../data';
+import { REVANCHE } from '../../game/revanche';
 import { digit, isObj } from '../data';
 import { clock, h, key, num } from '../dom';
 import { icon } from '../icons';
@@ -50,6 +51,8 @@ export function duelScreen(env: ScreenEnv, data: unknown): ScreenView {
       r && h('dl', { class: cup ? 'entries re-tight' : 'entries' }, row('Manches', `${r.score[0]} à ${r.score[1]}`), row('Durée du combat', clock(r.time)), row('Coups portés', num(r.hits)), row('Parades', num(r.parries))),
       why ? h('p', { class: 'hint' }, why) : null,
       r?.reward ? h('div', { class: 're-open' }, icon('coin'), h('p', null, h('strong', null, 'Gain : '), r.reward)) : null,
+      r?.stake ? h('div', { class: 're-open' }, icon('heat'), h('p', null, h('strong', null, `${r.stake.won ? REVANCHE.won : REVANCHE.lost} : ${r.stake.name}. `), [r.stake.text, r.stake.cost ?? ''].join(' '))) : null,
+      r?.staked ? h('p', { class: 'hint' }, REVANCHE.drawn) : null,
       r?.look ? h('div', { class: 're-open' }, icon('heat'), h('p', null, h('strong', null, 'Parure gagnée : '), `${r.look}. À porter depuis le salon.`)) : null,
       cup?.held.length ? h('p', { class: 'hint' }, `Vos trempes : ${cup.held.join(', ')}.`) : null,
       cup && !cup.over && r.won === null ? h('p', { class: 'hint' }, 'Une égalité se rejoue.') : null,

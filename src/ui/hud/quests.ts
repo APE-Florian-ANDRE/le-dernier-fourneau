@@ -2,6 +2,7 @@
 import type { Ctx, Progress } from '../../core/types';
 import { FlagCell, h, live, TextCell } from '../dom';
 import { SURPRISE } from '../../game/surprises';
+import { REVANCHE } from '../../game/revanche';
 import { errands, milestone, tracked } from './texts';
 
 const REMIND = 4;
@@ -65,7 +66,8 @@ export class Errands {
     this.tip = new FlagCell(tip, 'on'); this.way = new FlagCell(way, 'on');
     ctx.bus.on('quest:accepted', () => this.refresh()); ctx.bus.on('quest:claimed', () => this.refresh());
     // Quel que soit le chemin qui y mène, on ne quitte le journal que par une touche ou un clic : c’est là qu’on constate qu’il a servi.
-    const look = (): void => { if (this.el.parentElement?.parentElement?.dataset['screen'] === 'journal') this.opened = true; };
+    // Au salon, on a pu refuser une revanche ou changer de héros.
+    const look = (): void => { const on = this.el.parentElement?.parentElement?.dataset['screen']; if (on === 'journal') this.opened = true; else if (on === 'arena') this.refresh(); };
     window.addEventListener('keydown', look, true); window.addEventListener('click', look, true);
   }
   /** À l’arrivée, et quand une quête change de main : les quêtes ne sont jamais relues à chaque image. */
@@ -75,7 +77,7 @@ export class Errands {
     if (!this.stale) return;
     this.stale = false;
     const { nightsWon, seenGuide } = this.progress.profile; this.way.set(nightsWon === 0 && !seenGuide);
-    const list = errands(this.progress.quests());
+    const due = this.progress.grudge?.() ? [REVANCHE.call] : [], list = [...due, ...errands(this.progress.quests(), 2 - due.length)];
     this.rows.forEach((r, i) => { const t = list[i]; r.on.set(!!t); if (t) r.text.set(t); });
   }
 }

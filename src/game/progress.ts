@@ -3,7 +3,7 @@ import { turns } from '../core/weather';
 import { HOURS } from './hours';
 import { stream } from '../core/math';
 import { NEUTRAL } from '../core/mods';
-import type { OrderId, Signal, FlowWay, SkillUse, FoeKind, NoireId, PliId, Renown, TenantId, TrempeId, ArmId, AttrId, ArtId, FolkId, TaleLine, TourWhat, TourWhen, TraitId, VoieId, Card, ChestLoot, Ctx, DailyPlan, DailyView, Foe, GearSetId, GearState, HeroId, HeroStats, Look, CurioId, Matters, NightMods, NightReport, OathId, OathView, Profile, Progress, QuestView, RecipeView, RunState, ShopItem, VillageEvent, GraveHow, StepWay, WaveSpec, NightPlace } from '../core/types';
+import type { GrudgeEnd, GrudgeView, OrderId, Signal, StakeId, FlowWay, SkillUse, FoeKind, NoireId, PliId, Renown, TenantId, TrempeId, ArmId, AttrId, ArtId, FolkId, TaleLine, TourWhat, TourWhen, TraitId, VoieId, Card, ChestLoot, Ctx, DailyPlan, DailyView, Foe, GearSetId, GearState, HeroId, HeroStats, Look, CurioId, Matters, NightMods, NightReport, OathId, OathView, Profile, Progress, QuestView, RecipeView, RunState, ShopItem, VillageEvent, GraveHow, StepWay, WaveSpec, NightPlace } from '../core/types';
 import type { Arsenal } from './arsenal';
 import { BANISHES, ELITE_GOLD, GOLD_BY_KIND, HERO_BASE, NIGHT_COUNT, REROLLS, nightBonus, xpToNext } from './balance';
 import { computeMods, isOath, nightShards, oathRank, oathViews, VIGIL, VIGIL_PAYS, vigilGold, vigilShards } from './challenge';
@@ -37,6 +37,7 @@ import type { Shown } from '../core/wary';
 import type { Works, WorkWay } from '../core/works';
 import { SAISONS, seasoned, type SaisonId } from './saisons';
 import { cleared, WINTERS, type Keep } from './hivers';
+import { botteOf, botteCost, botteText, BOTTES, grudgeOf, grudgeWord, settleStake, stakesOf } from './revanche';
 import { learnTour, tourFree, tourLine, tourOf, tourReady } from './tour';
 import { lootOf, RECALL, RECALL_SAID, recallNews, recallNight, recallWave, type RecallEnd, type RecallNow } from './rappel';
 import { avisShard, billDue, forgeFavour, gathered, hostOf, meetHour, pending, STORIES, type Host } from './rendezvous';
@@ -102,6 +103,7 @@ export interface GameProgress extends Progress {
   /** Ajoute de la matière prise en route, une fois par `id` et par tour. */ takeMatter(id: string, got: Partial<Matters>): boolean;
   /** Tombé en route : la bourse du tour est perdue, et la moitié de la matière. */ robbed(): { purse: boolean; matter: boolean };
   /** Rend (0) ou garde (1) le sac d'un pillard ; faux si c'est déjà fait. */ sack(b: Bag, did: 0 | 1): boolean;
+  grudge(): GrudgeView | null; /** Issue d'une revanche ; null : on la refuse. */ settleGrudge(stake: StakeId | null, won: boolean): GrudgeEnd | null;
   /** Le guetteur a parlé, est tombé, ou n'avait rien à dire. Faux si c'est déjà écrit. */ watched(saw: Shown | null, felled: boolean): boolean; /** Il peut se tenir sur le chemin au prochain départ. */ readonly spied: boolean;
   /** Le feu peut prendre au village, à ce retour. */ readonly blazing: boolean; /** Ce qu'il en a laissé, pour le décor. */ readonly ashes: readonly [0 | 1 | null, 0 | 1 | null] | null; /** Les deux feux sont finis : on retient ce qui est sauf. */ quench(b: Omit<Blaze, 'turn'>): void;
   /** Vide le nid de la corneille (0), ou y laisse une pièce (1). */ nest(did: 0 | 1): void;
@@ -505,7 +507,7 @@ export class ProgressImpl implements GameProgress {
 
   private recompute(): void {
     const { upgrades, equipped, gearLevels } = this.profile;
-    const input: StatsInput = { hero: this.hero, run: this.run, upgrades, equipped, gearLevels, blessed: this.blessed, boons: inHand(this.profile, this.hero, this.boons), mods: this.rules, surge: this.surge, arts: wornArts(this.profile, this.hero), voie: wornVoie(this.profile, this.hero), fork: wornFork(this.profile, this.hero), trait: wornTrait(this.profile, this.hero), kept: rootOf(this.profile, this.hero), pli: this.borrowed ?? wornPli(this.profile, this.hero), appui: wornAppui(this.profile, this.hero), accent: wornAccent(this.profile, this.hero), elan: wornFlow(this.profile, this.hero), corps: shiftsOf(this.profile, this.hero), apts: aptsOf(this.profile, this.hero), scar: scarStat(this.profile, this.hero), tour: tourOf(this.profile, this.hero), noire: this.run.noire ?? keptNoire(this.profile, this.hero), skill: passOf(this.profile, this.hero), grave: graveOf(this.profile, this.hero) };
+    const input: StatsInput = { hero: this.hero, run: this.run, upgrades, equipped, gearLevels, blessed: this.blessed, boons: inHand(this.profile, this.hero, this.boons), mods: this.rules, surge: this.surge, arts: wornArts(this.profile, this.hero), voie: wornVoie(this.profile, this.hero), fork: wornFork(this.profile, this.hero), trait: wornTrait(this.profile, this.hero), kept: rootOf(this.profile, this.hero), pli: this.borrowed ?? wornPli(this.profile, this.hero), appui: wornAppui(this.profile, this.hero), accent: wornAccent(this.profile, this.hero), elan: wornFlow(this.profile, this.hero), corps: shiftsOf(this.profile, this.hero), apts: aptsOf(this.profile, this.hero), scar: scarStat(this.profile, this.hero), tour: tourOf(this.profile, this.hero), botte: botteOf(this.profile, this.hero), noire: this.run.noire ?? keptNoire(this.profile, this.hero), skill: passOf(this.profile, this.hero), grave: graveOf(this.profile, this.hero) };
     computeStats(this.cached, input);
     // Une écuelle d'avoine avant la nuit, ou des mains qui font mal. Pas au défi du jour.
     const { brasier } = this.village.tale; if (brasier && !this.trial) { if (brasier.tonneaux !== undefined) this.cached.maxStamina += BLAZE_PAY.stamina; if (brasier.sore) this.cached.maxHp -= BLAZE_PAY.sore; }
@@ -597,7 +599,7 @@ export class ProgressImpl implements GameProgress {
   legend(): { name: string; told: string; voices: Voice[] } | null { const id = this.village.tale.noms?.[this.hero]; return id ? { name: NAMES[id].name, told: NAMES[id].told, voices: voicesOf(this.memory) } : null; }
   tale(): TaleLine[] { const w = woundLine(this.profile, this.hero), l = taleLines(this.village.tale, this.village.road.turn, this.hero, this.village.lot); const g = glasLine(this.village.chosen.glas), t = tourLine(this.profile, this.hero), m = graveLine(this.profile, this.hero), r = refonteLine(this.profile, this.hero), n = pactLine(this.before, this.village.chosen, this.village.tale.pacte); const c = conteLine(this.village.saison, this.village.tale.conte); const e = noireLine(this.profile, this.hero); return [...(c ? [c] : []), ...(e ? [e] : []), ...(n ? [n] : []), ...(w ? [w] : []), ...(t ? [t] : []), ...(m ? [m] : []), ...(r ? [r] : []), ...l, ...(g ? [g] : [])]; }
   word(who: FolkId): string | null {
-    const own = this.village.tale.propre?.[this.hero], d = OWN[this.hero]; if (own?.step !== 'dit' || own.said || d.who !== who) { const w = pileWord(this.village.tale.restes, who) ?? raidWord(this.village.tale.pillards, who) ?? watchWord(this.village.tale.guetteur, who) ?? blazeWord(this.village.tale.brasier, who) ?? emberWord(this.village.tale.braises, who); if (w) this.save(); return w; }
+    const own = this.village.tale.propre?.[this.hero], d = OWN[this.hero]; if (own?.step !== 'dit' || own.said || d.who !== who) { const w = pileWord(this.village.tale.restes, who) ?? raidWord(this.village.tale.pillards, who) ?? watchWord(this.village.tale.guetteur, who) ?? grudgeWord(this.village.tale.revanche, who) ?? blazeWord(this.village.tale.brasier, who) ?? emberWord(this.village.tale.braises, who); if (w) this.save(); return w; }
     own.said = true; this.save(); return d.answers[own.did ?? 0].word;
   }
   post(who: FolkId): { text: string; gold: number } | null {
@@ -705,6 +707,14 @@ export class ProgressImpl implements GameProgress {
     const { pillards: r } = this.village.tale; if (this.inRun || !r || r[b] !== undefined) return false; r[b] = did;
     if (b === 'outils' && did === 0) this.village.freeChests += RAID_PAY.chests; else if (b === 'simples' && did === 1) { this.profile.gold += RAID_PAY.gold; this.ctx.bus.emit('road:loot', { id: 'besace', gold: RAID_PAY.gold, shards: 0 }); }
     this.save(); return true;
+  }
+  grudge(): GrudgeView | null {
+    const p = this.profile, who = this.inRun ? null : grudgeOf(p, this.village.tale.revanche, this.village.lot), b = who && BOTTES[who];
+    return who && b ? { who, stakes: stakesOf(p, this.hero), botte: { name: b.name, text: botteText(b), cost: botteCost(b) }, replaces: botteOf(p, this.hero) !== null } : null;
+  }
+  settleGrudge(stake: StakeId | null, won: boolean): GrudgeEnd | null {
+    const who = this.grudge()?.who; if (!who) return null; const out = stake ? settleStake(this.profile, who, stake, won) : null; if (stake && !out) return null;
+    this.retell((t) => { t.revanche = { turn: this.village.turn, who, end: !stake ? 'refusee' : won ? 'gagnee' : 'perdue' }; }); this.recompute(); this.save(); return out;
   }
   get spied(): boolean { const { tale, lot } = this.village; return watchDue(tale.guetteur, lot, this.profile.nightsWon); }
   watched(saw: Shown | null, felled: boolean): boolean {

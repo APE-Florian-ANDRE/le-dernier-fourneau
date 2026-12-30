@@ -1,5 +1,6 @@
 /** Le duel : règles, adversaire vu par le héros, lien local, champions, gains, mode complet. */
 import * as THREE from 'three';
+import { BOTTES } from '../src/game/revanche';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { DUEL, type DuelHit, type DuelLink, type DuelReport, type NetState, type ToClient, type ToServer } from '../src/core/duel';
 import { mulberry32 } from '../src/core/math';
@@ -296,7 +297,7 @@ class NetFake implements DuelLink {
 }
 
 describe('le guichet', () => {
-  const desk = (net: NetFake) => { const p = defaultProfile(), start = vi.fn(), fault = vi.fn(), lounge = vi.fn(); return { p, start, fault, lounge, d: new ArenaDesk({ profile: () => p, me: () => ({ hero: 'sifa', name: 'Zoé', server: 'wss://x', look: null }), rng: () => 0, net: async () => () => net, start, fault, lounge, rematch: () => undefined, leave: () => undefined, busy: () => false }) }; };
+  const desk = (net: NetFake) => { const p = defaultProfile(), start = vi.fn(), fault = vi.fn(), lounge = vi.fn(); return { p, start, fault, lounge, d: new ArenaDesk({ profile: () => p, me: () => ({ hero: 'sifa', name: 'Zoé', server: 'wss://x', look: null }), rng: () => 0, net: async () => () => net, start, fault, lounge, rematch: () => undefined, leave: () => undefined, busy: () => false, grudge: () => null, refuse: () => undefined }) }; };
   it('refuse un rang scellé, fait du champion battu un entraînement', () => {
     const { d, p, start } = desk(new NetFake()); d.actions.fight('hersande'); d.actions.fight('inconnu'); expect(start).not.toHaveBeenCalled(); d.actions.fight('perrine'); expect(start).toHaveBeenLastCalledWith({ mode: 'defi', rival: 'perrine' });
     p.arena.beaten.push('perrine'); d.actions.fight('perrine'); expect(start).toHaveBeenLastCalledWith({ mode: 'entrainement', rival: 'perrine' }); d.actions.fight(null); expect(start).toHaveBeenLastCalledWith({ mode: 'entrainement', rival: 'entrainement:brenna' });
@@ -344,6 +345,17 @@ describe('le mode, de l’entrée au bilan', () => {
     arena.enterCup(); await flush(); lose(); lose(); until(() => game.phase === 'report'); expect(h.data).toMatchObject({ won: false, rematch: false, cup: { over: 'perdue', offer: [] } }); arena.leave(); await flush();
     arena.enterCup(); await flush(); const r = await next(); arena.leave(); await flush(); arena.temper(r.cup!.offer[0]!.id); expect(game.busy).toBe(false); expect(profile.gold).toBe(gold + 180);
     await start('perrine'); expect(game.ctx.stats()).toEqual(duelSheet('brenna')); arena.leave(); await flush();
+  });
+  it('la revanche : une mise, une seule fois ; gagner apprend la botte, perdre ou partir coûte le geste', async () => {
+    const { progress } = game, { profile, village } = progress, { arena } = act(), ready = (): void => { delete village.tale.revanche; profile.nightsWon = 4; profile.arena.beaten = ['perrine', 'come']; profile.plis = { brenna: { n: { esquive: 40 }, on: 'esquive' } }; profile.elans = { brenna: { n: { sang: 40 }, on: 'sang' } }; };
+    game.openArena(); await vi.waitFor(() => expect(h.screen).toBe('arena')); expect(arena.grudge()).toBeNull(); ready(); expect(arena.grudge()).toMatchObject({ who: 'come', replaces: false, stakes: [{ id: 'pli' }, { id: 'elan' }] });
+    arena.stake('ordre'); expect(game.busy).toBe(false); arena.stake('pli'); await flush(); expect(h.data).toMatchObject({ mode: 'defi', rival: { name: 'Côme Brandevin' } }); expect(arena.state().staked).toBe(true); expect(game.ctx.stats()).toEqual(duelSheet('brenna'));
+    win(); win(); until(() => game.phase === 'report'); expect(h.data).toMatchObject({ won: true, stake: { won: true, name: BOTTES['come']!.name } }); expect((h.data as DuelReport).reward).toBeUndefined(); expect(profile.bottes).toEqual({ brenna: 'come' }); expect(profile.plis.brenna?.on).toBe('esquive'); expect(village.tale.revanche).toMatchObject({ who: 'come', end: 'gagnee' }); expect(arena.grudge()).toBeNull();
+    arena.rematch(); expect(arena.state()).toMatchObject({ mode: 'entrainement', staked: false }); lose(); lose(); until(() => game.phase === 'report'); expect(profile.plis.brenna?.on).toBe('esquive'); expect((h.data as DuelReport).stake).toBeUndefined();
+    arena.leave(); await flush(); expect(game.ctx.stats()).toMatchObject({ botte: { on: 'bourrade', what: 'ecart' }, pli: 'esquive' });
+    ready(); arena.stake('elan'); await flush(); lose(); lose(); until(() => game.phase === 'report'); expect(h.data).toMatchObject({ won: false, stake: { won: false } }); expect(profile.elans).toEqual({}); expect(profile.plis.brenna?.on).toBe('esquive'); expect(profile.bottes).toEqual({ brenna: 'come' }); expect(village.tale.revanche?.end).toBe('perdue'); arena.leave(); await flush();
+    ready(); arena.stake('pli'); await flush(); until(fightOn); arena.leave(); await flush(); expect(profile.plis).toEqual({}); expect(village.tale.revanche?.end).toBe('perdue');
+    ready(); arena.refuse(); expect(village.tale.revanche?.end).toBe('refusee'); expect(arena.grudge()).toBeNull(); expect(profile.plis.brenna?.on).toBe('esquive');
   });
   it('le point « arene » ouvre le salon', async () => { game.ctx.bus.emit('interact:use', { id: 'arene' }); await vi.waitFor(() => expect(h.screen).toBe('arena')); expect(act().arena.rivals()).toHaveLength(8); });
   it('présente, tient en place, lance, paie une fois et propose la revanche', async () => {

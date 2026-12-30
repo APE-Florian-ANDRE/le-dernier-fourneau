@@ -16,6 +16,7 @@ import { SIGNALS, wornOrder } from './ordre';
 import { PLIS, wornPli } from './pli';
 import { WEAPON_NAME } from './cards';
 import { formOf } from './refonte';
+import { botteOf } from './revanche';
 import { tourOf, WHATS, WHENS } from './tour';
 import { rootOf, TRAITS, wornTrait } from './traits';
 import { FORKS, wornFork } from './fourches';
@@ -34,6 +35,7 @@ const PARTS: readonly Part[] = [
   { what: 'Arme à l’ordre', how: 'L’arme de l’arsenal que vous nourrissez le plus finit par vous obéir.', read: (p, h) => { const o = wornOrder(p, h); return [o && WEAPON_NAME[o.id], o && SIGNALS[o.by].name]; } },
   { what: 'Traits', seen: 'Un bracelet tressé au poignet gauche, pour celui que vous gardez.', how: 'Ils se gagnent sur le chemin, selon ce que vous y faites.', read: (p, h) => [...new Set([rootOf(p, h), wornTrait(p, h)])].map((id) => id && TRAITS[id].name) },
   { what: 'Tour de main', how: 'Brémond en montre un à qui a tenu assez de vagues.', read: (p, h) => { const t = tourOf(p, h); return [t && `${WHENS[t.on].text} : ${WHATS[t.what].text}`]; } },
+  { what: 'Botte', how: 'Un champion battu peut vouloir sa revanche, un geste contre un autre.', read: (p, h) => [botteOf(p, h)?.name] },
   { what: 'Leçon', how: 'Un autre de vos héros, croisé sur le chemin, peut l’enseigner.', read: (p, h) => [lessonOf(p, h)?.name] },
   { what: 'Compétence apprise', how: 'Un autre de vos héros peut vous montrer la sienne.', read: (p, h) => [learntPass(p, h)?.name] },
   { what: 'Arme refaite', how: 'Tenez des nuits avec les armes plantées au bord du chemin.', read: (p, h) => { const id = formOf(p, h); return [id && BOONS[id].name]; } },

@@ -57,6 +57,7 @@ class Mouse extends Event { button: number; movementX: number; movementY: number
  * ELAN=sang : l'élan pris, sang, attente ou sommet.
  * ACCENT=foule : l'accent de la compétence, foule, peine ou entree.
  * APPUI=avant : l'appui pris, avant, cote ou arriere.
+ * BOTTE=perrine : la botte apprise de ce champion.
  * TOUR=parade:ecart : le tour de main, moment puis effet.
  * CICATRICE=piocheur:0 : la cicatrice serrée (0) ou ouverte (1) laissée par cette sorte de Sourds.
  * LECON=belier : le geste appris d'un autre héros, à la place du premier palier.
@@ -115,6 +116,7 @@ function play(hero: HeroId, night: number, seed: number, god: boolean, bought: R
   if (ENV['ACCENT']) { progress.profile.accents[hero] = { n: { [ENV['ACCENT']]: 20 }, on: ENV['ACCENT'] as SkillUse }; progress.setHero(hero); }
   if (ENV['APPUI']) { progress.profile.appuis[hero] = { n: { [ENV['APPUI']]: 40 }, on: ENV['APPUI'] as StepWay }; progress.setHero(hero); }
   if (ENV['SAISON']) { const [id, did] = ENV['SAISON'].split(':'), v = progress.village as VillageMemory; v.saison = id as SaisonId; if (did) v.tale.conte = did === 'q' ? { step: 'promis' } : { step: 'dit', did: Number(did) as 0 | 1 }; }
+  if (ENV['BOTTE']) { progress.profile.bottes[hero] = ENV['BOTTE']; progress.setHero(hero); }
   if (ENV['TOUR']) { const [on, what] = ENV['TOUR'].split(':'); progress.profile.tours[hero] = { on: on as TourWhen, what: what as TourWhat, turn: 0 }; progress.setHero(hero); }
   if (ENV['FORME']) { const kept = ENV['FORME'] as ArmId; progress.profile.refaites[hero] = { n: 2, tried: [kept], kept }; progress.setHero(hero); }
   if (ENV['GRAVE']) { const [kind, how] = ENV['GRAVE'].split(':'); progress.profile.graves[hero] = { n: {}, on: { kind: kind as FoeKind, how: how as GraveHow } }; progress.setHero(hero); }

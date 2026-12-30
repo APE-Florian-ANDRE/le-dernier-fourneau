@@ -279,7 +279,7 @@ export interface HeroStats {
   /** Aptitudes ouvertes par les attributs renforcés deux fois. Absentes en arène. */ apts?: readonly AttrId[];
   /** Cicatrice : ce que cette sorte de Sourds inflige et encaisse, en multiplicateurs. Absente en arène. */ scar?: { readonly kind: FoeKind; readonly hurts: number; readonly deals: number };
   /** Geste que les Sourds ont appris d'un guetteur. Absent en arène. */ wary?: Shown;
-  /** Tour de main composé par le joueur. Absent en arène. */ tour?: Tour;
+  /** Tour de main composé par le joueur. Absent en arène. */ tour?: Tour; /** Botte apprise d'un champion. Absente en arène. */ botte?: Thrust;
   /** Compétence apprise d'un autre héros, à la place de la sienne. Absente en arène. */ skill?: HeroId;
   /** Arme gravée. Absente en arène. */ grave?: Grave;
   /** Trempe choisie à l'enclume, avec le geste qu'elle donne à l'arme cette nuit. Absente en arène. */ trempe?: TrempeId;
@@ -311,6 +311,17 @@ export type PliId = 'parade' | 'esquive' | 'visage' | 'bourrade' | 'coup';
 export type TourWhen = 'parade' | 'esquive' | 'bourrade' | 'coup' | 'blessure';
 export type TourWhat = 'ecart' | 'braises' | 'elan' | 'ecorce' | 'reprise';
 export interface Tour { on: TourWhen; what: TourWhat; turn: number }
+/** Botte d'un champion : un moment, un effet, comme un tour de main que l'on n'a pas choisi. */
+export interface Thrust { on: TourWhen; what: TourWhat }
+/** Ce que l'on peut miser dans la Fosse : un geste né d'une habitude. */
+export type StakeId = 'pli' | 'appui' | 'accent' | 'elan' | 'ordre';
+export interface StakeView { id: StakeId; title: string; name: string; text: string }
+/** La revanche d'un champion, une fois jouée ou refusée. */
+export interface Grudge { turn: number; who: string; end: 'gagnee' | 'perdue' | 'refusee'; said?: true }
+/** Ce que la mise est devenue, pour le bilan. */
+export interface GrudgeEnd { won: boolean; name: string; text: string; cost?: string }
+/** Ce que le salon montre d'une revanche demandée. */
+export interface GrudgeView { who: string; stakes: StakeView[]; botte: { name: string; text: string; cost: string }; /** Le héros porte déjà une botte. */ replaces: boolean }
 /** Une ligne de l'aventure, pour le journal. */
 export interface TaleLine { title: string; text: string; state: 'encours' | 'tenue' | 'manquee' | 'unique' }
 /** Maîtrises : deux gestes par palier et par héros, un seul des deux à la fois. */
@@ -439,7 +450,7 @@ export interface Progress {
   /** Une braise noire qui ne s'éteint plus, pour le héros mené. */ readonly ember: NoireId | null; /** La garder pour toujours, ou la rendre au feu. */ settleEmber(keep: boolean): boolean;
   /** La rebouteuse ferme la blessure du héros mené, pour toujours ; faux s'il n'en a pas, ou pendant une nuit. */ mend(way: 0 | 1): boolean;
   /** Garde pour toujours le trait porté, et libère la place d'un second ; faux s'il n'a pas assez servi. */ keepTrait(h: HeroId): boolean;
-  /** Rencontres du chemin et ronde du jour. */ tale(): TaleLine[];
+  /** Rencontres du chemin et ronde du jour. */ tale(): TaleLine[]; /** La revanche demandée par un champion battu. */ grudge?(): GrudgeView | null;
   /** Ce que le village raconte de ce héros, une fois son nom reçu ; null avant la veillée. */ legend(): { name: string; /** Pourquoi ce nom. */ told: string; voices: { who: FolkId; text: string }[] } | null;
   /** Les aventures refermées, de la plus ancienne à la dernière. */ saison(): { name: string; text: string } | null; past(): { name: string; told: string; hero: HeroId; /** Quel hiver c'était ; null : comme un autre. */ saison: string | null; voices: { who: FolkId; text: string }[] }[];
   /** L'aventure a son nom : on peut la refermer, et n'en garder qu'une moitié. */ readonly pageDue: boolean; turnPage(keep: 'mains' | 'affaires'): boolean;
@@ -463,7 +474,7 @@ export interface Profile { version: 1; gold: number; hero: HeroId; nightsWon: nu
   /** Ce qui arrête l'élan de chaque héros, et celui qu'il a pris. À lire par `wornFlow` et `offeredFlow`. */ elans: Partial<Record<HeroId, { n: Partial<Record<FlowWay, number>>; on?: FlowWay }>>;
   /** Attributs renforcés puis cédés, dans l'ordre. */ corps: Partial<Record<HeroId, (readonly [AttrId, AttrId])[]>>;
   /** Moments où chaque héros lance sa compétence, et l'accent qu'il lui a donné. À lire par `wornAccent` et `offeredAccent`. */ accents: Partial<Record<HeroId, { n: Partial<Record<SkillUse, number>>; on?: SkillUse }>>;
-  /** Tour de main de chaque héros. */ tours: Partial<Record<HeroId, Tour>>;
+  /** Tour de main de chaque héros. */ tours: Partial<Record<HeroId, Tour>>; /** Champion dont chaque héros a appris la botte. À lire par `botteOf`. */ bottes: Partial<Record<HeroId, string>>;
   /** Braises noires prises, et la dernière. `kept` : gardée pour toujours, ou rendue au feu. À lire par `game/noires.ts`. */ noires: Partial<Record<HeroId, { n: number; last: NoireId; kept?: boolean }>>;
   /** Blessure laissée par une chute, puis la façon dont elle s'est fermée. À lire par `woundOf` et `scarOf`. */ scars: Partial<Record<HeroId, { kind: FoeKind; way?: 0 | 1 }>>;
   /** Palier dont on porte les deux gestes, contre le dernier. À lire par `twinOf`. */ twin: Partial<Record<HeroId, 0 | 1>>;
@@ -506,8 +517,8 @@ export interface GameActions {
   applySettings(s: Partial<Settings>): void;
   /** Quitte l'application de bureau ; absent dans un navigateur. */ quit?(): void;
   arena: {
-    rivals(): RivalView[]; state(): { net: NetState; code: string | null; ping: number; mode: DuelMode | null };
-    /** Duel hors ligne : un champion du tableau, ou null pour s'entraîner. */ fight(rival: string | null): void;
+    rivals(): RivalView[]; state(): { net: NetState; code: string | null; ping: number; mode: DuelMode | null; /** Un geste est en jeu dans ce duel. */ staked?: boolean };
+    /** Duel hors ligne : un champion du tableau, ou null pour s'entraîner. */ fight(rival: string | null): void; /** La revanche qu'un champion demande ; `stake` la joue avec cette mise, `refuse` la clôt. */ grudge(): GrudgeView | null; stake(id: StakeId): void; refuse(): void;
     /** `code` : rejoindre un salon. 'nouveau' : en ouvrir un. null : premier venu. */ online(code: string | 'nouveau' | null): void;
     cancel(): void; rematch(): void; leave(): void; last(): DuelReport | null;
     /** La Coupe : ce qu'en montre le salon, s'y engager, puis prendre une trempe et passer au combat suivant. */ cup(): CupDoor; enterCup(): void; temper(id: string): void;

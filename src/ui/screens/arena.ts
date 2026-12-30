@@ -7,6 +7,8 @@ import { safeUrl } from '../../net';
 import type { ArenaData, ScreenEnv, ScreenView } from '../data';
 import { armsOf, digit, isObj, scenery } from '../data';
 import { h, key, TextCell } from '../dom';
+import { REVANCHE } from '../../game/revanche';
+import { grudgePage, type GrudgePage } from './revanche';
 import { nameField, field, serverField } from '../field';
 import { icon } from '../icons';
 import { HEROES, heroOf } from '../names';
@@ -61,12 +63,22 @@ function lounge(env: ScreenEnv, d: ArenaData): ScreenView {
   const fight = (r: RivalView | null): void => {
     if (waiting()) { tell('Annulez d’abord la recherche en ligne.'); return; }
     if (r && !r.open) { tell(`${r.name} n’accepte pas encore de vous affronter : battez d’abord le rang précédent.`); return; }
+    if (r && r.id === back?.who && !closed) { bet(r); return; }
     arena.fight(r ? r.id : null);
   };
-  const rows = rivals.map((r, i) => h('button', { class: `rival${r.beaten ? ' beaten' : ''}`, type: 'button', 'aria-disabled': r.open ? undefined : 'true', onclick: () => fight(r) },
+  /** La page de la mise, à la place du salon. Le héros a pu changer depuis : on relit ce qu'il porte. */
+  let page: GrudgePage | null = null, closed = false;
+  const shut = (): void => { page?.el.replaceWith(cols); page = null; out.hidden = false; rows[rivals.findIndex((r) => r.id === back?.who)]?.focus({ preventScroll: true }); };
+  const bet = (r: RivalView): void => {
+    const g = arena.grudge(); if (!g) { tell(REVANCHE.bare); return; }
+    tell(''); page = grudgePage(g, r, { stake: (id) => arena.stake(id), close: shut, refuse: () => { arena.refuse(); closed = true; const row = rows[rivals.indexOf(r)]!; row.classList.remove('again'); row.classList.add('beaten'); row.querySelector('.rival-s')!.replaceChildren(icon('check'), 'Défi gagné'); shut(); } });
+    cols.replaceWith(page.el); out.hidden = true; page.focus.focus({ preventScroll: true });
+  };
+  const back = arena.grudge();
+  const rows = rivals.map((r, i) => h('button', { class: `rival${r.id === back?.who ? ' again' : r.beaten ? ' beaten' : ''}`, type: 'button', 'aria-disabled': r.open ? undefined : 'true', onclick: () => fight(r) },
     h('span', { class: 'rival-n' }, r.open ? key(String(i + 1)) : icon('lock')), icon(r.hero),
     h('span', { class: 'rival-t' }, h('strong', null, r.name), h('span', null, r.title)),
-    h('span', { class: 'rival-s' }, r.beaten ? icon('check') : null, r.beaten ? 'Défi gagné' : r.open ? r.reward : 'Rang scellé')));
+    h('span', { class: 'rival-s' }, ...(r.id === back?.who ? [icon('heat'), REVANCHE.row] : [r.beaten ? icon('check') : null, r.beaten ? 'Défi gagné' : r.open ? r.reward : 'Rang scellé']))));
   const cup = arena.cup(), left = cup.need - rivals.filter((r) => r.beaten).length;
   const enter = (): void => {
     if (waiting()) { tell('Annulez d’abord la recherche en ligne.'); return; }
@@ -77,7 +89,7 @@ function lounge(env: ScreenEnv, d: ArenaData): ScreenView {
     h('span', { class: 'rival-n' }, cup.open ? key('B') : icon('lock')), icon('heat'),
     h('span', { class: 'rival-t' }, h('strong', null, 'Coupe des Braises'), h('span', null, cup.won ? `Quatre combats, gagnée ${cup.won} fois` : 'Quatre combats à la suite')),
     h('span', { class: 'rival-s' }, cup.open ? cup.prize : `Après ${cup.need} champions`));
-  const next = rows[rivals.findIndex((r) => r.open && !r.beaten)] ?? rows[0];
+  const next = rows[rivals.findIndex((r) => r.id === back?.who)] ?? rows[rivals.findIndex((r) => r.open && !r.beaten)] ?? rows[0];
 
   /* ---------- héros ---------- */
   const portrait = h('img', { class: 'pit-arms', alt: '' }), who = h('p', { class: 'pit-who' });
@@ -180,15 +192,16 @@ function lounge(env: ScreenEnv, d: ArenaData): ScreenView {
   const leave = (): void => { if (waiting()) stop(); else env.back(); };
   const out = button('Remonter au village', 'Échap', leave);
   const { won, lost } = p.arena;
+  const cols = h('div', { class: 'pit-cols' },
+    h('div', { class: 'pit-col' }, h('h2', null, 'Les champions'), rows.length ? h('div', { class: 'rivals' }, ...rows, cupRow) : h('p', { class: 'pit-empty' }, 'Aucun champion n’est descendu aujourd’hui.'),
+      h('p', { class: 'pit-tally' }, won + lost ? `Duels gagnés : ${won}. Perdus : ${lost}.` : 'Chaque champion paie une seule fois, à sa première défaite.')),
+    h('div', { class: 'pit-col' }, h('h2', null, 'Votre duelliste'),
+      h('div', { class: 'pit-hero' }, portrait, h('div', null, h('div', { class: 'seg', role: 'group', 'aria-label': 'Héros' }, ...heroes), who, h('div', { class: 'look-row' }, looks, lookSay, key('P')), train)),
+      h('h2', null, 'En ligne'), line));
   const el = h('section', { class: 'scr pit', 'aria-label': 'La Fosse aux étincelles' },
     h('img', { class: 'pit-back', src: scenery('arene'), alt: '' }),
     h('header', null, h('h1', null, 'La Fosse aux étincelles'), h('p', null, 'Un contre un, à forces égales : ni équipement, ni améliorations, ni cartes.')),
-    h('div', { class: 'pit-cols' },
-      h('div', { class: 'pit-col' }, h('h2', null, 'Les champions'), rows.length ? h('div', { class: 'rivals' }, ...rows, cupRow) : h('p', { class: 'pit-empty' }, 'Aucun champion n’est descendu aujourd’hui.'),
-        h('p', { class: 'pit-tally' }, won + lost ? `Duels gagnés : ${won}. Perdus : ${lost}.` : 'Chaque champion paie une seule fois, à sa première défaite.')),
-      h('div', { class: 'pit-col' }, h('h2', null, 'Votre duelliste'),
-        h('div', { class: 'pit-hero' }, portrait, h('div', null, h('div', { class: 'seg', role: 'group', 'aria-label': 'Héros' }, ...heroes), who, h('div', { class: 'look-row' }, looks, lookSay, key('P')), train)),
-        h('h2', null, 'En ligne'), line)),
+    cols,
     h('footer', null, out, note));
   paintHero(); refresh(true);
   if (d.ask) { const { code } = d.ask; delete d.ask; ask(code); }
@@ -202,6 +215,7 @@ function lounge(env: ScreenEnv, d: ArenaData): ScreenView {
       if (net === 'recherche' && waited < 60 && (waited += s) >= 60) tell('Personne pour l’instant. Un salon à code est plus sûr si vous jouez avec quelqu’un que vous connaissez.');
     },
     onKey(code) {
+      if (page) return page.onKey(code);
       if (code === 'Escape') { leave(); return true; }
       if (waiting()) { if (code === 'KeyC' && net === 'salon') { void copy(); return true; } return false; }
       const r = rivals[digit(code)];

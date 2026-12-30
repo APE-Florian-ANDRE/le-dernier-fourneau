@@ -4,7 +4,7 @@ import { isChief } from '../core/chief';
 import type { DuelAnim } from '../core/duel';
 import { faceKill } from '../core/visage';
 import type { GameEvents } from '../core/events';
-import type { ArtId, AttrId, Ctx, Dir, Foe, HeroEmote, HeroId, HeroStats, HitResult, IncomingHit, Look, OutgoingHit, PlayerSystem, PliId, SkillUse, StepWay, TourWhen, TrempeId, VoieId } from '../core/types';
+import type { ArtId, AttrId, Ctx, Dir, Foe, HeroEmote, HeroId, HeroStats, HitResult, IncomingHit, Look, OutgoingHit, PlayerSystem, PliId, SkillUse, StepWay, TourWhat, TourWhen, TrempeId, VoieId } from '../core/types';
 import { HUSH } from '../core/hush';
 import { clamp } from '../core/math';
 import { modsOf } from '../core/mods';
@@ -113,7 +113,7 @@ export class Hero implements PlayerSystem {
   private dodgePaid = 0;
   private dodgeDrained = false;
   private mercy = 0;
-  /** Tour de main : attente avant le prochain, course vive, coup qui ne fera rien. */ /** Sourds que l'arme gravée a déjà touchés. */ private readonly known = new Set<number>(); private knackWait = 0; private fleet = 0; private bark = 0; /** Course légère après une esquive juste, attente avant un autre second souffle. */ private airy = 0; private secondIn = 0;
+  /** Tour de main : attente avant le prochain, course vive, coup qui ne fera rien. */ /** Sourds que l'arme gravée a déjà touchés. */ private readonly known = new Set<number>(); private knackWait = 0; /** Attente avant la prochaine botte. */ private thrustWait = 0; private fleet = 0; private bark = 0; /** Course légère après une esquive juste, attente avant un autre second souffle. */ private airy = 0; private secondIn = 0;
   /** Secondes d'étourdissement restantes ; ne doit rien au souffle. */
   private dazed = 0;
   private nearWall = false;
@@ -226,7 +226,7 @@ export class Hero implements PlayerSystem {
     this.alive = true; this.fill = true; this.safe = false;
     this.release(); this.swing.cancel(); this.anvil.clear(); this.haul.clear(); this.crash.clear(); this.arrows.clear(); this.carry = this.nimble = this.reap = this.keen = this.mows = this.plume = 0; this.charge = false;
     this.endRally(); this.skill.cooldown = 0;
-    this.riposte = this.mercy = this.briefFor = this.dazed = this.knackWait = this.fleet = this.bark = this.airy = this.secondIn = 0; this.lowered = 9; this.dodgedFrom = -1; this.dodgeAge = Infinity; this.stepAge = Infinity; this.chained = 0; this.bumped = true;
+    this.riposte = this.mercy = this.briefFor = this.dazed = this.thrustWait = this.knackWait = this.fleet = this.bark = this.airy = this.secondIn = 0; this.lowered = 9; this.dodgedFrom = -1; this.dodgeAge = Infinity; this.stepAge = Infinity; this.chained = 0; this.bumped = true;
     this.shove.reset(); this.combo.reset();
     this.move.reset(); this.rig.reset();
     this.refill(this.ctx.stats());
@@ -236,7 +236,7 @@ export class Hero implements PlayerSystem {
   /** Le feu de veille rend tout, sans toucher à la marche ni au regard. */
   renew(wounded = false): void {
     const { hp } = this;
-    this.alive = true; this.safe = false; this.known.clear(); this.endRally(); this.skill.cooldown = 0; this.riposte = this.mercy = this.dazed = this.knackWait = this.fleet = this.bark = this.airy = this.secondIn = 0; this.combo.reset();
+    this.alive = true; this.safe = false; this.known.clear(); this.endRally(); this.skill.cooldown = 0; this.riposte = this.mercy = this.dazed = this.thrustWait = this.knackWait = this.fleet = this.bark = this.airy = this.secondIn = 0; this.combo.reset();
     this.refill(this.ctx.stats()); this.fill = !wounded; if (wounded) this.hp = Math.min(this.hp, Math.max(1, hp));
   }
   private refill(st: HeroStats): void { this.hp = st.maxHp; this.breath.reset(st.maxStamina); this.lungs.reset(); }
@@ -343,7 +343,7 @@ export class Hero implements PlayerSystem {
     if (this.swing.phase !== 'active' && !this.casting) { this.dodgePress -= dt; this.skillPress -= dt; }
     this.dodgeAge += dt; this.stepAge += dt; this.shovePress -= dt; this.briefFor -= dt; this.combo.update(dt);
     this.guardPress -= dt; this.mercy -= dt; this.riposte -= dt; this.dazed -= dt;
-    this.nimble -= dt; this.reap -= dt; this.plume -= dt; this.knackWait -= dt; this.fleet -= dt; this.bark -= dt; this.airy -= dt; this.secondIn -= dt; this.lowered += dt; if (this.guard.up) this.guardAge += dt;
+    this.nimble -= dt; this.reap -= dt; this.plume -= dt; this.knackWait -= dt; this.thrustWait -= dt; this.fleet -= dt; this.bark -= dt; this.airy -= dt; this.secondIn -= dt; this.lowered += dt; if (this.guard.up) this.guardAge += dt;
     if (this.skill.active > 0) { this.skill.active -= dt; if (this.skill.active <= 0) this.endRally(); }
     else this.skill.cooldown = Math.max(0, this.skill.cooldown - dt);
   }
@@ -819,14 +819,17 @@ export class Hero implements PlayerSystem {
     if (!killed) return;
     if (g.how === 'moisson') { this.breath.refund(GRAVE.moisson.breath); this.heal(GRAVE.moisson.heal); this.art('grave_moisson', 0.8); } else this.jolt('grave_deroute', foe.position, GRAVE.deroute);
   }
-  /** Le tour de main du joueur, si c'est son moment et qu'il est revenu. */
+  /** Le tour de main du joueur et la botte d'un champion, si c'est leur moment et qu'ils sont revenus. */
   private knack(on: TourWhen): void {
-    const t = this.ctx.stats().tour; if (!t || t.on !== on || this.knackWait > 0 || !this.alive) return;
-    this.knackWait = TOUR.rest[on];
-    if (t.what === 'ecart') { this.clear(); this.art('tour_ecart', TOUR.ecart.radius); }
-    else if (t.what === 'braises') { this.ignite(this.position, TOUR.braises, -1); this.art('tour_braises', TOUR.braises.radius); }
-    else if (t.what === 'elan') { this.fleet = TOUR.elan.time; this.art('tour_elan', 1); }
-    else if (t.what === 'ecorce') { this.bark = TOUR.ecorce; this.art('tour_ecorce', 1); }
+    const { tour, botte } = this.ctx.stats(); if (!this.alive) return;
+    if (tour?.on === on && this.knackWait <= 0) { this.knackWait = TOUR.rest[on]; this.trick(tour.what); }
+    if (botte?.on === on && this.thrustWait <= 0) { this.thrustWait = TOUR.rest[on]; this.trick(botte.what); }
+  }
+  private trick(what: TourWhat): void {
+    if (what === 'ecart') { this.clear(); this.art('tour_ecart', TOUR.ecart.radius); }
+    else if (what === 'braises') { this.ignite(this.position, TOUR.braises, -1); this.art('tour_braises', TOUR.braises.radius); }
+    else if (what === 'elan') { this.fleet = TOUR.elan.time; this.art('tour_elan', 1); }
+    else if (what === 'ecorce') { this.bark = TOUR.ecorce; this.art('tour_ecorce', 1); }
     else { this.skill.cooldown = Math.max(0, this.skill.cooldown - TOUR.reprise); this.art('tour_reprise', 1); }
   }
   /** Écarte ceux qui serrent le héros, sans mal ni mise à mort. Le chef ne bouge pas ; le poids des autres borne leur recul. */

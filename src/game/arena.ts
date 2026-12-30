@@ -1,7 +1,7 @@
 /** L'arène côté progression : champions, gains, et ce que l'interface demande à la Fosse. */
 import type { CupView, DuelLink, DuelMode, DuelReport, NetFault, RivalView, ToClient } from '../core/duel';
 import { PROTOCOL } from '../core/duel';
-import type { GameActions, HeroId, HeroStats, Look, Profile } from '../core/types';
+import type { GameActions, GrudgeView, HeroId, HeroStats, Look, Profile, StakeId } from '../core/types';
 import type { Style } from '../duel/brain';
 import { fit } from '../duel/rules';
 import { HERO_BASE } from './balance';
@@ -34,6 +34,8 @@ const SPARRING: Style = { react: 0.36, tell: 0.42, guard: 0.45, read: 0.65, parr
 const PARTNERS: Readonly<Record<HeroId, string>> = { brenna: 'Apprentie au bouclier', oric: 'Apprenti au marteau', sifa: 'Apprentie à l’arc', ilse: 'Apprentie à la lance' };
 export type Opponent = Omit<Champion, 'gold' | 'shards' | 'relic' | 'look'>;
 export const sparring = (hero: HeroId): Opponent => ({ id: `entrainement:${hero}`, name: PARTNERS[hero], title: 'Partenaire d’entraînement', hero, line: 'Rien à gagner, rien à perdre. On y va doucement.', style: SPARRING });
+/** Il a revu ses gardes : il lit mieux, et prévient un peu moins. Vie, dégâts et souffle ne changent pas. */
+export const keener = (s: Style): Style => ({ ...s, react: s.react * 0.93, tell: s.tell * 0.92, guard: Math.min(0.9, s.guard + 0.08), parry: Math.min(0.55, s.parry + 0.06) });
 export const championById = (id: string): Champion | null => CHAMPIONS.find((c) => c.id === id) ?? null;
 
 /** La fiche de duel : les valeurs de départ du héros, aux règles de la Fosse. Ni équipement, ni améliorations, ni serments. */
@@ -71,11 +73,12 @@ export function settleCup(p: Profile, c: Cup, won: boolean | null, rng: () => nu
 
 /* ---------- le guichet ---------- */
 /** Ce qui oppose deux duellistes. */
-export interface DuelOrder { mode: DuelMode; rival: string | null; cup?: Cup; online?: { side: 0 | 1; hero: HeroId; name: string; look?: Look } }
+export interface DuelOrder { mode: DuelMode; rival: string | null; cup?: Cup; /** Revanche : ce que l'on a mis en jeu. */ stake?: StakeId; online?: { side: 0 | 1; hero: HeroId; name: string; look?: Look } }
 export interface DeskHooks {
   profile(): Profile; me(): { hero: HeroId; name: string; server: string; look: Look | null };
   rng(): number;
   /** Le module réseau, chargé à la première demande. */ net(): Promise<(url: string) => DuelLink>;
+  /** Revanche demandée, et son refus. */ grudge(): GrudgeView | null; refuse(): void;
   start(o: DuelOrder): void; rematch(): void; leave(): void; busy(): boolean;
   /** Le salon se tient au village : y revenir si l'on en est loin. Tenu une fois le salon ouvert. */ lounge(): Promise<void>;
   /** La demande n'a pas abouti. */ fault(why: NetFault | 'serveur'): void;
@@ -84,7 +87,7 @@ const HEROES: readonly HeroId[] = ['brenna', 'oric', 'sifa', 'ilse'];
 
 /** Champions, salon et liaison, tels que l'interface les voit. Garde le lien en ligne de la première demande à l'adieu. */
 export class ArenaDesk {
-  report: DuelReport | null = null; mode: DuelMode | null = null; link: DuelLink | null = null;
+  report: DuelReport | null = null; mode: DuelMode | null = null; /** Un geste est en jeu. */ staked = false; link: DuelLink | null = null;
   /** Dernière demande en ligne ; survit à `drop`, pour réessayer. */ asked: string | null = null;
   /** Coupe en cours, tenue par le mode : quitter la Fosse y met fin. */ cup: Cup | null = null;
   private code: string | null = null; private turn = 0; private met = false; private opening = false;
@@ -93,7 +96,7 @@ export class ArenaDesk {
 
   readonly actions: Omit<GameActions['arena'], 'replay'> = {
     rivals: () => rivalViews(this.h.profile()),
-    state: () => ({ net: this.link?.state ?? (this.opening ? 'connexion' : 'ferme'), code: this.code, ping: this.link?.ping ?? 0, mode: this.mode }),
+    state: () => ({ net: this.link?.state ?? (this.opening ? 'connexion' : 'ferme'), code: this.code, ping: this.link?.ping ?? 0, mode: this.mode, staked: this.staked }),
     last: () => this.report,
     fight: (id) => {
       if (this.h.busy()) return;
@@ -103,6 +106,8 @@ export class ArenaDesk {
       if (i < 0) this.h.start({ mode: 'entrainement', rival: id ?? `entrainement:${HEROES[Math.floor(this.h.rng() * HEROES.length)]!}` });
       else this.h.start({ mode: p.arena.beaten.includes(id!) ? 'entrainement' : 'defi', rival: id });
     },
+    grudge: () => this.h.grudge(), refuse: () => { if (!this.h.busy()) this.h.refuse(); },
+    stake: (id) => { const g = this.h.busy() ? null : this.h.grudge(); if (!g?.stakes.some((s) => s.id === id)) return; this.drop(); this.h.start({ mode: 'defi', rival: g.who, stake: id }); },
     online: (code) => { void this.call(code); },
     // Jusqu'à l'entrée dans la Fosse, on peut encore renoncer.
     cancel: () => { if (!this.ear) this.drop(); },

@@ -406,14 +406,28 @@ describe('changer de héros sur place', () => {
 describe('arène', () => {
   const rival = (id: string, o: object = {}) => ({ id, name: id, title: 'Titre', hero: 'oric', rank: 1, line: 'Phrase', beaten: false, open: true, reward: '40 or', ...o });
   const calls: unknown[][] = []; let net = { net: 'ferme', code: null as string | null, ping: 0, mode: null };
+  let again: object | null = null;
   let door = { open: false, need: 3, won: 0, prize: '160 or' };
   const pit = async (server = 'wss://duel.exemple.fr'): Promise<void> => {
     calls.length = 0; net = { net: 'ferme', code: null, ping: 0, mode: null };
     const log = (k: string) => (...a: unknown[]): void => { calls.push([k, ...a]); };
-    await open(1, {}, { arena: { rivals: () => [rival('un', { beaten: true }), rival('deux'), rival('trois', { open: false })], state: () => net, last: () => null, fight: log('fight'), online: log('online'), cancel: log('cancel'), rematch: log('rematch'), leave: log('leave'), cup: () => door, enterCup: log('enterCup'), temper: log('temper') } as unknown as GameActions['arena'], applySettings: (s) => Object.assign(ctx.settings, s) });
+    await open(1, {}, { arena: { rivals: () => [rival('un', { beaten: true }), rival('deux'), rival('trois', { open: false })], state: () => net, last: () => null, fight: log('fight'), online: log('online'), cancel: log('cancel'), rematch: log('rematch'), leave: log('leave'), cup: () => door, grudge: () => again, stake: log('stake'), refuse: log('refuse'), enterCup: log('enterCup'), temper: log('temper') } as unknown as GameActions['arena'], applySettings: (s) => Object.assign(ctx.settings, s) });
     ctx.settings.server = server;
   };
   const wait = (): void => ui.update(0.25);
+  it('la botte apprise se lit dans la maîtrise, avec son prix, et nulle part sans elle', async () => {
+    await open(3); const p = progress.profile, bar = (): El => root.querySelectorAll('[data-botte]').at(-1)!; p.hero = 'brenna'; p.bottes = {}; ui.show('maitrise'); expect(bar().hidden).toBe(true);
+    p.bottes = { brenna: 'gaspard' }; ui.show('play'); ui.show('maitrise'); expect(bar().hidden).toBe(false); expect(bar().textContent).toContain('Botte : La seconde trempe'); expect(bar().textContent).toContain('Le souffle revient 4 % moins vite'); p.bottes = {};
+  });
+  it('la revanche : la page de la mise, puis le refus en deux temps', async () => {
+    const all = (q: string): HTMLElement[] => [...root.querySelectorAll(q)] as unknown as HTMLElement[];
+    again = { who: 'un', stakes: [{ id: 'pli', title: 'Pli', name: 'Pied vif', text: 'Effet.' }, { id: 'elan', title: 'Élan', name: 'Têtu', text: 'Autre.' }], botte: { name: 'Le remous', text: 'Ce que ça fait.', cost: 'Ce que ça coûte.' }, replaces: true };
+    await pit(); ui.show('arena'); expect(text('.rival.again')).toContain('Veut sa revanche'); press('Digit1'); expect(calls).toEqual([]); expect(text('.pit-bet')).toContain('Le remous'); expect(text('.pit-bet')).toContain('Ce que ça coûte.'); expect(text('.pit-bet')).toContain('prendra la place'); expect(all('.bet')).toHaveLength(2);
+    press('Escape'); expect(all('.pit-bet')).toHaveLength(0); press('Digit2'); expect(calls).toEqual([['fight', 'deux']]); calls.length = 0; press('Digit1'); press('Digit2'); expect(calls).toEqual([['stake', 'elan']]);
+    const never = (): HTMLElement => all('.pit-bet .plain')[0]!; never().click(); expect(calls).toHaveLength(1); expect(never().textContent).toContain('Oui, refuser'); never().click(); expect(calls[1]).toEqual(['refuse']); expect(all('.pit-bet')).toHaveLength(0); expect(all('.rival.again')).toHaveLength(0); press('Digit1'); expect(calls[2]).toEqual(['fight', 'un']);
+    const r = { mode: 'defi', won: true, score: [2, 0], why: 'score', rival: 'un', time: 60, parries: 1, hits: 5, rematch: true };
+    ui.show('duel', { ...r, stake: { won: true, name: 'Le remous', text: 'Ce que ça fait.', cost: 'Prix.' } }); expect(text('.page')).toContain('Botte apprise : Le remous'); ui.show('duel', { ...r, won: false, stake: { won: false, name: 'Pied vif', text: 'Perdu.' } }); expect(text('.page')).toContain('Geste perdu : Pied vif'); ui.show('duel', { ...r, won: null, staked: true }); expect(text('.page')).toContain('mise tient toujours'); again = null;
+  });
   it('la Coupe : scellée, ouverte, trempe au choix, départ confirmé', async () => {
     await pit(); ui.show('arena'); expect(text('.cup')).toContain('Après 3 champions'); press('KeyB'); expect(calls).toEqual([]); expect(text('.pit-note')).toContain('encore 2');
     door = { ...door, open: true }; await pit(); ui.show('arena'); expect(text('.cup')).toContain('160 or'); press('KeyB'); expect(calls).toEqual([['enterCup']]); door = { ...door, open: false };
