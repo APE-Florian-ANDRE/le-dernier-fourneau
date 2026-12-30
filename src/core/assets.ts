@@ -140,7 +140,7 @@ export class AssetLibrary implements Assets {
         if (a === current && !o.restart && a.isRunning()) return;
         a.reset(); a.setLoop(o.loop === false ? THREE.LoopOnce : THREE.LoopRepeat, Infinity);
         a.clampWhenFinished = o.loop === false;
-        a.setEffectiveTimeScale(o.duration ? c.duration / o.duration : 1).setEffectiveWeight(1).play();
+        a.setEffectiveTimeScale(o.duration ? c.duration / o.duration : 1).setEffectiveWeight(1).play(); if (o.from) a.time = c.duration * o.from;
         if (current && current !== a) current.crossFadeTo(a, o.fade ?? 0.12, false);
         current = a;
       },

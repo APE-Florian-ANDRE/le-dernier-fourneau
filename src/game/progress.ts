@@ -3,7 +3,7 @@ import { turns } from '../core/weather';
 import { HOURS } from './hours';
 import { stream } from '../core/math';
 import { NEUTRAL } from '../core/mods';
-import type { AlarmWay, GrudgeEnd, GrudgeView, OrderId, Signal, StakeId, FlowWay, SkillUse, StrikeWay, EndWay, SerieWay, BrinkWay, FoeKind, NoireId, PliId, Renown, TenantId, TrempeId, ArmId, AttrId, ArtId, FolkId, TaleLine, TourWhat, TourWhen, TraitId, VoieId, Card, ChestLoot, Ctx, DailyPlan, DailyView, Foe, GearSetId, GearState, HeroId, HeroStats, Look, CurioId, Matters, NightMods, NightReport, OathId, OathView, Profile, Progress, QuestView, RecipeView, RunState, ShopItem, VillageEvent, GraveHow, StepWay, WaveSpec, NightPlace } from '../core/types';
+import type { AlarmWay, BellRule, GrudgeEnd, GrudgeView, OrderId, Signal, StakeId, FlowWay, SkillUse, StrikeWay, EndWay, SerieWay, BrinkWay, FoeKind, NoireId, PliId, Renown, TenantId, TrempeId, ArmId, AttrId, ArtId, FolkId, TaleLine, TourWhat, TourWhen, TraitId, VoieId, Card, ChestLoot, Ctx, DailyPlan, DailyView, Foe, GearSetId, GearState, HeroId, HeroStats, Look, CurioId, Matters, NightMods, NightReport, OathId, OathView, Profile, Progress, QuestView, RecipeView, RunState, ShopItem, VillageEvent, GraveHow, StepWay, WaveSpec, NightPlace } from '../core/types';
 import type { Arsenal } from './arsenal';
 import { BANISHES, ELITE_GOLD, GOLD_BY_KIND, HERO_BASE, NIGHT_COUNT, REROLLS, nightBonus, xpToNext } from './balance';
 import { computeMods, isOath, nightShards, oathRank, oathViews, VIGIL, VIGIL_PAYS, vigilGold, vigilShards } from './challenge';
@@ -46,6 +46,8 @@ import { SAISONS, seasoned, type SaisonId } from './saisons';
 import { cleared, WINTERS, type Keep } from './hivers';
 import { botteOf, botteCost, botteText, BOTTES, grudgeOf, grudgeWord, settleStake, stakesOf } from './revanche';
 import { learnTour, tourFree, tourLine, tourOf, tourReady } from './tour';
+import { isChief } from '../core/chief';
+import { KNEEL_SAID } from './genou';
 import { CIRCLE, CIRCLE_SAID, circleFrom, circleWave } from './cercle';
 import { lootOf, RECALL, RECALL_SAID, recallNews, recallNight, recallWave, type RecallEnd, type RecallNow } from './rappel';
 import { avisShard, billDue, forgeFavour, gathered, hostOf, meetHour, pending, STORIES, type Host } from './rendezvous';
@@ -126,6 +128,7 @@ export interface GameProgress extends Progress {
   /** Ouvrages bâtis dans les arènes. */ readonly works: Works; /** Bâtit l'ouvrage `way` de ce lieu, une fois pour toutes ; faux si la nuit n'est pas tenue, si c'est fait, ou si la matière manque. */ raise(place: NightPlace, way: WorkWay): boolean;
   /** Change la mémoire des rencontres, donne un trait s'il y en a un, et sauvegarde. */ retell(change: (t: Tale) => void, trait?: TraitId): void;
   /** La veillée des noms est due à ce héros ; null sinon. */ readonly veillee: Veillee | null; /** Reçoit l'un des deux noms proposés, une fois pour toutes. */ christen(id: NameId): void;
+  /** Vorgar peut plier le genou, et ce qu'il est devenu. */ readonly kneels: boolean; readonly bell: BellRule | null;
   /** Ce que les Sourds savent du héros, pendant une nuit. */ readonly renown: Renown | null; /** Un mort ne condamne plus les suivants. */ readonly forgiven: boolean; /** Le premier entré attend le coup du héros. */ readonly saluted: boolean; /** Blaise lui a dit quand crier. */ readonly heard: boolean; /** Dans cette vague, l'un d'eux peut le vouloir seul. */ readonly dared: boolean;
   /** Qui habite la maison de l'entrée ; qui en demande la clé, vide si elle est donnée ou s'il est trop tôt. */ readonly tenant: TenantId | null; /** La clé est sur la porte. */ readonly keyed: boolean; readonly askers: readonly TenantId[];
   /** La lettre laissée sous les pierres par l'hiver d'avant ; null : rien, ou déjà lue. */ readonly letter: string | null; promise(way: 0 | 1): boolean;
@@ -247,7 +250,7 @@ export class ProgressImpl implements GameProgress {
     this.book = new QuestBook(ctx.bus, this.profile, () => this.inRun);
     this.owed = this.redeem();
     this.off.push(
-      ctx.bus.on('wave:start', (e) => { if (this.recalled) return; this.tempt(e.index, e.total); this.welcome(e.index, e.total); this.summon(e.index, e.total); this.dare(e.index, e.total); }), ctx.bus.on('night:circle', (e) => this.circled(e.state)), ctx.bus.on('foe:spared', (e) => { if (e.foe.claims) this.letBe(); else this.spare(); }), ctx.bus.on('foe:yield', (e) => this.halted(e.state)), ctx.bus.on('wave:end', () => { if (this.cibles) this.rule(this.cibles.end()); else if (this.chance?.place) this.miss(true); else if (this.chance?.sans) this.seize(); else this.miss(); }), ctx.bus.on('foe:escape', () => { if (this.chance?.goal.on === 'thief') this.miss(); }), ctx.bus.on('quest:progress', (e) => { if (e.id === SURPRISE && e.ready) this.seize(); }),
+      ctx.bus.on('wave:start', (e) => { if (this.recalled) return; this.tempt(e.index, e.total); this.welcome(e.index, e.total); this.summon(e.index, e.total); this.dare(e.index, e.total); }), ctx.bus.on('night:circle', (e) => this.circled(e.state)), ctx.bus.on('night:kneel', (e) => this.knelt(e.state)), ctx.bus.on('foe:spared', (e) => { if (e.foe.claims) this.letBe(); else this.spare(); }), ctx.bus.on('foe:yield', (e) => this.halted(e.state)), ctx.bus.on('wave:end', () => { if (this.cibles) this.rule(this.cibles.end()); else if (this.chance?.place) this.miss(true); else if (this.chance?.sans) this.seize(); else this.miss(); }), ctx.bus.on('foe:escape', () => { if (this.chance?.goal.on === 'thief') this.miss(); }), ctx.bus.on('quest:progress', (e) => { if (e.id === SURPRISE && e.ready) this.seize(); }),
       ctx.bus.on('wave:start', (e) => { if (this.inRun && e.total <= 0) this.vigilId ||= Date.now(); }),
       ctx.bus.on('wave:end', () => { this.stand(); this.soothe(); this.eat(); this.noteVigil(); this.train(); if (this.recalled === 'prise') { this.recalled = 'repris'; this.tell(RECALL_SAID.won, lootOf(this.village.lot).back); } }),
       ctx.bus.on('night:recall', (e) => { if (e.state === 'offre') { this.recalled = 'offre'; this.dawnAt = this.run.time; } else if (e.state === 'prise') this.recalled = 'prise'; }),
@@ -476,7 +479,7 @@ export class ProgressImpl implements GameProgress {
 
   private onKill(foe: Foe): void {
     if (!this.inRun) return;
-    if (foe.claims) this.recover(); else if (foe.mild && !foe.yielded) this.slay();
+    if (foe.claims) this.recover(); else if (foe.mild && !foe.yielded && !isChief(foe.kind)) this.slay();
     this.run.kills++; pen(this.profile, foe.kind).slain++; tally(this.profile, this.hero, foe.kind);
     this.addGold(GOLD_BY_KIND[foe.kind] * (foe.elite ? ELITE_GOLD : 1));
   }
@@ -728,6 +731,12 @@ export class ProgressImpl implements GameProgress {
     this.dared = false; if (!this.inRun) return;
     if (state === 'tenu' || state === 'trahi' || state === 'refus') { if (state === 'tenu') this.profile.shards += CIRCLE.shards; this.retell((t) => { t.cercle = { did: state }; }); }
     const [title, line] = CIRCLE_SAID[state]; this.ctx.bus.emit('village:note', { title, line, time: state === 'offre' ? 10 : 5 });
+  }
+  /** Vorgar plie le genou une seule fois, à sa nuit. */ get kneels(): boolean { return this.inRun && !this.trial && !this.trip && !this.village.tale.genou; }
+  get bell(): BellRule | null { return this.inRun && !this.trial && !this.trip ? this.village.tale.genou?.did ?? null : null; }
+  private knelt(state: keyof typeof KNEEL_SAID): void {
+    if (!this.inRun) return; if (state !== 'offre' && state !== 'appel') this.retell((t) => { t.genou = { did: state }; });
+    const [title, line] = KNEEL_SAID[state]; this.ctx.bus.emit('village:note', { title, line, time: state === 'offre' ? 13 : state === 'appel' ? 3 : 6 });
   }
   get heard(): boolean { return this.inRun && !this.trial && this.village.tale.eboulis?.did === 0; }
   get saluted(): boolean { return this.inRun && !this.trial && !this.trip && this.village.tale.cercle?.did === 'tenu'; }

@@ -68,6 +68,7 @@ export function createFx(ctx: Ctx): Fx & { dispose(): void } {
     }),
     bus.on('melt:pool', (e) => melts.open(e.at, e.radius, e.time, e.from)), bus.on('night:dawn', () => melts.clear()),
     bus.on('fire:drawn', (e) => { over.copy(e.at); over.y += 0.8; impacts.sparks(over, 0, 1, 0, 40, 5); fires.burn(over, 0.4, 0.8); kit.flash(over, 0xff8a3c, 14, 0.4); }),
+    bus.on('night:kneel', (e) => { const p = e.foe.position; if (e.state === 'offre') impacts.puff(p, kit.surface(p.x, p.z), 18, 1.6); else if (e.state === 'appel') { over.copy(p); over.y += e.foe.height * 0.55; kit.flash(over, 0xffd9a0, 12, 0.6); } }),
     bus.on('boss:fall', (e) => {
       const s = kit.surface(e.foe.position.x, e.foe.position.z);
       impacts.puff(e.foe.position, s, 26, 2.4); over.copy(e.foe.position); over.y += 0.3;

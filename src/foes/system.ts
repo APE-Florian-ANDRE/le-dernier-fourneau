@@ -227,10 +227,11 @@ export class Foes implements FoeSystem, Pack {
     this.douse(); this.bolts.clear(); this.pools.quench();
   }
 
-  rout(): void {
+  /** `but` : celui-là reste. */
+  rout(but?: Foe): void {
     this.hush();
     for (const u of this.units) {
-      if (!u.alive) continue;
+      if (!u.alive || u === but) continue;
       u.aim.copy(this.nearGate(u.position) ?? u.position); u.legs.length = 0; if (u.mild) { u.warmed = -1; u.leaving = true; u.t = 0; }
       // flee() n'écrit pas aim : la destination tient jusqu'à la sortie.
       u.flee();
@@ -315,7 +316,7 @@ export class Foes implements FoeSystem, Pack {
   }
 
   private routStep(u: FoeUnit, dist: number, dt: number): void {
-    if (u.quits > 0) { if ((u.quits -= dt) <= 0) { u.part(this.nearGate(u.position) ?? u.position); this.ctx.bus.emit('foe:yield', { foe: u, state: 'parti' }); } return; }
+    if (u.quits > 0) { if ((u.quits -= dt) <= 0) { if (u.kneels) { u.settle(this.nearGate(u.position) ?? u.position); return; } u.part(this.nearGate(u.position) ?? u.position); this.ctx.bus.emit('foe:yield', { foe: u, state: 'parti' }); } return; }
     if (u.mild && !u.leaving) {
       if (u.warmed < 0) { if (distXZ(u.position, u.aim) < 0.7 || u.t >= u.span) { u.warmed = 0; u.thinkIn = 0; } return; }
       if ((u.warmed += dt) >= GUEST.warm && u.dismissed) u.part(this.nearGate(u.position) ?? u.position); return;

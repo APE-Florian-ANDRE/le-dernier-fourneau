@@ -1,12 +1,12 @@
 /** Un Sourd : état, dégâts, réactions, mort. L'intention vient de brain.ts, les coups d'attacks.ts. */
 import * as THREE from 'three';
 import { isChief } from '../core/chief';
-import type { AttackKind, Dir, EliteId, Foe, FoeClip, FoeKind, HeroStats, ModelId, OutgoingHit } from '../core/types';
+import type { BellRule, AttackKind, Dir, EliteId, Foe, FoeClip, FoeKind, HeroStats, ModelId, OutgoingHit } from '../core/types';
 import { damp } from '../core/math';
 import { modsOf } from '../core/mods';
 import { wary } from '../core/wary';
 import { EXECUTE } from '../player/tuning';
-import { PACK, SPECS, BOSS, SMELTER, DOOR, DETOUR, GUEST, LANTERN, SALUTE, YIELD, type AttackSpec, type FoeSpec } from './specs';
+import { PACK, SPECS, BOSS, KNEEL, SMELTER, DOOR, DETOUR, GUEST, LANTERN, SALUTE, YIELD, type AttackSpec, type FoeSpec } from './specs';
 import type { FoeBody } from './body';
 import { ELITE, LOOK } from './elites';
 import { wrap, type Pack } from './shared';
@@ -62,6 +62,7 @@ export class FoeUnit implements Foe {
   /** Désigné par un imprévu. */ tag?: 'jumeau' | 'presse' | 'temoin' | 'duel';
   /** Rangé autour d'un combat seul à seul, puis congédié. */ circle: 0 | 1 | 2 = 0; /** Il attend que le héros frappe le premier. */ polite = false;
   /** Il a reconnu le héros : il ne se bat plus. */ yielded = false; /** Secondes qu'il lui reste à attendre un geste. */ quits = 0;
+  /** Il peut plier le genou au lieu de tomber. */ pledge = false; /** Il l'a plié, et ne se bat plus. */ kneels = false; /** Il sonne pour les siens, puis se couche. */ tolls = false;
   /** L'homme sans masque : il va au feu, s'y chauffe, et s'en va. */ mild = false; /** Secondes passées devant le feu ; -1 tant qu'il n'y est pas. */ warmed = -1; /** La vague est finie : il peut partir. */ dismissed = false; private readonly fire = new THREE.Vector3();
   /** La plaque du cuirassé tient encore. */
   plated: boolean;
@@ -180,7 +181,7 @@ export class FoeUnit implements Foe {
   }
 
   takeHit(h: OutgoingHit): number {
-    if (!this.alive || ((this.mild || this.tag) && h.source !== 'hero') || this.quits > YIELD.wait - YIELD.grace) return 0;
+    if (!this.alive || ((this.mild || this.tag) && h.source !== 'hero') || (this.kneels ? this.tolls || this.quits > KNEEL.wait - KNEEL.grace : this.quits > YIELD.wait - YIELD.grace)) return 0;
     if (this.circle && this.tag !== 'duel') { if (this.circle === 1 && h.source === 'hero' && h.amount > 0) this.pack.ctx.bus.emit('circle:touch', { foe: this, kind: h.kind }); return 0; }
     if (this.polite) { if (h.source !== 'hero') return 0; if (h.amount > 0) { this.polite = false; this.rest = SALUTE.rest; } }
     if (this.mild && (this.claims || (this.circle && h.amount > 0))) this.answer();
@@ -194,7 +195,7 @@ export class FoeUnit implements Foe {
     const shut = this.plated && this.state !== 'stagger' && this.faced(h.push), led = this.pack.led(this);
     const dealt = Math.min(this.hp, Math.max(0, h.amount) * (h.source === 'hero' ? (this.scar?.deals ?? 1) * (h.kind === 'heavy' ? wary(this.pack.ctx.stats().wary, 'lourd') : 1) : 1) * (this.open ? BOSS.openDamage : 1) * (shut ? ELITE.plate : 1));
     this.hp -= dealt;
-    const killed = this.hp <= 0.001;
+    const bows = this.bows(), killed = this.hp <= 0.001;
     const m = this.spec.mass;
     // Le coup fatal emporte le corps.
     const carry = (killed && h.source === 'hero' ? 1.7 : 1) / m * (led && !killed ? ELITE.firm : 1);
@@ -207,6 +208,7 @@ export class FoeUnit implements Foe {
     const bus = this.pack.ctx.bus;
     bus.emit('foe:hit', { foe: this, amount: dealt, point: h.point, push: h.push, dir: h.dir, kind: h.kind, crit: (h.crit ?? false) || (this.open && h.source === 'hero'), killed, source: h.source });
     if (killed) { this.die(h.point, h); return dealt; }
+    if (bows) { this.kneel(); return dealt; }
     if (h.burn && !this.mild && !this.tag) this.burn = Math.max(this.burn, h.burn);
     const vat = this.attack?.shape === 'draw';
     if ((vat || this.attack?.shape === 'bell') && this.state === 'windup') {
@@ -253,6 +255,7 @@ export class FoeUnit implements Foe {
   /** Chute selon le côté et le poids du coup fatal ; sans aléa. */
   private fall(h?: OutgoingHit): void {
     const f = this.spec.falls, b = this.body;
+    if (this.kneels) { b.die('Death', 0.35, 0, KNEEL.fall); return; }
     if (!h) { b.die(this.id % 2 ? f.front : f.left); return; }
     if (h.source === 'hero' && h.amount >= this.maxHp * EXECUTE.overkill && b.clipLength('Executed')) { b.die('Executed', 0.1); return; }
     const ahead = h.push.x * Math.sin(this.heading) + h.push.z * Math.cos(this.heading), heavy = h.kind === 'heavy' || h.kind === 'slam';
@@ -267,6 +270,7 @@ export class FoeUnit implements Foe {
 
   private die(point: THREE.Vector3, h?: OutgoingHit): void {
     const fled = this.state === 'rout';
+    if (this.kneels && !this.tolls) this.tell('abattu');
     this.hp = 0; this.alive = false;
     this.drop();
     this.open = false;
@@ -307,6 +311,14 @@ export class FoeUnit implements Foe {
   disband(gate: THREE.Vector3): void { this.circle = 2; this.part(gate); }
   /** Le premier d'une vague attend le coup du héros. */
   salute(): void { this.polite = true; this.rest = Infinity; this.maxHp = this.hp = Math.round(this.maxHp * SALUTE.hp); }
+  /** Le coup qui l'abattait le met à genoux, une seule fois. */
+  private bows(): boolean { if (!this.pledge || this.hp > 0.001) return false; this.pledge = false; this.hp = 1; return true; }
+  private kneel(): void { this.drop(); this.open = false; this.burn = 0; this.mild = this.kneels = true; this.quits = KNEEL.wait; this.enter('rout', KNEEL.span); this.thinkIn = 0; this.arriving = false; this.tell('offre'); }
+  private tell(state: 'offre' | 'appel' | BellRule): void { this.pack.ctx.bus.emit('night:kneel', { state, foe: this }); }
+  /** Le héros l'appelle : il sonne pour les siens. Faux s'il n'attend rien. */
+  toll(): boolean { if (!this.alive || !this.kneels || this.tolls || this.quits <= 0) return false; this.tolls = true; this.quits = KNEEL.toll; this.tell('appel'); return true; }
+  /** Personne n'a frappé : il se couche s'il a sonné, sinon il se relève et s'en va par cette porte. */
+  settle(gate: THREE.Vector3): void { if (this.tolls) { this.tell('sonne'); this.die(this.position.clone()); } else { this.tell('parti'); this.part(gate); } }
   /** Il s'arrête, et attend de voir ce que l'on fait de lui. */
   yieldTo(): void { this.drop(); this.mild = this.yielded = true; this.quits = YIELD.wait; this.enter('rout', YIELD.span); this.thinkIn = 0; this.arriving = false; }
 
@@ -317,22 +329,22 @@ export class FoeUnit implements Foe {
     this.burnTick -= 0.5;
     const amount = Math.min(this.hp, PACK.burnDps * 0.5);
     this.hp -= amount;
-    const killed = this.hp <= 0.001, point = this.position.clone();
+    const bows = this.bows(), killed = this.hp <= 0.001, point = this.position.clone();
     point.y += this.height * 0.6;
     this.pack.ctx.bus.emit('foe:hit', { foe: this, amount, point, push: ZERO, dir: 'up', kind: 'area', crit: false, killed, source: 'arsenal' });
-    if (killed) this.die(point);
+    if (killed) this.die(point); else if (bows) this.kneel();
   }
 
   /** Avance l'état, le corps et la physique. Le cerveau et l'attaque ont déjà parlé. */
   step(dt: number, time: number, heroDist: number, mix: boolean): void {
     this.t += dt; this.dark -= dt; this.pressed = this.alive && (this.hurried || this.pack.lit(this));
-    this.body.kindle = this.yielded ? YIELD.ember : this.kind === 'lanterne' ? (this.burning ? 2 : 0.08) : this.kind === 'fondeuse' ? (this.metal > 0 ? 1.4 : 0.15) : this.pressed ? 1.8 : 1;
+    this.body.kindle = this.yielded || this.kneels ? YIELD.ember : this.kind === 'lanterne' ? (this.burning ? 2 : 0.08) : this.kind === 'fondeuse' ? (this.metal > 0 ? 1.4 : 0.15) : this.pressed ? 1.8 : 1;
     this.rest -= dt * this.haste; this.steady -= dt; this.staggerIn -= dt;
     // Ici et non dans le cerveau, qui se tait pendant les coups.
     if (this.thirsty) this.parched += dt;
     this.ringIn -= dt; this.bellIn -= dt; this.chargeIn -= dt;
     if (this.open && this.state !== 'stagger' && this.state !== 'recover') this.open = false;
-    if (isChief(this.kind) && !this.alive && !this.fallen && this.t >= BOSS.fallAt) { this.fallen = true; this.pack.ctx.bus.emit('boss:fall', { foe: this }); }
+    if (isChief(this.kind) && !this.alive && !this.fallen && this.t >= BOSS.fallAt - (this.kneels ? KNEEL.fall * this.body.clipLength('Death') : 0)) { this.fallen = true; this.pack.ctx.bus.emit('boss:fall', { foe: this }); }
     this.burnStep(dt);
     const level = this.pack.ctx.level(), p = this.position;
 
@@ -377,10 +389,10 @@ export class FoeUnit implements Foe {
       // Au départ, l'élan se prend en moins d'une seconde ; ensuite, ralentir rend la main aux pas ordinaires.
       if (this.arriving) this.arriving = this.state === 'move' && (sp >= run || this.t < 0.8) && b.enter(sp, dt);
       if (this.arriving) { /* l'entrée mène le corps */ }
-      else if (this.quits > 0) b.loop('Yield', 1, 0.45);
+      else if (this.quits > 0) b.loop('Yield', 1, this.kneels ? 0.9 : 0.45);
       else if (this.toil && sp < 0.3) b.loop('Attack_A', 0.8, 0.25);
       else if (sp < 0.3) b.loop(this.warmed >= 0 && !this.claims && !this.circle ? 'Warm' : 'Idle', 1, this.warmed >= 0 ? 0.6 : 0.18);
-      else if (sp < run) b.walk(wrap(Math.atan2(this.vel.x, this.vel.z) - this.heading), sp, { Walk: this.mild && !this.yielded && !this.claims && !this.circle ? GUEST.clip : s.clipWalk, Back: s.clipBack, Side_L: s.clipSide, Side_R: s.clipSide });
+      else if (sp < run) b.walk(wrap(Math.atan2(this.vel.x, this.vel.z) - this.heading), sp, { Walk: this.mild && !this.yielded && !this.kneels && !this.claims && !this.circle ? GUEST.clip : s.clipWalk, Back: s.clipBack, Side_L: s.clipSide, Side_R: s.clipSide });
       else b.loop('Run', Math.min(1.6, sp / b.size / s.clipRun));
       b.pose(0, 0, 'up');
     } else this.arriving = false;

@@ -1,10 +1,10 @@
 /** Direction de nuit : vagues, répits, chef, aube. */
 import type * as THREE from 'three';
 import { isChief } from '../core/chief';
-import type { Ctx, Foe, FoeKind, GateId, NightDirector, NightSpec, PlaceRule, Renown, WaveSpec } from '../core/types';
+import type { BellRule, Ctx, Foe, FoeKind, GateId, NightDirector, NightSpec, PlaceRule, Renown, WaveSpec } from '../core/types';
 import { stream } from '../core/math';
 import { modsOf } from '../core/mods';
-import { BOSS, GLAS, sinks, SPECS, YIELD } from './specs';
+import { BELL, BOSS, GLAS, sinks, SPECS, YIELD } from './specs';
 import type { Foes } from './system';
 import type { FoeUnit } from './unit';
 
@@ -62,6 +62,8 @@ export class Director implements NightDirector {
     ctx.bus.on('night:circle', (e) => { if (e.state === 'tenu') { this.queue.length = this.head; this.halted = false; } });
     // À l'instant même de sa chute : dans la même image, un trait déjà parti pourrait encore toucher.
     ctx.bus.on('foe:death', (e) => { if (e.foe === this.boss) this.quell(); });
+    // Vorgar plie le genou : les siens s'en vont, et la nuit attend ce que l'on fera de lui. Reparti, elle est gagnée.
+    ctx.bus.on('night:kneel', (e) => { if (e.foe !== this.boss) return; if (e.state === 'offre') (ctx.foes() as Foes).rout(e.foe); else if (e.state === 'parti') this.silence = BOSS.silence; });
     // Un imprévu qui court : il compte dans la vague, qui attend sa chute ou sa sortie.
     ctx.bus.on('quest:surprise', (e) => { if (e.prey && e.state === 'offre' && this.state === 'wave' && this.night) (this.ctx.foes() as Foes).prey?.(this.night.hardness); });
   }
@@ -125,6 +127,8 @@ export class Director implements NightDirector {
     return true;
   }
 
+  /** L'appel, quand Vorgar est à genoux : il sonne pour les siens. */
+  toll(): boolean { return this.state === 'boss' && !!(this.boss as FoeUnit | null)?.toll?.(); }
   /** Un cercle s'est formé : plus personne n'entre, et le temps de la vague attend. */ halted = false;
   /** La moitié de la vague est entrée. */
   get ripe(): boolean { return this.state === 'wave' && this.head * 2 >= this.queue.length && !this.asked && !this.guest?.alive; }
@@ -167,7 +171,7 @@ export class Director implements NightDirector {
     this.gates = this.only ? [this.only] : this.usable(w.gates);
     for (const g of ALL) this.gateFree[g] = 0;
     for (const g of w.groups) for (let i = 0, c = isChief(g.kind) ? g.count : Math.max(1, Math.round(g.count * many)); i < c; i++) this.queue.push({ kind: g.kind, at: g.delay + i * 0.35 });
-    this.queue.sort((a, b) => a.at - b.at);
+    this.queue.sort((a, b) => a.at - b.at); const bell = this.bell(n); if (bell) this.lead(bell);
     if (this.favour === 'clemence') this.spare(Math.min(YIELD.held, Math.floor(this.queue.length / YIELD.per)));
     if (!n.daily && this.ctx.chosen?.()['glas'] === 1 && sinks(this.wave, n.waves.length, !!n.next)) this.spare(Math.floor(this.queue.length / GLAS.per));
     this.favour = null;
@@ -180,6 +184,13 @@ export class Director implements NightDirector {
     this.ctx.bus.emit('wave:start', { index: this.wave, total: n.next ? 0 : Math.max(n.waves.length, this.wave + 1), title: w.title, line: w.line });
   }
 
+  private bell(n: NightSpec): (typeof BELL)[BellRule] | null { const did = n.daily ? null : this.ctx.bell?.(); return did ? BELL[did] : null; }
+  /** Comment ils montent, selon ce qu'est devenu Vorgar. */
+  private lead(b: (typeof BELL)[BellRule]): void {
+    if (b.more) for (let i = b.more - 1, n = this.queue.length; i < n; i += b.more) { const q = this.queue[i]; if (!isChief(q.kind)) this.queue.push({ kind: q.kind, at: this.queue[n - 1].at + i * 0.2 }); }
+    if (b.pace !== 1) for (const q of this.queue) q.at *= b.pace;
+    if (b.first && this.wave === 0) this.spare(Math.floor(this.queue.length * b.first));
+  }
   /** Les derniers de la file ne montent pas ; le chef, lui, vient toujours. */
   private spare(left: number): void { for (let i = this.queue.length - 1; i >= 0 && left > 0; i--) if (!isChief(this.queue[i].kind)) { this.queue.splice(i, 1); left--; } }
 
@@ -201,7 +212,7 @@ export class Director implements NightDirector {
     if (this.head < this.queue.length || foes.aliveCount() > 0) return;
     this.ctx.bus.emit('wave:end', { index: this.wave });
     this.wave++;
-    if (n.next || this.wave < n.waves.length || n.boss) this.rest(n, Math.max(PACE.warn, PACE.respite * modsOf(this.ctx).respite)); else if (!this.part(n)) this.dawn();
+    if (n.next || this.wave < n.waves.length || n.boss) this.rest(n, Math.max(PACE.warn, PACE.respite * modsOf(this.ctx).respite * (this.bell(n)?.respite ?? 1))); else if (!this.part(n)) this.dawn();
   }
 
   /** Ni à la première vague, ni quand plus aucune ne suit. */
@@ -210,13 +221,13 @@ export class Director implements NightDirector {
   private callBoss(n: NightSpec, kind: FoeKind): void {
     this.state = 'boss'; this.t = 0; this.silence = -1;
     const g = this.usable(['col'])[0], at = (g && this.ctx.level().gates[g]?.[0]) ?? this.ctx.level().spawn.position;
-    this.boss = this.ctx.foes().spawn(kind, at, n.hardness);
+    this.boss = this.ctx.foes().spawn(kind, at, n.hardness); if (kind === 'sonneur' && !n.daily && !n.leg && this.ctx.kneels?.()) (this.boss as FoeUnit).pledge = true;
     this.ctx.bus.emit('boss:start', { foe: this.boss, name: SPECS[kind].name });
   }
 
   /** Chef à terre : tous les Sourds se figent, le temps que le corps tombe et que la cloche se taise. */
   private duel(dt: number): void {
-    if (!this.boss || this.boss.alive) return;
+    if (!this.boss || (this.boss.alive && this.silence < 0)) return;
     if (this.silence < 0) this.quell();
     this.silence -= dt;
     if (this.silence <= 0) this.dawn();

@@ -214,9 +214,10 @@ export class FoeBody {
   }
 
   /** Geste unique étiré à `duration`. */
-  act(name: FoeClip, duration: number, fade = 0.09): void {
+  /** `from` : part du geste déjà faite. */
+  act(name: FoeClip, duration: number, fade = 0.09, from = 0): void {
     this.rate = 1; this.clip = `!${name}`;
-    this.model.play(name, { fade, loop: false, duration: duration > 0 ? duration : undefined, restart: true });
+    this.model.play(name, { fade, loop: false, duration: duration > 0 ? duration : undefined, restart: true, from });
   }
 
   /** Entrée en scène, courue à l'allure réelle : faux dès qu'elle est finie, ou si le modèle n'en a pas. */
@@ -228,8 +229,8 @@ export class FoeBody {
   }
 
   /** Chute. `turn` : le corps pivote d'autant en tombant. */
-  die(name: FoeClip, fade = 0.06, turn = 0): void {
-    this.act(this.clipLength(name) ? name : 'Death', 0, fade); this.turn = this.clipLength(name) ? turn : 0;
+  die(name: FoeClip, fade = 0.06, turn = 0, from = 0): void {
+    this.act(this.clipLength(name) ? name : 'Death', 0, fade, from); this.turn = this.clipLength(name) ? turn : 0;
   }
 
   /** Recul du buste. dx, dz : direction de poussée dans le repère du Sourd. */

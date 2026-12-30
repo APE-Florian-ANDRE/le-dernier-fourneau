@@ -51,6 +51,7 @@ const WITNESS: readonly (readonly [FolkId, readonly Told[], string])[] = [
   ], 'Vous me rendez le fer plus abîmé que je ne vous le donne. C’est bon signe. Celui qui revient intact, c’est qu’on ne l’a pas sorti.'],
   ['bremond', [
     own('ilse', 'Il y a un croc, là-haut, tourné vers le torrent. J’ai tiré des hommes de l’eau, dans le temps. On ne reprend pas ce qui a servi à ça. Vous le saviez.', 'Une corde renouée, cela fait un bruit à part, un petit claquement au nœud. Je l’entends quand vous rentrez. C’est à ça que je sais que tout le monde peut dormir.'),
+    ({ tale: { genou: k } }) => (!k ? null : k.did === 'abattu' ? 'La nuit du Sonneur, j’ai entendu un genou sur la pierre, puis un seul coup. Je ne sais pas si c’était le bon. C’était le dernier.' : k.did === 'parti' ? 'La nuit du Sonneur, j’ai entendu des pas lourds redescendre, sans se presser. Depuis, quand le sol tremble, je pense à lui, et je ne ferme plus ma porte à clé.' : 'La nuit du Sonneur, la cloche a donné trois coups, lents. Tous ceux d’en bas connaissent ce signal. C’est la fin du poste, et l’on rentre chez soi.'),
     pile('masques', 1, 'Trois masques regardent le chemin, et le chemin s’est tu. J’écoutais des pas, le soir. Je ne sais pas encore si le silence me plaît.'),
     ({ tale }) => of(tale.masque, 'Un masque a cassé, sur les hauteurs. Je l’ai entendu dans la pierre. D’habitude, après la fonte, il y a la cloche. Cette fois, il n’y a rien eu.', 'Il y a un masque tourné vers nous, sur les hauteurs. Je n’y vois plus. Mais on me l’a dit, et depuis je m’assois de ce côté.', 'Il y a de la fonte sous votre manteau. Elle sonne à chaque pas. Je ne sais pas pourquoi vous la gardez. Je sais que l’on ne garde pas une chose pareille pour rien.'),
   ], 'Moi, je n’ai rien vu, je n’y vois plus. Mais je frappe trois coups au sol, le soir, et rien ne répond. C’est la plus belle chose que l’on m’ait racontée.'],
@@ -75,6 +76,7 @@ function weights({ tale: t, chosen: c, hero, vigil }: Memory): Partial<Record<Na
   add('neige', 2, d?.did === 1); add('neige', 2, hero === 'sifa' && did === 1); add('neige', 1, c.lise_2 === 1);
   const owed = t.dette?.[hero]?.end, pics = t.restes?.pioches?.did, masks = t.restes?.masques?.did;
   add('ouverte', 1, !!t.logis); add('ouverte', 1, owed === 'quitte'); add('fonte', 1, owed === 'reprise'); add('fonte', 1, pics === 1); add('fonte', 1, masks === 1); add('noms', 1, masks === 0); add('veille', 1, pics === 0);
+  add('ouverte', 1, t.genou?.did === 'parti'); add('fonte', 1, t.genou?.did === 'abattu'); add('veille', 1, t.genou?.did === 'sonne');
   add(TRADE[hero], 2, did !== null && !(hero === 'brenna' && did === 0) && !(hero === 'oric' && did === 1) && !(hero === 'sifa' && did === 1));
   return w;
 }

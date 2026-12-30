@@ -22,7 +22,7 @@ Le jeu a un combat validé, un village, cinq arènes de nuit reliées à pied, u
 | Village | 6 personnages, quêtes, coffres, équipement, établi | Un village qui change avec les victoires |
 | Arène | 8 champions, Coupe à quatre combats, entraînement, duel par code, serveur hébergé | Classement |
 | Accès | Couleurs contrastées, sang, secousses, balancement, manette, touches au choix, anglais | Relecture de l’anglais |
-| Technique | 1 994 essais, couverture tenue au-dessus de 80 % par GitHub, bancs de mesure, applications | Signature, mises à jour |
+| Technique | 2 004 essais, couverture tenue au-dessus de 80 % par GitHub, bancs de mesure, applications | Signature, mises à jour |
 
 ## Ce qui ne change pas
 
@@ -159,6 +159,7 @@ Règle : un choix ferme une porte et en ouvre une autre. Aucun gain sans prix.
 - **Fait** : l’enchaînement (`serie.ts`, joué par `player/serie.ts`). Le jeu retient quels coups un héros porte l’un après l’autre, quand le premier a touché, et la paire la plus fréquente finit par s’offrir dans la maîtrise. Six paires : de côté puis de l’autre côté, de côté puis vertical, tranchant puis estoc, estoc puis tranchant, et pour Sifa plein arc puis trait rapide, trait puis dague. Chacune change ce que vaut le second coup, et fait payer le même coup porté hors de sa suite. Mesuré avec le robot, sur 96 nuits par réglage : Brenna 77 sans rien, 74 avec la croix, 70 avec le va-et-vient ; Oric 69, 68 et 80. Le robot ne porte pas d’estoc à l’épée ni au marteau, et ne sort pas la dague : ces paires restent à juger avec des joueurs
 - **Fait** : le conseil (`conseil.ts`, `flambee.ts`). Après trois nuits tenues, il ne reste qu’un tas de bois sec, et chacun pose un caillou : pour le feu d’en haut (répits plus longs, un peu de vie rendue près du feu, forge et coffres plus chers) ou pour les maisons (l’inverse). L’avis des gens change d’une partie à l’autre ; on peut parler à deux d’entre eux, et seuls ceux que l’on a aidés suivent. C’est une quête où l’on peut perdre : on s’incline, ou l’on passe outre et tous les avis paient un quart de moins. Mesuré avec le robot, sur 144 nuits par réglage : 111 tenues sans vote, 109 avec le bois en haut, 106 avec le bois au village. Au passage, un défaut corrigé : le village refait sur place perdait ses objets du moment (clé, traces du vol), remplacés par des formes de secours
 - **Fait** : le sursaut (`sursaut.ts`). Quand un coup laisse le héros sous le tiers de sa vie, le jeu retient sa première réaction : frapper, se protéger ou s’écarter. La plus fréquente s’offre au village, une fois par vague en combat : tenir tête (les coups rendent un peu de vie, la garde encaisse deux fois moins bien), dos au mur (la garde ne prend plus de souffle, les coups portent à moitié), prendre le large (les plus proches repoussés, la moitié du souffle y passe). Mesuré avec le robot, sur 144 nuits par réglage : 111 tenues sans, 109, 114 et 109 avec. Le robot n’est presque à terre qu’environ une fois toutes les deux nuits : le seuil de quatre réactions reste à revoir avec de vrais joueurs
+- **Fait** : Vorgar à genoux (`genou.ts`, joué par `foes/unit.ts` et `foes/director.ts`), une quête unique sans un dialogue. La fin de la cinquième nuit était la même pour tous. Le coup qui devait l’abattre le met maintenant à genoux, une seule fois par partie, et les siens s’en vont. On le frappe, et les Sourds montent ensuite plus nombreux et en désordre ; on attend, il redescend à pied, et la moitié de la première vague ne monte plus, contre des répits plus courts ; on l’appelle comme une vague, il sonne la relève et se couche, et les répits s’allongent contre des vagues plus serrées. Brémond le raconte à la veillée. Mesuré avec le robot, sur 144 nuits par réglage : 111 tenues sans, 115, 107 et 103 avec. À voir avec des joueurs : pensent-ils à la touche d’appel ?
 - **Fait** : chaque voie ajoute un geste, et ne chiffre plus que son prix. Mesuré par `VOIE=1 npx vitest run tests/nuit.test.ts -t voies`. Séisme et Fauche semblent un peu moins payantes que les autres sous la main du robot, à confirmer avec des joueurs.
 
 ### 1.4 « La Fosse ouverte » : l'arène en société
@@ -215,7 +216,7 @@ Chacune est de taille P et peut se glisser entre deux chantiers.
 | Équilibre | Garder les bancs, mais trancher avec des joueurs | Toujours |
 | Taille du code | Environ 21 600 lignes : pas de nouveau lieu sans partager le code des nuits | 1.2 |
 | Signature | Certificats Apple et Windows, payants, avant toute diffusion large | Avant la page publique |
-| Sauvegarde | **Fait** : cinquante-six parties écrites par le code de leur époque (`tests/sauvegardes`), relues sans perte à chaque essai. En ajouter une quand la forme change | Chaque version |
+| Sauvegarde | **Fait** : cinquante-sept parties écrites par le code de leur époque (`tests/sauvegardes`), relues sans perte à chaque essai. En ajouter une quand la forme change | Chaque version |
 | Mesures de jeu | Seulement avec accord du joueur, sans identité | 1.1 |
 
 ## Équilibre : ce que l'on sait et ce que l'on ignore

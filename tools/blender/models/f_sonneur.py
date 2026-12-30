@@ -265,6 +265,17 @@ def clips(S):
         's': [(0, L), (.12, lh), (.80, lh), (.87, m.dw(lh, (.10, .06, .06), (-20, 0, -20))), (1, L, True)],
         'head': hk, 'chest': ck, 'spine': [(k[0], tuple(v * .5 for v in k[1])) for k in ck[:-1]] + [(1, (0, 0, 0), True)], 'hip': hp})
     out['Death'] = m.death_front(3.0, .038)
+    # À genoux : le battant planté debout devant lui, les deux mains dessus, la cloche basse.
+    end = {ch: ks[-1][1] for ch, ks in m.knees(.06).items()}
+    hx, hy, hz = end['hip']
+    qt = lambda dz=0: (A([-.04, -.66, .64 + dz]), (.02, .04, 1), (.1, -1, .1))
+    out['Yield'] = m.planted(4.6, {
+        **{ch: [(0, v), (1, v)] for ch, v in end.items() if ch != 'hip'},
+        'el_r': [(0, (-.9, .2, -.4)), (1, (-.9, .2, -.4))], 'el_l': [(0, (.9, .2, -.4)), (1, (.9, .2, -.4))],
+        'w': [(0, qt()), (.5, qt(.004)), (1, qt())], 'lh': [(0, (1,)), (1, (1,))],
+        'hip': [(0, (hx, hy, hz)), (.5, (hx, hy, hz - .006)), (1, (hx, hy, hz))],
+        'spine': [(0, (6, 0, 0)), (.5, (8, 0, 0)), (1, (6, 0, 0))], 'chest': [(0, (8, 0, 0)), (.45, (11, 0, 0)), (1, (8, 0, 0))],
+        'head': [(0, (18, 0, 4)), (.4, (22, 0, 0)), (.7, (19, 0, -4)), (1, (18, 0, 4))]}, loop=True)
     # Arrivée : il court en sonnant de la tête, le battant haut ; quatre volées, puis l'arme retombe.
     hi = (A([-.62, -.30, c[2] + .30]), (-.12, .22, .97), (-.15, -.95, .20))
     lo = (A([.66, -.30, c[2] - .10]), (.10, -.55, .80), (.35, -.80, -.45))

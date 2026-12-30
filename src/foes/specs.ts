@@ -1,5 +1,5 @@
 /** Réglages des Sourds : tout ce qui se règle à la main est ici. */
-import type { AttackKind, FoeClip, FoeKind, ModelId } from '../core/types';
+import type { BellRule, AttackKind, FoeClip, FoeKind, ModelId } from '../core/types';
 
 export type Shape = 'melee' | 'slam' | 'ring' | 'leap' | 'bolt' | 'bell' | 'pour' | 'draw';
 
@@ -174,6 +174,12 @@ export const SALUTE = { hp: 1.5, rest: 0.3 } as const;
 /** Mathurin près du héros. `time` : secondes où il en retient un ; `every` : répit entre deux prises ; `strength` : prises ratées avant de céder. `seek`, `near` : mètres, de lui et du héros. */
 export const HOLD = { time: 2.8, every: 7, first: 6, strength: 3, seek: 9, near: 8, chase: 5, touch: 0.62, grip: 0.24, mass: 1, tall: 1.5, home: 6, follow: 3, radius: 0.36, room: 0.95, walk: 1.5, run: 3.4, limp: 0.9, clipRun: 2.6, dazed: 1.3, leave: 60 } as const;
 /** La grande cloche, selon ce qu'on en a fait. Pendue : part de vie sous laquelle elle sonne, secondes où ils s'arrêtent. Rendue : un Sourd sur `per` ne monte pas, à la dernière vague, ou toutes les `vigilEvery` en veille. */
+/** Vorgar à genoux. `wait` : le temps de choisir. `grace` : un coup déjà parti ne l'atteint pas. `toll` : il sonne. `fall` : sa chute reprend là, il est déjà à genoux. */
+export const KNEEL = { wait: 16, grace: 1.6, span: 90, toll: 3.6, fall: 0.46 } as const;
+/** Ce que son sort change ensuite. `pace` : écart entre deux entrées, en part ; `more` : un Sourd de plus pour tant ; `first` : part de la première vague qui ne monte pas ; `respite` : durée des répits, en part. */
+export const BELL: Readonly<Record<BellRule, { pace: number; more: number; first: number; respite: number }>> = {
+  abattu: { pace: 1.35, more: 7, first: 0, respite: 1 }, parti: { pace: 1, more: 0, first: 0.5, respite: 0.75 }, sonne: { pace: 0.8, more: 0, first: 0, respite: 1.35 },
+};
 export const GLAS = { low: 0.3, hold: 2.2, per: 4, vigilEvery: 5 } as const;
 export const sinks = (wave: number, total: number, vigil: boolean): boolean => (vigil ? (wave + 1) % GLAS.vigilEvery === 0 : total > 1 && wave === total - 1);
 

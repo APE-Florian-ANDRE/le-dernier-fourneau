@@ -117,6 +117,7 @@ export interface GameEvents {
   'night:claim': { kind: FoeKind; rank: 1 | 2 | 3; arm: ModelId };
   'foe:spared': { foe: Foe };
   /** Le dernier de la vague ne se bat plus ; puis il s'en va, ou le héros l'abat. */
+  /** Vorgar plie le genou, puis ce que le héros en fait. `appel` : il s'est mis à sonner. */ 'night:kneel': { state: 'offre' | 'appel' | import('./types').BellRule; foe: Foe };
   /** Un cercle se forme autour du héros, et ce qu'il en fait. `touche` : il a frappé l'un de ceux qui attendent. */ 'night:circle': { state: 'offre' | 'touche' | 'duel' | 'tenu' | 'trahi' | 'refus'; foe: Foe }; 'circle:touch': { foe: Foe; kind: AttackKind };
   'foe:yield': { foe: Foe; state: 'pose' | 'parti' | 'abattu' };
   /** Le pillard est ressorti avec son sac. */

@@ -95,7 +95,7 @@ export const QUESTS: Readonly<Record<NpcId, readonly Quest[]>> = {
       thanks: 'Vingt-six ! Comme lui ! Cette nuit, j’ai compté aussi, sous la couverture. Je suis allé jusqu’à cent, mais je ne tapais sur rien.' },
     { id: 'tobin_4', need: 4, title: 'La relève', goal: { on: 'hold', night: 5, n: 1 }, goalText: 'Tenir la nuit 5, « Le Sonneur ».', reward: { gold: 50, gear: 'bille_du_pere' },
       text: 'C’est monsieur Vorgar qui sonnait la relève, pour que papa remonte. Maintenant il sonne tout le temps, alors personne ne sait quand c’est fini. Si tu l’arrêtes, ils sauront. Papa aussi.',
-      late: { won: 5, text: 'Monsieur Vorgar est tombé, tout le monde l’a dit. Mais la nuit, je l’entends encore sonner. Je crois qu’il remonte parce qu’il ne sait pas que c’est fini. Si tu l’arrêtes encore une fois, jusqu’au matin, ils sauront tous. Papa aussi.' },
+      late: { won: 5, text: 'C’est fini pour monsieur Vorgar, tout le monde l’a dit. Mais la nuit, je l’entends encore sonner. Je crois qu’il remonte parce qu’il ne sait pas que c’est fini. Si tu l’arrêtes encore une fois, jusqu’au matin, ils sauront tous. Papa aussi.' },
       thanks: 'C’était dans la neige, devant la galerie ? Il y avait un ruban bleu autour ? C’est la sixième bille. Il l’avait prise pour avoir une raison de me la rendre. Garde-la, toi. Tu reviens toujours.' },
   ],
 };

@@ -33,7 +33,7 @@ export const CHOICES = {
     ],
   },
   glas: {
-    npc: 'lise', ask: 'Quand Vorgar est tombé, la neige a glissé derrière le puits. Dessous, il y avait une cloche plus haute que Tobin, fendue. La sienne n’en était que l’écho. À dix, avec un traîneau, on peut la bouger une fois. On la pend ici, et quand vous serez près de tomber, je frappe : ils n’entendent qu’elle, ils s’arrêteront. Ou on la rend au fond, d’où elle vient. Ceux qui montent les derniers l’entendront, et quelques-uns feront demi-tour. Que voulez-vous ?',
+    npc: 'lise', ask: 'Le soir où Vorgar s’est tu, la neige a glissé derrière le puits. Dessous, il y avait une cloche plus haute que Tobin, fendue. La sienne n’en était que l’écho. À dix, avec un traîneau, on peut la bouger une fois. On la pend ici, et quand vous serez près de tomber, je frappe : ils n’entendent qu’elle, ils s’arrêteront. Ou on la rend au fond, d’où elle vient. Ceux qui montent les derniers l’entendront, et quelques-uns feront demi-tour. Que voulez-vous ?',
     answers: [
       { say: 'Qu’on la pende ici', reply: 'Alors je garderai le maillet. Une fois par nuit, pas deux : fendue comme elle est, elle n’y tiendrait pas. À votre prochain retour, elle sera sur la place.', name: 'La grande cloche', seen: 'La fêlure monte jusqu’à l’épaule. Vous posez la main dessus, et elle bourdonne encore.' },
       { say: 'Rendez-la au fond', reply: 'On la descendra au bout des cordes, sans un mot. À la dernière vague, un sur quatre restera en bas avec elle. Vous aurez moins à craindre, et moins à prendre.', name: 'La grande cloche', seen: 'Le traîneau est revenu vide. Il reste un éclat de bronze sur les planches, et personne n’y touche.' },

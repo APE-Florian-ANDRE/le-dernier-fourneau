@@ -271,6 +271,7 @@ export function createUi(root: HTMLElement, ctx: Ctx, progress: Progress, asked:
   ctx.bus.on('night:recall', (e) => { held = true; called = e.state === 'prise'; }); ctx.bus.on('wave:end', () => { called = false; });
   // Relu à l'ouverture de la pause : à l'aube, le héros peut être à terre et se relever (« Encore debout »).
   ctx.bus.on('night:dawn', () => { held = true; });
+  ctx.bus.on('night:kneel', () => { held = true; });
   // Vorgar à terre, la nuit est gagnée avant même l'aube.
   ctx.bus.on('foe:death', (e) => { if (isChief(e.foe.kind) && !vigil) held = true; });
   paintSettings();

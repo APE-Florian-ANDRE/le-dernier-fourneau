@@ -107,8 +107,13 @@ describe('nuit tenue, nuit gagnée', () => {
     const before = game.progress.profile.gold; await toDawn(); await game.startNight(2); await paid(before, 1);
   });
   it.each(['toVillage', 'toTitle'] as const)('entre la chute de Vorgar et l’aube, %s : la nuit est payée', async (way) => {
-    const before = game.progress.profile.gold; await duel(); killAll(); run(1); expect(game.director.state).toBe('boss');
+    game.progress.village.tale.genou = { did: 'abattu' }; const before = game.progress.profile.gold; await duel(); killAll(); run(1); expect(game.director.state).toBe('boss');
     act().pause(); act()[way](); await paid(before, 5);
+  });
+  it('partir pendant qu’il est à genoux : la nuit est payée, et rien n’est décidé à la place du joueur', async () => {
+    const before = game.progress.profile.gold, knelt: string[] = []; game.ctx.bus.on('night:kneel', (e) => { knelt.push(e.state); }); await duel(); killAll(); run(1); expect(knelt).toEqual(['offre']); expect(game.director.state).toBe('boss');
+    act().pause(); act().toVillage(); expect([game.phase, h.screen]).toEqual(['report', 'report']); expect(h.data).toMatchObject({ won: true, night: 5 }); expect(game.progress.profile.gold).toBe(before + (h.data as { gold: number }).gold);
+    run(30); expect(game.progress.village.tale.genou).toBeUndefined(); act().toVillage(); await vi.waitFor(() => expect(game.phase).toBe('village'));
   });
   it('avant l’aube, sortir perd toujours la nuit, et la suivante ne garde rien de la précédente', async () => {
     await toDawn(); act().pause(); act().toVillage(); act().toVillage(); await vi.waitFor(() => expect(game.phase).toBe('village')); const { hour } = game.progress.village;

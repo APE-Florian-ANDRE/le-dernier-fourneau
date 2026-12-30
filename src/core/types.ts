@@ -89,7 +89,7 @@ export interface ModelInstance {
   clips: THREE.AnimationClip[];
   mixer: THREE.AnimationMixer;
   /** Fondu vers un clip ; sans effet s'il manque. `duration` étire le clip à cette durée. */
-  play(name: string, o?: { fade?: number; loop?: boolean; duration?: number; restart?: boolean }): void;
+  play(name: string, o?: { fade?: number; loop?: boolean; duration?: number; restart?: boolean; /** Part du geste déjà faite. */ from?: number }): void;
   bone(name: string): THREE.Object3D | null;
 }
 export interface Assets {
@@ -141,8 +141,12 @@ export interface Ctx {
   /** Il sait quand crier : les Fouisseurs sortent de terre en chancelant. */ heard?: () => boolean;
   /** Abattre celui qui s'est arrêté n'empêche plus les autres de s'arrêter. */ forgiven?: () => boolean;
   /** Le premier entré de chaque vague attend le coup du héros. */ saluted?: () => boolean;
+  /** Vorgar peut plier le genou cette nuit. */ kneels?: () => boolean; /** Ce qu'il est devenu, et donc comment les siens montent. */ bell?: () => BellRule | null;
   /** Vague que l'on peut rappeler au bout de cette nuit ; null presque toujours. */ recall?: (night: number) => { wave: WaveSpec; title: string; line: string } | null;
 }
+
+/** Vorgar à genoux : frappé, laissé libre, ou prié de sonner la relève. */
+export type BellRule = 'abattu' | 'parti' | 'sonne';
 
 /* ---------- défi ---------- */
 /** Serments : malus choisis au registre avant la nuit. Chaque rang vaut des points de ferveur, donc des récompenses. */

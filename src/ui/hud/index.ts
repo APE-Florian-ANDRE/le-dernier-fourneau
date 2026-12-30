@@ -100,6 +100,7 @@ export class Hud {
       else this.news.push(4, 'Le glas', 'Après le cercle, la masse retombe. Bougez encore.', 3.2);
     });
     b.on('foe:death', (e) => { if (e.foe.kind === 'fondeuse') { this.wave.set(''); this.news.push(4, 'La fonte fige', '', 3.6); } else if (e.foe.kind === 'sonneur') { if (!this.vigil) this.wave.set(''); this.news.push(4, 'La cloche se tait', this.vigil ? 'La veille continue.' : '', 3.6); } });
+    b.on('night:kneel', () => this.wave.set(''));
     b.on('fire:drawn', () => this.news.push(2, 'Elle a puisé dans votre feu', 'Quand elle s’y penche, frappez pour renverser sa poche.', 3));
     b.on('elite:spawn', (e) => {
       const first = !this.traits.has(e.elite);

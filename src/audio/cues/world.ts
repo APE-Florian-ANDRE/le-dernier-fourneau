@@ -123,6 +123,11 @@ export function worldCues(k: Kit): { update(dt: number): void; dispose(): void }
   // La fonte tombe en grésillant ; puisée, c'est le feu qui se plaint.
   off.push(bus.on('melt:pool', ({ at }) => { voices.play('embrasement', { at, rate: 1.25, gain: 0.9, prio: 3, gap: 0.08, max: 3, send: 0.4 }); voices.play('expire', { at, rate: 1.4, gain: 0.7, prio: 2, delay: 0.12, gap: 0.08, max: 3 }); }));
   off.push(bus.on('fire:drawn', ({ at }) => { voices.play('soufflet', { at, rate: 0.8, gain: 1.5, prio: 4, gap: 0, send: 0.5 }); }));
+  // Le genou frappe la pierre et la cloche bourdonne ; appelé, il donne trois coups lents.
+  off.push(bus.on('night:kneel', ({ foe, state }) => {
+    if (state === 'offre') { voices.play('masse', { at: foe.position, rate: 0.7, gain: 1, prio: 4, delay: 0.55, gap: 0, send: 0.7 }); voices.play('cloche_choc', { at: foe.position, rate: 0.5, gain: 1.2, prio: 4, delay: 0.6, gap: 0, send: 1 }); mix.duck(0.12, 2.4, 3); }
+    else if (state === 'appel') for (let i = 0; i < 3; i++) voices.play('cloche', { at: foe.position, reach: 14, rate: 0.8, gain: 1.3 - i * 0.25, prio: 4, delay: 0.15 + i * 1.1, gap: 0, send: 1 });
+  }));
   off.push(bus.on('boss:fall', ({ foe }) => { voices.play('masse', { at: foe.position, rate: 0.85, gain: 1.1, prio: 4, gap: 0, send: 0.6 }); }));
   off.push(bus.on('night:dawn', () => { flat('niveau', 0.6, 0.6, 0.5); }));
   off.push(bus.on('fire:heat', ({ turn }) => { if (turn === 'mort') flat('expire', 1, 0, 0.7); else if (turn === 'repris') flat('braise', 1, 0, 0.8); }));

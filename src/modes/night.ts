@@ -131,6 +131,8 @@ export class NightMode implements GameMode<NightOrder> {
       else if (ctx.player().alive && host.phase === 'night') { this.settled = this.held = true; this.levelUps = 0; }
       warp.slow(FLOW.bossSlow, FLOW.bossHold, FLOW.bossEase);
     });
+    // À genoux, il ne se bat plus : la nuit est déjà gagnée, quoi que l'on fasse de lui.
+    b.on('night:kneel', (e) => { if (e.state === 'offre' && host.phase === 'night') { this.settled = this.held = true; this.levelUps = 0; } });
     b.on('player:death', () => this.onDeath());
     // La nuit est déjà gagnée quand ils s'en vont : quoi qu'il arrive ensuite, elle passe par son bilan.
     b.on('night:recall', (e) => { if (e.state === 'offre') this.held = true; });
@@ -150,6 +152,7 @@ export class NightMode implements GameMode<NightOrder> {
   key(code: string): void {
     const { host, director } = this;
     if (code !== 'KeyG' || host.phase !== 'night' || host.ui.screen !== 'play' || !host.lock.ready || !host.ctx.player().alive) return;
+    if (director.toll()) return;
     const what = director.callable, back = director.parting;
     if (director.hasten() && what === 'vague' && director.wave > 0 && !back) host.progress.addGold(PACE.callGold);
   }
