@@ -59,7 +59,7 @@ export class FoeUnit implements Foe {
   /** Pillard : il ne se bat pas, il traverse les lieux de porte en porte, puis s'en va. */ bearer = false; /** Allure du pillard, en part de sa course. */ lope = 1; /** Portes qu'il lui reste à gagner après celle-ci. */ readonly legs: THREE.Vector3[] = [];
   /** Il porte l'arme du héros : il attend debout, et ne se bat que défié. */ claims = false;
   /** Il casse ce qu'il a devant lui, sans regarder personne. */ toil = false; /** Secondes à piétiner près du but. */ balk = 0;
-  /** Désigné par un imprévu. */ tag?: 'jumeau' | 'presse' | 'temoin' | 'duel';
+  /** Désigné par un imprévu. */ tag?: 'jumeau' | 'presse' | 'temoin' | 'duel' | 'geolier';
   /** Rangé autour d'un combat seul à seul, puis congédié. */ circle: 0 | 1 | 2 = 0; /** Il attend que le héros frappe le premier. */ polite = false;
   /** Il a reconnu le héros : il ne se bat plus. */ yielded = false; /** Secondes qu'il lui reste à attendre un geste. */ quits = 0;
   /** Il peut plier le genou au lieu de tomber. */ pledge = false; /** Il l'a plié, et ne se bat plus. */ kneels = false; /** Il sonne pour les siens, puis se couche. */ tolls = false;

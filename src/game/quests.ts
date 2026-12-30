@@ -127,7 +127,7 @@ export class QuestBook {
 
   constructor(private readonly bus: EventBus, private readonly profile: Profile, private readonly inRun: () => boolean) {
     this.off.push(
-      bus.on('foe:death', (e) => { this.add('kill', 1, e.foe.kind); if (e.foe.elite) this.add('elite', 1); if (e.foe.bearer) this.add('thief', 1); }),
+      bus.on('foe:death', (e) => { this.add('kill', 1, e.foe.kind); if (e.foe.elite) this.add('elite', 1); if (e.foe.bearer && !e.foe.tag) this.add('thief', 1); }),
       bus.on('foe:hit', (e) => { if (faceKill(e)) this.add('head', 1); }),
       bus.on('player:hurt', (e) => { if (e.result === 'parried') this.add('parry', 1); }),
       bus.on('player:perfect', () => this.add('perfect', 1)),

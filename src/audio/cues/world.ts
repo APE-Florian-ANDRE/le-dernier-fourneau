@@ -124,6 +124,7 @@ export function worldCues(k: Kit): { update(dt: number): void; dispose(): void }
   }));
   // La fonte tombe en grésillant ; puisée, c'est le feu qui se plaint.
   off.push(bus.on('melt:pool', ({ at }) => { voices.play('embrasement', { at, rate: 1.25, gain: 0.9, prio: 3, gap: 0.08, max: 3, send: 0.4 }); voices.play('expire', { at, rate: 1.4, gain: 0.7, prio: 2, delay: 0.12, gap: 0.08, max: 3 }); }));
+  off.push(bus.on('night:trip', ({ at }) => { voices.play('bourrade', { at, rate: 1.35, gain: 0.6, prio: 2, gap: 0.1 }); }));
   off.push(bus.on('night:lamp', ({ at }) => { voices.play('embrasement', { at, reach: 10, rate: 1.1, gain: 1.6, prio: 4, gap: 0, send: 0.6 }); voices.play('soufflet', { at, rate: 1.2, gain: 1.1, prio: 4, gap: 0, send: 0.5 }); }));
   off.push(bus.on('fire:drawn', ({ at }) => { voices.play('soufflet', { at, rate: 0.8, gain: 1.5, prio: 4, gap: 0, send: 0.5 }); }));
   // Le genou frappe la pierre et la cloche bourdonne ; appelé, il donne trois coups lents.

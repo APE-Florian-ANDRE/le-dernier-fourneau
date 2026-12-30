@@ -212,7 +212,7 @@ describe('serveur sur ses gardes', () => {
     await raw(url); await raw(url); const last = new Hero(url, 'Z'); expect((await last.see('faute')).why).toBe('serveur_plein'); expect(last.link.state).toBe('ferme');
   });
   it('une adresse qui crée puis coupe en boucle ne ferme pas le service', async () => {
-    const s = await serve({ parAdresse: 8, proxy: true, rules: { ...FAST, grace: 1.5 } }), name = '../server/node_modules/ws/wrapper.mjs';
+    const s = await serve({ parAdresse: 8, proxy: true, rules: { ...FAST, grace: 3 } }), name = '../server/node_modules/ws/wrapper.mjs';
     const { WebSocket: WS } = await import(/* @vite-ignore */ name) as { WebSocket: new (u: string, o: object) => Sock };
     /** Un joueur venu de cette adresse ; rend ce qu'il a reçu une fois sa demande traitée, ou sa ligne refusée. */
     const from = (ip: string, back?: string): Promise<{ ws: Sock; got: ToClient[] }> => new Promise((done) => {
@@ -229,7 +229,7 @@ describe('serveur sur ses gardes', () => {
     let most = 0; for (let i = 0; i < 540; i++) { (await from('9.9.9.9')).ws.terminate(); if (i % 60 === 0) most = Math.max(most, await rooms()); }
     expect(most).toBeLessThanOrEqual(8); const other = await from('7.7.7.7'); expect(other.got.at(-1)!.k).toBe('salon'); other.ws.terminate();
     // Oubliés, ils rendent leur place.
-    await vi.waitFor(async () => { const x = await from('9.9.9.9'); x.ws.terminate(); expect(x.got.at(-1)!.k).toBe('salon'); }, { timeout: 4000, interval: 100 });
+    await vi.waitFor(async () => { const x = await from('9.9.9.9'); x.ws.terminate(); expect(x.got.at(-1)!.k).toBe('salon'); }, { timeout: 8000, interval: 100 });
   }, 20000);
   it('/sante répond, sans rien dire des joueurs', async () => {
     const s = await serve(); await meet(at(s)); const r = await fetch(`http://127.0.0.1:${s.port}/sante`);

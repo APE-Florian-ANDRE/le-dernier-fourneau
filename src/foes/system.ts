@@ -84,10 +84,15 @@ export class Foes implements FoeSystem, Pack {
     }
     const u = this.runner(from, way, hardness * PREY.hp, PREY.span); this.ctx.bus.emit('foe:voice', { foe: u, what: 'alert' }); return u;
   }
+  /** Jusqu'à `n` Sourds ordinaires repartent par la porte la plus proche, les plus loin du héros d'abord ; rend combien. Ceux qui frappent finissent leur coup. */
+  trail(n: number): number {
+    const hero = this.ctx.player().position, go = this.units.filter((u) => u.alive && !u.mild && !u.bearer && !u.tag && !u.elite && !isChief(u.kind) && u.state === 'move').sort((a, b) => distXZ(b.position, hero) - distXZ(a.position, hero)).slice(0, n);
+    for (const u of go) { u.aim.copy(this.nearGate(u.position) ?? u.position); u.legs.length = 0; u.flee(); } return go.length;
+  }
   /** Un pillard, son sac sur le dos, là ; il suit cette route et disparaît au bout. */
-  runner(from: THREE.Vector3, way: readonly THREE.Vector3[], hardness: number, span: number, lope: number = PREY.pace): Foe {
+  runner(from: THREE.Vector3, way: readonly THREE.Vector3[], hardness: number, span: number, lope: number = PREY.pace, tag?: FoeUnit['tag']): FoeUnit {
     this.ctx.level().resolve(from, 0.5); const u = new FoeUnit('rodeur', from, hardness, this.pool.take('rodeur'), this);
-    u.bolt(way, span, lope); u.heading = Math.atan2(way[0]!.x - from.x, way[0]!.z - from.z); this.units.push(u);
+    u.tag = tag; u.bolt(way, span, lope, !tag); u.heading = Math.atan2(way[0]!.x - from.x, way[0]!.z - from.z); this.units.push(u);
     u.body.update(0, 0, u.position, u.heading, 0, false, false, true); this.ctx.bus.emit('foe:spawn', { foe: u }); return u;
   }
 

@@ -6,7 +6,7 @@ import { giftText } from '../src/game/looks';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { DuelReport } from '../src/core/duel';
 import { AssetLibrary } from '../src/core/assets';
-import { ORIGIN, PASSAGES } from '../src/core/route';
+import { isNight, ORIGIN, PASSAGES } from '../src/core/route';
 import { mulberry32 } from '../src/core/math';
 import type { Ctx, GameActions, HeroId, LevelId, ModelId, OutgoingHit } from '../src/core/types';
 import { CHAMPIONS } from '../src/game/arena';
@@ -76,9 +76,9 @@ class Side {
   }
   /** Abonnés au bus et objets de la scène : un aller-retour ne doit rien laisser. */
   get weight(): [number, number] { let n = 0, o = 0; for (const s of (this.game.ctx.bus as unknown as { map: Map<string, Set<unknown>> }).map.values()) n += s.size; this.game.ctx.scene.traverse(() => { o++; }); return [n, o]; }
-  /** Modèles gardés en mémoire. */
+  /** Modèles gardés en mémoire. Hughes est de la route, et de l'arène tant qu'il peut y être emmené. */
   get kept(): Set<ModelId> { return new Set((this.game.ctx.assets as unknown as { cache: Map<ModelId, unknown> }).cache.keys()); }
-  only(place: LevelId): void { const due = neededAt(place, this.game.ctx.won?.() ?? 5); for (const [id, list] of Object.keys(MODELS).map((k) => [k, modelsOf(k as LevelId)]) as [LevelId, ModelId[]][]) for (const m of list) expect(this.kept.has(m), `${place} : ${m} de ${id}`).toBe(due.includes(m)); }
+  only(place: LevelId): void { const due = neededAt(place, this.game.ctx.won?.() ?? 5); for (const [id, list] of Object.keys(MODELS).map((k) => [k, modelsOf(k as LevelId)]) as [LevelId, ModelId[]][]) for (const m of list) expect(this.kept.has(m), `${place} : ${m} de ${id}`).toBe(due.includes(m) || (m === 'n_hughes' && isNight(place) && this.game.ctx.tether?.() === 'rapt')); }
 }
 
 /** Fait vivre les jeux au rythme du monde réel jusqu'à ce que `ok` soit vrai. */

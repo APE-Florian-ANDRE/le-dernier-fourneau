@@ -49,7 +49,7 @@ export type ModelId =
   | 'p_gradin' | 'p_banniere' | 'p_gong'
   | 'n_maud' | 'n_anselin' | 'n_lise' | 'n_tobin'
   /** Croisés sur la route, et la bourse perdue. */
-  | 'n_hughes' | 'n_thecle' | 'p_bourse' | 'p_ferraille' | 'p_cuir' | 'p_resine' | 'p_sac' | `p_${CurioId}` | 'n_odile' | 'n_bremond' | 'n_aubin' | 'n_mathurin' | 'n_blaise' | 'p_masque' | 'p_role' | 'p_fer' | 'p_fleche' | 'p_croc' | 'p_pioche' | 'p_visage' | 'p_lettre' | 'p_lampe_mine' | 'p_lampe_guet' | 'p_besace' | 'p_tronc' | 'p_pas' | 'p_chiffon' | 'p_conseil' | 'p_caillou' | 'p_fournee'
+  | 'n_hughes' | 'n_thecle' | 'p_bourse' | 'p_ferraille' | 'p_cuir' | 'p_resine' | 'p_sac' | `p_${CurioId}` | 'n_odile' | 'n_bremond' | 'n_aubin' | 'n_mathurin' | 'n_blaise' | 'p_masque' | 'p_role' | 'p_fer' | 'p_fleche' | 'p_croc' | 'p_pioche' | 'p_visage' | 'p_lettre' | 'p_lampe_mine' | 'p_lampe_guet' | 'p_besace' | 'p_longe' | 'p_tronc' | 'p_pas' | 'p_chiffon' | 'p_conseil' | 'p_caillou' | 'p_fournee'
   /** Pièces que l'on frappe : trappe de la nuit 3, cloche de la nuit 5. */
   | 'p_trappe' | 'p_cloche'
   /** Bêtes du village ; le corbeau a un corps posé et un corps en vol. */
@@ -135,7 +135,7 @@ export interface Ctx {
   /** Qui attend le héros au puits, en ce moment. */ meeting?: () => FolkId | null;
   /** Tirage donné à une partie qui n'en a pas. Absent : toutes se ressemblent, comme aux essais. */ lot?: () => number;
   /** Celui qui attend sur le chemin et celui que l'on mène : leurs corps doivent être là. Vide s'il n'y a personne. */ relay?: () => readonly { hero: HeroId; look: Look | null }[];
-  /** Un guetteur peut se tenir sur le chemin : son modèle doit être là. */ spied?: () => boolean; /** Une besace peut être posée dans une arène, et sa lampe la nuit d'après, ou la lampe seule. Une arène se prépare d'avance : on voit une nuit plus loin. */ watchman?: () => 'besace' | 'lampe' | null;
+  /** Un guetteur peut se tenir sur le chemin : son modèle doit être là. */ spied?: () => boolean; /** Une besace peut être posée dans une arène, et sa lampe la nuit d'après, ou la lampe seule. Une arène se prépare d'avance : on voit une nuit plus loin. */ watchman?: () => 'besace' | 'lampe' | null; /** Hughes peut y être emmené, ou sa longe y est tendue. */ tether?: () => 'rapt' | 'longe' | null;
   /** Un homme sans masque peut entrer cette nuit : son modèle doit être là. */ guest?: () => boolean;
   /** Ce que les Sourds savent du héros, une fois son nom donné au village ; null avant, et au défi du jour. */ renown?: () => Renown | null;
   /** Il sait quand crier : les Fouisseurs sortent de terre en chancelant. */ heard?: () => boolean;
@@ -409,7 +409,7 @@ export interface Foe {
   readonly elite?: EliteId | null;
   /** Il a reconnu le héros et ne se bat plus ; `mild` aussi. */ readonly yielded?: boolean;
   /** Il porte l'arme du héros, et n'attaque que défié. */ readonly claims?: boolean;
-  /** Désigné par un imprévu : l'arsenal ne le blesse pas, c'est au héros de choisir quand il tombe. `presse` : son jumeau vient de tomber. */ tag?: 'jumeau' | 'presse' | 'temoin' | 'duel';
+  /** Désigné par un imprévu : l'arsenal ne le blesse pas, c'est au héros de choisir quand il tombe. `presse` : son jumeau vient de tomber. */ tag?: 'jumeau' | 'presse' | 'temoin' | 'duel' | 'geolier';
   /** Il attend que le héros frappe le premier : rien d'autre ne le blesse. */ readonly polite?: boolean;
   /** Pillard : il s'enfuit avec un sac. */ readonly bearer?: boolean; /** Il ne se bat pas : la vague ne l'attend pas, et seul un coup du héros le blesse. */ readonly mild?: boolean;
   /** Chancelant et assez affaibli : une attaque du héros l'achève (mise à mort). Jamais vrai pour le chef. */

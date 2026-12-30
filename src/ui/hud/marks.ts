@@ -16,7 +16,7 @@ interface Panel { readonly shown: boolean; readonly box: { left: number; top: nu
 const LOOK_EVERY = 0.15;
 interface Mark { el: HTMLElement; label: TextCell; on: boolean; kill: boolean }
 
-const TAGS = { jumeau: 'Jumeau', presse: 'Vite', temoin: 'Témoin', duel: 'Seul à seul' } as const;
+const TAGS = { jumeau: 'Jumeau', presse: 'Vite', temoin: 'Témoin', duel: 'Seul à seul', geolier: 'Il tient Hughes' } as const;
 export class FoeMarks {
   readonly el = h('div', { class: 'marks' });
   private pool: Mark[] = [];
@@ -64,7 +64,7 @@ export class FoeMarks {
       }
     }
     if (m.kill !== kill) { m.kill = kill; m.el.classList.toggle('kill', kill); }
-    m.label.set(kill ? 'Achever' : f.bearer ? 'Pillard' : f.claims ? 'Votre arme' : f.tag ? TAGS[f.tag] : f.polite ? 'Il attend' : f.elite ? TRAITS[f.elite] : '');
+    m.label.set(kill ? 'Achever' : f.tag === 'geolier' ? TAGS.geolier : f.bearer ? 'Pillard' : f.claims ? 'Votre arme' : f.tag ? TAGS[f.tag] : f.polite ? 'Il attend' : f.elite ? TRAITS[f.elite] : '');
     m.el.style.transform = `translate(${x.toFixed(1)}px,${s.y.toFixed(1)}px) translate(-50%,-100%)`;
     if (!m.on) { m.on = true; m.el.style.opacity = '1'; }
     return true;
